@@ -1,0 +1,125 @@
+/* Research memo (AI) panel: dense rows, no boxes. Uses shell tokens (--c-*), .dot marks, .mono. */
+
+.mm-panel {
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 20px;
+}
+.mm-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+.mm-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+/* "AI" label: text, never colour alone. */
+.mm-ai {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--c-text-2);
+}
+.mm-pad {
+  padding: 8px 12px 8px 16px;
+}
+.mm-pad-x {
+  padding-left: 16px;
+  padding-right: 12px;
+}
+.mm-form {
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+.mm-field {
+  display: grid;
+  gap: 2px;
+}
+.mm-field > span:first-child,
+.mm-sub {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.mm-sub {
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+.mm-note,
+.mm-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.mm-seen ul,
+.mm-problems ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.mm-seen li + li {
+  margin-top: 2px;
+}
+.mm-blocked,
+.mm-error {
+  color: var(--c-text);
+}
+.mm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm-run {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+.mm-run-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.mm-error {
+  font-size: 12px;
+  line-height: 16px;
+}
+.mm-problems summary {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 16px;
+}
+.mm-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

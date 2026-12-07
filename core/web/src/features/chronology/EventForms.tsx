@@ -1,0 +1,418 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { App as AntApp, Button, Checkbox, Form, Input, InputNumber, Modal, Segmented, Select } from "antd";
+import { useState } from "react";
+import { api, type ClaimRow } from "@caseorg/api-client/api";
+import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
+import "./chronology.css";
+import {
+  addAccount,
+  CLAIM_ROLES,
+  createEvent,
+  PRECISIONS,
+  RELATIONS,
+  toIsoDate,
+  type ChronEvent,
+  type ClaimRole,
+  type Precision,
+} from "./types";
+
+/** Date input that matches the chosen precision, so a month-precise date never gains a day. */
+function DateField({ precision, value, onChange, label }: {
+  precision: Precision;
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+}) {
+  if (precision === "unknown") return null;
+  if (precision === "year") {
+    return (
+      <InputNumber
+        aria-label={label}
+        min={1900}
+        max={2200}
+        value={value ? Number(value.slice(0, 4)) : null}
+        onChange={(v) => onChange(v ? String(v) : "")}
+        style={{ width: 100 }}
+      />
+    );
+  }
+  return (
+    <Input
+      aria-label={label}
+      type={precision === "month" ? "month" : "date"}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      style={{ width: 140 }}
+    />
+  );
+}
+
+/** Extra date detail: what a range means, a recorded time and zone, and the date as the source words it. */
+export interface DateDetail {
+  range_meaning: "lasted" | "between";
+  time: string;
+  timezone: string;
+  date_text: string;
+}
+
+export const EMPTY_DETAIL: DateDetail = { range_meaning: "lasted", time: "", timezone: "", date_text: "" };
+
+const ZONES: string[] = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    return [];
+  }
+})();
+
+/** Only the fields the server accepts for this precision (a time needs a day; a zone needs a time). */
+export function detailPayload(d: DateDetail, precision: Precision, hasEnd: boolean) {
+  const time = precision === "day" && d.time ? d.time : null;
+  return {
+    range_meaning: hasEnd ? d.range_meaning : "lasted",
+    time,
+    timezone: time ? d.timezone : "",
+    date_text: d.date_text.trim(),
+  };
+}
+
+function DateDetailFields({ precision, hasEnd, value, onChange, idPrefix }: {
+  precision: Precision;
+  hasEnd: boolean;
+  value: DateDetail;
+  onChange: (d: DateDetail) => void;
+  idPrefix: string;
+}) {
+  const set = (patch: Partial<DateDetail>) => onChange({ ...value, ...patch });
+  return (
+    <>
+      {hasEnd && precision !== "unknown" && (
+        <Form.Item label="The range means" extra="An interval is not the same as not knowing the exact date.">
+          <Segmented
+            aria-label="The range means"
+            value={value.range_meaning}
+            onChange={(v) => set({ range_meaning: v as DateDetail["range_meaning"] })}
+            options={[
+              { value: "lasted", label: "It lasted from start to end" },
+              { value: "between", label: "Some time between" },
+            ]}
+          />
+        </Form.Item>
+      )}
+      {precision === "day" && (
+        <Form.Item label="Time of day (only if the source records it)">
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Input
+              aria-label="Time of day"
+              type="time"
+              value={value.time}
+              onChange={(e) => set({ time: e.target.value, ...(e.target.value ? {} : { timezone: "" }) })}
+              style={{ width: 120 }}
+            />
+            <Select
+              allowClear
+              showSearch
+              aria-label="Time zone"
+              placeholder="Time zone as recorded"
+              disabled={!value.time}
+              value={value.timezone || undefined}
+              onChange={(v) => set({ timezone: v ?? "" })}
+              options={ZONES.map((z) => ({ value: z, label: z }))}
+              style={{ minWidth: 200, flex: 1 }}
+            />
+          </div>
+        </Form.Item>
+      )}
+      <Form.Item label="Date as the source words it (optional)" htmlFor={`${idPrefix}-date-text`}>
+        <Input
+          id={`${idPrefix}-date-text`}
+          value={value.date_text}
+          maxLength={200}
+          onChange={(e) => set({ date_text: e.target.value })}
+          placeholder="e.g. “the afternoon of 12 March”"
+        />
+      </Form.Item>
+    </>
+  );
+}
+
+function invalidateChronology(qc: ReturnType<typeof useQueryClient>, code: string) {
+  qc.invalidateQueries({ queryKey: ["chronology", code] });
+  qc.invalidateQueries({ queryKey: ["brief", code] });
+}
+
+interface NewEventProps {
+  code: string;
+  claims?: ClaimRow[];
+  claim?: string;
+  /** Called after the event is saved, with the new event. */
+  onDone?: (event: ChronEvent) => void;
+  /** Shows a Cancel button when given. */
+  onCancel?: () => void;
+}
+
+/** New event form, inline (right panel) or inside NewEventModal. */
+export function NewEventForm({ code, claims, claim, onDone, onCancel }: NewEventProps) {
+  const qc = useQueryClient();
+  const { message } = AntApp.useApp();
+  const [description, setDescription] = useState("");
+  const [kind, setKind] = useState<"core" | "context">("core");
+  const [precision, setPrecision] = useState<Precision>("day");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [detail, setDetail] = useState<DateDetail>(EMPTY_DETAIL);
+  const [claimId, setClaimId] = useState<string | undefined>(claim);
+  const [role, setRole] = useState<ClaimRole>("core");
+
+  const save = useMutation({
+    mutationFn: () =>
+      createEvent(code, {
+        description,
+        kind,
+        precision,
+        date_start: toIsoDate(start, precision),
+        date_end: end ? toIsoDate(end, precision) : null,
+        ...detailPayload(detail, precision, !!end),
+        ...(claimId ? { claim: claimId, claim_role: role } : {}),
+      }),
+    onSuccess: (event) => {
+      invalidateChronology(qc, code);
+      message.success("Event added");
+      setDescription("");
+      setStart("");
+      setEnd("");
+      setDetail(EMPTY_DETAIL);
+      onDone?.(event);
+    },
+    onError: (e: Error) => message.error(e.message),
+  });
+
+  const disabled = !description.trim() || (precision !== "unknown" && !start);
+
+  return (
+    <Form layout="vertical" className="u5-form" onFinish={() => !disabled && save.mutate()}>
+      <Form.Item label="What happened (neutral description)" required htmlFor="event-description">
+        <Input.TextArea id="event-description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Form.Item>
+      <Form.Item label="Kind">
+        <Segmented
+          aria-label="Kind"
+          value={kind}
+          onChange={(v) => setKind(v as "core" | "context")}
+          options={[
+            { value: "core", label: "Core event" },
+            { value: "context", label: "Context" },
+          ]}
+        />
+      </Form.Item>
+      <Form.Item
+        label="Date precision"
+        htmlFor="event-precision"
+        extra="Keep the precision the source gives: “October 2024” stays a month."
+      >
+        <Select id="event-precision" value={precision} onChange={setPrecision} options={PRECISIONS} style={{ width: 140 }} />
+      </Form.Item>
+      {precision !== "unknown" && (
+        <Form.Item label="Date (start of a range)" required>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <DateField precision={precision} value={start} onChange={setStart} label="Start date" />
+            <span className="muted">to</span>
+            <DateField precision={precision} value={end} onChange={setEnd} label="End date (optional)" />
+          </div>
+        </Form.Item>
+      )}
+      <DateDetailFields precision={precision} hasEnd={!!end} value={detail} onChange={setDetail} idPrefix="event" />
+      <Form.Item label="Link to allegation (optional)">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Select
+            allowClear
+            showSearch
+            aria-label="Allegation"
+            placeholder="Allegation"
+            value={claimId}
+            onChange={setClaimId}
+            style={{ minWidth: 160, flex: 1 }}
+            optionFilterProp="label"
+            options={(claims ?? []).map((c) => ({ value: c.local_id, label: `${c.local_id} · ${c.title}` }))}
+          />
+          <Select
+            aria-label="Role in the allegation"
+            value={role}
+            onChange={setRole}
+            options={CLAIM_ROLES}
+            style={{ width: 150 }}
+            disabled={!claimId}
+          />
+        </div>
+      </Form.Item>
+      <div className="u5-form-actions">
+        <Button type="primary" htmlType="submit" disabled={disabled} loading={save.isPending}>
+          Add event
+        </Button>
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+      </div>
+    </Form>
+  );
+}
+
+export function NewEventModal({ code, open, onClose, claims, claim }: {
+  code: string;
+  open: boolean;
+  onClose: () => void;
+  claims?: ClaimRow[];
+  claim?: string;
+}) {
+  return (
+    <Modal title="New event" open={open} onCancel={onClose} footer={null} destroyOnHidden>
+      <NewEventForm code={code} claims={claims} claim={claim} onDone={onClose} onCancel={onClose} />
+    </Modal>
+  );
+}
+
+interface AddAccountProps {
+  code: string;
+  event: ChronEvent;
+  parties: { id: number; name: string; role?: string }[];
+  onDone?: () => void;
+  onCancel?: () => void;
+}
+
+/** Add-an-account form for one event, inline (right panel) or inside AddAccountModal. */
+export function AddAccountForm({ code, event, parties, onDone, onCancel }: AddAccountProps) {
+  const qc = useQueryClient();
+  const { message } = AntApp.useApp();
+  const [relation, setRelation] = useState("later_account");
+  const [partyId, setPartyId] = useState<number | undefined>();
+  const [sourceText, setSourceText] = useState("");
+  const [sameDate, setSameDate] = useState(true);
+  const [precision, setPrecision] = useState<Precision>("day");
+  const [start, setStart] = useState("");
+  const [detail, setDetail] = useState<DateDetail>(EMPTY_DETAIL);
+  const [wording, setWording] = useState("");
+  const [recordedOn, setRecordedOn] = useState("");
+  const [useId, setUseId] = useState<number | undefined>();
+  const [thisCaseOnly, setThisCaseOnly] = useState(false);
+
+  // This proceeding's permitted evidence uses (the server re-checks on save).
+  const uses = useQuery({
+    queryKey: ["uses", code, "all"],
+    queryFn: () => api<EvidenceUse[]>(`proceedings/${code}/evidence-uses`),
+  });
+
+  const save = useMutation({
+    mutationFn: () =>
+      addAccount(code, event.id, {
+        relation,
+        party_id: partyId ?? null,
+        source_text: sourceText,
+        wording,
+        recorded_on: recordedOn || null,
+        use_id: useId ?? null,
+        this_case_only: thisCaseOnly,
+        ...(sameDate
+          ? { date_text: detail.date_text.trim() }
+          : { precision, date_start: toIsoDate(start, precision), ...detailPayload(detail, precision, false) }),
+      }),
+    onSuccess: () => {
+      invalidateChronology(qc, code);
+      message.success("Account added");
+      setWording("");
+      setSourceText("");
+      setUseId(undefined);
+      onDone?.();
+    },
+    onError: (e: Error) => message.error(e.message),
+  });
+
+  const disabled = !sameDate && precision !== "unknown" && !start;
+
+  return (
+    <Form layout="vertical" className="u5-form" onFinish={() => !disabled && save.mutate()}>
+      <Form.Item label="This account is" htmlFor="account-relation">
+        <Select id="account-relation" value={relation} onChange={setRelation} options={RELATIONS} style={{ width: 200 }} />
+      </Form.Item>
+      <Form.Item label="Asserted by">
+        <Select
+          allowClear
+          aria-label="Asserted by"
+          placeholder="Party or person"
+          value={partyId}
+          onChange={setPartyId}
+          options={parties.map((p) => ({ value: p.id, label: p.role ? `${p.name} (${p.role})` : p.name }))}
+        />
+      </Form.Item>
+      <Form.Item label="Source (attribution)" htmlFor="account-source">
+        <Input id="account-source" value={sourceText} onChange={(e) => setSourceText(e.target.value)} placeholder="e.g. Affidavit #1, para. 4" />
+      </Form.Item>
+      <Form.Item label="Date it gives">
+        <Checkbox checked={sameDate} onChange={(e) => setSameDate(e.target.checked)}>
+          Same as the event (<span className="num">{event.date_label}</span>)
+        </Checkbox>
+        {!sameDate && (
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <Select aria-label="Precision" value={precision} onChange={setPrecision} options={PRECISIONS} style={{ width: 110 }} />
+            <DateField precision={precision} value={start} onChange={setStart} label="Asserted date" />
+          </div>
+        )}
+      </Form.Item>
+      <DateDetailFields
+        precision={sameDate ? "unknown" : precision}
+        hasEnd={false}
+        value={detail}
+        onChange={setDetail}
+        idPrefix="account"
+      />
+      <Form.Item label="What it says" htmlFor="account-wording">
+        <Input.TextArea id="account-wording" rows={3} value={wording} onChange={(e) => setWording(e.target.value)} />
+      </Form.Item>
+      <Form.Item label="When this account was given (optional)" htmlFor="account-recorded">
+        <Input id="account-recorded" type="date" value={recordedOn} onChange={(e) => setRecordedOn(e.target.value)} style={{ width: 140 }} />
+      </Form.Item>
+      <Form.Item label="Evidence (optional)" extra="Only passages linked in this proceeding are offered.">
+        <Select
+          allowClear
+          showSearch
+          aria-label="Evidence"
+          optionFilterProp="label"
+          loading={uses.isPending}
+          value={useId}
+          onChange={setUseId}
+          options={(uses.data ?? []).map((u) => ({
+            value: u.id,
+            label: `${u.label} p. ${u.page_start} · ${u.target} ${u.direction_label}: ${(u.quote || "").slice(0, 60)}`,
+          }))}
+        />
+      </Form.Item>
+      <Form.Item>
+        <Checkbox checked={thisCaseOnly} onChange={(e) => setThisCaseOnly(e.target.checked)}>
+          Show this account in {code} only (e.g. a pleading in this proceeding)
+        </Checkbox>
+      </Form.Item>
+      <div className="u5-form-actions">
+        <Button type="primary" htmlType="submit" disabled={disabled} loading={save.isPending}>
+          Add account
+        </Button>
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+      </div>
+    </Form>
+  );
+}
+
+export function AddAccountModal({ code, event, onClose, parties }: {
+  code: string;
+  event: ChronEvent | null;
+  onClose: () => void;
+  parties: { id: number; name: string; role?: string }[];
+}) {
+  return (
+    <Modal
+      title={event ? `Add an account · ${event.date_label}` : "Add an account"}
+      open={!!event}
+      onCancel={onClose}
+      footer={null}
+      destroyOnHidden
+    >
+      {event && <AddAccountForm code={code} event={event} parties={parties} onDone={onClose} onCancel={onClose} />}
+    </Modal>
+  );
+}

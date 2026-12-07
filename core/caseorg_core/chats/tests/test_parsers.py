@@ -1,0 +1,464 @@
+"""Chat-export parsing: pure functions, synthetic samples only (tests/samples.py)."""
+
+import codecs
+import hashlib
+import io
+import time
+import zipfile
+from datetime import UTC, datetime
+
+import pytest
+
+from caseorg_core.chats.parsers import dates, engine, patterns, profiles
+from caseorg_core.chats.services import parse, sources
+
+from . import samples as S
+
+VAN = "America/Vancouver"
+
+
+def run(text_or_bytes, key, **opts) -> engine.ParseResult:
+    raw = text_or_bytes.encode() if isinstance(text_or_bytes, str) else text_or_bytes
+    return engine.parse(raw, profiles.get(key), engine.Options(**opts))
+
+
+# ------------------------------------------------------------------ WhatsApp Android (en-CA)
+
+
+@pytest.fixture
+def android():
+    return run(S.WHATSAPP_ANDROID_CA, "whatsapp-android", timezone=VAN, self_name="Sam Lee")
+
+
+def test_android_kinds_and_bodies(android):
+    by_seq = {m.seq: m for m in android.messages}
+    assert [m.kind for m in android.messages] == [
+        "system", "text", "media", "media_missing", "text", "system", "deleted", "text",
+    ]
+    assert by_seq[1].sender == "" and by_seq[1].body.startswith("Messages and calls are end-to-end encrypted")
+    media = by_seq[3]
+    assert media.body == "IMG-20241013-WA0001.jpg (file attached)\nCaption for the photo\nsecond caption line"
+    assert media.media_refs == [{"name": "IMG-20241013-WA0001.jpg", "present": None}]
+    assert (media.line_start, media.line_end) == (3, 5)
+    assert by_seq[4].body == "null"
+    assert by_seq[6].body == "You blocked this contact. Tap to unblock."
+    assert by_seq[8].body == "오늘 늦어요"
+    assert android.unrecognised == 0
+    assert android.warnings == []
+
+
+def test_android_edited_marker_stripped(android):
+    msg = android.messages[4]
+    assert msg.edited is True
+    assert msg.body == "Re: the plan: ok"
+    assert not any(m.edited for m in android.messages if m.seq != 5)
+
+
+def test_android_sender_split_on_first_separator_only(android):
+    msg = android.messages[4]
+    assert msg.sender == "Sam Lee"
+    assert msg.body.startswith("Re: the plan")
+
+
+def test_android_time_minute_precision_ymd_and_utc(android):
+    assert android.date_decision.order == "ymd" and not android.date_decision.ambiguous
+    first = android.messages[1]
+    assert first.precision == "minute"
+    assert first.sent_raw == "2024-10-13, 12:06 a.m."
+    assert first.local == datetime(2024, 10, 13, 0, 6)
+    # PDT is UTC-7 in October.
+    assert first.sent_at == datetime(2024, 10, 13, 7, 6, tzinfo=UTC)
+    pm = android.messages[4]
+    assert pm.local == datetime(2024, 10, 13, 13, 15)
+    assert pm.sent_at == datetime(2024, 10, 13, 20, 15, tzinfo=UTC)
+    assert all(m.tz_status == "ok" for m in android.messages)
+
+
+def test_android_direction_from_self_name(android):
+    directions = {m.seq: m.direction for m in android.messages}
+    assert directions == {1: "", 2: "received", 3: "sent", 4: "received", 5: "sent", 6: "", 7: "received", 8: "sent"}
+    unnamed = run(S.WHATSAPP_ANDROID_CA, "whatsapp-android")
+    assert {m.direction for m in unnamed.messages} == {""}
+
+
+def test_system_line_with_separator_is_not_a_message():
+    text = S.WHATSAPP_ANDROID_CA + (
+        "2024-10-15, 9:05 a.m. - Alex Doe changed the subject from \"Old\" to \"Plan: B\"\n"
+        "2024-10-15, 9:06 a.m. - Alex Doe: I left the keys: on the table\n"
+    )
+    result = run(text, "whatsapp-android")
+    subject, message = result.messages[-2:]
+    assert subject.kind == "system" and subject.sender == ""
+    assert subject.body.startswith("Alex Doe changed the subject")
+    assert message.kind == "text" and message.sender == "Alex Doe"
+    assert message.body == "I left the keys: on the table"
+
+
+# ------------------------------------------------------------------ byte / line spans
+
+
+def _expected_span(raw: bytes, line_start: int, line_end: int) -> str:
+    text = raw.decode("utf-8-sig")
+    lines = text.split("\n")
+    return "\n".join(lines[line_start - 1:line_end]).removesuffix("\r")
+
+
+@pytest.mark.parametrize("key,text", [
+    ("whatsapp-android", S.WHATSAPP_ANDROID_CA),
+    ("whatsapp-ios", S.WHATSAPP_IOS_DMY),
+    ("sms-exporter", S.SMS_EXPORTER),
+])
+@pytest.mark.parametrize("variant", ["lf", "crlf", "bom", "crlf+bom"])
+def test_byte_and_line_spans_round_trip(key, text, variant):
+    if "crlf" in variant:
+        text = text.replace("\n", "\r\n")
+    raw = text.encode()
+    if "bom" in variant:
+        raw = codecs.BOM_UTF8 + raw
+    result = run(raw, key)
+    assert result.messages
+    for m in result.messages:
+        span = raw[m.byte_start:m.byte_end]
+        assert span.decode("utf-8") == _expected_span(raw, m.line_start, m.line_end), (variant, m.seq)
+        assert m.raw_sha256 == hashlib.sha256(span).hexdigest()
+        assert not span.startswith(codecs.BOM_UTF8)
+        assert not span.endswith(b"\r") and not span.endswith(b"\n")
+    # Same messages whatever the line endings.
+    plain = run(text.replace("\r\n", "\n"), key)
+    assert [(m.body, m.sender, m.sent_at) for m in result.messages] == \
+        [(m.body, m.sender, m.sent_at) for m in plain.messages]
+
+
+def test_parse_is_deterministic():
+    for key, text in (("whatsapp-android", S.WHATSAPP_ANDROID_CA), ("sms-exporter", S.SMS_EXPORTER)):
+        a = run(text, key, timezone=VAN, self_name="Sam Lee")
+        b = run(text, key, timezone=VAN, self_name="Sam Lee")
+        assert a.messages == b.messages
+        assert (a.meta, a.warnings, a.encoding, a.line_count) == (b.meta, b.warnings, b.encoding, b.line_count)
+
+
+# ------------------------------------------------------------------ iOS, date order, 12-hour
+
+
+def test_ios_dmy_settled_by_day_above_twelve():
+    result = run(S.WHATSAPP_IOS_DMY, "whatsapp-ios")
+    assert result.date_decision.order == "dmy" and not result.date_decision.ambiguous
+    first, second, third = result.messages
+    assert first.kind == "media"
+    assert first.media_refs == [{"name": "00000012-PHOTO-2024-01-05-21-14-03.jpg", "present": None}]
+    assert first.precision == "second" and first.local == datetime(2024, 1, 5, 21, 14, 3)
+    assert second.body == "First line\ncontinued line" and (second.line_start, second.line_end) == (2, 3)
+    assert third.local == datetime(2024, 1, 13, 8, 1, 0)
+    assert result.warnings == []
+
+
+def test_ios_ambiguous_order_flagged_and_forced_order_honoured():
+    result = run(S.WHATSAPP_IOS_AMBIGUOUS, "whatsapp-ios")
+    assert result.date_decision.ambiguous
+    assert "date_order_ambiguous" in [w["code"] for w in result.warnings]
+    assert result.messages[0].local == datetime(2024, 2, 1, 10, 0)  # profile hint: dmy
+
+    forced = run(S.WHATSAPP_IOS_AMBIGUOUS, "whatsapp-ios", date_order="mdy")
+    assert forced.date_decision.order == "mdy" and not forced.date_decision.ambiguous
+    assert forced.messages[0].local == datetime(2024, 1, 2, 10, 0)
+    assert "date_order_ambiguous" not in [w["code"] for w in forced.warnings]
+
+
+def test_korean_am_pm_and_time_backwards_warning():
+    result = run(S.WHATSAPP_KOREAN_12H, "whatsapp-ios-nocomma", timezone="Asia/Seoul")
+    assert result.date_decision.order == "ymd"
+    evening, morning = result.messages
+    assert evening.local == datetime(2024, 1, 5, 21, 14, 3)  # 오후 9 → 21
+    assert morning.local == datetime(2024, 1, 5, 10, 1, 0)  # 오전 10 → 10
+    assert evening.sent_at == datetime(2024, 1, 5, 12, 14, 3, tzinfo=UTC)
+    assert evening.sender == "Alex Doe" and evening.body == "안녕하세요"
+    backwards = [w for w in result.warnings if w["code"] == "time_backwards"]
+    assert backwards and backwards[0]["count"] == 1
+
+
+def test_twelve_hour_edges():
+    assert dates.parse_time("12:06 a.m.") == (0, 6, None)
+    assert dates.parse_time("12:30 PM") == (12, 30, None)
+    assert dates.parse_time("오후 12:00:01") == (12, 0, 1)
+    with pytest.raises(dates.BadTimestamp):
+        dates.parse_time("13:00 p.m.")
+
+
+def test_dst_fold_and_gap():
+    tz = dates.zone(VAN)
+    when, status = dates.to_utc(datetime(2024, 11, 3, 1, 30), tz)
+    assert status == "ambiguous"
+    assert when == datetime(2024, 11, 3, 8, 30, tzinfo=UTC)  # first occurrence (PDT)
+    _, status = dates.to_utc(datetime(2024, 3, 10, 2, 30), tz)
+    assert status == "nonexistent"
+    _, status = dates.to_utc(datetime(2024, 7, 1, 12, 0), tz)
+    assert status == "ok"
+
+
+def test_dst_flagged_per_message():
+    text = (
+        "2024-11-03, 1:30 a.m. - Alex Doe: fold\n"
+        "2024-11-03, 3:00 a.m. - Alex Doe: after\n"
+    )
+    result = run(text, "whatsapp-android", timezone=VAN)
+    assert [m.tz_status for m in result.messages] == ["ambiguous", "ok"]
+    assert [w for w in result.warnings if w["code"] == "dst"][0]["count"] == 1
+
+
+# ------------------------------------------------------------------ SMS Exporter
+
+
+@pytest.fixture
+def sms():
+    return run(S.SMS_EXPORTER, "sms-exporter", timezone=VAN, self_name="Owner Name")
+
+
+def test_sms_messages_and_count_check(sms):
+    assert len(sms.messages) == 3
+    assert sms.meta["stated_count"] == 3
+    assert not [w for w in sms.warnings if w["code"] == "count_mismatch"]
+    assert sms.date_decision.order == "mdy"
+    assert sms.messages[0].local == datetime(2024, 10, 25, 16, 41)
+    assert sms.messages[0].sent_at == datetime(2024, 10, 25, 23, 41, tzinfo=UTC)
+    assert sms.unrecognised == 0
+
+
+def test_sms_count_mismatch_warning():
+    result = run(S.sms_with_count(4), "sms-exporter")
+    mismatch = [w for w in result.warnings if w["code"] == "count_mismatch"]
+    assert mismatch and mismatch[0]["stated"] == 4 and mismatch[0]["found"] == 3
+
+
+def test_sms_dashed_line_inside_body(sms):
+    body = sms.messages[1].body
+    assert body == "A body with a dashed line\n" + "-" * 50 + "\ninside it"
+
+
+def test_sms_direction_sender_phone_and_first_line(sms):
+    sent, received, last = sms.messages
+    assert (sent.direction, sent.sender, sent.phone) == ("sent", "Owner Name", "")
+    assert (received.direction, received.sender, received.phone) == ("received", "Alex Doe", "+15550100000")
+    assert sent.body == "First line\nsecond line"  # one leading space stripped, later lines kept
+    assert last.body == "Last"
+    assert run(S.SMS_EXPORTER, "sms-exporter").messages[0].sender == "Me"
+
+
+def test_sms_preamble_meta(sms):
+    assert sms.meta["title"] == "Alex Doe"
+    assert sms.meta["phone"] == "+15550100000"
+    assert sms.meta["exported_on"] == "08/11/2025, 10:31"
+    assert sms.meta["counterparts"] == {"Alex Doe": "+15550100000"}
+
+
+# ------------------------------------------------------------------ sniffing
+
+
+@pytest.mark.parametrize("text,key", [
+    (S.WHATSAPP_ANDROID_CA, "whatsapp-android"),
+    (S.WHATSAPP_IOS_DMY, "whatsapp-ios"),
+    (S.WHATSAPP_IOS_AMBIGUOUS, "whatsapp-ios"),
+    (S.WHATSAPP_KOREAN_12H, "whatsapp-ios-nocomma"),
+    (S.SMS_EXPORTER, "sms-exporter"),
+])
+def test_sniff_picks_profile(text, key):
+    best, scores = parse.sniff(text.encode())
+    assert best == key, scores
+
+
+def test_sniff_rejects_prose():
+    prose = ("It was a quiet morning and nobody had written yet.\n"
+             "The kettle boiled twice before anyone noticed.\n") * 20
+    with pytest.raises(parse.NotRecognised):
+        parse.sniff(prose.encode())
+
+
+# ------------------------------------------------------------------ files and zips
+
+
+def test_zip_picks_chat_and_lists_media(tmp_path):
+    path = tmp_path / "export.zip"
+    path.write_bytes(S.whatsapp_zip())
+    chat = sources.open_chat_file(path)
+    assert chat.member_name == "WhatsApp Chat with Sam Lee.txt"
+    assert chat.data == S.WHATSAPP_ANDROID_CA.encode()
+    assert chat.member_sha256 == hashlib.sha256(chat.data).hexdigest()
+    assert "IMG-20241013-WA0001.jpg" in chat.media_names
+    assert chat.warnings == [] and chat.other_text_members == []
+    result = engine.parse(chat.data, profiles.get("whatsapp-android"),
+                          engine.Options(media_names=chat.media_names))
+    assert result.messages[2].media_refs == [{"name": "IMG-20241013-WA0001.jpg", "present": True}]
+
+
+def test_zip_with_extra_text_files_warns(tmp_path):
+    path = tmp_path / "export.zip"
+    path.write_bytes(S.whatsapp_zip(extra_texts=("notes.txt", "readme.txt")))
+    chat = sources.open_chat_file(path)
+    assert chat.member_name == "WhatsApp Chat with Sam Lee.txt"
+    assert [w["code"] for w in chat.warnings] == ["member_choice"]
+    assert chat.other_text_members == ["notes.txt", "readme.txt"]
+    chosen = sources.open_chat_file(path, member_name="notes.txt")
+    assert chosen.data == b"not the chat\n"
+    with pytest.raises(sources.ChatFileError):
+        sources.open_chat_file(path, member_name="missing.txt")
+
+
+def test_zip_refuses_highly_compressible_member(tmp_path):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("_chat.txt", b"a" * (20 * 1024 * 1024))
+    path = tmp_path / "bomb.zip"
+    path.write_bytes(buf.getvalue())
+    with pytest.raises(sources.ChatFileError, match="unreasonable"):
+        sources.open_chat_file(path)
+
+
+def test_zip_without_text_member_is_refused(tmp_path):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("photo.jpg", b"\xff\xd8\xff")
+    path = tmp_path / "media.zip"
+    path.write_bytes(buf.getvalue())
+    with pytest.raises(sources.ChatFileError):
+        sources.open_chat_file(path)
+
+
+def test_plain_text_file(tmp_path):
+    path = tmp_path / "chat.txt"
+    path.write_bytes(S.SMS_EXPORTER.encode())
+    chat = sources.open_chat_file(path)
+    assert chat.data == S.SMS_EXPORTER.encode()
+    assert chat.member_name == "" and chat.media_names is None and chat.warnings == []
+    with_companions = sources.open_chat_file(path, companions=["a.jpg"])
+    assert with_companions.media_names == frozenset({"a.jpg"})
+
+
+# ------------------------------------------------------------------ patterns
+
+
+@pytest.mark.parametrize("raw", [r"^(a+)+$", r"^(a|aa)+$"])
+def test_catastrophic_raw_pattern_returns_none(raw):
+    # The regex engine short-cuts (a+)+ itself; (a|aa)+ really backtracks and hits the timeout.
+    pattern = patterns.compile_raw(raw)
+    started = time.monotonic()
+    assert patterns.match(pattern, "a" * 40 + "b") is None
+    assert patterns.search(pattern, "a" * 40 + "b") is None
+    assert time.monotonic() - started < 5
+
+
+def test_match_timeout_is_what_stops_backtracking():
+    pattern = patterns.compile_raw(r"^(a|aa)+$")
+    with pytest.raises(TimeoutError):
+        pattern.match("a" * 40 + "b", timeout=patterns.MATCH_TIMEOUT)
+
+
+def test_template_rejects_unknown_and_repeated_pieces():
+    with pytest.raises(patterns.TemplateError):
+        patterns.template_to_pattern("{date} {nonsense}")
+    with pytest.raises(patterns.TemplateError):
+        patterns.template_to_pattern("{date} {date}")
+    with pytest.raises(patterns.TemplateError):
+        patterns.template_to_pattern("{direction} {sender}")
+    with pytest.raises(patterns.TemplateError):
+        patterns.compile_raw("(unclosed")
+
+
+def test_template_space_matches_narrow_no_break_space():
+    pat = patterns.compile_template("{date}, {time} - {rest}")
+    m = patterns.match(pat, "2024-10-13, 12:06 a.m. - Alex: hi")
+    assert m and m.group("time") == "12:06 a.m." and m.group("rest") == "Alex: hi"
+
+
+def test_profiles_are_copies_and_hash_stably():
+    a = profiles.get("whatsapp-android")
+    a["start"] = "changed"
+    assert profiles.get("whatsapp-android")["start"] != "changed"
+    assert profiles.spec_sha256(profiles.get("sms-exporter")) == profiles.spec_sha256(profiles.get("sms-exporter"))
+    with pytest.raises(KeyError):
+        profiles.get("nope")
+
+
+# ------------------------------------------------------------------ review fixes
+
+
+def _korean_android(min_bytes: int) -> bytes:
+    out, i = bytearray(), 0
+    while len(out) < min_bytes:
+        out += f"2020-01-12, 오후 3:{i % 60:02d} - 홍길동: 안녕하세요 {i}\n".encode()
+        i += 1
+    return bytes(out)
+
+
+@pytest.mark.parametrize("pad", [0, 1, 2, 3])
+def test_sniff_large_korean_export_cut_mid_character(pad):
+    raw = b"a\n" * pad + _korean_android(engine.SNIFF_BYTES + 5000)
+    best, scores = parse.sniff(raw)
+    assert best == "whatsapp-android", scores
+    head = engine.sample_head(raw)
+    assert head.endswith(b"\n") and len(head) <= engine.SNIFF_BYTES
+    head.decode("utf-8")  # never split inside a character
+
+
+def test_sample_head_keeps_small_files_and_utf16_alignment():
+    assert engine.sample_head(b"short") == b"short"
+    utf16 = codecs.BOM_UTF16_LE + ("가\n" * 200_000).encode("utf-16-le")
+    assert len(engine.sample_head(utf16)) % 2 == 0
+
+
+def test_decide_order_two_digit_year_first_is_ambiguous():
+    decision = dates.decide_order([("20.01.05", "10:00"), ("20.01.06", "10:00")])
+    assert decision.ambiguous
+    assert decision.order == "dmy"  # profile hint; never a silent year-first pick
+
+
+def test_decide_order_ignores_a_malformed_date():
+    samples = [("13/01/2024", "10:00"), ("99/99/2024", "10:00"), ("14/01/2024", "10:00")]
+    decision = dates.decide_order(samples, hint="mdy")
+    assert decision.order == "dmy" and not decision.ambiguous
+    text = ("[13/01/2024, 10:00:00] A: one\n[99/99/2024, 10:00:00] A: bad\n[14/01/2024, 10:00:00] A: two\n")
+    result = run(text, "whatsapp-ios")
+    assert result.date_decision.order == "dmy"
+    assert [m.tz_status for m in result.messages] == ["ok", "unparsed", "ok"]
+    assert [w["count"] for w in result.warnings if w["code"] == "unparsed_time"] == [1]
+
+
+def test_decide_order_no_valid_date_at_all():
+    decision = dates.decide_order([("99/99/99", "10:00")], hint="dmy")
+    assert decision.order == "dmy" and decision.ambiguous
+
+
+def _zip_bytes(name="_chat.txt", data=b"2024-01-01, 10:00 - A: hi\n", compression=zipfile.ZIP_STORED) -> bytearray:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression) as z:
+        z.writestr(name, data)
+    return bytearray(buf.getvalue())
+
+
+def test_zip_encrypted_member_is_a_chat_file_error(tmp_path):
+    raw = _zip_bytes()
+    raw[raw.find(b"PK\x03\x04") + 6] |= 1
+    raw[raw.find(b"PK\x01\x02") + 8] |= 1
+    path = tmp_path / "enc.zip"
+    path.write_bytes(bytes(raw))
+    with pytest.raises(sources.ChatFileError, match="password"):
+        sources.open_chat_file(path)
+
+
+def test_zip_crc_mismatch_is_a_chat_file_error(tmp_path):
+    raw = _zip_bytes()
+    k = raw.find(b"A: hi")
+    raw[k] = ord("B")
+    path = tmp_path / "crc.zip"
+    path.write_bytes(bytes(raw))
+    with pytest.raises(sources.ChatFileError, match="damaged"):
+        sources.open_chat_file(path)
+
+
+def test_zip_corrupt_deflate_stream_is_a_chat_file_error(tmp_path):
+    raw = _zip_bytes(data=b"2024-01-01, 10:00 - A: hello there\n" * 50, compression=zipfile.ZIP_DEFLATED)
+    start = raw.find(b"_chat.txt") + len("_chat.txt")
+    for i in range(start, start + 20):
+        raw[i] ^= 0xFF
+    path = tmp_path / "bad.zip"
+    path.write_bytes(bytes(raw))
+    with pytest.raises(sources.ChatFileError):
+        sources.open_chat_file(path)

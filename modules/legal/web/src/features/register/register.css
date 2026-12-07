@@ -1,0 +1,785 @@
+/* Case Document Register & Court Process Timeline — dense workspace styles using shell.css tokens. */
+
+.reg-centre {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.reg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.reg-table-wrap {
+  padding: 0 0 16px;
+}
+
+.reg-row-selected > td {
+  background: var(--c-selected) !important;
+}
+
+.reg-title-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reg-title-main {
+  font-weight: 500;
+  color: var(--c-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reg-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.reg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--c-line-soft);
+  background: var(--c-panel);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.reg-pill-accent {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+.reg-pill-warn {
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}
+
+.reg-date-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.reg-date-kind {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+.reg-history-sub {
+  padding: 4px 12px 8px 36px;
+  background: var(--c-panel);
+  border-top: 1px solid var(--c-line-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.reg-history-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+.reg-detail-pad {
+  padding: 8px 12px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.reg-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reg-version-card {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 13px;
+}
+
+.reg-version-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reg-event-row {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  font-size: 13px;
+}
+
+.reg-recip-list {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+/* Two-lane Chronology shell */
+.chr-lane-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.chr-lane-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-panel);
+}
+
+.chr-lane-body {
+  /* The workspace inside is position:absolute; inset:0 — anchor it below the lane bar. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Pleading worksheet modal */
+.reg-plead-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.3fr);
+  gap: 12px;
+  height: 70vh;
+  min-height: 460px;
+}
+
+.reg-plead-col {
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.reg-plead-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+.reg-para-item {
+  padding: 8px 10px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 4px;
+  margin-bottom: 8px;
+  background: var(--c-centre);
+}
+
+.reg-para-item.is-selected {
+  border-color: var(--c-accent);
+  background: var(--c-selected);
+}
+
+.reg-para-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.reg-para-text {
+  font-size: 13px;
+  line-height: 19px;
+  white-space: pre-wrap;
+}
+
+.reg-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.reg-form-row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.reg-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.reg-field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+
+/* As-of historical date bar */
+.reg-asof-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.reg-asof-input {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  background: var(--c-centre);
+  color: var(--c-text);
+  font-size: 12px;
+  font-family: inherit;
+  width: 128px;
+}
+
+.reg-asof-input:focus {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -1px;
+  border-color: var(--c-accent);
+}
+
+.reg-asof-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  background: var(--c-paper);
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  color: var(--c-warn);
+}
+
+/* Review queue count badge in left nav */
+.reg-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--c-warn);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Pill colour variants for mapping kinds & review statuses */
+.reg-pill-ok {
+  border-color: var(--c-ok);
+  color: var(--c-ok);
+}
+
+.reg-pill-error {
+  border-color: var(--c-error);
+  color: var(--c-error);
+}
+
+.reg-pill-purple {
+  border-color: var(--c-contradicts);
+  color: var(--c-contradicts);
+}
+
+.reg-pill-muted {
+  border-color: var(--c-line-strong);
+  color: var(--c-text-3);
+}
+
+/* Amendment comparison modal */
+.reg-cmp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--c-side);
+  border: 1px solid var(--c-line-soft);
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+.reg-cmp-ver-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.reg-cmp-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.reg-cmp-list {
+  max-height: 54vh;
+  overflow: auto;
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+  background: var(--c-centre);
+}
+
+.reg-cmp-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) 236px minmax(0, 1.15fr);
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--c-side);
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.reg-cmp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) 236px minmax(0, 1.15fr);
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-line-soft);
+  align-items: start;
+}
+
+.reg-cmp-row:last-child {
+  border-bottom: none;
+}
+
+.reg-cmp-para {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reg-cmp-para-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.reg-cmp-para-text {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--c-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.reg-cmp-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+  border-left: 1px solid var(--c-line-soft);
+  border-right: 1px solid var(--c-line-soft);
+}
+
+.reg-cmp-kind-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reg-cmp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* Review queue panel (dense no-cards workbench list) */
+.rq-filter-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--c-side);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.rq-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.rq-pill-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  margin-right: 4px;
+}
+
+.rq-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-centre);
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.rq-filter-btn:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.rq-filter-btn.is-active {
+  background: var(--c-selected);
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+  font-weight: 500;
+}
+
+.rq-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.rq-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-centre);
+  align-items: start;
+}
+
+.rq-row:hover {
+  background: var(--c-paper);
+}
+
+.rq-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rq-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.rq-row-title {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--c-text);
+}
+
+.rq-row-detail {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--c-text-2);
+  white-space: pre-wrap;
+}
+
+.rq-family-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-accent);
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+
+.rq-family-link:hover {
+  text-decoration-color: var(--c-accent);
+}
+
+.rq-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.rq-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* Configurable document types inline form (AddDocumentDrawer) */
+.reg-doctype-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reg-doctype-inline {
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-panel);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.reg-doctype-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.reg-doctype-inline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Pleading worksheet toolbar & reviewable match suggestions */
+.reg-plead-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: 6px;
+  background: var(--c-panel);
+}
+
+.reg-plead-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reg-suggest-panel {
+  margin-bottom: 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  background: var(--c-panel);
+  overflow: hidden;
+}
+
+.reg-suggest-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-side);
+}
+
+.reg-suggest-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.reg-suggest-note {
+  font-size: 12px;
+  color: var(--c-text-2);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-paper);
+}
+
+.reg-suggest-list {
+  max-height: 220px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.reg-suggest-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: start;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: var(--c-centre);
+}
+
+.reg-suggest-item:last-child {
+  border-bottom: none;
+}
+
+.reg-suggest-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reg-suggest-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.reg-suggest-target {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.reg-suggest-quote {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-2);
+  padding: 3px 8px;
+  border-left: 2px solid var(--c-line-strong);
+  background: var(--c-panel);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.reg-suggest-reason {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+.reg-suggest-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Group heading between dated and undated rows (register and court timeline). */
+.reg-group-head {
+  padding: 6px 12px;
+  background: var(--c-panel);
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.reg-upload > .ant-upload-wrapper {
+  display: block;
+}
+
+/* Pleading worksheet: paragraph tools and selection bar */
+.reg-para-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.reg-para-selbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.reg-part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+/* Keep the page link beside the paragraph label. */
+.reg-para-head > .ant-btn-link {
+  margin-right: auto;
+  margin-left: 4px;
+}
+
+/* Paragraph number: a light pilcrow, a gap, then the number, so "¶1" doesn't read as one glyph. */
+.reg-para-num {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.reg-para-sym {
+  font-weight: 400;
+  color: var(--c-text-2);
+  margin-right: 0.3em;
+}

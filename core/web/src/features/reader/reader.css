@@ -1,0 +1,63 @@
+/* Reader side panels: rows, not cards; state never colour alone. */
+
+.cm-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+/* One comment: a row separated by a hairline. Selected = fill + 3px accent bar + semibold category. */
+.cm-item {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 8px 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.cm-item[aria-current="true"] {
+  background: var(--c-selected);
+  outline: 2px solid transparent; /* visible in forced-colours mode */
+}
+
+.cm-item[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+
+.cm-item[aria-current="true"] .cm-cat {
+  font-weight: 600;
+}
+
+/* Resolved: tick mark + the word, and the row recedes. */
+.cm-item--resolved > :not(:first-child) {
+  opacity: 0.72;
+}
+
+.cm-resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+/* A search hit inside the Find list. */
+.find-hit {
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  box-shadow: inset 0 -2px 0 var(--c-accent);
+  color: inherit;
+  padding: 0;
+  border-radius: 2px 2px 0 0;
+}
+
+/* A comment with a context menu: while its "⋯" button shows, keep the date clear of it. */
+.cm-target:is(:hover, :focus-within, .is-open) > .cm-item > :first-child {
+  padding-right: 24px;
+}

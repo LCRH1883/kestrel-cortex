@@ -1,0 +1,199 @@
+/* Gaps page. Builds on ../analysis.css (.mp-table, .an-*) and shell tokens. No cards: blocks are separated by rules. */
+
+.gp-filters .an-note {
+  margin-top: 8px;
+}
+
+.gp-empty {
+  padding: 16px;
+}
+
+/* Fixed layout: the prompt takes the free width; long cells clamp to 2–3 lines with the full text in a tooltip. */
+.gp-table table {
+  table-layout: fixed;
+  min-width: 560px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.gp-table {
+  overflow-x: auto;
+}
+.gp-table col.gp-col-prompt {
+  width: 46%;
+}
+.gp-table col.gp-col-claim {
+  width: 76px;
+}
+.gp-table col.gp-col-task {
+  width: 104px;
+}
+/* The gap type: one quiet line above its prompt. */
+.gp-table .gp-type {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gp-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.gp-clamp-2 {
+  -webkit-line-clamp: 2;
+}
+.gp-clamp-3 {
+  -webkit-line-clamp: 3;
+}
+.gp-table td.gp-task {
+  color: var(--c-text-3);
+}
+.gp-table td.gp-task-on {
+  color: var(--c-text);
+}
+.gp-rationale {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Right panel. */
+.gp-pane {
+  font-size: 14px;
+  line-height: 20px;
+}
+.gp-message {
+  margin: 0 0 8px;
+}
+.gp-key {
+  font-size: 12px;
+  word-break: break-all;
+}
+.gp-form {
+  display: grid;
+  gap: 8px;
+}
+.gp-form .ant-segmented {
+  justify-self: start;
+}
+.gp-field {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.gp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+}
+.gp-date {
+  height: 24px;
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  padding: 0 6px;
+  background: var(--c-centre);
+  color: var(--c-text);
+}
+.gp-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-error);
+}
+.gp-error::before {
+  content: "⚠ ";
+}
+
+/* Review impact. */
+.gp-listing-note {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--c-line-strong);
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.gp-steps,
+.gp-plain,
+.gp-flags,
+.gp-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gp-steps > li {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.gp-plain > li {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.gp-rel {
+  font-weight: 600;
+}
+.gp-step-text {
+  font-size: 13px;
+  color: var(--c-text);
+}
+.gp-flags li {
+  font-size: 12px;
+  color: var(--c-warn);
+}
+.gp-flags li::before {
+  content: "▲ ";
+}
+
+/* Source origins. */
+.gp-block {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.gp-block.gp-focus {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+  background: var(--c-selected);
+}
+.gp-block-title {
+  font-weight: 600;
+}
+.gp-block-meta {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.gp-origin-status,
+.gp-origin-state {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.gp-origin-proposed {
+  font-style: italic;
+}
+.gp-basis {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.gp-members li {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  font-size: 13px;
+  padding: 2px 0;
+}
+.gp-member-text {
+  flex: 1;
+  min-width: 0;
+}
+.gp-add {
+  margin-top: 6px;
+}
+.gp-block .gp-form {
+  margin-top: 6px;
+}

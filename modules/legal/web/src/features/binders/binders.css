@@ -1,0 +1,407 @@
+/* Binder desk (u4): left lookup + tree, centre leaf map / lookup results, right details and forms. */
+
+.u4-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.u4-pad {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.u4-p {
+  margin: 0 0 8px;
+}
+
+.u4-empty {
+  margin: 0;
+  padding: 16px;
+}
+
+.u4-grow {
+  flex: 1;
+}
+
+.u4-ell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u4-help {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.u4-amber {
+  color: #8a5a00;
+}
+
+.dot.u4-dot-ok {
+  background: #2e7d4f;
+}
+
+.dot.u4-dot-draft {
+  background: #b7791f;
+}
+
+.dot.u4-dot-frozen {
+  background: var(--c-text-2);
+}
+
+.u4-status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- left */
+
+.u4-lookup {
+  padding: 12px 12px 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-lookup .ant-input-affix-wrapper input {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.u4-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.u4-tree-binder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.u4-tree-binder:hover {
+  background: var(--c-hover);
+}
+
+.u4-tree-binder .anticon {
+  font-size: 9px;
+  color: var(--c-text-3);
+}
+
+.u4-tree-binder:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.lr.u4-tree-edition {
+  padding-left: 30px;
+}
+
+/* ---------------------------------------------------------------- centre */
+
+.u4-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-thead > tr > th:first-child,
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr > td:first-child {
+  padding-left: 16px;
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr {
+  cursor: pointer;
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr > td {
+  height: 28px;
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr.u4-row-selected > td {
+  background: var(--c-selected);
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr.u4-row-selected > td:first-child {
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.u4-table.ant-table-wrapper td.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-result-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-result-line.u4-nowrap {
+  flex-wrap: nowrap;
+}
+
+.u4-result-line > * {
+  flex: none;
+}
+
+.u4-result-line > .u4-ell {
+  flex: 1 1 auto;
+}
+
+.u4-result-msg {
+  margin: 0;
+  padding: 8px 16px;
+}
+
+/* ---------------------------------------------------------------- right */
+
+.u4-sec-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.u4-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.u4-hash {
+  word-break: break-all;
+}
+
+.u4-form {
+  display: grid;
+  gap: 8px;
+}
+
+.u4-form + .u4-form {
+  margin-top: 16px;
+}
+
+.u4-sub {
+  font-weight: 600;
+}
+
+.u4-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.u4-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.u4-field.u4-wide {
+  grid-column: 1 / -1;
+}
+
+.u4-field > label {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+/* ---------------------------------------------------------------- hearing pack: analysis exports */
+
+.u4-pack-analysis {
+  margin: 4px 0 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+
+.u4-pack-h {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.u4-pack-h .muted {
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.u4-pack-help {
+  margin: 0 0 6px;
+}
+
+.u4-pack-line {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.u4-pack-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.u4-pack-list > li > .ant-checkbox-wrapper {
+  align-self: center;
+}
+
+.u4-pack-title {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.u4-pack-meta {
+  font-size: 12px;
+}
+
+.u4-pack-off .u4-pack-title {
+  color: var(--c-text-2);
+}
+
+.u4-pack-reason {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 24px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.u4-pack-problem {
+  margin-top: 8px;
+}
+
+.u4-pack-problem > p {
+  margin: 0;
+}
+
+.u4-pack-blocked {
+  margin: 4px 0 0 13px;
+}
+
+.u4-pack-blocked > li {
+  display: flex;
+  padding: 2px 0;
+}
+
+/* ---------------------------------------------------------------- rule profile checklist */
+
+.u4-profile-badge {
+  margin-inline-end: 0;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.u4-profile-card {
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-bg-subtle, rgba(0, 0, 0, 0.02));
+}
+
+.u4-profile-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.u4-profile-toggle:hover {
+  background: var(--c-hover);
+}
+
+.u4-profile-toggle .anticon {
+  font-size: 9px;
+  color: var(--c-text-3);
+}
+
+.u4-profile-title {
+  font-weight: 600;
+}
+
+.u4-profile-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  padding: 4px 16px 10px 32px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.u4-profile-h {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--c-text-2);
+}
+
+.u4-profile-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.u4-profile-list > li {
+  margin-bottom: 2px;
+}
+
+.u4-tree-none {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 12px 0 30px;
+  font-size: 12px;
+}

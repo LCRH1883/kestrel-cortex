@@ -1,0 +1,191 @@
+/* Proof map inspector and forms. Plain sections, no cards; builds on analysis.css (.an-*) and shell tokens. */
+
+.pfi-inspector {
+  font-size: 14px;
+  line-height: 20px;
+}
+.pfi-form {
+  padding: 4px 12px 8px;
+  display: grid;
+  gap: 6px;
+}
+.pfi-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.pfi-sub {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  margin: 8px 0 0;
+  color: var(--c-text-2);
+}
+.pfi-notice {
+  border-left: 2px solid var(--c-accent);
+  padding-left: 8px;
+}
+.pfi-problem {
+  color: var(--c-text-2);
+}
+.pfi-groups,
+.pfi-sources {
+  display: grid;
+  gap: 6px;
+}
+.pfi-group {
+  border: 0;
+  border-left: 2px solid var(--c-line);
+  margin: 0;
+  padding: 2px 0 4px 8px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.pfi-group-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+}
+.pfi-group-view {
+  border-left: 2px solid var(--c-line);
+  padding: 2px 0 4px 8px;
+  margin: 6px 0;
+}
+.pfi-group-title {
+  font-size: 13px;
+}
+.pfi-premises {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.pfi-premise,
+.pfi-source {
+  display: grid;
+  gap: 2px;
+}
+.pfi-source-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.pfi-grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pfi-left {
+  text-align: left;
+  white-space: normal;
+}
+.pfi-inline {
+  display: flex;
+  gap: 6px;
+}
+.pfi-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.pfi-kinds {
+  display: grid;
+  gap: 4px;
+}
+.pfi-kind-label {
+  font-weight: 600;
+  margin-right: 6px;
+}
+.pfi-kind-help {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.pfi-reasoning {
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+}
+.pfi-sentence {
+  margin: 4px 0 8px;
+}
+.pfi-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+}
+.pfi-flags {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.pfi-flag {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.pfi-flag-refs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-left: 6px;
+}
+.pfi-legend {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.pfi-legend dt {
+  font-weight: 600;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.pfi-legend dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.pfi-review b {
+  font-weight: 600;
+}
+.pfi-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+/* Long option labels must never widen the right panel. */
+.pfi-inspector {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.pfi-inspector .ant-select,
+.pfi-inspector .ant-input,
+.pfi-inspector .ant-radio-group {
+  max-width: 100%;
+  min-width: 0;
+}
+.pfi-inspector .ant-select-selection-item,
+.pfi-inspector .ant-select-content {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pfi-inspector .props dd {
+  min-width: 0;
+}
+.pfi-challenge-row,
+.pfi-flag-text {
+  overflow-wrap: anywhere;
+}

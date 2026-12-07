@@ -1,0 +1,468 @@
+/* Analysis workspace. Builds on shared/shell/shell.css tokens and claims.css (.dot, .cl-meta, .cl-act). */
+
+.an-centre {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.an-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.an-tb-title {
+  font-weight: 600;
+}
+.an-tb-claim {
+  min-width: 0;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-tb-sep {
+  flex: 1;
+}
+.an-foot {
+  margin: 8px 16px 16px;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+/* Matrix table: dense, top-aligned cells. */
+.an-matrix .ant-table-cell {
+  vertical-align: top;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.an-matrix .ant-table-tbody > tr {
+  cursor: pointer;
+}
+.an-matrix .ant-table-tbody > tr:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.an-matrix .ant-table-tbody > tr.an-selected > td {
+  background: var(--c-selected);
+}
+.an-matrix .ant-table-tbody > tr.an-selected > td:first-child {
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+.an-matrix tr.an-dim > td {
+  opacity: 0.5;
+}
+.an-matrix tr.an-group-row > td {
+  background: var(--c-side);
+}
+.an-issue {
+  display: grid;
+  gap: 2px;
+}
+.an-kind {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.an-id {
+  font-weight: 600;
+}
+.an-group {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.an-stack {
+  display: grid;
+  gap: 2px;
+}
+.an-none {
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+.an-uses,
+.an-gaps,
+.an-paper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.an-use {
+  padding-left: 0;
+}
+.an-gaps li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.an-paper li {
+  font-size: 12px;
+}
+.an-count {
+  font-size: 11px;
+  color: var(--c-text-3);
+  margin-top: 2px;
+}
+
+/* Right panel. */
+.an-pad {
+  padding: 4px 12px 8px;
+}
+.an-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.an-note {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.an-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.an-position {
+  padding: 2px 0;
+}
+.an-form {
+  padding: 4px 12px 8px;
+}
+
+/* ---------------------------------------------------------------- relationship map */
+
+.mp-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.mp-map {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+.mp-map[hidden] {
+  display: none;
+}
+.mp-canvas {
+  flex: 1;
+  min-height: 300px;
+  background: var(--c-centre);
+}
+.mp-canvas:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.mp-legend {
+  flex: none;
+  margin: 0;
+  padding: 6px 16px 8px;
+  border-top: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.mp-empty {
+  padding: 32px 24px;
+  max-width: 560px;
+  color: var(--c-text-2);
+}
+.mp-truncated {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--c-warn);
+}
+.mp-pathbar {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mp-pathfrom {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Table view: the map's records and connections for keyboard and screen readers. */
+.mp-table {
+  padding: 8px 16px 16px;
+  display: grid;
+  gap: 16px;
+}
+.mp-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+.mp-table caption {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 0;
+  color: var(--c-text-2);
+}
+.mp-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--c-text-2);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--c-line-strong);
+}
+.mp-table td {
+  vertical-align: top;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.mp-table tbody tr {
+  cursor: pointer;
+}
+.mp-table tbody tr:hover > td {
+  background: var(--c-hover);
+}
+.mp-table tbody tr:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.mp-table tbody tr.mp-sel > td {
+  background: var(--c-selected);
+}
+.mp-table tbody tr.mp-sel > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.mp-table tbody tr.mp-sel .mp-cell-title {
+  font-weight: 600;
+}
+
+/* Left panel. */
+.mp-field {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.mp-field > .ant-select {
+  justify-self: stretch;
+}
+.mp-families {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+.mp-families legend {
+  padding: 0;
+  margin-bottom: 2px;
+}
+.mp-view-row {
+  display: flex;
+  align-items: center;
+}
+.mp-view-row > .lr {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0;
+}
+.mp-view-acts {
+  flex: none;
+  display: inline-flex;
+  padding-right: 8px;
+}
+.mp-inline {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* Right panel: sources and paths. */
+.mp-source {
+  padding: 2px 0 6px;
+}
+.mp-quote {
+  font-size: 13px;
+  line-height: 20px;
+  margin: 2px 0 0 18px;
+}
+.mp-paths,
+.mp-hops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.mp-path {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.mp-path.is-on .mp-path-head {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--c-accent);
+  padding-left: 8px;
+}
+.mp-hops {
+  margin: 4px 0 0 12px;
+  gap: 4px;
+  counter-reset: hop;
+}
+.mp-hop.is-on > .cl-act {
+  font-weight: 600;
+}
+.mp-path-none {
+  color: var(--c-text-2);
+}
+.mp-inspector .cl-act {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+.mp-path-ends {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+/* Analysis tab bar (AnalysisTabBar.tsx): full width under the top bar, above the three panels, the same on every
+   analysis screen. Underline tabs as in the 2026 refresh: 14px, current tab semibold with a 2px accent underline. */
+.an-layout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.an-layout-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.an-tabbar {
+  flex: 0 0 40px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 12px 0 16px;
+  background: var(--c-ground);
+}
+.an-tabbar-label {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.an-tabbar-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto; /* only on very narrow windows; at desktop widths every tab fits */
+  scrollbar-width: none;
+}
+.an-tabbar-tabs::-webkit-scrollbar {
+  display: none;
+}
+.an-tab,
+.an-tabbar-present {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--c-text-2);
+  text-decoration: none;
+  border-radius: 6px 6px 0 0;
+}
+.an-tab:hover,
+.an-tabbar-present:hover {
+  color: var(--c-text);
+  background: var(--c-hover);
+}
+.an-tab[aria-current="page"],
+.an-tabbar-present[aria-current="page"] {
+  color: var(--c-text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--c-accent);
+}
+.an-tab:focus-visible,
+.an-tabbar-present:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.an-tabbar-present {
+  flex: none;
+}
+/* Once for every view, right of the tabs: coverage and the case comparison (each opens a popover). */
+.an-tabbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  padding: 0 8px;
+}
+.an-tabbar-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--c-text-2);
+  background: none;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.an-tabbar-tool:hover {
+  color: var(--c-text);
+  background: var(--c-hover);
+}
+.an-tabbar-tool:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+.an-tabbar-tool[aria-disabled="true"] {
+  color: var(--c-text-3);
+  border-style: dashed;
+  cursor: default;
+}
+.an-tabbar-tool[aria-disabled="true"]:hover {
+  background: none;
+}
+.an-tabbar-tool-label {
+  color: var(--c-text-3);
+}
+.an-compare-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--c-text);
+}
+.an-tabbar-tool[aria-disabled="true"] .an-compare-value {
+  color: var(--c-text-3);
+}
+.an-tabbar-tool-caret {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.an-compare-pop {
+  width: 300px;
+}

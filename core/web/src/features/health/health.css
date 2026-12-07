@@ -1,0 +1,156 @@
+/* System health: service rows, coverage table and incomplete sources (centre),
+   the selected source with Retry (right). Shared helpers come from ../chronology/chronology.css. */
+
+.hl-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.hl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 16px;
+}
+
+.hl-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 4px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line-strong);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.hl-head .hl-head-extra {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.hl-note {
+  margin: 0;
+  padding: 6px 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.hl-svc {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 16px 220px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  min-height: 28px;
+  padding: 4px 16px;
+  line-height: 20px;
+  border-bottom: 1px solid var(--c-line);
+  scroll-margin-top: 40px;
+}
+
+.hl-svc > .anticon {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.hl-svc.flash {
+  background: var(--c-selected);
+}
+
+.hl-svc-name {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.hl-svc-detail {
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+}
+
+.hl-svc-detail.warn {
+  color: #8a5a12;
+}
+
+.hl-ok {
+  color: #2e7d4f;
+}
+
+.hl-warn {
+  color: #b7791f;
+}
+
+.hl-section {
+  scroll-margin-top: 0;
+}
+
+.hl-table .ant-table-tbody > tr.hl-selectable {
+  cursor: pointer;
+}
+
+.hl-table .ant-table-tbody > tr.hl-selected > td {
+  background: var(--c-selected) !important;
+}
+
+.hl-table .ant-table-tbody > tr.hl-selected > td:first-child {
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+
+.hl-table .ant-table-tbody > tr:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.hl-table .ant-table-cell:first-child {
+  padding-left: 16px !important;
+}
+
+.hl-warn-num {
+  color: #8a5a12;
+  font-weight: 600;
+}
+
+.hl-ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u5-dot-running {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-2);
+}
+
+.hl-scroll {
+  container-type: inline-size;
+}
+
+@container (max-width: 640px) {
+  .hl-svc {
+    grid-template-columns: 16px 150px minmax(0, 1fr);
+  }
+}
+
+/* Left list: long service names end in an ellipsis instead of being cut mid-letter. */
+.hl-svc-row {
+  min-width: 0;
+  max-width: 100%;
+}
+.hl-svc-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

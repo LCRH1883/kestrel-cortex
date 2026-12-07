@@ -1,0 +1,76 @@
+# Secrets and local config
+.env
+.env.*
+!apps/legal/server/.env.example
+
+# AI agent configs, personal overrides and skills stay private and are never committed.
+# Only the owner-maintained official files are allowed (enforced by scripts/check-no-agent-files.sh
+# and .github/CODEOWNERS): /AGENTS.md, /CLAUDE.md, /core/AGENTS.md, /modules/legal/AGENTS.md, /shared/AGENTS.md.
+# Claude Code
+.claude/
+CLAUDE.md
+!/CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+# Codex
+.codex/
+AGENTS.md
+!/AGENTS.md
+!/core/AGENTS.md
+!/modules/legal/AGENTS.md
+!/shared/AGENTS.md
+AGENTS.override.md
+# Gemini CLI
+.gemini/
+GEMINI.md
+# Cursor, Windsurf, Copilot, Cline, Roo, Continue, Aider, Kiro, OpenCode, Junie, Hermes
+.cursor/
+.cursorrules
+.cursorignore
+.windsurf/
+.windsurfrules
+.github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
+.github/chatmodes/
+.clinerules
+.cline/
+.roo/
+.roomodes
+.continue/
+.aider*
+.kiro/
+.opencode/
+opencode.json
+.junie/
+.hermes/
+# Generic agent folders and skills, wherever they are put
+.agent/
+.agents/
+SKILL.md
+/skills/
+
+# Real evidence, vault and backups never go in Git
+/vault/
+/data/
+/backups/
+/imports/
+*.dump
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / web
+node_modules/
+dist/
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

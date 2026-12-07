@@ -1,0 +1,84 @@
+# Local development stack for Cortex Case. Only the web port is published, on loopback.
+# Open http://localhost:5173 (set WEB_PORT in .env to change it).
+#   docker compose -f apps/legal/server/compose.yaml up --build
+#   docker compose -f apps/legal/server/compose.yaml run --rm app python manage.py seed_demo
+name: case-organizer
+
+x-server: &server
+  image: caseorg-legal-server:dev
+  build:
+    context: ../../..
+    dockerfile: build/legal/Dockerfile
+  env_file: ../../../.env
+  environment:
+    POSTGRES_HOST: db
+    VAULT_DIR: /vault
+    BACKUP_DIR: /backups
+    CHAT_IMPORT_DIRS: /imports
+    PYTHONPATH: /app/apps/legal/backend:/app/core:/app/modules/legal
+    DJANGO_SETTINGS_MODULE: config.settings
+  volumes:
+    - ../../../pyproject.toml:/app/pyproject.toml:ro
+    - ../../../core:/app/core
+    - ../../../modules/legal:/app/modules/legal
+    - ../../../apps/legal/backend:/app/apps/legal/backend
+    - ../../../apps/legal/VERSION:/app/apps/legal/VERSION:ro
+    - ../../../apps/legal/product.toml:/app/apps/legal/product.toml:ro
+    - vault:/vault
+    - ${BACKUP_HOST_DIR:-../../../backups}:/backups
+    - ${CHAT_IMPORT_HOST_DIR:-../../../imports}:/imports:ro
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    restart: unless-stopped
+    env_file: ../../../.env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    <<: *server
+    restart: unless-stopped
+    # Not published: the browser reaches Django through the web proxy.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *server
+    restart: unless-stopped
+    command: ["python", "manage.py", "qcluster"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /repo
+    command: ["sh", "-c", "npm ci && npm run dev -w apps/legal/web -- --host 0.0.0.0"]
+    environment:
+      API_TARGET: http://app:8000
+      CHOKIDAR_USEPOLLING: "1"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:5173"
+    volumes:
+      - ../../../:/repo
+      - web_node_modules:/repo/node_modules
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  vault:
+  web_node_modules:

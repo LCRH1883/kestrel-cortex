@@ -1,0 +1,294 @@
+"""REST API for the Case Document Register, Court Process Timeline, and Pleading Worksheet."""
+
+from django.shortcuts import get_object_or_404
+from rest_framework.decorators import api_view
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from caseorg_core.cases.models import Proceeding
+
+from . import paragraph_detect, services
+from .models import DocumentFamily, DocumentFamilyVersion, ReviewQueueItem
+
+
+@api_view(["GET", "POST"])
+def document_types(request: Request) -> Response:
+    if request.method == "POST":
+        try:
+            created = services.create_document_type(request.data)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response(created, status=201)
+    q = request.query_params.get("q", "")
+    return Response(services.list_document_types(q=q))
+
+
+@api_view(["GET", "POST"])
+def register_list(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    if request.method == "POST":
+        try:
+            family = services.create_family(proceeding, request.user, request.data)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response(services.get_family_detail(proceeding, family.id), status=201)
+
+    # Auto-mirror any existing legacy PleadingVersion rows on first open if none are linked yet.
+    if request.query_params.get("auto_sync", "1") == "1":
+        services.sync_existing_pleadings(proceeding, request.user)
+
+    raw_class = request.query_params.get("class")
+    home_class = int(raw_class) if raw_class and raw_class.isdigit() else None
+    raw_party = request.query_params.get("party")
+    party_id = int(raw_party) if raw_party and raw_party.isdigit() else None
+    raw_as_of = request.query_params.get("as_of", "").strip()
+    try:
+        as_of = services._parse_date(raw_as_of) if raw_as_of else None
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+
+    return Response(
+        services.list_register(
+            proceeding,
+            shortcut=request.query_params.get("shortcut", ""),
+            home_class=home_class,
+            party_id=party_id,
+            q=request.query_params.get("q", ""),
+            show_history=request.query_params.get("show_history") in ("1", "true", "yes"),
+            as_of=as_of,
+        )
+    )
+
+
+@api_view(["POST"])
+def register_sync_pleadings(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    created = services.sync_existing_pleadings(proceeding, request.user)
+    return Response({"synced": created})
+
+
+@api_view(["GET", "PATCH"])
+def register_detail(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    if request.method == "PATCH":
+        family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
+        data = request.data
+        changed = []
+        for field in ("display_label", "official_title", "form_number_override", "branch", "notes"):
+            if field in data and isinstance(data[field], str):
+                setattr(family, field, data[field].strip())
+                changed.append(field)
+        if "is_paper_only" in data:
+            family.is_paper_only = bool(data["is_paper_only"])
+            changed.append("is_paper_only")
+        if changed:
+            family.save(update_fields=[*changed, "updated_at"])
+        return Response(services.get_family_detail(proceeding, family.id))
+
+    return Response(services.get_family_detail(proceeding, family_id))
+
+
+@api_view(["POST"])
+def register_add_version(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        services.add_family_version(proceeding, family_id, request.user, request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(services.get_family_detail(proceeding, family_id), status=201)
+
+
+@api_view(["POST"])
+def register_add_event(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        services.record_procedural_event(proceeding, request.user, request.data, family_id=family_id)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(services.get_family_detail(proceeding, family_id), status=201)
+
+
+@api_view(["GET", "POST"])
+def court_timeline_view(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    if request.method == "POST":
+        try:
+            ev = services.record_procedural_event(proceeding, request.user, request.data)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response({"id": ev.id, "title": ev.title}, status=201)
+
+    if request.query_params.get("auto_sync", "1") == "1":
+        services.sync_existing_pleadings(proceeding, request.user)
+
+    raw_class = request.query_params.get("class")
+    home_class = int(raw_class) if raw_class and raw_class.isdigit() else None
+    raw_party = request.query_params.get("party")
+    party_id = int(raw_party) if raw_party and raw_party.isdigit() else None
+    return Response(
+        services.court_timeline(
+            proceeding,
+            event_kind=request.query_params.get("kind", ""),
+            home_class=home_class,
+            party_id=party_id,
+            claim_local_id=request.query_params.get("claim", ""),
+            order_desc=request.query_params.get("order") == "desc",
+        )
+    )
+
+
+@api_view(["GET", "POST"])
+def version_paragraphs(request: Request, code: str, family_id: int, version_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    if request.method == "POST":
+        try:
+            services.create_paragraph(proceeding, family_id, version_id, request.user, request.data)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response(services.list_version_paragraphs(proceeding, family_id, version_id), status=201)
+
+    return Response(services.list_version_paragraphs(proceeding, family_id, version_id))
+
+
+@api_view(["POST"])
+def detect_version_paragraphs(request: Request, code: str, family_id: int, version_id: int) -> Response:
+    """Find numbered paragraphs in the version's stored text and add the missing ones."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        result = paragraph_detect.detect_and_store(proceeding, family_id, version_id, request.user)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(
+        {**result, **services.list_version_paragraphs(proceeding, family_id, version_id)}, status=201
+    )
+
+
+@api_view(["POST"])
+def suggest_version_matches_view(
+    request: Request, code: str, family_id: int, version_id: int
+) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
+    version = get_object_or_404(DocumentFamilyVersion, family=family, id=version_id)
+    return Response(services.suggest_version_matches(proceeding, family, version))
+
+
+@api_view(["POST"])
+def link_paragraphs_claim(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        result = services.link_paragraphs_to_claim(proceeding, request.user, request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(result, status=201)
+
+
+@api_view(["POST"])
+def match_response_view(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        result = services.match_response_to_paragraphs(proceeding, request.user, request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response({"matches": result}, status=201)
+
+
+@api_view(["GET"])
+def compare_versions(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
+
+    raw_from = request.query_params.get("from_version_id", "")
+    raw_to = request.query_params.get("to_version_id", "")
+    if not raw_from.isdigit() or not raw_to.isdigit():
+        return Response({"detail": "from_version_id and to_version_id query parameters are required."}, status=400)
+
+    from_version = get_object_or_404(DocumentFamilyVersion, family=family, id=int(raw_from))
+    to_version = get_object_or_404(DocumentFamilyVersion, family=family, id=int(raw_to))
+    recompute = request.query_params.get("recompute") in ("1", "true", "yes")
+
+    try:
+        mappings = services.propose_paragraph_comparison(
+            family, from_version, to_version, request.user, recompute=recompute
+        )
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+
+    return Response(services.serialize_comparison(proceeding, family, from_version, to_version, mappings))
+
+
+@api_view(["POST"])
+def confirm_comparison(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
+
+    data = request.data or {}
+    from_id = data.get("from_version_id")
+    to_id = data.get("to_version_id")
+    if not from_id or not to_id:
+        return Response({"detail": "from_version_id and to_version_id are required."}, status=400)
+
+    from_version = get_object_or_404(DocumentFamilyVersion, family=family, id=from_id)
+    to_version = get_object_or_404(DocumentFamilyVersion, family=family, id=to_id)
+    mappings_data = data.get("mappings")
+    if mappings_data is None:
+        return Response({"detail": "mappings list is required."}, status=400)
+    activate_version = bool(data.get("activate_version", False))
+
+    try:
+        mappings, created_items = services.confirm_paragraph_comparison(
+            family,
+            from_version,
+            to_version,
+            mappings_data,
+            request.user,
+            activate_version=activate_version,
+        )
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+
+    return Response(
+        {
+            "mappings": [services._serialize_mapping(m) for m in mappings],
+            "created_review_items": [services._serialize_review_item(i) for i in created_items],
+            "family": services.get_family_detail(proceeding, family.id),
+        }
+    )
+
+
+@api_view(["GET"])
+def review_queue_list(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    status_param = request.query_params.get("status", "open").strip() or "open"
+    category = request.query_params.get("category", "").strip()
+    raw_fam = request.query_params.get("family_id", "").strip()
+    family_id = int(raw_fam) if raw_fam.isdigit() else None
+
+    return Response(
+        services.list_review_queue(
+            proceeding,
+            status=status_param,
+            category=category,
+            family_id=family_id,
+        )
+    )
+
+
+@api_view(["POST"])
+def review_queue_resolve(request: Request, code: str, item_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    item = get_object_or_404(
+        ReviewQueueItem.objects.select_related(
+            "proceeding", "family", "from_version", "to_version", "mapping", "resolved_by"
+        ),
+        proceeding=proceeding,
+        id=item_id,
+    )
+    data = request.data or {}
+    new_status = (data.get("status") or "").strip()
+    note = data.get("resolution_note") or ""
+    try:
+        services.resolve_review_item(item, new_status, note, request.user)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(services._serialize_review_item(item))

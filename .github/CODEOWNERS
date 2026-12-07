@@ -1,0 +1,10 @@
+# Owner-governed agent instructions, guards, hooks, and CI/repo config
+/AGENTS.md @LCRH1883
+/CLAUDE.md @LCRH1883
+/core/AGENTS.md @LCRH1883
+/modules/legal/AGENTS.md @LCRH1883
+/shared/AGENTS.md @LCRH1883
+/scripts/check-no-agent-files.sh @LCRH1883
+/.githooks/ @LCRH1883
+/.gitignore @LCRH1883
+/.github/ @LCRH1883

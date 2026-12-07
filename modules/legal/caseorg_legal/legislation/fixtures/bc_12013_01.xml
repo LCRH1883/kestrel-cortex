@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<act:act xmlns:act="http://www.gov.bc.ca/2013/legislation/act" xmlns:bcl="http://www.gov.bc.ca/2013/bclegislation" xmlns:in="http://www.qp.gov.bc.ca/2013/inline" id="12013_01">
+  <act:title>Limitation Act</act:title>
+  <act:chapter>13</act:chapter>
+  <act:yearenacted>2012</act:yearenacted>
+  <act:assentedto>May 31, 2012</act:assentedto>
+  <act:content>
+    <bcl:part id="d2e17">
+      <bcl:num>1</bcl:num>
+      <bcl:text>Interpretation</bcl:text>
+      <bcl:division id="d2e22">
+        <bcl:num>1</bcl:num>
+        <bcl:text>Definitions</bcl:text>
+        <bcl:section id="section1">
+          <bcl:marginalnote>Definitions</bcl:marginalnote>
+          <bcl:num>1</bcl:num>
+          <bcl:text>In this Act:</bcl:text>
+          <bcl:definition id="d2e40">
+            <bcl:text>"<in:term>claim</in:term>" means a claim to remedy an injury, loss or damage that occurred as a result of an act or omission;</bcl:text>
+          </bcl:definition>
+          <bcl:definition id="d2e50">
+            <bcl:text>"<in:term>defendant</in:term>" includes a respondent;</bcl:text>
+          </bcl:definition>
+        </bcl:section>
+      </bcl:division>
+      <bcl:division id="d2e60">
+        <bcl:num>2</bcl:num>
+        <bcl:text>Court Proceedings and Claims to Which This Act Does Not Apply</bcl:text>
+        <bcl:section id="section2">
+          <bcl:marginalnote>Exempted court proceedings</bcl:marginalnote>
+          <bcl:num>2</bcl:num>
+          <bcl:subsection id="section2_1">
+            <bcl:num>1</bcl:num>
+            <bcl:text>This Act does not apply to the following court proceedings:</bcl:text>
+            <bcl:paragraph id="section2_1_a">
+              <bcl:num>a</bcl:num>
+              <bcl:text>an appeal;</bcl:text>
+            </bcl:paragraph>
+            <bcl:paragraph id="section2_1_b">
+              <bcl:num>b</bcl:num>
+              <bcl:text>a judicial review application;</bcl:text>
+              <bcl:subparagraph id="section2_1_b_i">
+                <bcl:num>i</bcl:num>
+                <bcl:text>an illustrative subparagraph.</bcl:text>
+              </bcl:subparagraph>
+            </bcl:paragraph>
+          </bcl:subsection>
+          <bcl:subsection id="section2_2">
+            <bcl:num>2</bcl:num>
+            <bcl:text>This Act does not apply to court proceedings based on existing aboriginal and treaty rights.</bcl:text>
+          </bcl:subsection>
+          <bcl:hnote>[en. 2012-13-2.]</bcl:hnote>
+        </bcl:section>
+      </bcl:division>
+    </bcl:part>
+    <bcl:part id="d2e90">
+      <bcl:num>2</bcl:num>
+      <bcl:text>Basic Limitation Period</bcl:text>
+      <bcl:section id="section6">
+        <bcl:marginalnote>Basic limitation period</bcl:marginalnote>
+        <bcl:num>6</bcl:num>
+        <bcl:subsection id="section6_1">
+          <bcl:num>1</bcl:num>
+          <bcl:text>Subject to this Act, a court proceeding in respect of a claim must not be commenced more than 2 years after the day on which the claim is discovered.</bcl:text>
+        </bcl:subsection>
+      </bcl:section>
+      <bcl:section id="section7">
+        <bcl:marginalnote>Repealed</bcl:marginalnote>
+        <bcl:num>7</bcl:num>
+        <bcl:text>[Repealed 2099-1-1.]</bcl:text>
+      </bcl:section>
+    </bcl:part>
+    <bcl:schedule id="schedule1">
+      <bcl:scheduletitle>Schedule</bcl:scheduletitle>
+      <bcl:text>Illustrative schedule text.</bcl:text>
+    </bcl:schedule>
+  </act:content>
+</act:act>

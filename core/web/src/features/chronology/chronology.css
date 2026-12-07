@@ -1,0 +1,496 @@
+/* Chronology screen: dense timeline rows (centre) and event details (right).
+   Built on the shell tokens in shared/shell/shell.css. No cards. */
+
+/* Forms in a side panel: 8px between fields, small labels. */
+.u5-form .ant-form-item {
+  margin-bottom: 8px;
+}
+
+.u5-form .ant-form-item-label {
+  padding-bottom: 2px !important;
+}
+
+.u5-form .ant-form-item-label > label {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.u5-form .ant-form-item-extra {
+  font-size: 12px;
+  min-height: 0;
+}
+
+.u5-form-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.u5-pad {
+  padding: 12px;
+}
+
+.u5-hint {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+/* Quoted source text: tinted, a rule on the left, no box. */
+.quote.u5-quote {
+  border: 0;
+  border-left: 2px solid #e8e2d4;
+  border-radius: 0;
+  padding: 2px 0 2px 12px;
+  margin-top: 4px;
+}
+
+.u5-dot-core {
+  background: var(--c-text);
+}
+
+.u5-dot-context {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-3);
+}
+
+.u5-dot-warn {
+  background: #b7791f;
+}
+
+.u5-dot-ok {
+  background: #2e7d4f;
+}
+
+.u5-dot-error {
+  background: #c0392b;
+}
+
+.u5-dot-later {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-2);
+}
+
+.u5-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- left */
+
+.chr-left .ps-body .ant-segmented,
+.chr-left .ps-body .ant-select {
+  width: 100%;
+}
+
+.chr-left .ant-segmented-item-label {
+  padding-inline: 6px;
+  font-size: 12px;
+}
+
+.chr-left .ps-body > * + * {
+  margin-top: 8px;
+}
+
+.chr-left .ant-radio-wrapper {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+}
+
+/* ---------------------------------------------------------------- centre */
+
+.chr-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.chr-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.chr-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.chr-col-head th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 6px 12px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line-strong);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+  text-align: left;
+  user-select: none;
+}
+
+.chr-col-head .chr-th-date {
+  padding-left: 16px;
+}
+
+.chr-col-head .chr-th-meta {
+  text-align: right;
+  padding-right: 16px;
+}
+
+.chr-col-head .chr-th-date.is-collapsed,
+.chr-col-head .chr-th-meta.is-collapsed {
+  padding: 6px 4px;
+}
+
+.chr-th-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chr-th-inner--right {
+  justify-content: flex-end;
+}
+
+.chr-th-date.is-collapsed .chr-th-inner,
+.chr-th-meta.is-collapsed .chr-th-inner {
+  justify-content: center;
+}
+
+.chr-col-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-text-3);
+  font-size: 10px;
+  cursor: pointer;
+  flex: none;
+}
+
+.chr-col-toggle:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.chr-col-toggle:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.chr-col-resizer {
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.chr-col-resizer--right {
+  right: 0;
+}
+
+.chr-col-resizer--left {
+  left: 0;
+}
+
+.chr-col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 3px;
+  width: 1px;
+  background: var(--c-line-strong);
+}
+
+.chr-col-resizer:hover::after,
+.chr-col-resizer:focus-visible::after {
+  width: 2px;
+  left: 2px;
+  background: var(--c-accent);
+}
+
+.chr-col-resizer:focus-visible {
+  outline: none;
+}
+
+.chr-group-row th {
+  padding: 0;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.chr-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 16px 4px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line-strong);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.chr-group-head .muted {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+}
+
+.chr-group-empty {
+  padding: 4px 16px 8px;
+  color: var(--c-text-3);
+}
+
+.chr-row {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chr-row td {
+  padding: 4px 12px;
+  vertical-align: top;
+  line-height: 20px;
+}
+
+.chr-row td:first-child {
+  padding-left: 14px;
+  border-left: 2px solid transparent;
+}
+
+.chr-row td:last-child {
+  padding-right: 16px;
+}
+
+.chr-row.date-end td {
+  border-bottom: 1px solid var(--c-line);
+}
+
+.chr-row:hover {
+  background: var(--c-hover);
+}
+
+.chr-row[aria-current="true"] {
+  background: var(--c-selected);
+}
+
+.chr-row[aria-current="true"] td:first-child {
+  border-left-color: var(--c-accent);
+}
+
+.chr-row:has(.chr-hit:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.chr-desc {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* The row's button: the description. Clicks elsewhere on the row bubble up to the row. */
+.chr-hit {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: break-word;
+}
+
+.chr-hit:focus-visible {
+  outline: none;
+}
+
+.chr-meta-cell {
+  text-align: right;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+.chr-meta-cell.is-collapsed,
+.chr-date.is-collapsed {
+  padding-inline: 4px;
+  text-align: center;
+  color: var(--c-text-3);
+}
+
+.chr-meta-collapsed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chr-meta-info {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.chr-date {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  font-weight: 500;
+}
+
+.chr-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.chr-cases {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+/* ---------------------------------------------------------------- right */
+
+.chr-head {
+  padding: 12px 12px 8px;
+}
+
+.chr-head-date {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.chr-head-desc {
+  font-size: 14px;
+  line-height: 20px;
+  margin-top: 2px;
+}
+
+.chr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.chr-account {
+  padding: 8px 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+.chr-account:first-child {
+  border-top: 0;
+}
+
+.chr-account-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 0;
+  min-height: 24px;
+}
+
+.chr-account-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.chr-locator.ant-btn {
+  padding: 0 4px;
+  height: 22px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.chr-rel {
+  display: block;
+  width: 100%;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chr-rel:hover {
+  background: var(--c-hover);
+}
+
+.chr-rel:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.chr-rel:disabled {
+  cursor: default;
+  background: transparent;
+}
+
+/* A related event outside the current view links to the full chronology; its date carries the underline. */
+.chr-rel.chr-rel--link {
+  text-decoration: none;
+}
+
+.chr-rel--link .num {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+/* A muted summary in the centre toolbar takes the spare width and truncates
+   instead of wrapping the toolbar onto two lines. */
+.u5-tb-fill {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow centre: the flags drop under the description. */
+.chr-scroll {
+  container-type: inline-size;
+}
+
+@container (max-width: 600px) {
+  .chr-row td {
+    padding: 4px 8px;
+  }
+}

@@ -1,0 +1,268 @@
+import {
+  BranchesOutlined,
+  CalendarOutlined,
+  CheckOutlined,
+  CheckSquareOutlined,
+  ClockCircleOutlined,
+  DiffOutlined,
+  EyeOutlined,
+  FileSearchOutlined,
+  FileTextOutlined,
+  FilterOutlined,
+  HistoryOutlined,
+  LinkOutlined,
+  MailOutlined,
+  PlusOutlined,
+  UndoOutlined,
+} from "@ant-design/icons";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { claimUrl, correspondenceUrl, documentsUrl, evidenceUrl, readerUrl } from "@caseorg/ui/links/urls";
+import { copyItem, copyLinkItem, newTabItem, tidy, type MenuKit } from "../claims/menuKit";
+import type {
+  CompareParagraphSummary,
+  ParagraphMappingKind,
+  ProceduralEventRow,
+  RegisterItem,
+  RegisterParagraphRow,
+  ReviewQueueItem,
+  ReviewQueueStatus,
+} from "./types";
+
+type Go = (path: string) => void;
+const divider = (key: string): ContextMenuItem => ({ type: "divider", key });
+
+/** The open-a-tool actions of the register screen, for one document (selects it first when needed). */
+export interface RegisterRowActions {
+  select: (familyId: number) => void;
+  showSource: (familyId: number) => void;
+  versions: (familyId: number) => void;
+  compare: (familyId: number) => void;
+  recordEvent: (familyId: number) => void;
+  worksheet: (familyId: number) => void;
+}
+
+/** A document row of the case document register. */
+export function registerRowMenu(kit: MenuKit, code: string, go: Go, r: RegisterItem, a: RegisterRowActions): ContextMenuItem[] {
+  const ev = r.current_version?.evidence;
+  const isPleading = r.doc_type.is_pleading || r.home_class === 1;
+  return tidy([
+    { key: "open", label: "Show details", icon: <EyeOutlined />, onSelect: () => a.select(r.id) },
+    newTabItem(kit, documentsUrl(code, r.id)),
+    divider("d-source"),
+    !!ev?.label && { key: "source", label: "Show source file", icon: <FileTextOutlined />, onSelect: () => a.showSource(r.id) },
+    !!ev?.label && {
+      key: "reader",
+      label: "Open in full reader",
+      icon: <FileSearchOutlined />,
+      onSelect: () => go(readerUrl(code, ev.label!, ev.version, 1)),
+    },
+    !!ev?.label && { key: "evidence", label: `Evidence details (${ev.label})`, onSelect: () => go(evidenceUrl(code, ev.label!)) },
+    divider("d-tools"),
+    { key: "versions", label: "Versions & related…", icon: <BranchesOutlined />, onSelect: () => a.versions(r.id) },
+    r.version_count >= 2 && { key: "compare", label: "Compare versions…", icon: <DiffOutlined />, onSelect: () => a.compare(r.id) },
+    { key: "event", label: "Record event / service…", icon: <CalendarOutlined />, onSelect: () => a.recordEvent(r.id) },
+    isPleading &&
+      r.current_version && {
+        key: "worksheet",
+        label: "Paragraphs & claims…",
+        icon: <FileTextOutlined />,
+        onSelect: () => a.worksheet(r.id),
+      },
+    divider("d-related"),
+    r.related_family && {
+      key: "related",
+      label: `Open related: ${r.related_family.display_label}`,
+      icon: <LinkOutlined />,
+      onSelect: () => go(documentsUrl(code, r.related_family!.id)),
+    },
+    divider("d-copy"),
+    copyItem(kit, "copy-title", "Copy title", r.display_label),
+    !!ev?.label && copyItem(kit, "copy-ev", `Copy ${ev.label}`, ev.label),
+    copyLinkItem(kit, documentsUrl(code, r.id)),
+  ]);
+}
+
+/** What the court timeline can narrow to, from one event. */
+export interface CourtEventActions {
+  select: (eventId: number) => void;
+  filterKind: (kind: string) => void;
+  filterParty: (partyId: number) => void;
+  filterClaim: (localId: string) => void;
+  record: () => void;
+  /** Event kinds the timeline has a filter for. */
+  kinds: string[];
+}
+
+/** A row of the court process timeline. */
+export function courtEventMenu(kit: MenuKit, code: string, go: Go, e: ProceduralEventRow, a: CourtEventActions): ContextMenuItem[] {
+  const text = [e.event_date ?? "Undated", e.event_kind_label, e.title, e.family_label].filter(Boolean).join(" · ");
+  return tidy([
+    { key: "open", label: "Show details", icon: <EyeOutlined />, onSelect: () => a.select(e.id) },
+    divider("d-open"),
+    !!e.family_id && {
+      key: "doc",
+      label: `Open document: ${e.family_label ?? `#${e.family_id}`}`,
+      icon: <FileTextOutlined />,
+      onSelect: () => go(documentsUrl(code, e.family_id)),
+    },
+    !!e.family_id && newTabItem(kit, documentsUrl(code, e.family_id), "doc-tab"),
+    !!e.evidence?.label && {
+      key: "source",
+      label: `Open source file (${e.evidence.label})`,
+      icon: <FileSearchOutlined />,
+      onSelect: () => go(readerUrl(code, e.evidence!.label, e.evidence!.version, 1)),
+    },
+    e.source_correspondence && {
+      key: "corr",
+      label: `Open correspondence (${e.source_correspondence.label})`,
+      icon: <MailOutlined />,
+      onSelect: () => go(correspondenceUrl(code, e.source_correspondence!.label)),
+    },
+    e.claim && {
+      key: "claim",
+      label: `Open allegation ${e.claim.local_id}`,
+      onSelect: () => go(claimUrl(code, e.claim!.local_id)),
+    },
+    divider("d-filter"),
+    a.kinds.includes(e.event_kind) && {
+      key: "f-kind",
+      label: `Show only: ${e.event_kind_label}`,
+      icon: <FilterOutlined />,
+      onSelect: () => a.filterKind(e.event_kind),
+    },
+    e.actor_id != null &&
+      !!e.actor_label && {
+        key: "f-party",
+        label: `Show only: ${e.actor_label}`,
+        icon: <FilterOutlined />,
+        onSelect: () => a.filterParty(e.actor_id!),
+      },
+    e.claim && {
+      key: "f-claim",
+      label: `Show only: ${e.claim.local_id}`,
+      icon: <FilterOutlined />,
+      onSelect: () => a.filterClaim(e.claim!.local_id),
+    },
+    divider("d-record"),
+    { key: "record", label: "Record court event…", icon: <PlusOutlined />, onSelect: a.record },
+    divider("d-copy"),
+    copyItem(kit, "copy", "Copy event", text),
+  ]);
+}
+
+/** A review queue item: the same resolutions as its buttons. */
+export function reviewItemMenu(
+  kit: MenuKit,
+  item: ReviewQueueItem,
+  a: { openFamily: (familyId: number) => void; resolve: (status: ReviewQueueStatus) => void; busy: boolean },
+): ContextMenuItem[] {
+  const busy = a.busy ? { disabled: true, reason: "Saving…" } : {};
+  const open = item.status === "open";
+  return tidy([
+    !!item.family_id && {
+      key: "doc",
+      label: `Open document: ${item.family_label || `#${item.family_id}`}`,
+      icon: <FileTextOutlined />,
+      onSelect: () => a.openFamily(item.family_id!),
+    },
+    divider("d-res"),
+    open && { key: "confirm", label: "Confirm", icon: <CheckOutlined />, ...busy, onSelect: () => a.resolve("confirmed") },
+    open && { key: "relink", label: "Relink", icon: <LinkOutlined />, ...busy, onSelect: () => a.resolve("relinked") },
+    open && {
+      key: "history",
+      label: "Keep for history",
+      icon: <HistoryOutlined />,
+      ...busy,
+      onSelect: () => a.resolve("retained_historical"),
+    },
+    open && { key: "defer", label: "Defer", icon: <ClockCircleOutlined />, ...busy, onSelect: () => a.resolve("deferred") },
+    !open && { key: "reopen", label: "Reopen", icon: <UndoOutlined />, ...busy, onSelect: () => a.resolve("open") },
+    divider("d-copy"),
+    copyItem(kit, "copy", "Copy title", item.title),
+  ]);
+}
+
+/** A paragraph of the pleading worksheet. */
+export interface ParagraphActions {
+  ticked: boolean;
+  toggle: () => void;
+  showPage: (page: number) => void;
+  /** Tick only this paragraph and open a tab ("each" new allegation, "existing" allegation, or response). */
+  createAllegation: () => void;
+  addToExisting: () => void;
+  recordResponse: () => void;
+}
+
+export function paragraphMenu(
+  kit: MenuKit,
+  code: string,
+  go: Go,
+  docLabel: string,
+  p: RegisterParagraphRow,
+  a: ParagraphActions,
+): ContextMenuItem[] {
+  const citation = [docLabel, p.part, `¶ ${p.label}`].filter(Boolean).join(" ");
+  const claims: ContextMenuItem[] = p.claims.map((c) => ({
+    key: `claim-${c.id}`,
+    label: `${c.local_id} · ${c.title}`,
+    onSelect: () => go(claimUrl(code, c.local_id)),
+  }));
+  return tidy([
+    { key: "tick", label: a.ticked ? "Untick" : "Tick", icon: <CheckSquareOutlined />, onSelect: a.toggle },
+    p.page != null && { key: "page", label: `Show page ${p.page}`, icon: <FileSearchOutlined />, onSelect: () => a.showPage(p.page!) },
+    divider("d-claims"),
+    { key: "new", label: "Create allegation from this paragraph", icon: <PlusOutlined />, onSelect: a.createAllegation },
+    { key: "existing", label: "Add to an existing allegation…", icon: <LinkOutlined />, onSelect: a.addToExisting },
+    { key: "response", label: "Record a response position…", onSelect: a.recordResponse },
+    claims.length === 1 && { ...claims[0], key: "open-claim", label: `Open allegation ${p.claims[0].local_id}` },
+    claims.length > 1 && { key: "open-claims", label: "Open allegation", children: claims },
+    divider("d-copy"),
+    copyItem(kit, "copy-cite", "Copy citation", citation),
+    copyItem(kit, "copy-text", "Copy text", p.corrected_text || p.text),
+  ]);
+}
+
+/** A mapping row of the amendment comparison. */
+export function compareRowMenu(
+  kit: MenuKit,
+  code: string,
+  go: Go,
+  row: {
+    kind: ParagraphMappingKind;
+    carry_links: boolean;
+    old_paragraph: CompareParagraphSummary | null;
+    new_paragraph: CompareParagraphSummary | null;
+  },
+  kinds: { value: ParagraphMappingKind; label: string }[],
+  a: { setKind: (k: ParagraphMappingKind) => void; setCarry: (on: boolean) => void },
+): ContextMenuItem[] {
+  const oldP = row.old_paragraph;
+  const newP = row.new_paragraph;
+  const links = (oldP?.claim_links ?? []).filter((c) => c.local_id || c.claim_local_id);
+  return tidy([
+    {
+      key: "kind",
+      label: "Mapping",
+      children: kinds.map((k) => ({
+        key: `kind-${k.value}`,
+        label: k.label,
+        icon: k.value === row.kind ? <CheckOutlined /> : undefined,
+        disabled: k.value === row.kind,
+        onSelect: () => a.setKind(k.value),
+      })),
+    },
+    {
+      key: "carry",
+      label: row.carry_links ? "Don't carry approved links" : "Carry approved links",
+      onSelect: () => a.setCarry(!row.carry_links),
+    },
+    divider("d-claims"),
+    ...links.map((c) => {
+      const id = (c.local_id || c.claim_local_id)!;
+      return { key: `claim-${c.id}`, label: `Open allegation ${id}`, onSelect: () => go(claimUrl(code, id)) };
+    }),
+    divider("d-copy"),
+    oldP && copyItem(kit, "copy-old", "Copy earlier wording", oldP.text),
+    newP && copyItem(kit, "copy-new", "Copy new wording", newP.text),
+  ]);
+}

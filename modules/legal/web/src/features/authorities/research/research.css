@@ -1,0 +1,530 @@
+/* Find case law (Arguments & law, ?view=research): search form, result rows, reader, save panel. */
+
+.rs-pad {
+  padding: 8px 16px;
+}
+
+.rs-form {
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--c-line-strong);
+}
+
+.rs-form-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rs-gap,
+.rs-privacy {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.rs-privacy .anticon {
+  margin-right: 2px;
+}
+
+.rs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.rs-courts {
+  min-width: 200px;
+  flex: 1 1 200px;
+  max-width: 420px;
+}
+
+.rs-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.rs-date .ant-input {
+  width: 136px;
+}
+
+/* Result rows: two lines of detail (meta line + snippet), wrapping. */
+.rs-list .rs-row {
+  box-sizing: border-box; /* a div row (withLinks) is content-box by default and overflows */
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.rs-row .lr-secondary {
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+}
+
+.rs-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rs-snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Hits: mark + bold, so they read without colour. */
+mark.rs-hit {
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--c-warn) 22%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.rs-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.rs-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.rs-title {
+  margin-left: 8px;
+}
+
+.rs-off-link.ant-btn {
+  height: 20px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+/* Off: the explanation shown instead of results. */
+.rs-off {
+  max-width: 640px;
+  padding: 16px;
+}
+
+.rs-off p {
+  margin: 0 0 8px;
+}
+
+.rs-off-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* Reader. */
+.rs-reader {
+  padding: 12px 16px 24px;
+  max-width: 820px;
+}
+
+.rs-doc-head {
+  margin-bottom: 8px;
+}
+
+.rs-doc-head .rs-doc-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  font-style: italic;
+}
+
+.rs-doc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.rs-ext .anticon {
+  margin-right: 2px;
+}
+
+/* Warnings: the triangle mark plus words (.warn-line, shell.css), as a block line. */
+.rs-banner,
+.tr-banner,
+.tr-warn {
+  display: flex;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.rs-banner {
+  margin: 8px 0 12px;
+}
+
+.tr-warn {
+  margin: 8px 0 0;
+}
+
+.rs-text {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.rs-text p {
+  margin: 0 0 6px;
+}
+
+.rs-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+  font-size: 12px;
+}
+
+.rs-error {
+  color: var(--c-error);
+}
+
+.rs-licence {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.rs-licence summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.rs-licence p {
+  margin: 6px 0 0;
+}
+
+/* Save panel. */
+.rs-done {
+  display: flex;
+  gap: 6px;
+  margin: 0 12px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+  line-height: 20px;
+}
+
+.rs-done > .anticon,
+.rs-existing .anticon {
+  align-self: flex-start;
+  color: var(--c-ok);
+  margin-top: 4px;
+}
+
+.rs-existing {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* "Let AI search case law": the second switch, under the toolbar. */
+.rs-ai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.rs-ai-state b,
+.rs-ai-switch b {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.rs-ai-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text);
+}
+
+.rs-ai-note {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* AI suggestions (?view=proposals). */
+.rs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.rs-row-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.rs-prop {
+  padding: 12px 16px 16px;
+  max-width: 820px;
+}
+
+.rs-ai-block {
+  margin-top: 12px;
+}
+
+.rs-ai-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+/* Marks AI-written text in words and an icon, not colour alone. */
+.rs-ai-tag {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--c-text-2);
+}
+
+.rs-ai-tag .anticon {
+  margin-right: 2px;
+}
+
+.rs-pins {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.rs-pins li {
+  margin: 0 0 4px;
+}
+
+.rs-pin-label {
+  margin-right: 4px;
+}
+
+.rs-keep {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.rs-keep-tag {
+  margin-left: 24px;
+}
+
+/* Treatment check (?view=treatment, and the Treatment section / tab on the right). Every state has a word
+   and an icon or a shaped mark; colour only reinforces it. */
+.tr-flag {
+  white-space: nowrap;
+}
+
+.tr-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--c-text);
+}
+
+.tr-list-mark,
+.tr-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tr-list-mark + .tr-list-mark,
+.tr-list-mark + .au-note-count {
+  margin-left: 6px;
+}
+
+.tr-neg {
+  color: var(--c-error);
+  font-weight: 600;
+}
+
+.tr-actions {
+  margin: 8px 0;
+}
+
+.tr-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tr-check .ant-alert,
+.tr-check .rs-done {
+  align-self: stretch;
+}
+
+.tr-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.tr-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 16px 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.tr-recorded {
+  color: var(--c-text);
+}
+
+.tr-banner {
+  margin: 8px 16px 0;
+}
+
+.tr-filters {
+  padding: 8px 16px;
+}
+
+.tr-filters .rs-courts {
+  flex: 0 1 240px;
+}
+
+/* Header and rows share one grid: citation, court, year, markers, treatment, CanLII. */
+.tr-head,
+.tr-row {
+  display: grid;
+  grid-template-columns: minmax(112px, 160px) minmax(64px, 1fr) 44px 64px minmax(96px, 128px) 56px;
+  column-gap: 12px;
+  align-items: center;
+}
+
+.tr-head {
+  padding-left: 18px;
+}
+
+.tr-row.lr {
+  box-sizing: border-box; /* .lr is sized for a <button>; this row is a <div> */
+  min-height: 28px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.tr-cite {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tr-court {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tr-year {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tr-marks {
+  min-width: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tr-treat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.tr-ext {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tr-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.tr-choices.ant-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tr-choice.ant-radio-wrapper {
+  align-items: flex-start;
+  margin: 0;
+  padding: 2px 0;
+}
+
+.tr-def {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.tr-choice .ant-radio {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.rs-banner .dot,
+.tr-banner .dot,
+.tr-warn .dot {
+  align-self: flex-start;
+  margin-top: 4px;
+}

@@ -1,0 +1,214 @@
+/* Incident workspace. Builds on shell.css tokens, claims.css (.dot, .cl-meta, .cl-act) and analysis.css. */
+
+.inc-body {
+  padding-bottom: 24px;
+}
+.inc-empty {
+  padding: 24px 16px;
+  max-width: 640px;
+}
+
+/* Toolbar */
+.inc-tb-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.inc-tb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  color: var(--c-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.inc-tb-link:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+.inc-tb-link:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* Header */
+.inc-head {
+  padding: 12px 16px 4px;
+  border-bottom: 1px solid var(--c-line);
+}
+.inc-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.inc-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.inc-prose {
+  white-space: pre-wrap;
+}
+.inc-edit {
+  padding: 4px 0 8px;
+}
+
+/* Member rows */
+.inc-member + .inc-member {
+  border-top: 1px solid var(--c-line);
+}
+.inc-row.lr {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.inc-row .lr-title {
+  white-space: normal;
+}
+.inc-row .lr-trailing,
+.inc-row .lr-secondary,
+.inc-row .lr-secondary button {
+  position: relative;
+  z-index: 1;
+}
+.inc-row .lr-secondary {
+  white-space: normal;
+}
+.inc-date {
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Uncertain dates: a dashed underline as well as the words ("month precision", "at some point in this range"). */
+.inc-date.is-uncertain {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+.inc-row-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.inc-role {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.inc-uncertain {
+  font-style: italic;
+}
+.inc-note {
+  color: var(--c-text-2);
+}
+.inc-actions-btn {
+  white-space: nowrap;
+}
+.inc-row-form,
+.inc-form {
+  margin: 0 12px 8px 24px;
+  padding: 8px 0 4px 12px;
+  border-left: 2px solid var(--c-line);
+}
+.inc-form {
+  margin-left: 12px;
+}
+.inc-form-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.inc-checks {
+  display: grid;
+  gap: 2px;
+}
+
+/* Plain lists */
+.inc-plain {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.inc-strong {
+  font-weight: 600;
+}
+.inc-quote {
+  font-family: var(--font-serif, "Source Serif 4 Variable", serif);
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.inc-source-row .lr-secondary {
+  white-space: normal;
+}
+.inc-rel.is-proposed {
+  border-left: 2px dashed var(--c-line);
+  padding-left: 8px;
+}
+.inc-rel:not(.is-proposed) {
+  border-left: 2px solid var(--c-text-3);
+  padding-left: 8px;
+}
+.inc-link {
+  height: auto;
+  padding: 0 2px;
+  color: var(--c-accent);
+}
+
+/* Left list */
+/* Rows run the panel's full width, like other side-panel lists (the section body pads its other content). */
+.inc-list {
+  margin: 0 -14px;
+}
+.inc-list-row .lr-title {
+  white-space: normal;
+}
+
+/* Find panel */
+.inc-find-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.inc-find-row {
+  padding: 8px 12px;
+  border-top: 1px solid var(--c-line);
+}
+.inc-find-row.is-selected {
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.inc-why {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.inc-find-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.inc-link-text {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+.inc-link-text:hover {
+  text-decoration: underline;
+}
+.inc-link-text:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}

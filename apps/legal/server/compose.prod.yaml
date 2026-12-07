@@ -1,0 +1,128 @@
+# Production-hardened local stack (Gunicorn + Nginx + non-superuser DB role + RLS).
+# Only the web port is published, strictly on loopback (127.0.0.1).
+#
+# Required additions in .env before starting:
+#   POSTGRES_APP_USER=caseorg_app
+#   POSTGRES_APP_PASSWORD=<strong-random-password>
+#
+# Start, and after every update (deploy/update.sh does this):
+#   docker compose -f compose.prod.yaml up -d --build
+#
+# `migrate` is a one-shot job that runs `python manage.py upgrade` with the DB owner credentials
+# from .env. It upgrades the database only when the new version needs it, behind an automatic
+# restore point (vault volume, restore-points/), re-applies the non-superuser role + RLS, and
+# verifies the result. On failure it restores the database and exits non-zero, so `app` and
+# `worker` (which wait for it to complete successfully) never run new code on an old schema.
+#
+# Check without changing anything:
+#   docker compose -f compose.prod.yaml run --rm migrate python manage.py upgrade --check
+# Verify hardening at any time:
+#   docker compose -f compose.prod.yaml exec app python manage.py setup_db_hardening --check
+name: caseorg-legal
+
+x-server-prod: &server-prod
+  image: ghcr.io/lcrh1883/caseorg-legal-server:latest
+  build:
+    context: ../../..
+    dockerfile: build/legal/Dockerfile
+    args:
+      REQUIREMENTS: requirements.txt
+  env_file: ../../../.env
+  environment:
+    DJANGO_DEBUG: "0"
+    POSTGRES_HOST: db
+    POSTGRES_USER: ${POSTGRES_APP_USER:-caseorg_app}
+    POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+    VAULT_DIR: /vault
+    BACKUP_DIR: /backups
+  volumes:
+    - vault:/vault
+    - ${BACKUP_HOST_DIR:-../../../backups}:/backups
+  depends_on:
+    db:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    restart: unless-stopped
+    env_file: ../../../.env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # One-shot upgrade job with the DB owner credentials from .env. Runs on every `up`; when the
+  # database is already current it finishes in seconds without a restore point.
+  migrate:
+    image: ghcr.io/lcrh1883/caseorg-legal-server:latest
+    build:
+      context: ../../..
+      dockerfile: build/legal/Dockerfile
+      args:
+        REQUIREMENTS: requirements.txt
+    restart: "no"
+    env_file: ../../../.env
+    environment:
+      DJANGO_DEBUG: "0"
+      POSTGRES_HOST: db
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-caseorg_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+      VAULT_DIR: /vault
+    volumes:
+      - vault:/vault
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "manage.py", "upgrade"]
+
+  app:
+    <<: *server-prod
+    restart: unless-stopped
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind
+      - 0.0.0.0:8000
+      - --workers
+      - "3"
+      - --timeout
+      - "300"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *server-prod
+    restart: unless-stopped
+    command: ["python", "manage.py", "qcluster"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      app:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/lcrh1883/caseorg-legal-web:latest
+    build:
+      context: ../../..
+      dockerfile: build/legal/Dockerfile.web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  vault:

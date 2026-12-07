@@ -1,0 +1,266 @@
+/* Arguments & law: authority list (left), pinpoint rows (centre), details and forms (right).
+   Shared helpers (.u5-form, .u5-hint, .u5-quote, dots) come from ../chronology/chronology.css. */
+
+.au-title {
+  max-width: 60%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.au-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.au-search {
+  padding: 0 12px 8px;
+}
+
+.au-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px 4px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line-strong);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.au-pin {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 8px 16px 8px 14px;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.au-pin[aria-current="true"] {
+  background: var(--c-selected);
+  border-left-color: var(--c-accent);
+}
+
+/* Selected (linked or being cited): weight as well as colour, so the state is not colour alone. */
+.au-pin[aria-current="true"] .au-pin-label {
+  font-weight: 700;
+}
+
+.au-pin-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  max-width: 180px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.au-pin-body {
+  min-width: 0;
+}
+
+.au-pin-body > * + * {
+  margin-top: 4px;
+}
+
+.au-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.au-uses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* Authority roles (.au-dot-supporting / adverse / limiting / distinguishing) take their shape and
+   colour from the shared marks in shell.css: + square, slashed ring, half ring, − square. The role
+   is always written beside the mark. */
+
+/* A reference to a source copy (EV label and page), as a link. */
+.au-ref {
+  font-size: 12px;
+}
+
+.au-ref .anticon {
+  margin-right: 2px;
+}
+
+/* Arguments in the left panel: side mark + title (truncates), claim code link at the right. */
+.lr.au-arg-row {
+  box-sizing: border-box; /* the withLinks row is a div: keep its padding inside the panel */
+}
+
+.au-arg-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.au-arg-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.au-arg-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.au-arg-head {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.au-detail-head {
+  padding: 12px 12px 8px;
+}
+
+.au-detail-head .au-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  font-style: italic;
+}
+
+/* Dense table rows, selectable. */
+.au-table .ant-table-tbody > tr {
+  cursor: pointer;
+}
+
+.au-table .ant-table-tbody > tr.au-selected > td {
+  background: var(--c-selected) !important;
+}
+
+.au-table .ant-table-tbody > tr.au-selected > td:first-child {
+  box-shadow: inset 2px 0 0 var(--c-accent);
+}
+
+.au-table .ant-table-tbody > tr:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.au-text {
+  white-space: pre-wrap;
+}
+
+.au-use .dot {
+  margin-right: 6px;
+  vertical-align: 0;
+}
+
+/* Paste a CanLII link or citation (top of the authority form). */
+.au-paste {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.au-paste-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.au-paste-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.au-paste-result .dot {
+  margin-right: 6px;
+}
+
+.au-inline-btn.ant-btn {
+  height: 20px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+/* Detail panel: CanLII actions and case notes. */
+.au-ext-hint {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.au-sub {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.au-note {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.au-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.au-note-actions {
+  margin-left: auto;
+  display: inline-flex;
+}
+
+.au-note-actions .ant-btn {
+  height: 20px;
+  width: 24px;
+}
+
+.au-note-edit {
+  margin-top: 6px;
+}
+
+.au-note-edit .u5-form-actions {
+  margin-top: 6px;
+}
+
+.au-note-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@caseorg/legal-app",
+  "private": true,
+  "version": "0.9.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@caseorg/api-client": "*",
+    "@caseorg/ui": "*",
+    "@caseorg/viewers": "*",
+    "@caseorg/core-web": "*",
+    "@caseorg/legal-web": "*"
+  }
+}

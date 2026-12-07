@@ -1,0 +1,16 @@
+"""API routes for the arguments app, mounted under /api/ by config/urls.py."""
+
+from django.urls import path
+
+from . import api
+
+urlpatterns = [
+    path("proceedings/<slug:code>/evidence-uses", api.evidence_uses),
+    path("proceedings/<slug:code>/evidence-uses/<int:use_id>", api.evidence_use_detail),
+    path("proceedings/<slug:code>/claims/<str:local_id>/evidence-uses", api.claim_uses),
+    path("proceedings/<slug:code>/arguments", api.arguments_list),
+    path("proceedings/<slug:code>/arguments/<int:argument_id>", api.argument_detail),
+    path("proceedings/<slug:code>/arguments/<int:argument_id>/evidence", api.argument_evidence),
+    path("proceedings/<slug:code>/arguments/<int:argument_id>/evidence/<int:link_id>", api.argument_evidence_detail),
+    path("proceedings/<slug:code>/claims/<str:local_id>/arguments", api.claim_arguments),
+]

@@ -1,0 +1,520 @@
+/* Chats side by side: shared rows across columns. Built on shared/shell; no cards; Inter 14/20.
+   Empty cells are a pattern plus words: dotted rail = "no messages", hatching = "outside this
+   export". Never colour alone. */
+
+.ctl-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.ctl-main {
+  --ctl-gutter: 70px;
+  --ctl-colmin: 192px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ctl-grid {
+  display: grid;
+  grid-template-columns: var(--ctl-gutter) repeat(var(--ctl-cols, 1), minmax(var(--ctl-colmin), 1fr));
+  min-width: calc(var(--ctl-gutter) + var(--ctl-cols, 1) * var(--ctl-colmin));
+}
+
+.ctl-head {
+  flex: none;
+  overflow: hidden;
+  border-bottom: 1px solid var(--c-line);
+  scrollbar-gutter: stable;
+}
+
+.ctl-gutter.ctl-head-gutter {
+  padding: 6px 4px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.ctl-head-gutter-label {
+  color: var(--c-text-3);
+}
+
+.ctl-head-gutter-zone {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctl-colhead {
+  min-width: 0;
+  padding: 6px 10px;
+  border-left: 1px solid var(--c-line);
+}
+
+.ctl-colhead-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ctl-colhead-id {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ctl-colhead-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctl-colhead-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.ctl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none; /* the virtualiser keeps the view in place when earlier pages arrive */
+  scrollbar-gutter: stable;
+  outline: none;
+}
+
+.ctl-canvas {
+  position: relative;
+  min-width: calc(var(--ctl-gutter) + var(--ctl-cols, 1) * var(--ctl-colmin));
+}
+
+.ctl-vrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.ctl-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+/* The time gutter stays at the left edge when the columns scroll sideways. */
+.ctl-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 0;
+  background: var(--c-centre, var(--c-paper));
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ctl-same {
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.ctl-cell {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-left: 1px solid var(--c-line-soft);
+}
+
+.ctl-row {
+  border-top: 1px solid var(--c-line-soft);
+}
+
+/* No messages: a dotted rail down the middle of the cell. */
+.ctl-none::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  border-left: 2px dotted var(--c-line-strong);
+}
+
+/* Outside this export: diagonal hatching. */
+.ctl-outside {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    var(--c-line-soft) 6px 7px
+  );
+}
+
+.ctl-band-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 8px 4px 28px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  font-style: italic;
+  color: var(--c-text-2);
+  background: var(--c-centre, var(--c-paper));
+  border-radius: 4px;
+}
+
+.ctl-band-label.is-outside {
+  margin-left: 8px;
+}
+
+.ctl-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-left: 2px dotted var(--c-line-strong);
+  margin-left: 4px;
+}
+
+.is-outside .ctl-swatch {
+  margin-left: 0;
+  border: 1px solid var(--c-line);
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--c-text-3) 2px 3px);
+}
+
+/* The pinned labels: a zero-height sticky layer at the top of the scroll view. */
+.ctl-pins {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ctl-pin {
+  min-width: 0;
+}
+
+.ctl-pins .ctl-gutter {
+  background: none;
+}
+
+.ctl-band-label.is-pinned {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  font-style: normal;
+}
+
+.ctl-divider {
+  position: relative;
+  min-height: 30px;
+}
+
+.ctl-divider-label {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+/* The rule runs the full width; the words sit on it, pinned to the left edge of the view. */
+.ctl-divider-label::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px solid var(--c-line);
+}
+
+/* A pause in every chat: double rule + ellipsis glyph + words. */
+.ctl-divider-silence .ctl-divider-label::before {
+  margin-top: -1px;
+  border-top: 3px double var(--c-line-strong);
+}
+
+.ctl-divider-text {
+  position: sticky;
+  left: calc(var(--ctl-gutter) + 12px);
+  margin-left: 12px;
+  padding: 0 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: var(--c-centre, var(--c-paper));
+}
+
+.ctl-divider-silence .ctl-divider-text {
+  font-weight: 500;
+  font-style: italic;
+}
+
+.ctl-silence-mark {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.ctl-cell-msgs {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 2px 4px;
+}
+
+.ctl-msg {
+  position: relative;
+  padding: 3px 8px 3px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+}
+
+.ctl-msg:hover {
+  background: var(--c-hover);
+}
+
+.ctl-msg:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+}
+
+/* Selected: fill + 3px bar + semibold time and sender (fill alone fails WCAG 1.4.1). */
+.ctl-msg[aria-current="true"] {
+  background: var(--c-selected);
+  outline: 2px solid transparent;
+}
+
+.ctl-msg[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+
+.ctl-msg[aria-current="true"] :is(.chat-time, .chat-sender) {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.ctl-msg-head {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Density strip on the right edge: lane numbers on top, grey bars per day, the current day as
+   an outlined box with a pointer (shape, not colour). */
+.ctl-density {
+  flex: none;
+  width: 40px;
+  border-left: 1px solid var(--c-line);
+  padding: 2px 3px 4px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctl-density-lanes {
+  display: flex;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--c-text-3);
+}
+
+.ctl-density-lanes > span {
+  flex: 1;
+  text-align: center;
+}
+
+.ctl-density-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  cursor: pointer;
+}
+
+.ctl-density svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ctl-density-lane {
+  stroke: var(--c-line-soft);
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.ctl-density-bar {
+  fill: var(--c-text-3);
+}
+
+.ctl-density-now {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  border: 2px solid var(--c-accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.ctl-density-pointer {
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 9px;
+  line-height: 9px;
+  color: var(--c-accent);
+}
+
+/* Toolbar and side panels. */
+.ctl-jump,
+.ctl-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ctl-chosen,
+.ctl-others,
+.ctl-clock-log {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+/* A chosen chat: tick, number + title (up to two lines) with its label below, move buttons. */
+.ctl-chosen li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 6px;
+  min-width: 0;
+}
+
+.ctl-chosen li > .ant-checkbox-wrapper {
+  margin-top: 2px;
+}
+
+.ctl-chosen-text {
+  display: grid;
+  min-width: 0;
+}
+
+.ctl-chosen-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ctl-chosen-label {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ctl-chosen-move {
+  display: inline-flex;
+}
+
+.ctl-others li {
+  display: grid;
+  gap: 0;
+  padding: 2px 0;
+}
+
+.ctl-others .chat-source-meta {
+  padding-left: 24px;
+  color: var(--c-text-2);
+}
+
+.ctl-options {
+  padding: 0 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ctl-options .ant-select,
+.ctl-options .ant-input-search {
+  width: 100%;
+  min-width: 0;
+}
+
+.ctl-view {
+  position: relative;
+}
+
+.ctl-view-actions {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  display: inline-flex;
+}
+
+.ctl-rename,
+.ctl-saveas {
+  display: flex;
+  gap: 6px;
+  padding: 4px 12px;
+  min-width: 0;
+}
+
+.ctl-rename > .ant-input,
+.ctl-saveas > .ant-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ctl-rename > .ant-btn,
+.ctl-saveas > .ant-btn {
+  flex: none;
+}
+
+.ctl-find {
+  padding: 0 12px 6px;
+}
+
+.ctl-side-links {
+  margin: 8px 0;
+}
+
+.ctl-clock-log {
+  margin: 8px 0;
+}
+
+.ctl-clock-log li {
+  padding: 4px 0;
+  border-top: 1px solid var(--c-line-soft);
+}

@@ -1,0 +1,382 @@
+/* Source reader: paper surface, app-owned highlights over the pdf.js layers. */
+.pdf-reader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--c-ground);
+}
+
+.pdf-reader__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  min-height: 32px;
+  padding: 2px 8px;
+  background: #fff;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.pdf-reader__of {
+  color: var(--c-text-2);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.pdf-reader__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--c-line);
+}
+
+/* One muted line for routine reader notes (not an Alert banner). */
+.pdf-reader__note {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 12px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  background: #fff;
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* Passage tools docked in the reader's panel (InlineForms): no modal, no drawer. */
+.pdf-dock {
+  flex: none;
+  max-height: 55%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-bottom: 1px solid var(--c-line-strong);
+}
+
+.pdf-dock__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px 0 12px;
+}
+
+.pdf-dock__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.pdf-dock__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.pdf-dock__quote {
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.pdf-dock__form .ant-form-item-label {
+  padding-bottom: 2px !important;
+}
+
+.pdf-dock__form .ant-form-item-label > label {
+  font-size: 12px;
+  height: 16px;
+  color: var(--c-text-2);
+}
+
+.pdf-legend {
+  justify-content: center;
+  max-width: 720px;
+  margin: 12px auto 0;
+}
+
+.pdf-reader__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  position: relative;
+}
+
+.pdf-reader__page {
+  margin: 0 auto;
+  width: max-content;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.18);
+}
+
+.pdf-hl-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/*
+ * Passage highlights. Never colour alone:
+ * - current claim: a light tint, a 2px solid underline and a margin glyph (+ − ○);
+ * - other claims: no fill, a dotted underline and a plain margin tick;
+ * - opened passage: a 2px accent outline; selection being made: a dashed outline;
+ * - comments: a dashed underline.
+ */
+.pdf-hl {
+  position: absolute;
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+  --hl: var(--c-text-3);
+}
+
+.pdf-hl--supports { --hl: var(--c-supports); }
+.pdf-hl--contradicts { --hl: var(--c-contradicts); }
+.pdf-hl--context { --hl: var(--c-text-3); }
+
+.pdf-hl--linked {
+  background: color-mix(in srgb, var(--hl) 16%, transparent);
+  box-shadow: inset 0 -2px 0 var(--hl);
+  border-radius: 2px 2px 0 0;
+}
+
+.pdf-hl--other {
+  background: linear-gradient(to right, var(--c-text-3) 50%, transparent 0) left bottom / 4px 1.5px repeat-x;
+}
+
+.pdf-hl--focus {
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+
+.pdf-hl--pending {
+  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+  outline: 1.5px dashed var(--c-accent);
+  outline-offset: 1px;
+}
+
+.pdf-hl--comment {
+  --hl: #b45309;
+  pointer-events: auto;
+  cursor: pointer;
+  background:
+    linear-gradient(to right, var(--hl) 60%, transparent 0) left bottom / 6px 2px repeat-x,
+    color-mix(in srgb, var(--hl) 14%, transparent);
+}
+
+.pdf-hl--question { --hl: #1d4ed8; }
+.pdf-hl--resolved { opacity: 0.45; }
+
+/* Margin marker beside a passage's first line. */
+.pdf-mark {
+  position: absolute;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* Shared by the PDF, image and text readers. */
+.pdf-mark,
+.src-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  font: 600 11px/16px var(--font-sans);
+  color: var(--c-text-2);
+}
+
+.pdf-mark .dot,
+.src-mark .dot {
+  width: 12px;
+  height: 12px;
+}
+
+.mark-tick {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  margin: 0 5px;
+  border-radius: 1px;
+  background: var(--c-text-3);
+}
+
+.passage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.passage-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.passage-legend__head {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.passage-legend__line {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+}
+
+.passage-legend__line--other {
+  background: linear-gradient(to right, var(--c-text-3) 50%, transparent 0) left bottom / 4px 1.5px repeat-x;
+}
+
+.passage-legend__line--focus {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+  border-radius: 2px;
+}
+
+.passage-legend__line--comment {
+  background:
+    linear-gradient(to right, #b45309 60%, transparent 0) left bottom / 6px 2px repeat-x,
+    rgba(180, 83, 9, 0.14);
+}
+
+.passage-legend__count {
+  min-width: 14px;
+  text-align: center;
+  color: var(--c-text);
+}
+
+.pdf-sel-toolbar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(28, 30, 33, 0.08), 0 1px 3px rgba(28, 30, 33, 0.06);
+  white-space: nowrap;
+  transform: translateY(6px);
+}
+
+.pdf-reader__selection {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 28px;
+  padding: 2px 12px;
+  background: var(--c-selected);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.pdf-reader__selection .preview {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Georgia, "Noto Serif", "Noto Serif KR", serif;
+}
+
+/* Source header: one row (label, alias, version and page, title, binder location, actions). */
+.src-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 4px 2px 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--c-line);
+  min-width: 0;
+}
+
+.src-head__label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.src-head {
+  overflow: hidden;
+}
+
+.src-head__label,
+.src-head__alias,
+.src-head__where,
+.src-head__extra {
+  flex: none;
+}
+
+.src-head__alias,
+.src-head__where,
+.src-head__binder {
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+
+.src-head__binder {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.src-head__binder .anticon {
+  color: var(--c-text-3);
+}
+
+.src-head__title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.src-head__extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.src-head .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Empty source panel: a short muted note, top-left. */
+.src-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--c-text-2);
+  max-width: 48ch;
+}

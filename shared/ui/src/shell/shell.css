@@ -1,0 +1,696 @@
+/* Workbench shell: rail, three-panel workspace, sections, property rows, list rows, marks.
+   Inter 14/20, 28px rows, 30px controls, warm grey ground
+   with the centre as one inset white surface, hairlines, 6/8px radii. No cards.
+   State is never colour alone: every coloured mark has a shape, and selection adds a bar and weight. */
+
+:root {
+  --c-text: #1c1e21;
+  --c-text-2: #4b5058;
+  --c-text-3: #5f656d;
+  --c-line: #e7e6e2;
+  --c-line-soft: #efeee9;
+  --c-line-strong: #d8d6d0;
+  --c-side: #f4f4f2;
+  --c-ground: #f4f4f2;
+  --c-centre: #ffffff;
+  --c-paper: #fbfaf6;
+  --c-hover: #ebeae6;
+  --c-selected: #e7eef7;
+  --c-accent: #2f5d8a;
+  --c-privileged: #a14a10;
+  --c-ok: #1a7f37;
+  --c-warn: #9a6700;
+  --c-error: #b42318;
+  --c-supports: #1a7f37;
+  --c-contradicts: #6e44b0;
+  --font-sans: "Inter Variable", "Pretendard Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4 Variable", "Noto Serif KR Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Mark shapes (12×12 masks); the element's background colour paints them. */
+  --m-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M3.4 6.2l1.8 1.8 3.5-3.7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='6' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M6 4.4v2.8M6 9.1v.1' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M6 .4c.4 0 .7.2.9.5l4.9 9c.4.7-.1 1.5-.9 1.5H1.1c-.8 0-1.3-.8-.9-1.5l4.9-9c.2-.3.5-.5.9-.5Z' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-err: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M4.2 4.2l3.6 3.6M7.8 4.2 4.2 7.8' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M3.5 0h5L12 3.5v5L8.5 12h-5L0 8.5v-5Z' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1.5' y='5.2' width='9' height='6.8' rx='1.4'/%3E%3Cpath d='M3.6 5.6V3.9a2.4 2.4 0 0 1 4.8 0v1.7' fill='none' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E");
+  --m-running: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.7' fill='none' stroke='black' stroke-opacity='.3' stroke-width='2'/%3E%3Cpath d='M6 1.3A4.7 4.7 0 0 1 10.7 6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --m-dashed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.9' fill='none' stroke='black' stroke-width='1.6' stroke-dasharray='2.1 1.75'/%3E%3C/svg%3E");
+  --m-ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E");
+  --m-half: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M6 1a5 5 0 0 0 0 10Z'/%3E%3C/svg%3E");
+  --m-slash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M2.5 9.5 9.5 2.5' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E");
+  --m-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M6 3.2v5.6M3.2 6h5.6' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Crect width='12' height='12' rx='3' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M3.2 6h5.6' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Crect width='12' height='12' rx='3' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-diamond: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .6 11.4 6 6 11.4.6 6Z'/%3E%3C/svg%3E");
+  --m-square: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1.2' y='1.2' width='9.6' height='9.6' rx='2'/%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------- app frame */
+
+.app-frame {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 48px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-areas: "top top" "rail main";
+  background: var(--c-ground);
+  color: var(--c-text);
+}
+
+.app-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 10px;
+  background: var(--c-ground);
+  min-width: 0;
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--c-text);
+  white-space: nowrap;
+  padding: 0 6px;
+}
+
+.app-main {
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+  background: var(--c-ground);
+}
+
+/* ---------------------------------------------------------------- rail */
+
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0 8px;
+  background: var(--c-ground);
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
+/* Groups of related screens, separated by a short rule. */
+.rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.rail-rule {
+  width: 20px;
+  height: 1px;
+  margin: 3px 0;
+  background: var(--c-line-strong);
+}
+
+.rail a {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--c-text-2);
+  font-size: 16px;
+}
+
+.rail a:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+/* Current page: a raised white tile and an edge bar, not just a tint. */
+.rail a[aria-current="page"] {
+  background: var(--c-centre);
+  color: var(--c-accent);
+  box-shadow: 0 0 0 1px var(--c-line), 0 1px 2px rgba(28, 30, 33, 0.05);
+}
+
+.rail a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+
+/* Focus: a 2px ring for the keyboard only. Inset where a scroll container would clip it. */
+.rail a:focus-visible,
+.ws-edge:focus-visible,
+.ps-toggle:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.lr:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+/* A row holding links (ListRow withLinks): the title button covers the row; links sit above it. */
+.lr--links {
+  box-sizing: border-box; /* a <div>, not a <button>: keep its padding inside its width */
+  cursor: default;
+}
+
+.lr-hit {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lr-hit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+
+.lr-hit:focus-visible {
+  outline: none;
+}
+
+.lr--links:has(.lr-hit:focus-visible) {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.lr--links .ref-link {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------------------------------------------------------------- workspace */
+
+.ws {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--c-ground);
+}
+
+.ws-split {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+/* The divider is the gap of ground between panels; it shows an accent line on hover, drag and focus. */
+.ws-split > .ant-splitter-bar .ant-splitter-bar-dragger::before,
+.ws-split > .ant-splitter-bar .ant-splitter-bar-dragger::after {
+  background: transparent !important;
+}
+
+.ws-split > .ant-splitter-bar .ant-splitter-bar-dragger:hover::before,
+.ws-split > .ant-splitter-bar .ant-splitter-bar-dragger-active::before,
+.ws-split > .ant-splitter-bar .ant-splitter-bar-dragger:focus-visible::before {
+  background: var(--c-accent) !important;
+  width: 2px;
+}
+
+.ws-split > .ant-splitter-bar .ant-splitter-bar-dragger:focus-visible {
+  outline: none;
+}
+
+.ws-side {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-ground);
+  min-width: 0;
+}
+
+.ws-side.ws-left {
+  padding-right: 3px;
+}
+
+.ws-side.ws-right {
+  padding-left: 3px;
+}
+
+.ws-side[hidden] {
+  display: none;
+}
+
+.ws-head {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 14px;
+}
+
+.ws-head-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-head-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ws-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Tabs in a side panel: the tab bar is the 44px header. */
+.ws-tabs {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-tabs > .ant-tabs-nav {
+  flex: none;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  margin: 0 !important;
+}
+
+.ws-tabs > .ant-tabs-nav::before {
+  border-bottom-color: var(--c-line) !important;
+}
+
+.ws-tabs > .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ws-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+.ws-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
+  height: 100%;
+}
+
+/* The centre: one white surface inset on the ground, 8px corners, a hairline edge. */
+.ws-centre {
+  height: calc(100% - 6px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0 3px 6px;
+  background: var(--c-centre);
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(28, 30, 33, 0.04);
+  overflow: hidden;
+}
+
+.ws-split > .ant-splitter-panel:last-child > .ws-centre {
+  margin-right: 6px;
+}
+
+/* Reopen strip for a collapsed side panel: always visible, never hover-only. */
+.ws-edge {
+  flex: none;
+  width: 24px;
+  height: calc(100% - 6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.ws-edge-left {
+  margin-right: 3px;
+}
+
+.ws-edge-right {
+  margin-left: 3px;
+}
+
+.ws-edge:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+/* ---------------------------------------------------------------- toolbar */
+
+.tb {
+  flex: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-centre);
+}
+
+/* ---------------------------------------------------------------- sections */
+
+.ps + .ps {
+  border-top: 1px solid var(--c-line);
+}
+
+.ps-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 2px 8px 0 6px;
+}
+
+.ps-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text-2);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.ps-toggle:hover {
+  color: var(--c-text);
+}
+
+.ps-toggle .anticon {
+  font-size: 10px;
+  color: var(--c-text-3);
+}
+
+/* Section headers: 12px semibold sentence case (capitals flatten word shapes). */
+.ps-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.ps-count {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+.ps-extra {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ps-body {
+  padding: 0 14px 14px;
+}
+
+.ps-body.flush,
+.ps-body:has(> .lr:first-child) {
+  padding: 0 0 8px;
+}
+
+/* ---------------------------------------------------------------- property rows */
+
+.props {
+  display: grid;
+  column-gap: 12px;
+  row-gap: 0;
+  margin: 0;
+}
+
+.props dt {
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--c-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.props dd {
+  margin: 0;
+  min-height: 28px;
+  padding: 4px 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- list rows */
+
+.lr {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: calc(100% - 12px);
+  min-height: 28px;
+  margin: 0 6px;
+  padding: 4px 10px 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lr-2 {
+  min-height: 50px;
+}
+
+.lr:hover {
+  background: var(--c-hover);
+}
+
+/* Selected: fill + a 3px rounded bar + semibold title (fill alone fails WCAG 1.4.1). */
+.lr[aria-current="true"] {
+  background: var(--c-selected);
+  outline: 2px solid transparent; /* visible in forced-colours mode */
+}
+
+.lr[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+
+.lr[aria-current="true"] .lr-title {
+  font-weight: 600;
+}
+
+.lr-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lr-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lr-meta,
+.lr-secondary {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.lr-meta {
+  flex: none;
+}
+
+.lr-secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lr-trailing {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Selected table rows everywhere: fill + 3px bar. */
+.ant-table-tbody
+  > tr:is(.is-selected, .hl-selected, .au-selected, .u4-row-selected, .ai-snippet-row-selected)
+  > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-accent) !important;
+}
+
+/* Active tab: underline + semibold (antd draws the underline). */
+.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- text helpers */
+
+.muted {
+  color: var(--c-text-3);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* IDs and labels (A12, EV-0042, ¶12): tabular figures, slashed zero, medium weight. */
+.id {
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+
+a.id {
+  color: var(--c-text);
+}
+
+a.id:hover {
+  color: var(--c-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- marks
+   .dot alone is an 8px circle for user tag colours (always next to the tag text).
+   Every meaningful mark below also has its own shape, so it reads in greyscale. */
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-text-3);
+  flex: none;
+}
+
+.dot:is(
+    .ok, .u4-dot-ok, .u5-dot-ok, .m-ok,
+    .warn, .u4-dot-warn, .u5-dot-warn, .d-warn, .m-warn,
+    .error, .u4-dot-bad, .u5-dot-error, .m-err,
+    .privileged, .m-privileged,
+    .u5-dot-running, .m-running,
+    .m-pending, .d-no_knowledge, .u5-dot-later,
+    .d-not_answered, .d-context, .d-original, .u5-dot-context, .u4-dot-draft, .m-ring,
+    .d-partly, .d-limiting, .au-dot-limiting,
+    .d-denies, .d-adverse, .d-competing, .au-dot-adverse,
+    .d-supports, .d-supporting, .d-corroborating, .au-dot-supporting,
+    .d-contradicts, .d-distinguishing, .au-dot-distinguishing,
+    .d-alleges, .d-later_account, .u4-dot-frozen, .d-admits, .u5-dot-core
+  ) {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  box-shadow: none;
+  vertical-align: -1px;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.5'/%3E%3C/svg%3E");
+}
+
+/* Status: tick circle, triangle, octagon, spinning ring, dashed ring. */
+.dot:is(.ok, .u4-dot-ok, .u5-dot-ok, .m-ok) { --mark: var(--m-ok); background: var(--c-ok); }
+.dot:is(.warn, .u4-dot-warn, .u5-dot-warn, .d-warn, .m-warn) { --mark: var(--m-warn); background: var(--c-warn); }
+.dot:is(.error, .u4-dot-bad, .u5-dot-error, .m-err) { --mark: var(--m-err); background: var(--c-error); }
+.dot:is(.u5-dot-running, .m-running) { --mark: var(--m-running); background: var(--c-accent); }
+.dot:is(.m-pending) { --mark: var(--m-dashed); background: var(--c-text-3); }
+
+/* Privileged, "not for court": a lock. */
+.dot:is(.privileged, .m-privileged) { --mark: var(--m-lock); background: var(--c-privileged); }
+
+/* Evidence direction: + supports, − contradicts, ring = context. */
+.dot:is(.d-supports, .d-supporting, .d-corroborating, .au-dot-supporting) { --mark: var(--m-plus); background: var(--c-supports); }
+.dot:is(.d-contradicts, .d-distinguishing, .au-dot-distinguishing) { --mark: var(--m-minus); background: var(--c-contradicts); }
+.dot:is(.d-context, .d-original, .u5-dot-context, .m-ring) { --mark: var(--m-ring); background: var(--c-text-3); }
+
+/* Stance: filled = admits, slashed = denies, half = in part, dashed = not known, empty = no answer, diamond = alleges. */
+.dot:is(.d-admits) { background: var(--c-ok); }
+.dot:is(.d-denies, .d-adverse, .d-competing, .au-dot-adverse) { --mark: var(--m-slash); background: var(--c-error); }
+.dot:is(.d-partly, .d-limiting, .au-dot-limiting) { --mark: var(--m-half); background: var(--c-warn); }
+.dot:is(.d-no_knowledge, .u5-dot-later) { --mark: var(--m-dashed); background: var(--c-text-3); }
+.dot:is(.d-not_answered) { --mark: var(--m-ring); background: var(--c-text-3); }
+.dot:is(.d-alleges, .d-later_account) { --mark: var(--m-diamond); background: var(--c-text-2); }
+
+/* Chronology and binders. */
+.dot:is(.u5-dot-core) { background: var(--c-text); }
+.dot:is(.u4-dot-draft) { --mark: var(--m-ring); background: var(--c-warn); }
+.dot:is(.u4-dot-frozen) { --mark: var(--m-square); background: var(--c-text-2); }
+
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+    background: CanvasText !important;
+  }
+}
+
+/* Table headers never break a word across lines ("Vol", "Printed", "Page"). */
+.ant-table-thead > tr > th {
+  white-space: nowrap;
+}
+
+/* Task priority: triangle = urgent, diamond = high, filled = normal, ring = low. */
+.task-prio-dot:is(.prio-urgent, .prio-high, .prio-normal, .prio-low) {
+  width: 11px;
+  height: 11px;
+  border-radius: 0;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5'/%3E%3C/svg%3E");
+}
+.task-prio-dot.prio-urgent { --mark: var(--m-warn); }
+.task-prio-dot.prio-high { --mark: var(--m-diamond); }
+.task-prio-dot.prio-low { --mark: var(--m-ring); }
+
+/* A warning written next to its mark (never colour alone). */
+.warn-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--c-text);
+}
+
+.warn-line .dot {
+  align-self: center;
+}

@@ -1,0 +1,488 @@
+/* Legislation: download/status (left), search hits and the statute reader (centre), notes and pins (right).
+   Reuses .au-* (authorities.css) and .u5-* (chronology.css). No cards. */
+
+.lg-small {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+/* ---------------------------------------------------------------- left */
+
+.lg-download p {
+  margin: 0 0 8px;
+}
+
+.lg-download .ant-checkbox-wrapper {
+  margin-bottom: 4px;
+}
+
+.lg-progress {
+  margin: 8px 0 4px;
+}
+
+.lg-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-progress .ant-progress {
+  margin: 0;
+}
+
+.lg-check {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- search hits */
+
+.lg-hit-label {
+  margin-right: 8px;
+  font-size: 12px;
+}
+
+.lg-hit .lr-meta {
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lg-hit .lr-secondary {
+  white-space: normal;
+}
+
+.lg-snippet {
+  white-space: normal;
+}
+
+.lg-snippet mark {
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--c-warn) 18%, transparent);
+  color: inherit;
+  font-weight: 600; /* the hit reads without colour too */
+}
+
+/* ---------------------------------------------------------------- reader */
+
+.lg-reader {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+}
+
+.lg-toc {
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--c-line);
+  padding: 4px 0 16px;
+}
+
+.lg-toc-path {
+  padding: 10px 12px 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.lg-toc-path--sub {
+  padding-top: 6px;
+  font-weight: 500;
+}
+
+.lg-toc .ref-link.lg-toc-row {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.lg-toc-inner {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 6px;
+  padding: 2px 12px 2px 10px;
+  border-left: 2px solid transparent;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-toc-row:hover .lg-toc-inner {
+  background: var(--c-hover);
+}
+
+.lg-toc-inner[aria-current="true"] {
+  background: var(--c-selected);
+  border-left-color: var(--c-accent);
+  font-weight: 600;
+}
+
+.lg-toc-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lg-toc-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lg-toc-repealed .lg-toc-heading {
+  color: var(--c-text-3);
+  font-style: italic;
+}
+
+.lg-body {
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.lg-section {
+  flex: 1;
+  padding: 16px 24px 8px;
+  max-width: 80ch;
+}
+
+.lg-path {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.lg-heading {
+  margin-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.lg-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.lg-repealed {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+/* Statute text: Source Serif 4, labels in a hanging column, indented by level. */
+.lg-text {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--c-text);
+}
+
+.lg-prov {
+  display: grid;
+  grid-template-columns: minmax(3.2em, auto) minmax(0, 1fr);
+  column-gap: 8px;
+  margin-bottom: 6px;
+}
+
+/* Lead-in text with no label (e.g. a one-sentence section) uses the full width. */
+.lg-prov-plain {
+  display: block;
+}
+
+.lg-prov-plain .lg-prov-label {
+  display: none;
+}
+
+.lg-prov-label {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lg-prov-text {
+  white-space: pre-wrap;
+}
+
+.lg-lv1 {
+  padding-left: 2em;
+}
+
+.lg-lv2 {
+  padding-left: 4em;
+}
+
+.lg-lv3 {
+  padding-left: 6em;
+}
+
+.lg-stepper {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+
+.lg-footer {
+  padding: 8px 24px 12px;
+  border-top: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+/* ---------------------------------------------------------------- right */
+
+.lg-use-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lg-changed {
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* ---------------------------------------------------------------- step 7: jurisdictions, provincial catalogue */
+
+.lg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.lg-jur-switch {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.lg-jur-code {
+  display: inline-block;
+  min-width: 2.2em;
+  padding: 0 3px;
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--c-text-2);
+}
+
+.lg-jur {
+  white-space: nowrap;
+}
+
+.lg-browse {
+  display: block;
+  padding: 4px 12px 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-cat-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px;
+}
+
+.lg-cat-head .ant-input-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 480px;
+}
+
+.lg-cat-explain {
+  padding: 0 16px;
+  max-width: 90ch;
+}
+
+.lg-cat-explain p {
+  margin: 0 0 6px;
+}
+
+.lg-inline-btn.ant-btn {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.lg-outcome {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 16px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-outcome > .dot,
+.lg-split-note > .dot {
+  flex: none;
+  position: relative;
+  top: 2px;
+}
+
+.lg-cat {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.lg-cat th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-centre);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--c-text-2);
+}
+
+.lg-cat td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: top;
+}
+
+.lg-cat th:first-child,
+.lg-cat td:first-child {
+  padding-left: 16px;
+}
+
+.lg-cat td.mono {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lg-cat td.num {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The date takes only its width and a long citation wraps, so the title gets the rest (at 1280px
+   one "S.O. 2021, c. 21, Sched. 1" made the citation column a third of the table). */
+.lg-cat td.num {
+  width: 1%;
+}
+
+.lg-cat td.mono {
+  width: 150px;
+  white-space: normal;
+}
+
+.lg-cat .lg-small a {
+  white-space: nowrap;
+}
+
+.lg-cat-act {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 16px !important;
+}
+
+.lg-cat-title {
+  font-weight: 500;
+}
+
+.lg-prov-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-split-note {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-licence summary {
+  cursor: pointer;
+  color: var(--c-text-2);
+}
+
+.lg-licence p {
+  margin: 6px 0 0;
+}
+
+.lg-upload form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lg-field {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lg-field > span:first-child {
+  color: var(--c-text-2);
+}
+
+.lg-field input[type="file"] {
+  font-size: 12px;
+  min-width: 0;
+}
+
+.lg-field-error {
+  margin: 0 0 0 96px;
+}
+
+.lg-jur-now {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}

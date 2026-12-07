@@ -1,0 +1,239 @@
+"""Several chats merged into one time-ordered stream (the side-by-side timeline).
+
+Every message has an effective time ``at`` = ``sent_at`` + the chat's clock offset. The global order is
+``(at, col, seq)`` where ``col`` is the chat's position in the requested column list, so two messages
+at the same instant always come out in the same order. Messages without a timestamp have no place in
+the stream; they are only counted per column.
+
+Pages are keyset queries per column on the ``(run, sent_at, seq)`` index, with the bound shifted by that
+column's offset, merged here. Nothing in this module writes.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from django.db.models import Count, DateTimeField, DurationField, ExpressionWrapper, F, Max, Min, Q, QuerySet, Value
+from django.db.models.functions import Trunc
+
+from ..models import ChatMessage, ChatSource
+
+# (at, col, seq): one position in the merged stream.
+Key = tuple[datetime, int, int]
+
+CURSOR_RE = re.compile(r"^(\d{8}T\d{6}\.\d{6})Z~(\d{1,2})~(\d{1,9})$")
+MSG_ID_RE = re.compile(r"^(\d{1,2}):(\d{1,9})$")
+
+
+class BadCursor(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Column:
+    col: int
+    source: ChatSource
+
+    @property
+    def run_id(self) -> int | None:
+        return self.source.current_run_id
+
+    @property
+    def offset(self) -> timedelta:
+        return timedelta(seconds=self.source.clock_offset_seconds)
+
+
+# ------------------------------------------------------------------ cursors
+
+
+def encode_cursor(key: Key) -> str:
+    at, col, seq = key
+    return f"{at.astimezone(UTC):%Y%m%dT%H%M%S.%f}Z~{col}~{seq}"
+
+
+def decode_cursor(value: str, columns: int) -> Key:
+    m = CURSOR_RE.match(value or "")
+    if not m:
+        raise BadCursor("Malformed cursor")
+    try:
+        at = datetime.strptime(m.group(1), "%Y%m%dT%H%M%S.%f").replace(tzinfo=UTC)
+    except ValueError as exc:
+        raise BadCursor("Malformed cursor") from exc
+    col = int(m.group(2))
+    if col >= columns:
+        raise BadCursor("Cursor names a column that is not in this timeline")
+    return at, col, int(m.group(3))
+
+
+def message_id(col: int, seq: int) -> str:
+    return f"{col}:{seq}"
+
+
+# ------------------------------------------------------------------ keyset queries
+
+
+def _timed(c: Column) -> QuerySet[ChatMessage]:
+    if c.run_id is None:
+        return ChatMessage.objects.none()
+    return ChatMessage.objects.filter(run_id=c.run_id, sent_at__isnull=False)
+
+
+def _after(c: Column, key: Key | None, *, inclusive: bool = False) -> QuerySet[ChatMessage]:
+    """This column's messages after ``key`` (at or after it when inclusive), oldest first."""
+    qs = _timed(c)
+    if key is not None:
+        at, kcol, kseq = key
+        t = at - c.offset
+        if c.col > kcol:
+            qs = qs.filter(sent_at__gte=t)
+        elif c.col < kcol:
+            qs = qs.filter(sent_at__gt=t)
+        else:
+            same = Q(seq__gte=kseq) if inclusive else Q(seq__gt=kseq)
+            qs = qs.filter(Q(sent_at__gt=t) | (Q(sent_at=t) & same))
+    return qs.order_by("sent_at", "seq")
+
+
+def _before(c: Column, key: Key) -> QuerySet[ChatMessage]:
+    """This column's messages strictly before ``key``, newest first."""
+    at, kcol, kseq = key
+    t = at - c.offset
+    qs = _timed(c)
+    if c.col < kcol:
+        qs = qs.filter(sent_at__lte=t)
+    elif c.col > kcol:
+        qs = qs.filter(sent_at__lt=t)
+    else:
+        qs = qs.filter(Q(sent_at__lt=t) | Q(sent_at=t, seq__lt=kseq))
+    return qs.order_by("-sent_at", "-seq")
+
+
+def _rows(columns: list[Column], per_column, n: int, *, reverse: bool = False) -> list[tuple[Key, ChatMessage]]:
+    rows = []
+    for c in columns:
+        rows += [((m.sent_at + c.offset, c.col, m.seq), m) for m in per_column(c)[:n]]
+    rows.sort(key=lambda r: r[0], reverse=reverse)
+    return rows
+
+
+def _any_before(columns: list[Column], key: Key) -> bool:
+    return any(_before(c, key).exists() for c in columns)
+
+
+def _any_after(columns: list[Column], key: Key, *, inclusive: bool = False) -> bool:
+    return any(_after(c, key, inclusive=inclusive).exists() for c in columns)
+
+
+@dataclass
+class Page:
+    rows: list[tuple[Key, ChatMessage]]
+    has_before: bool
+    has_after: bool
+    anchor: str | None = None
+
+
+def page_after(columns: list[Column], key: Key | None, limit: int) -> Page:
+    rows = _rows(columns, lambda c: _after(c, key), limit + 1)
+    has_after = len(rows) > limit
+    rows = rows[:limit]
+    if rows:
+        has_before = _any_before(columns, rows[0][0])
+    else:
+        has_before = key is not None and _any_before(columns, key)
+    return Page(rows, has_before, has_after)
+
+
+def page_before(columns: list[Column], key: Key, limit: int) -> Page:
+    rows = _rows(columns, lambda c: _before(c, key), limit + 1, reverse=True)
+    has_before = len(rows) > limit
+    rows = rows[:limit][::-1]
+    if rows:
+        has_after = _any_after(columns, rows[-1][0])
+    else:
+        has_after = _any_after(columns, key, inclusive=True)
+    return Page(rows, has_before, has_after)
+
+
+def page_around(columns: list[Column], key: Key, limit: int) -> Page:
+    """⌊limit/2⌋ messages before ``key`` and the rest at or after it; the anchor is the first of those."""
+    half = limit // 2
+    older = _rows(columns, lambda c: _before(c, key), half + 1, reverse=True)
+    has_before = len(older) > half
+    older = older[:half][::-1]
+    room = limit - len(older)
+    newer = _rows(columns, lambda c: _after(c, key, inclusive=True), room + 1)
+    has_after = len(newer) > room
+    newer = newer[:room]
+    anchor = message_id(newer[0][0][1], newer[0][0][2]) if newer else None
+    return Page(older + newer, has_before, has_after, anchor)
+
+
+def message_key(c: Column, seq: int) -> Key | None:
+    """The stream position of one message, or None when it is missing or has no timestamp."""
+    m = _timed(c).filter(seq=seq).only("sent_at", "seq").first()
+    return None if m is None else (m.sent_at + c.offset, c.col, m.seq)
+
+
+# ------------------------------------------------------------------ payloads
+
+
+def message_payload(key: Key, m: ChatMessage) -> dict:
+    at, col, seq = key
+    return {
+        "id": message_id(col, seq), "col": col, "seq": seq, "at": at, "sent_at": m.sent_at,
+        "sent_local": m.sent_local or None, "sent_raw": m.sent_raw, "precision": m.precision,
+        "tz_status": m.tz_status, "sender": m.sender, "direction": m.direction, "kind": m.kind,
+        "body": m.body_text, "edited": m.edited, "media": m.media_refs, "lines": [m.line_start, m.line_end],
+    }
+
+
+def column_stats(c: Column) -> dict:
+    """Counts and coverage of the column's current parse, with its clock offset applied."""
+    if c.run_id is None:
+        return {"message_count": 0, "untimed_count": 0, "coverage_start": None, "coverage_end": None,
+                "precision": None}
+    qs = ChatMessage.objects.filter(run_id=c.run_id).order_by()
+    agg = qs.aggregate(total=Count("id"), untimed=Count("id", filter=Q(sent_at__isnull=True)),
+                       first=Min("sent_at"), last=Max("sent_at"))
+    precisions = set(qs.filter(sent_at__isnull=False).values_list("precision", flat=True).distinct())
+    return {
+        "message_count": agg["total"], "untimed_count": agg["untimed"],
+        "coverage_start": agg["first"] + c.offset if agg["first"] else None,
+        "coverage_end": agg["last"] + c.offset if agg["last"] else None,
+        "precision": "mixed" if len(precisions) > 1 else (next(iter(precisions)) if precisions else None),
+    }
+
+
+# ------------------------------------------------------------------ density and search
+
+
+def density(columns: list[Column], tz: ZoneInfo, bucket: str) -> list[dict]:
+    """Non-empty buckets of ``at`` in ``tz`` with one count per column, oldest first (aggregated in the DB)."""
+    fmt = "%Y-%m-%d" if bucket == "day" else "%Y-%m-%dT%H:00"
+    counts: dict[str, list[int]] = {}
+    for c in columns:
+        at = ExpressionWrapper(F("sent_at") + Value(c.offset, output_field=DurationField()),
+                               output_field=DateTimeField())
+        grouped = (_timed(c).order_by().annotate(b=Trunc(at, bucket, output_field=DateTimeField(), tzinfo=tz))
+                   .values("b").annotate(n=Count("id")).order_by())
+        for row in grouped:
+            label = row["b"].astimezone(tz).strftime(fmt)
+            counts.setdefault(label, [0] * len(columns))[c.col] += row["n"]
+    return [{"start": label, "counts": counts[label]} for label in sorted(counts)]
+
+
+def search(columns: list[Column], q: str, limit: int) -> tuple[list[dict], int]:
+    """Timed messages whose text or sender contains ``q``, in stream order; total counts every match."""
+    total = 0
+    rows: list[tuple[Key, ChatMessage]] = []
+    for c in columns:
+        qs = _timed(c).filter(Q(body_text__icontains=q) | Q(sender__icontains=q))
+        total += qs.count()
+        rows += [((m.sent_at + c.offset, c.col, m.seq), m) for m in qs.order_by("sent_at", "seq")[:limit]]
+    rows.sort(key=lambda r: r[0])
+    hits = [{"id": message_id(k[1], k[2]), "col": k[1], "seq": k[2], "at": k[0], "sender": m.sender,
+             "body": m.body_text} for k, m in rows[:limit]]
+    return hits, total

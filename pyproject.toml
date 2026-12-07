@@ -1,0 +1,35 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["tests.py", "test_*.py"]
+pythonpath = ["apps/legal/backend", "core", "modules/legal"]
+testpaths = ["core/caseorg_core", "modules/legal/caseorg_legal"]
+addopts = ["-p", "caseorg_core.testing.fixtures"]
+
+[tool.importlinter]
+root_packages = ["caseorg_core", "caseorg_legal"]
+
+[[tool.importlinter.contracts]]
+name = "Core must not import product modules"
+type = "forbidden"
+source_modules = ["caseorg_core"]
+forbidden_modules = ["caseorg_legal"]
+# Temporary exceptions, to be removed when modules register through extension points:
+ignore_imports = [
+    "caseorg_core.ai.services.tools -> caseorg_legal.arguments.models",
+    "caseorg_core.ai.services.tools -> caseorg_legal.authorities.services",
+    "caseorg_core.ai.services.tools -> caseorg_legal.binders.services",
+    "caseorg_core.ai.services.tools -> caseorg_legal.research.ai_tools",
+    "caseorg_core.ai.services.tools -> caseorg_legal.research.treatment",
+    "caseorg_core.ai.services.tools -> caseorg_legal.legislation.ai_tools",
+    "caseorg_core.cases.api -> caseorg_legal.arguments.services",
+    "caseorg_core.cases.api -> caseorg_legal.authorities.services",
+    "caseorg_core.cases.api -> caseorg_legal.binders.services",
+    "caseorg_core.cases.api -> caseorg_legal.analysis.services",
+    "caseorg_core.cases.management.commands.seed_demo -> caseorg_legal.*",
+    "caseorg_core.chronology.services -> caseorg_legal.*",
+    "caseorg_core.drafts.services -> caseorg_legal.*",
+    "caseorg_core.documents.services -> caseorg_legal.*",
+    "caseorg_core.review.services -> caseorg_legal.*",
+    "caseorg_core.search.services -> caseorg_legal.*",
+    "caseorg_core.sync.tests -> caseorg_legal.*",
+]

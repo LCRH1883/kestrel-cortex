@@ -1,0 +1,459 @@
+/* Claims workbench: dense rows and sections, no boxes.
+   Builds on shared/shell/shell.css tokens (--c-*), .dot, .mono, .muted. */
+
+/* ---------------------------------------------------------------- dots */
+
+.dot.d-supports,
+.dot.d-supporting,
+.dot.d-admits,
+.dot.d-corroborating {
+  background: #2e7d4f;
+}
+.dot.d-contradicts,
+.dot.d-distinguishing {
+  background: #7b4fb8;
+}
+.dot.d-context,
+.dot.d-no_knowledge,
+.dot.d-original {
+  background: #8c96a1;
+}
+.dot.d-denies,
+.dot.d-adverse,
+.dot.d-competing {
+  background: #b42318;
+}
+.dot.d-partly,
+.dot.d-limiting,
+.dot.d-warn {
+  background: #b7791f;
+}
+.dot.d-alleges,
+.dot.d-later_account {
+  background: #57606a;
+}
+/* Not answered: an empty ring, so it reads differently from every filled dot. */
+.dot.d-not_answered {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px #6e7781;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Small text buttons for row actions. */
+.cl-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cl-act:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+.cl-act:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 0;
+}
+.cl-act[aria-pressed="true"],
+.cl-act.is-on {
+  color: var(--c-accent);
+  font-weight: 600;
+}
+.cl-act:disabled {
+  color: var(--c-text-3);
+  cursor: default;
+  background: transparent;
+}
+.cl-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* Quoted text without a box: serif with a thin rule on the left. */
+.quote.cl-q {
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--c-line-strong);
+  border-radius: 0;
+  padding: 0 0 0 12px;
+  margin: 0;
+  max-width: 75ch;
+}
+
+/* ---------------------------------------------------------------- left: allegation list */
+
+.cl-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container-type: inline-size;
+}
+.cl-filter {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cl-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.cl-id {
+  display: inline-block;
+  min-width: 40px;
+  color: var(--c-text-2);
+}
+.lr[aria-current="true"] .cl-id {
+  color: var(--c-text);
+  font-weight: 500;
+}
+.cl-stance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.cl-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 36px;
+  justify-content: flex-end;
+}
+.cl-counts {
+  font-size: 12px;
+  font-weight: 500;
+}
+.cl-counts .dot {
+  width: 10px;
+  height: 10px;
+  margin-left: 2px;
+}
+@container (max-width: 300px) {
+  .cl-stance-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+.cl-foot {
+  flex: none;
+  padding: 4px 12px;
+  border-top: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--c-text-2);
+}
+
+/* ---------------------------------------------------------------- centre: worksheet */
+
+.cl-sheet {
+  min-height: 100%;
+}
+.cl-head {
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-head-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cl-head h1 {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Second line: who advances it. */
+.cl-head .cl-by {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.cl-head-line > .mono,
+.cl-head-line > .cl-stance {
+  flex: none;
+}
+/* Previous / next stay beside the title; the actions get their own row so neither is clipped in a narrow centre. */
+.cl-head .cl-step {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+}
+.cl-head .cl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 2px;
+}
+
+/* Sections in the centre line up with 16px content padding. */
+.cl-sections .ps-head {
+  padding: 4px 12px 0 10px;
+}
+.cl-sections .ps-body {
+  padding: 0 16px 12px;
+}
+.cl-para + .cl-para {
+  margin-top: 8px;
+}
+.cl-para-meta {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.cl-pleaded {
+  max-width: 75ch;
+}
+.cl-disclose {
+  margin-top: 8px;
+}
+.cl-gap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 20px;
+}
+.cl-gap .dot {
+  transform: translateY(-1px);
+}
+.cl-pos-val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.cl-pos-summary {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* Centre tab bar: stays at the top while the tab content scrolls. */
+.cl-tabs > .ant-tabs-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 !important;
+  padding: 0 16px;
+  background: var(--c-centre);
+}
+.cl-tabs > .ant-tabs-nav::before {
+  border-bottom-color: var(--c-line) !important;
+}
+.cl-tabs .ant-tabs-tab .num {
+  margin-left: 4px;
+  color: var(--c-text-3);
+}
+.cl-tabs .ant-tabs-tab-active .num {
+  color: var(--c-text-2);
+}
+
+/* A tab's own one-line toolbar (hint + actions). */
+.cl-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 36px;
+  padding: 4px 12px 4px 16px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.cl-tabbar .cl-hint {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Group header inside a tab (Supports 1, Core events 2, ...). */
+.cl-group-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-group-h .num {
+  color: var(--c-text-3);
+  font-weight: 400;
+}
+.cl-none {
+  padding: 6px 16px;
+  font-size: 12px;
+  color: var(--c-text-3);
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-empty {
+  padding: 16px;
+  color: var(--c-text-3);
+}
+
+/* One dense row: an evidence use, an authority, an event, an argument. */
+.cl-row {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-row[aria-current="true"] {
+  background: #f3f7fb;
+}
+.cl-row[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--c-accent);
+}
+.cl-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.cl-line .cl-strong {
+  font-weight: 600;
+}
+.cl-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.cl-note {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-2);
+  max-width: 75ch;
+}
+.cl-sub {
+  display: grid;
+  gap: 4px;
+  padding-left: 16px;
+}
+.cl-sub-h {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+
+/* Arguments: the sides sit next to each other when there is room. */
+.cl-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.cl-sides > section + section {
+  border-left: 1px solid var(--c-line);
+}
+.cl-arg-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.cl-arg-text {
+  white-space: pre-wrap;
+  max-width: 75ch;
+}
+
+/* ---------------------------------------------------------------- right: details and forms */
+
+.cl-form {
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.cl-form .ant-form-item {
+  margin-bottom: 8px;
+}
+.cl-form .ant-form-item-label {
+  padding-bottom: 2px !important;
+}
+.cl-form .ant-form-item-label > label {
+  font-size: 12px;
+  color: var(--c-text-2);
+  height: 16px;
+}
+.cl-form-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+.cl-vlist {
+  display: grid;
+  gap: 2px;
+}
+.cl-vrow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 24px;
+  line-height: 20px;
+}
+.cl-vrow > :first-child {
+  flex: 1;
+  min-width: 0;
+}

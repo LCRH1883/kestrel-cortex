@@ -1,0 +1,329 @@
+/* Non-PDF source viewers: section text, sandboxed HTML preview, Markdown, images. */
+.src-viewer {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--c-side);
+}
+
+/* One muted line for routine notes (Word rendering, omitted preview items, processing). */
+.src-note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.src-note > span:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.src-note .ant-btn-link {
+  padding: 0;
+  height: 20px;
+}
+
+.src-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1px;
+  background: var(--c-line);
+}
+
+/* Narrow panes (the claim workbench, phones): stack the two panes. */
+@container (max-width: 760px) {
+  .src-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.src-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+}
+
+.src-pane__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.src-pane__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.src-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.src-blocks {
+  display: grid;
+  gap: 6px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-text);
+  max-width: 75ch;
+}
+
+.src-block {
+  display: flex;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.src-block__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+}
+
+.src-block__lines {
+  flex: none;
+  min-width: 2.6em;
+  text-align: right;
+  font: 12px/24px var(--font-mono);
+  color: var(--c-text-3);
+  user-select: none;
+}
+
+.src-block--heading .src-block__text {
+  font-weight: 700;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.src-block--list_item .src-block__text::before {
+  content: "•  ";
+  color: var(--c-text-3);
+}
+
+.src-block--table_cell {
+  border-left: 2px solid var(--c-line-strong);
+}
+
+.src-block--preformatted .src-block__text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.src-block--quote {
+  border-left: 2px solid var(--c-line-strong);
+  color: var(--c-text-2);
+}
+
+.src-block--unresolved {
+  outline: 2px dashed var(--c-warn);
+  outline-offset: 2px;
+}
+
+/* Margin column for passage markers (see .src-mark in pdf.css). */
+.src-block__marks {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 30px;
+  padding-top: 4px;
+  user-select: none;
+}
+
+.src-mark {
+  cursor: default;
+}
+
+.src-legend {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+  font-family: var(--font-sans);
+}
+
+/* Passage highlights: the same rules as .pdf-hl in pdf.css, drawn on text. */
+.src-hl {
+  --hl: var(--c-text-3);
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  padding: 0;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 4px;
+}
+
+.src-hl--supports { --hl: var(--c-supports); }
+.src-hl--contradicts { --hl: var(--c-contradicts); }
+.src-hl--context { --hl: var(--c-text-3); }
+
+.src-hl--other {
+  text-decoration: underline dotted 1.5px var(--c-text-3);
+}
+
+.src-hl--linked {
+  background: color-mix(in srgb, var(--hl) 14%, transparent);
+  text-decoration: underline solid 2px var(--hl);
+}
+
+.src-hl--focus {
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+/* Markdown */
+.md-source {
+  margin: 0;
+  font: 12px/20px var(--font-mono);
+  counter-reset: line;
+}
+
+.md-source__line {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: 3.6em;
+  text-indent: -3.6em;
+}
+
+.md-source__line::before {
+  content: attr(data-n);
+  display: inline-block;
+  width: 3em;
+  margin-right: 0.6em;
+  text-align: right;
+  color: var(--c-text-3);
+  user-select: none;
+  text-indent: 0;
+}
+
+.md-source__line--focus {
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.md-rendered {
+  overflow-wrap: anywhere;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-text);
+  max-width: 75ch;
+}
+
+.md-rendered h1,
+.md-rendered h2,
+.md-rendered h3,
+.md-rendered h4 {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  margin: 16px 0 4px;
+}
+
+.md-rendered p,
+.md-rendered ul,
+.md-rendered ol {
+  margin: 0 0 8px;
+}
+
+.md-rendered table {
+  border-collapse: collapse;
+}
+
+.md-rendered td,
+.md-rendered th {
+  border: 1px solid var(--c-line-strong);
+  padding: 2px 8px;
+}
+
+/* Opened passage: same as .src-hl--focus. Unresolved: dashed warning outline (paired with a written reason). */
+.md-rendered [data-focus="1"] {
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.md-rendered [data-focus="unresolved"] {
+  outline: 2px dashed var(--c-warn);
+  outline-offset: 2px;
+}
+
+/* Placeholder text lives in CSS so it is never part of a selection. */
+.src-omitted::after {
+  content: attr(data-label);
+  display: inline-block;
+  font: 12px/1.4 var(--font-sans);
+  color: var(--c-text-2);
+  background: var(--c-ground);
+  border: 1px dashed var(--c-line-strong);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+/* Images */
+.img-stage {
+  position: relative;
+  margin: 0 auto;
+  width: max-content;
+  max-width: 100%;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.18);
+  background: #fff;
+  user-select: none;
+}
+
+.img-stage img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.img-stage--drawing {
+  cursor: crosshair;
+}
+
+.img-rect {
+  position: absolute;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.img-rect--draft {
+  border: 2px dashed var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+}

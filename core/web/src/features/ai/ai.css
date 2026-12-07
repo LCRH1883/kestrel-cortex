@@ -1,0 +1,164 @@
+/* Dense 13/20 styles for the AI assistant & durable snippet review workspace. No cards. */
+
+.ai-centre {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ai-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  height: 18px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-side);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.ai-badge-local {
+  border-color: #b7d7c8;
+  background: #edf7f1;
+  color: #1f5c3a;
+}
+
+.ai-badge-hosted {
+  border-color: #e4c5a8;
+  background: #fdf4eb;
+  color: var(--c-privileged);
+}
+
+.ai-badge-approved {
+  border-color: #b7d7c8;
+  background: #edf7f1;
+  color: #1f5c3a;
+}
+
+.ai-badge-candidate {
+  border-color: #bdd4ea;
+  background: #edf4fb;
+  color: var(--c-accent);
+}
+
+.ai-badge-rejected {
+  border-color: #e5bcbc;
+  background: #fdf0f0;
+  color: #9e2a2b;
+}
+
+.ai-badge-stale {
+  border-color: #e2d4a5;
+  background: #fcf8e8;
+  color: #7a5d00;
+}
+
+.ai-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+  margin-top: 8px;
+}
+
+.ai-form-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ai-answer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+.ai-answer-text {
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  color: var(--c-text);
+  margin: 8px 0 12px;
+}
+
+.ai-cite-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--c-line);
+  padding-top: 8px;
+}
+
+.ai-cite-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--c-side);
+  border-left: 2px solid var(--c-accent);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.ai-cite-link {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--c-accent);
+}
+
+.ai-verbatim {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 20px;
+  background: var(--c-side);
+  border: 1px solid var(--c-line);
+  border-left: 3px solid var(--c-accent);
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  color: var(--c-text);
+  margin: 4px 0 8px;
+}
+
+.ai-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--c-text-2);
+}
+
+.ai-token-box {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-all;
+  padding: 6px 8px;
+  background: #fdf8e7;
+  border: 1px solid #e2d4a5;
+  margin-top: 6px;
+}
+
+.ai-review-item {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.ai-review-item:last-child {
+  border-bottom: none;
+}
+
+.ai-snippet-row-selected td {
+  background: var(--c-selected) !important;
+}

@@ -1,0 +1,54 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": [
+      "vite/client"
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@caseorg/api-client/*": [
+        "../../../shared/api-client/src/*"
+      ],
+      "@caseorg/ui/*": [
+        "../../../shared/ui/src/*"
+      ],
+      "@caseorg/viewers/*": [
+        "../../../shared/viewers/src/*"
+      ],
+      "@caseorg/core-web/*": [
+        "../../../core/web/src/*"
+      ],
+      "@caseorg/legal-web/*": [
+        "../../../modules/legal/web/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "vite.config.ts",
+    "../../../shared/api-client/src",
+    "../../../shared/ui/src",
+    "../../../shared/viewers/src",
+    "../../../core/web/src",
+    "../../../modules/legal/web/src"
+  ],
+  "exclude": [
+    "../../../core/web/src/**/*.test.ts",
+    "../../../shared/**/*.test.ts"
+  ]
+}

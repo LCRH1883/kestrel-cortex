@@ -1,0 +1,16 @@
+"""API routes for the citations app, mounted under /api/ by config/urls.py."""
+
+from django.urls import path
+
+from . import api
+
+urlpatterns = [
+    path("proceedings/<slug:code>/anchors", api.anchors),
+    path("proceedings/<slug:code>/anchors/<int:anchor_id>", api.anchor_detail),
+    path(
+        "proceedings/<slug:code>/evidence/<str:label>/versions/<int:number>/comments",
+        api.version_comments,
+    ),
+    path("proceedings/<slug:code>/comments/<int:comment_id>", api.comment_detail),
+    path("proceedings/<slug:code>/comments/<int:comment_id>/save-as-note", api.comment_save_as_note),
+]
