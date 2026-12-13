@@ -3,6 +3,7 @@ import { Alert, App as AntApp, Button, Input, Select } from "antd";
 import { useState } from "react";
 import type { ParagraphRef, ProceedingParty, Stance } from "@caseorg/api-client/api";
 import { Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import { STANCE_TEXT } from "../../claims/ui";
 import {
   analysisApi,
@@ -15,9 +16,6 @@ import {
   type PropositionSummary,
   type ReviewStatus,
 } from "../api";
-
-const partyOptions = (parties: ProceedingParty[]) =>
-  parties.map((p) => ({ value: p.id, label: `${p.short_name || p.name} (${p.role_label})` }));
 
 function useInvalidate(code: string) {
   const qc = useQueryClient();
@@ -97,12 +95,12 @@ export function ElementForm({
           <Input size="small" aria-label="Jurisdiction" value={jurisdiction} onChange={(e) => setJurisdiction(e.target.value)} />
         </Prop>
         <Prop label="Stage">
-          <Input size="small" aria-label="Stage" value={stage} placeholder="e.g. trial, summary trial"
+          <Input size="small" aria-label="Stage" value={stage} placeholder="Stage of proceeding"
             onChange={(e) => setStage(e.target.value)} />
         </Prop>
         <Prop label="Burden">
-          <Select size="small" aria-label="Burden" allowClear placeholder="Not yet reviewed" value={burden ?? undefined}
-            onChange={(v) => setBurden(v ?? null)} options={partyOptions(parties)} style={{ width: "100%" }} />
+          <PartySelect size="small" label="Burden" placeholder="Not yet reviewed" parties={parties} value={burden}
+            onChange={setBurden} style={{ width: "100%" }} />
         </Prop>
         <Prop label="Review">
           <Select size="small" aria-label="Review" value={review} onChange={setReview} options={REVIEW_OPTIONS}
@@ -174,8 +172,8 @@ export function PropositionForm({
             placeholder="As pleaded or stated, unchanged" onChange={(e) => setOriginal(e.target.value)} />
         </Prop>
         <Prop label="Asserted by">
-          <Select size="small" aria-label="Asserted by" allowClear placeholder="Neutral working proposition"
-            value={by ?? undefined} onChange={(v) => setBy(v ?? null)} options={partyOptions(parties)} style={{ width: "100%" }} />
+          <PartySelect size="small" label="Asserted by" placeholder="Neutral working proposition" parties={parties}
+            value={by} onChange={setBy} style={{ width: "100%" }} />
         </Prop>
         <Prop label="Dispute">
           <Select size="small" aria-label="Dispute" value={dispute} onChange={setDispute} options={DISPUTE_OPTIONS}
@@ -240,8 +238,8 @@ export function PositionForm({
     <div className="an-form">
       <PropertyList labelWidth={92}>
         <Prop label="Party">
-          <Select size="small" aria-label="Party" value={party} onChange={setParty} options={partyOptions(parties)}
-            placeholder="Choose a party" style={{ width: "100%" }} />
+          <PartySelect size="small" label="Party" allowClear={false} parties={parties} value={party}
+            onChange={(v) => v !== null && setParty(v)} style={{ width: "100%" }} />
         </Prop>
         <Prop label="Stance">
           <Select size="small" aria-label="Stance" value={stance} onChange={setStance} style={{ width: "100%" }}

@@ -1,0 +1,282 @@
+# Release pipeline for Cortex Case (apps/legal).
+# Triggered on tag push `legal/v*` (publishes release assets, GHCR images, and stable.json)
+# or manual `workflow_dispatch` (dry-run build only; never publishes).
+name: Release Legal (Cortex Case)
+
+on:
+  push:
+    tags:
+      - "legal/v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-legal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Guards, web checks, and version check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is_tag: ${{ steps.version.outputs.is_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify product version matches tag and Tauri config
+        id: version
+        run: |
+          VERSION="$(tr -d '[:space:]' < apps/legal/VERSION)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/legal/v* ]]; then
+            TAG_VERSION="${GITHUB_REF#refs/tags/legal/v}"
+            if [[ "$TAG_VERSION" != "$VERSION" ]]; then
+              echo "Tag version ($TAG_VERSION) does not match apps/legal/VERSION ($VERSION)" >&2
+              exit 1
+            fi
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+          fi
+          python3 - "$VERSION" <<'PY'
+          import json, sys
+          from pathlib import Path
+          expected = sys.argv[1]
+          conf = json.loads(Path("apps/legal/desktop/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+          if conf.get("version") != expected:
+              raise SystemExit(f"tauri.conf.json version ({conf.get('version')}) != apps/legal/VERSION ({expected})")
+          PY
+
+      - name: Guard checks
+        run: |
+          scripts/check-no-agent-files.sh
+          python3 scripts/check-boundaries.py
+          python3 scripts/ci/test_boundaries.py
+          python3 scripts/ci/test_release_manifest.py
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Web typecheck and unit tests
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:web
+
+  desktop:
+    name: Desktop build (${{ matrix.platform }})
+    needs: checks
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-aarch64
+            runner: macos-latest
+          - platform: windows-x86_64
+            runner: windows-latest
+          - platform: linux-x86_64
+            runner: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux Tauri system dependencies
+        if: matrix.runner == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          targets: ${{ matrix.platform == 'darwin-aarch64' && 'aarch64-apple-darwin' || '' }}
+
+      - name: Install desktop CLI and web dependencies
+        run: |
+          npm ci
+          npm --prefix apps/legal/desktop install --no-audit --no-fund
+
+      - name: Stage the complete Mac runtime
+        if: runner.os == 'macOS'
+        run: |
+          brew install uv postgresql@16 tesseract ghostscript qpdf
+          scripts/stage-desktop-resources.sh
+
+      - name: Run Rust desktop unit tests
+        working-directory: apps/legal/desktop/src-tauri
+        run: cargo test
+
+      # Keep testing the other shells, but never ship a bundle without its local runtime.
+      - name: Build desktop shell
+        if: runner.os != 'macOS'
+        run: |
+          npm run build
+          npm --prefix apps/legal/desktop run tauri -- build --no-bundle
+
+      - name: Build standalone Mac app
+        if: runner.os == 'macOS'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          RELEASE: ${{ needs.checks.outputs.is_tag }}
+        run: |
+          args=(--target aarch64-apple-darwin)
+          if [[ "$RELEASE" == true ]]; then
+            test -n "$TAURI_SIGNING_PRIVATE_KEY" && test -n "$TAURI_UPDATER_PUBKEY" || exit 1
+            # The Tauri bundler reads its verification key from the merged configuration.
+            config="$(node -p 'JSON.stringify({plugins: {updater: {pubkey: process.env.TAURI_UPDATER_PUBKEY.trim()}}})')"
+            args+=(--config "$config")
+          else
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":false}}')
+          fi
+          npm --prefix apps/legal/desktop run tauri -- build "${args[@]}"
+
+      - name: Exercise the installed runtime and collect verified artifacts
+        if: runner.os == 'macOS'
+        env:
+          RELEASE: ${{ needs.checks.outputs.is_tag }}
+        run: |
+          bundle="$PWD/apps/legal/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle"
+          export CASEORG_WATCHDOG_TEST_APP="$bundle/macos/Cortex Case.app"
+          test -f "$CASEORG_WATCHDOG_TEST_APP/Contents/Resources/web-dist/index.html"
+          cargo test --locked --manifest-path apps/legal/desktop/src-tauri/Cargo.toml --test watchdog -- --ignored
+          mkdir -p dist-artifacts
+          cp "$bundle"/dmg/*.dmg dist-artifacts/
+          if [[ "$RELEASE" == true ]]; then
+            archive="$bundle/macos/Cortex Case.app.tar.gz"
+            version="$(tr -d '[:space:]' < apps/legal/VERSION)"
+            package="dist-artifacts/CORTEX-CASE-$version.app.tar.gz"
+            cp "$archive" "$package"
+            cp "$archive.sig" "$package.sig"
+            "$CASEORG_WATCHDOG_TEST_APP/Contents/MacOS/cortex-case" --check-update-package "$package"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'macOS'
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: dist-artifacts
+          if-no-files-found: error
+
+  server:
+    name: Server images (multi-arch GHCR)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        if: needs.checks.outputs.is_tag == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push caseorg-legal-server
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: build/legal/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ needs.checks.outputs.is_tag == 'true' }}
+          tags: |
+            ghcr.io/lcrh1883/caseorg-legal-server:${{ needs.checks.outputs.version }}
+            ghcr.io/lcrh1883/caseorg-legal-server:latest
+          cache-from: type=gha,scope=legal-server
+          cache-to: type=gha,scope=legal-server,mode=max
+
+      - name: Build and push caseorg-legal-web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: build/legal/Dockerfile.web
+          platforms: linux/amd64,linux/arm64
+          push: ${{ needs.checks.outputs.is_tag == 'true' }}
+          tags: |
+            ghcr.io/lcrh1883/caseorg-legal-web:${{ needs.checks.outputs.version }}
+            ghcr.io/lcrh1883/caseorg-legal-web:latest
+          cache-from: type=gha,scope=legal-web
+          cache-to: type=gha,scope=legal-web,mode=max
+
+  publish-manifest:
+    name: Generate update manifest and publish release
+    needs: [checks, desktop, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: release-artifacts
+
+      - name: Generate stable.json and SHA256SUMS.txt
+        env:
+          VERSION: ${{ needs.checks.outputs.version }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ needs.checks.outputs.is_tag }}
+        run: python3 scripts/ci/release_manifest.py
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legal-release-manifest
+          path: release-out
+
+      - name: Upload release assets on legal/v* tag
+        if: needs.checks.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          TAG="legal/v${VERSION}"
+          mkdir -p release-upload
+          find release-artifacts -type f -exec cp {} release-upload/ \;
+          cp release-out/SHA256SUMS.txt release-upload/
+          cp release-out/stable.json release-upload/stable.json
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-upload/* --clobber
+          else
+            gh release create "$TAG" release-upload/* \
+              --title "Cortex Case ${VERSION}" \
+              --generate-notes
+          fi

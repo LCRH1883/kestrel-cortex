@@ -1,6 +1,7 @@
 // Types and calls mirroring server/chronology (api.py, services.py).
 
 import { api } from "@caseorg/api-client/api";
+import { appendPartyFilters, type PartySelection } from "@caseorg/ui/parties/api";
 
 export type Precision = "day" | "month" | "year" | "unknown";
 export type AccountRelation = "original" | "later_account" | "competing" | "corroborating";
@@ -12,6 +13,8 @@ export interface SourceRef {
   version: number;
   page_start: number | null;
   page_end: number | null;
+  /** Where the passage is, for people: "PDF p. 5", "messages 3–5". */
+  where?: string;
   quote: string;
   /** Present only when the cited evidence use belongs to the proceeding being viewed. */
   use?: { id: number; claim: string | null; target: string; direction: string; explanation: string };
@@ -87,14 +90,15 @@ export interface Timeline {
   claim: string | null;
   events: ChronEvent[];
   parties: { id: number; name: string }[];
-  party_options: { id: number; name: string; role: string }[];
+  /** One per person; `role` is the readable label, `role_code` the role. */
+  party_options: PartyChoice[];
 }
 
-export const RELATIONS: { value: AccountRelation; label: string; color: string }[] = [
-  { value: "original", label: "Original record", color: "default" },
-  { value: "later_account", label: "Later account", color: "blue" },
-  { value: "competing", label: "Competing version", color: "volcano" },
-  { value: "corroborating", label: "Corroboration", color: "green" },
+export const RELATIONS: { value: AccountRelation; label: string }[] = [
+  { value: "original", label: "Original record" },
+  { value: "later_account", label: "Later account" },
+  { value: "competing", label: "Competing version" },
+  { value: "corroborating", label: "Corroboration" },
 ];
 
 export const CLAIM_ROLES: { value: ClaimRole; label: string }[] = [
@@ -114,11 +118,12 @@ export type CompareMode = "all" | "strict";
 
 export function timelineUrl(
   code: string,
-  opts: { claim?: string; party?: number; compare?: string[]; compareMode?: CompareMode } = {},
+  opts: { claim?: string; party?: number; parties?: PartySelection; compare?: string[]; compareMode?: CompareMode } = {},
 ) {
   const q = new URLSearchParams();
   if (opts.claim) q.set("claim", opts.claim);
   if (opts.party) q.set("party", String(opts.party));
+  appendPartyFilters(q, opts.parties);
   if (opts.compare?.length) q.set("compare", opts.compare.join(","));
   if (opts.compare?.length && opts.compareMode === "strict") q.set("mode", "strict");
   const s = q.toString();
@@ -154,3 +159,16 @@ export function relationState(r: ChronEvent["relations"][number]): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** A person who is a party (or witness) in the case, for "Asserted by" and event roles. */
+export interface PartyChoice {
+  id: number;
+  name: string;
+  short_name?: string;
+  role: string;
+  role_code?: string;
+  status?: string;
+}
+
+/** "PDF p. 5", "messages 3–5"…: the server's wording, else the page. */
+export const sourceWhere = (s: Pick<SourceRef, "where" | "page_start">) => s.where || (s.page_start ? `p. ${s.page_start}` : "");

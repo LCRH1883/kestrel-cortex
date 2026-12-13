@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Coordinated backup of the database and the evidence vault.
 #
-#   deploy/backup.sh [--out DIR] [-p PROJECT] [--skip-verify]
+#   scripts/backup.sh [--out DIR] [-p PROJECT] [--skip-verify]
 #
 # Run on the host, from anywhere. It:
 #   1. checks the vault with `manage.py verify_vault` (skip with --skip-verify),
@@ -13,7 +13,7 @@
 #
 # Output: ./backups/<UTC timestamp>/{db.dump,vault.tar,manifest.json} (or --out DIR/<timestamp>).
 # The backup holds real evidence when the instance does: keep it on encrypted storage.
-# Restore with deploy/restore.sh <that directory>.
+# Restore with scripts/restore.sh <that directory>.
 set -euo pipefail
 . "$(dirname "$0")/_common.sh"
 
@@ -25,7 +25,7 @@ while [ $# -gt 0 ]; do
     --out) OUT_ROOT="$2"; shift 2 ;;
     -p|--project) PROJECT_ARG="$2"; shift 2 ;;
     --skip-verify) VERIFY=0; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) die "Unknown argument: $1 (see --help)" 2 ;;
   esac
 done
@@ -61,7 +61,7 @@ restart() {
   if [ -n "$TO_RESTART" ]; then
     log "Restarting:$TO_RESTART"
     # shellcheck disable=SC2086
-    "${COMPOSE[@]}" start $TO_RESTART >&2 || log "WARNING: could not restart$TO_RESTART; run: docker compose up -d"
+    "${COMPOSE[@]}" start $TO_RESTART >&2 || log "WARNING: could not restart$TO_RESTART; start the stopped services in compose project '$PROJECT'"
   fi
   if [ $status -ne 0 ]; then log "Backup FAILED; partial files left in $OUT for inspection"; fi
 }
@@ -114,11 +114,15 @@ GIT_DIRTY=false
 } >"$OUT/manifest.json"
 chmod 600 "$OUT"/*
 
-BLOBS="$(echo "$COUNTS" | awk '$1=="documents_blob"{print $2}')"
-if [ "$VAULT_FILES" -lt "$BLOBS" ]; then
-  die "Database lists $BLOBS blob(s) but the vault archive holds only $VAULT_FILES file(s)"
-elif [ "$VAULT_FILES" -gt "$BLOBS" ]; then
-  log "Note: the archive holds $((VAULT_FILES - BLOBS)) file(s) no blob row refers to (left by an interrupted import)"
+MAIN_BLOBS="$(psql_db "SELECT count(*) FROM documents_blob WHERE volume_id IS NULL")"
+DRIVE_BLOBS="$(psql_db "SELECT count(*) FROM documents_blob WHERE volume_id IS NOT NULL")"
+if [ "$VAULT_FILES" -lt "$MAIN_BLOBS" ]; then
+  die "Database lists $MAIN_BLOBS main-vault blob(s) but the vault archive holds only $VAULT_FILES file(s)"
+elif [ "$VAULT_FILES" -gt "$MAIN_BLOBS" ]; then
+  log "Note: the archive holds $((VAULT_FILES - MAIN_BLOBS)) file(s) no main-vault blob row refers to (left by an interrupted import or kept old copy)"
+fi
+if [ "$DRIVE_BLOBS" -gt 0 ]; then
+  log "WARNING: $DRIVE_BLOBS blob(s) live on external evidence drive(s) and are not in /vault; use Settings -> Backups with the drive connected to include them."
 fi
 
 log "Backup complete: $OUT"

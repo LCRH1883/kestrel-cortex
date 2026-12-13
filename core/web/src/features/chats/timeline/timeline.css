@@ -76,6 +76,16 @@
   white-space: nowrap;
 }
 
+.ctl-colhead-layer {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ctl-colhead-layer .ant-select {
+  max-width: 100%;
+  margin-left: -8px;
+}
+
 .ctl-colhead-meta {
   display: flex;
   flex-wrap: wrap;
@@ -330,6 +340,35 @@
   min-width: 0;
 }
 
+/* A second copy of a message that is in an earlier column: one line of words, the text hidden until shown. */
+.ctl-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.ctl-copy > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctl-copy-toggle.ant-btn {
+  height: 16px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ctl-msg-copy :is(.chat-time, .chat-sender) {
+  color: var(--c-text-2);
+}
+
 /* Density strip on the right edge: lane numbers on top, grey bars per day, the current day as
    an outlined box with a pointer (shape, not colour). */
 .ctl-density {
@@ -517,4 +556,109 @@
 .ctl-clock-log li {
   padding: 4px 0;
   border-top: 1px solid var(--c-line-soft);
+}
+
+/* Left panel: excerpts kept in this case. */
+.ctl-excerpts {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 8px;
+}
+.ctl-excerpt {
+  position: relative;
+  padding: 6px 28px 6px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.ctl-excerpt:last-child {
+  border-bottom: 0;
+}
+.ctl-excerpt .ctl-excerpt-open {
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  text-align: left;
+  font-weight: 500;
+}
+.ctl-excerpt > .ant-btn-dangerous {
+  position: absolute;
+  top: 4px;
+  right: 0;
+}
+.ctl-excerpt-parts {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+/* Dragging in the time gutter to choose a time slice: the rows chosen are banded, the times written in words. */
+.ctl-can-slice .ctl-vrow .ctl-gutter {
+  cursor: ns-resize;
+}
+
+.ctl-scroll.is-slicing {
+  cursor: ns-resize;
+  user-select: none;
+}
+
+.ctl-dragband {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-top: 2px solid var(--c-accent, #1f5fbf);
+  border-bottom: 2px solid var(--c-accent, #1f5fbf);
+  border-left: 4px solid var(--c-accent, #1f5fbf);
+  background: color-mix(in srgb, var(--c-accent, #1f5fbf) 9%, transparent);
+}
+
+/* Too long to keep: a dashed outline as well as the words in the chip (never colour alone). */
+.ctl-dragband.is-over {
+  border-style: dashed;
+  background: none;
+}
+
+.ctl-dragchip-layer {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.ctl-dragchip {
+  position: absolute;
+  top: 8px;
+  left: calc(var(--ctl-gutter) + 12px);
+  width: max-content;
+  max-width: 420px;
+  padding: 4px 8px;
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+  background: var(--c-centre, var(--c-paper));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ctl-dragchip-note {
+  display: block;
+  color: var(--c-text-2);
+}
+
+.ctl-dragchip.is-over .ctl-dragchip-note {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* Pressing in the gutter starts a slice, not a text selection. */
+.ctl-can-slice .ctl-vrow .ctl-gutter {
+  user-select: none;
+}
+
+/* A voice note's checked transcript (and its translation) under the message that sent it. */
+.ctl-voice {
+  margin-top: 2px;
 }

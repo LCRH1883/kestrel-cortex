@@ -57,7 +57,7 @@ export function MessagePanel({
           </Prop>
           <Prop label="Device time">
             {localFull(m.sent_local) ?? <span className="muted">not read</span>}
-            {zone && <span className="muted"> ({zone}{detail?.timezone_confirmed ? "" : ", assumed"})</span>}
+            {zone && <span className="muted"> ({zone}{detail?.parse?.current && zone === detail.timezone && !detail.timezone_confirmed ? ", assumed" : ""})</span>}
           </Prop>
           <Prop label="UTC">{utc(m.sent_at) ?? <span className="muted">not known</span>}</Prop>
           <Prop label="Precision">{PRECISION_LABEL[m.precision] ?? m.precision}</Prop>
@@ -68,17 +68,19 @@ export function MessagePanel({
             </span>
           </Prop>
           <Prop label="Sender">
-            {m.sender || <span className="muted">none</span>}
+            {m.name || m.sender || <span className="muted">none</span>}
             {m.phone && <span className="muted"> · {m.phone}</span>}
+            {m.name && m.name !== m.sender && <div className="muted chat-small">Written in the export as “{m.sender}”</div>}
           </Prop>
           <Prop label="Direction">{DIRECTION_LABEL[m.direction] ?? m.direction}</Prop>
+          {m.reply_to_seq != null && <Prop label="Reply to">message {m.reply_to_seq}</Prop>}
           {(m.kind !== "text" || m.media.length > 0 || m.edited) && (
             <Prop label="Kind">
               <KindMarkers m={m} />
             </Prop>
           )}
         </PropertyList>
-        {m.sent_at && (
+        {m.sent_at && detail?.parse?.current && (
           <RefLink
             to={chatTimelineUrl(chat.code, { sources: [chat.label, ...others], msg: `0:${m.seq}` })}
             title="This message with other chats beside it, in time order"

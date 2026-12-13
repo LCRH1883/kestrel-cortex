@@ -16,8 +16,10 @@ for trusted service tasks) via ``set_rls_context``.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any
 
+from django.db import DatabaseError, connection as django_connection
 from psycopg import sql
 
 SENSITIVE_TABLES: tuple[str, ...] = (
@@ -68,6 +70,82 @@ def clear_rls_context(cursor: Any, *, local: bool = True) -> None:
     cursor.execute("SELECT set_config(%s, %s, %s)", ["caseorg.rls_bypass", "off", local])
 
 
+def _restore_rls_context(
+    db_conn: Any,
+    prev_actor: str | None,
+    prev_dest: str | None,
+    prev_bypass: str | None,
+) -> None:
+    """Restore previous session RLS GUCs without masking an active exception or broken transaction."""
+    if db_conn.connection is None:
+        return
+    if getattr(db_conn, "needs_rollback", False):
+        if not getattr(db_conn, "in_atomic_block", False):
+            db_conn.close()
+        return
+    try:
+        with db_conn.cursor() as cur:
+            cur.execute("SELECT set_config(%s, %s, false)", ["caseorg.actor_id", prev_actor or ""])
+            cur.execute("SELECT set_config(%s, %s, false)", ["caseorg.destination", prev_dest or ""])
+            cur.execute(
+                "SELECT set_config(%s, %s, false)",
+                ["caseorg.rls_bypass", "on" if prev_bypass == "on" else "off"],
+            )
+    except DatabaseError:
+        if not getattr(db_conn, "in_atomic_block", False):
+            try:
+                db_conn.close()
+            except Exception:
+                pass
+
+
+@contextmanager
+def rls_context(
+    *,
+    actor_id: int | str | None = None,
+    destination: str | None = None,
+    bypass: bool = False,
+    conn: Any = None,
+):
+    """Scope PostgreSQL RLS context variables across autocommit and atomic blocks."""
+    db_conn = conn or django_connection
+    if db_conn.vendor != "postgresql":
+        yield
+        return
+    with db_conn.cursor() as cur:
+        cur.execute(
+            "SELECT current_setting('caseorg.actor_id', true), "
+            "current_setting('caseorg.destination', true), "
+            "current_setting('caseorg.rls_bypass', true)"
+        )
+        prev_actor, prev_dest, prev_bypass = cur.fetchone() or (None, None, None)
+        set_rls_context(
+            cur,
+            actor_id=actor_id,
+            destination=destination,
+            bypass=bypass,
+            local=False,
+        )
+    try:
+        yield
+    finally:
+        _restore_rls_context(db_conn, prev_actor, prev_dest, prev_bypass)
+
+
+class RlsContextMiddleware:
+    """Bind PostgreSQL RLS context (``caseorg.actor_id``) to the authenticated user per request."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is None or not getattr(user, "is_authenticated", False) or user.pk is None:
+            return self.get_response(request)
+        with rls_context(actor_id=user.pk):
+            return self.get_response(request)
+
+
 def _ensure_app_role(cursor: Any, app_role: str, app_password: str | None) -> None:
     cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [app_role])
     exists = cursor.fetchone() is not None
@@ -109,7 +187,7 @@ def _ensure_app_role(cursor: Any, app_role: str, app_password: str | None) -> No
         )
     )
     cursor.execute(
-        sql.SQL("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {}").format(role_ident)
+        sql.SQL("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {}").format(role_ident)
     )
     cursor.execute(
         sql.SQL(
@@ -119,7 +197,7 @@ def _ensure_app_role(cursor: Any, app_role: str, app_password: str | None) -> No
     )
     cursor.execute(
         sql.SQL(
-            "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {}"
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {}"
         ).format(role_ident)
     )
 

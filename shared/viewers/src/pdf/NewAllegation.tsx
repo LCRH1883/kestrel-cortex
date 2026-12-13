@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Input, Select } from "antd";
-import { api, type ClaimRow, type Proceeding, type ProceedingParty } from "@caseorg/api-client/api";
+import { ApiError, api, type ClaimRow, type Proceeding, type ProceedingParty } from "@caseorg/api-client/api";
 
 /** What the user filled in for a new allegation. `partyId` null means "add the party named below". */
 export interface NewAllegationValue {
@@ -10,6 +10,8 @@ export interface NewAllegationValue {
   newPartyRole: string;
   /** Whose side the new party is on: ours, opposing or neutral. Asked, never assumed. */
   newPartySide: string | null;
+  /** The party isn't known yet; it is chosen later on the claim. */
+  later?: boolean;
 }
 
 const ROLES = [
@@ -46,23 +48,39 @@ export function useCaseParties(code: string, enabled = true): ProceedingParty[] 
 }
 
 export function allegationReady(v: NewAllegationValue, needTitle = true): boolean {
-  return (!needTitle || !!v.title.trim()) && (v.partyId != null || (!!v.newPartyName.trim() && !!v.newPartySide));
+  return (!needTitle || !!v.title.trim()) && (!!v.later || v.partyId != null || (!!v.newPartyName.trim() && !!v.newPartySide));
 }
 
 /** Resolve the advancing party, adding it to the case first when the user named a new one. */
 export async function ensureParty(code: string, v: NewAllegationValue): Promise<number> {
   if (v.partyId != null) return v.partyId;
-  const updated = await api<Proceeding>(`proceedings/${code}/parties`, {
-    method: "POST",
-    body: JSON.stringify({ name: v.newPartyName.trim(), kind: "person", role: v.newPartyRole, side: v.newPartySide }),
-  });
-  const added = updated.parties.find((p) => p.name === v.newPartyName.trim() && p.role === v.newPartyRole);
-  if (!added) throw new Error("The party was not added.");
-  return added.id;
+  try {
+    const updated = await api<Proceeding & { added_id: number }>(`proceedings/${code}/parties`, {
+      method: "POST",
+      body: JSON.stringify({ name: v.newPartyName.trim(), kind: "person", role: v.newPartyRole, side: v.newPartySide }),
+    });
+    return updated.added_id;
+  } catch (err) {
+    // A close name is never reused or duplicated silently; the Case page's Parties section asks which it is.
+    if (err instanceof ApiError && err.status === 409 && Array.isArray(err.data?.candidates)) {
+      const names = (err.data.candidates as { name: string }[]).map((c) => c.name).join(", ");
+      throw new ApiError(
+        409,
+        `Already recorded with a similar name: ${names}. Add the party on the Case page (Parties), then choose it here.`,
+        err.data,
+      );
+    }
+    throw err;
+  }
 }
 
-/** Create one allegation (next A-number). */
-export function createAllegation(code: string, title: string, partyId: number) {
+/** The party for a new allegation: chosen, newly added, or none yet (when `later`). */
+export async function partyForAllegation(code: string, v: NewAllegationValue): Promise<number | null> {
+  return v.later ? null : ensureParty(code, v);
+}
+
+/** Create one allegation (next A-number). The party may be left for later. */
+export function createAllegation(code: string, title: string, partyId: number | null) {
   return api<ClaimRow>(`proceedings/${code}/claims`, {
     method: "POST",
     body: JSON.stringify({ title: title.trim(), advanced_by_id: partyId }),
@@ -76,15 +94,19 @@ export function NewAllegationFields({
   onChange,
   showTitle = true,
   size,
+  allowLater = false,
 }: {
   code: string;
   value: NewAllegationValue;
   onChange: (v: NewAllegationValue) => void;
   showTitle?: boolean;
   size?: "small" | "middle";
+  /** Offer "Party not known yet" (the claim's parties are chosen later). */
+  allowLater?: boolean;
 }) {
   const parties = useCaseParties(code) ?? [];
-  const adding = value.partyId == null;
+  const later = allowLater && !!value.later;
+  const adding = !later && value.partyId == null;
   const set = (patch: Partial<NewAllegationValue>) => onChange({ ...value, ...patch });
   return (
     <div style={{ display: "grid", gap: 8 }}>
@@ -101,9 +123,12 @@ export function NewAllegationFields({
       <Select
         size={size}
         aria-label="Advanced by"
-        value={adding ? "__new" : value.partyId}
-        onChange={(v) => set({ partyId: v === "__new" ? null : (v as number) })}
+        value={later ? "__later" : adding ? "__new" : value.partyId}
+        onChange={(v) =>
+          set(v === "__later" ? { later: true, partyId: null } : { later: false, partyId: v === "__new" ? null : (v as number) })
+        }
         options={[
+          ...(allowLater ? [{ value: "__later", label: "Party not known yet" }] : []),
           ...parties.map((p) => ({ value: p.id, label: `Advanced by ${p.name} (${p.role_label})` })),
           { value: "__new", label: parties.length ? "Another party…" : "Add the party advancing it…" },
         ]}

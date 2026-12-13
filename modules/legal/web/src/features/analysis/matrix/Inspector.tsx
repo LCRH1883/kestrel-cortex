@@ -10,7 +10,7 @@ import { AuthorityUseRow } from "../../claims/AuthorityUseRow";
 import { apiDelete } from "../../claims/legalApi";
 import { StanceDot, TextAction } from "../../claims/ui";
 import { TurnIntoTaskModal } from "@caseorg/core-web/features/tasks/TurnIntoTaskModal";
-import { ROLE_OPTIONS, type LinkRole, type LinkRow, type Matrix, type MatrixClaim } from "../api";
+import { claimSidesText, ROLE_OPTIONS, type LinkRole, type LinkRow, type Matrix, type MatrixClaim } from "../api";
 import { analysisHref } from "../selection";
 import { ElementForm, PositionForm, PropositionForm } from "./forms";
 import type { Selection } from "./IssueMatrix";
@@ -119,7 +119,9 @@ function ClaimView({ code, claim, setMode }: { code: string; claim: MatrixClaim;
       <PanelSection title={`${claim.local_id} · allegation`}>
         <div className="an-pad">
           <div>{claim.title}</div>
-          <div className="cl-meta">Advanced by {claim.advanced_by.short_name || claim.advanced_by.name}</div>
+          {claimSidesText(claim, (p) => p.short_name || p.name) && (
+            <div className="cl-meta">{claimSidesText(claim, (p) => p.short_name || p.name)}</div>
+          )}
           <div className="an-actions">
             <TextAction icon={<PlusOutlined />} onClick={() => setMode({ kind: "add-element", parentId: null })}>
               Add element

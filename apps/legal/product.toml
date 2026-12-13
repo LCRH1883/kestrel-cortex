@@ -7,7 +7,7 @@ compose_project = "caseorg-legal"
 server_db = "caseorg_legal"
 release_tag_prefix = "legal/v"
 update_channels = ["legal-stable", "legal-beta"]
-update_manifest_base = "https://lcrh1883.github.io/kestrel-cortex/updates/legal"
+update_manifest_base = "https://github.com/lcrh1883/kestrel-cortex/releases/latest/download"
 
 [modules]
 core = "core"

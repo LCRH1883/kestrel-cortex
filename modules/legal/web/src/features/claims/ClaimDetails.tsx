@@ -3,6 +3,8 @@ import { Skeleton } from "antd";
 import type { ParagraphRef } from "@caseorg/api-client/api";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import { briefQuery } from "./ClaimWorksheet";
+import { ClaimParties } from "./ClaimParties";
+import { sideSummary } from "../case/parties/sides";
 import { Dot } from "./ui";
 
 const STATUS: Record<string, { label: string; dot: string }> = {
@@ -25,7 +27,7 @@ export function ClaimDetails({ code, localId }: { code: string; localId?: string
   for (const p of [...b.pleaded, ...b.positions.flatMap((x) => (x.paragraph ? [x.paragraph] : []))]) {
     if (!versions.has(p.version_id)) versions.set(p.version_id, p);
   }
-  const by = b.advanced_by.short_name || b.advanced_by.name;
+  const by = sideSummary(b.sides.advanced_by) || (b.advanced_by ? b.advanced_by.short_name || b.advanced_by.name : "—");
   type Row = { key: string; title: string; part: string; label: string; text: string; who: string };
   const row = (p: ParagraphRef, who: string): Row => ({
     key: `p${p.id}`,
@@ -75,9 +77,6 @@ export function ClaimDetails({ code, localId }: { code: string; localId?: string
             </span>
           </Prop>
           <Prop label="Title">{b.title}</Prop>
-          <Prop label="Advanced by">
-            {b.advanced_by.name} <span className="muted">({b.advanced_by.role_label})</span>
-          </Prop>
           <Prop label="Status">
             <span className="cl-stance" style={{ fontSize: 13, color: "inherit" }}>
               <Dot kind={status.dot} />
@@ -86,6 +85,8 @@ export function ClaimDetails({ code, localId }: { code: string; localId?: string
           </Prop>
         </PropertyList>
       </PanelSection>
+
+      <ClaimParties code={code} localId={b.local_id} sides={b.sides} />
 
       <PanelSection title="Pleading versions" count={versions.size + registerVersions.size}>
         <div className="cl-vlist">
@@ -96,7 +97,7 @@ export function ClaimDetails({ code, localId }: { code: string; localId?: string
                 {v.doc_type !== v.title && <span className="muted"> · {v.doc_type}</span>}
               </span>
               <span className="mono muted">{v.filed_on ?? "no date"}</span>
-              <span className="cl-meta" style={{ width: 70, textAlign: "right" }}>
+              <span className="cl-meta">
                 {v.is_current ? "current" : "superseded"}
               </span>
             </div>
@@ -108,7 +109,7 @@ export function ClaimDetails({ code, localId }: { code: string; localId?: string
                 {p.doc_type !== p.version_title && <span className="muted"> · {p.doc_type}</span>}
               </span>
               <span className="mono muted">{p.filed_on ?? "not filed"}</span>
-              <span className="cl-meta" style={{ width: 70, textAlign: "right" }}>
+              <span className="cl-meta">
                 {p.is_current ? "current" : "superseded"}
               </span>
             </div>
@@ -125,7 +126,7 @@ export function ClaimDetails({ code, localId }: { code: string; localId?: string
                 {r.part && <span className="muted"> · {r.part}</span>}
               </span>
               <span className="mono">¶ {r.label}</span>
-              <span className="cl-meta" style={{ width: 70, textAlign: "right" }}>
+              <span className="cl-meta">
                 {r.who}
               </span>
             </div>

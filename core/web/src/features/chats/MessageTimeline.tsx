@@ -5,7 +5,12 @@ import { ContextMenu, type ContextMenuItem } from "@caseorg/ui/menus/ContextMenu
 import { useChatMessages, type ChatRef, type MessageFilter } from "./api";
 import { dayLabel, KindMarkers, localDay, localFull, localTime, plural, TZ_LABEL, utc } from "./format";
 import type { SeqMarks } from "./notes/api";
-import { NoteMarks } from "./notes/messageMenu";
+import { MessageMedia } from "./media/MessageMedia";
+import type { MessageMediaEntry, MessageMediaMap } from "./media/words";
+import { NoteMarks, senderTitle } from "./notes/messageMenu";
+import { languageMark } from "./languages/words";
+import { useTranslations, type TranslationLayer, type TranslationRow } from "./translations/api";
+import { TranslationText } from "./translations/MessageTranslation";
 import type { ChatMessage } from "./types";
 import "./notes/notes.css";
 
@@ -28,6 +33,9 @@ export function MessageTimeline({
   onExtend,
   menuFor,
   rowsRef,
+  translation,
+  media,
+  partOf,
 }: {
   chat: ChatRef;
   generation: number | null | undefined;
@@ -46,6 +54,12 @@ export function MessageTimeline({
   menuFor?: (m: ChatMessage) => ContextMenuItem[];
   /** Receives the loaded messages, for copying and previews. */
   rowsRef?: MutableRefObject<ChatMessage[]>;
+  /** The translation layer shown under each message, when one is chosen. */
+  translation?: TranslationLayer;
+  /** The export's files per message, shown under it. */
+  media?: MessageMediaMap;
+  /** The chat's evidence label, for "part of EV-… (chat)". */
+  partOf?: { label: string };
 }) {
   // Where the loaded window is centred. Only changes when ?msg= points outside what is loaded.
   const [anchor, setAnchor] = useState(msg);
@@ -94,6 +108,7 @@ export function MessageTimeline({
   const items = virtualizer.getVirtualItems();
   const firstIndex = items[0]?.index;
   const lastIndex = items[items.length - 1]?.index;
+  const translations = useTranslations(chat, translation, translation ? items.map((i) => rows[i.index]?.seq).filter((s) => s != null) : []);
   const { hasPreviousPage, hasNextPage, isFetching, fetchPreviousPage, fetchNextPage } = query;
   const settled = msg == null || scrolledTo.current === msg || !indexOf.has(msg);
   useEffect(() => {
@@ -138,7 +153,7 @@ export function MessageTimeline({
   if (!rows.length)
     return (
       <p className="muted chat-pad">
-        {filter.q || filter.sender ? "No messages match the search or sender filter." : "This parse found no messages."}
+        {filter.q || filter.sender || filter.language ? "No messages match the search or filter." : "This parse found no messages."}
       </p>
     );
 
@@ -160,7 +175,7 @@ export function MessageTimeline({
             ? "Loading earlier messages…"
             : hasPreviousPage
               ? "Earlier messages load as you scroll"
-              : filter.q || filter.sender
+              : filter.q || filter.sender || filter.language
                 ? "First matching message"
                 : "Start of the export"}
         </div>
@@ -189,6 +204,11 @@ export function MessageTimeline({
                 marks={marks?.get(m.seq)}
                 ranged={inRange?.(m.seq) ?? false}
                 menu={menuFor}
+                layer={translation}
+                translated={translations.get(m.seq)}
+                chat={chat}
+                media={media?.get(m.seq)}
+                partOf={partOf}
               />
             </div>
           );
@@ -198,7 +218,7 @@ export function MessageTimeline({
             ? "Loading later messages…"
             : hasNextPage
               ? "Later messages load as you scroll"
-              : filter.q || filter.sender
+              : filter.q || filter.sender || filter.language
                 ? "Last matching message"
                 : "End of the export"}
         </div>
@@ -215,6 +235,11 @@ const MessageRow = memo(function MessageRow({
   marks,
   ranged,
   menu,
+  layer,
+  translated,
+  chat,
+  media,
+  partOf,
 }: {
   m: ChatMessage;
   selected: boolean;
@@ -223,9 +248,15 @@ const MessageRow = memo(function MessageRow({
   marks?: SeqMarks;
   ranged: boolean;
   menu?: (m: ChatMessage) => ContextMenuItem[];
+  layer?: TranslationLayer;
+  translated?: TranslationRow;
+  chat: ChatRef;
+  media?: MessageMediaEntry;
+  partOf?: { label: string };
 }) {
   const time = localTime(m);
   const flagged = m.tz_status !== "ok";
+  const language = languageMark(m.languages);
   const row = (
     <div
       role="listitem"
@@ -260,12 +291,20 @@ const MessageRow = memo(function MessageRow({
           )}
         </span>
       </Tooltip>
-      <span className="chat-sender" title={m.phone ? `${m.sender} · ${m.phone}` : m.sender}>
-        {m.sender || <span className="muted">{m.kind === "system" ? "System" : "No sender"}</span>}
+      <span className="chat-sender" title={senderTitle(m)}>
+        {m.name || m.sender || <span className="muted">{m.kind === "system" ? "System" : "No sender"}</span>}
       </span>
       <div className="chat-body">
         {m.body && <div className="chat-text">{m.body}</div>}
+        {layer && translated && <TranslationText layer={layer} row={translated} />}
+        {m.reply_to_seq != null && <span className="muted chat-small chat-reply">Reply to message {m.reply_to_seq}</span>}
         <KindMarkers m={m} />
+        {language && (
+          <span className="chat-markers chat-language" title="The language found by the detector on this computer">
+            {language}
+          </span>
+        )}
+        <MessageMedia chat={chat} entry={media} note={m.media_note} partOf={partOf} />
         <NoteMarks marks={marks} />
         {ranged && <span className="chat-sr">In the selected run of messages</span>}
       </div>

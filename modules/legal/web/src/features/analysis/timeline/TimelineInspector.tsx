@@ -5,8 +5,9 @@ import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chronologyEventUrl } from "@caseorg/ui/links/urls";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import { EventDetail } from "@caseorg/core-web/features/chronology/EventDetail";
-import type { ChronEvent, SourceRef } from "@caseorg/core-web/features/chronology/types";
+import { sourceWhere, type ChronEvent, type SourceRef } from "@caseorg/core-web/features/chronology/types";
 import { analysisHref, type AnalysisContext } from "../selection";
+import { TimelineReviewLinks } from "../TimelineReviewLinks";
 import type { Dimension, TimelineItem } from "./api";
 import { describesText, isRelationTag, itemTags, uncertainTag, whenText } from "./adapter";
 
@@ -60,6 +61,7 @@ export function TimelineInspector(p: Props) {
         <RefLink to={analysisHref(p.code, "map", p.ctx)}>Open on map</RefLink>
         <RefLink to={chronologyEventUrl(p.code, p.ctx.event)}>Open in chronology</RefLink>
       </div>
+      {p.event?.cases.includes(p.code) && <TimelineReviewLinks code={p.code} eventId={p.event.id} />}
 
       {account && (
         <PanelSection title={p.dimension === "statement" ? "Selected statement" : "Selected later account"}>
@@ -98,10 +100,10 @@ export function TimelineInspector(p: Props) {
                 size="small"
                 className="chr-locator"
                 icon={<FilePdfOutlined />}
-                aria-label={`Open ${accSource.label} at page ${accSource.page_start}`}
+                aria-label={`Open ${accSource.label}, ${sourceWhere(accSource)}`}
                 onClick={() => p.onOpenSource(accSource, accVisible.includes(p.code) ? p.code : (accVisible[0] ?? p.code))}
               >
-                {accSource.label} p.{accSource.page_start}
+                {accSource.label} {sourceWhere(accSource)}
               </Button>
             )}
             <p className="an-note">

@@ -94,7 +94,7 @@ export function BlockTextPane({
       out.set(blockId, list);
     };
     for (const g of groups) {
-      if (g.anchorId === focus?.id) continue;
+      if (g.uses.some((u) => u.anchor_id === focus?.id)) continue;
       const cls = groupMods(g).map((m) => `src-hl--${m}`).join(" ");
       for (const s of g.lead.segments) add(s.block_id, s.start, s.end, cls, g.title);
     }
@@ -206,6 +206,7 @@ export function BlockTextPane({
                 {markersByBlock.has(b.id) && <PassageMarker groups={markersByBlock.get(b.id)!} className="src-mark" />}
               </span>
             )}
+            {b.type === "sheet_row" && <span className="muted num">{b.heading_path?.join(" · ")} </span>}
             {b.line_start != null && (
               <span className="src-block__lines num" aria-hidden>
                 {b.line_start === b.line_end ? b.line_start : `${b.line_start}–${b.line_end}`}

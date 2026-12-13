@@ -1,7 +1,10 @@
+from unittest.mock import patch
+
 import pytest
 from django.db import connection
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.documents.models import DocumentVersion
 from caseorg_core.drafts import services as draft_services
 from caseorg_core.drafts.testing import block, client_for, make_text_source, revoke, seed_evidence, setup_proceedings
 from caseorg_core.extraction.models import ExtractionRun
@@ -136,6 +139,24 @@ def test_quoted_literal_returns_only_exact_matches(client):
     assert ("EV-0042", 5) in passages(find(client, "C1", "request pending", mode="text"))
 
 
+def test_case_search_checks_versions_in_bulk_without_combining_grants(db, monkeypatch):
+    user = setup_proceedings(monkeypatch)
+    case = Proceeding.objects.get(code="C1")
+    copies = [make_text_source(user, case, f"EV-{n:04d}", ["Statement"]) for n in range(10, 22)]
+    # The case has access to both this item and these bytes, but never together.
+    hidden = DocumentVersion.objects.create(
+        evidence_item=copies[0].evidence_item, number=2, parent=copies[0], blob=copies[1].blob,
+        original_name="unavailable.pdf", kind=DocumentVersion.Kind.PDF, created_by=user,
+    )
+    with patch.object(service.scope, "all_visible_versions", wraps=service.scope.all_visible_versions) as bulk:
+        visible = service.Scope.build(case)
+    bulk.assert_called_once_with(case)
+    assert set(visible.versions) == {v.id for v in copies}
+    assert hidden.id not in visible.versions and visible.coverage["visible_versions"] == len(copies)
+    revoke(copies[-1].evidence_item.label, "C1")
+    assert set(service.Scope.build(case).versions) == {v.id for v in copies[:-1]}
+
+
 def test_only_newest_ready_run_is_searched(user, client):
     run = ExtractionRun.objects.get(version__evidence_item__label="EV-0042")
     newer = ExtractionRun.objects.create(version=run.version, generation=2, profile="test",
@@ -214,7 +235,7 @@ def test_registered_provider_hits_are_merged_and_scoped_by_provider(client, user
 
 
 def test_docx_section_hit_uses_page_hint(user, client):
-    from caseorg_core.documents.models import DocumentVersion, EvidenceItem
+    from caseorg_core.documents.models import DocumentVersion
     from caseorg_core.extraction.models import ExtractionRun, SourceBlock
     from caseorg_core.extraction.pdf import normalize_for_search
 

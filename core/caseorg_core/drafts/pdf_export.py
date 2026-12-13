@@ -10,16 +10,13 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from fpdf import FPDF, XPos, YPos
 
+from caseorg_core.platform.fonts import font_path
+
 from . import wordfile
 from .models import WorkingDocument, WorkingRevision
-
-DEJAVU_REG = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
-DEJAVU_BOLD = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
-DEJAVU_ITALIC = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf")
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _CHECKLIST_RE = re.compile(r"^\s*[-*+]\s+\[([ xX])\]\s+(.*)$")
@@ -65,25 +62,16 @@ class _NotePDF(FPDF):
         self.proceeding_code = proceeding_code
         self.rev_number = rev_number
         self.date_str = date_str
-        self.unicode_font = False
-        self.font_family_name = "Helvetica"
-        if DEJAVU_REG.exists():
-            self.add_font("DejaVu", "", str(DEJAVU_REG))
-            if DEJAVU_BOLD.exists():
-                self.add_font("DejaVu", "B", str(DEJAVU_BOLD))
-            if DEJAVU_ITALIC.exists():
-                self.add_font("DejaVu", "I", str(DEJAVU_ITALIC))
-            self.font_family_name = "DejaVu"
-            self.unicode_font = True
+        self.add_font("DejaVu", "", str(font_path("DejaVuSans")))
+        self.add_font("DejaVu", "B", str(font_path("DejaVuSans-Bold")))
+        self.add_font("DejaVu", "I", str(font_path("DejaVuSans-Oblique")))
+        self.font_family_name = "DejaVu"
+        self.unicode_font = True
         self.alias_nb_pages()
         self.set_margins(18, 18, 18)
         self.set_auto_page_break(auto=True, margin=18)
 
     def set_body_font(self, style: str = "", size: float = 10.0) -> None:
-        if style == "I" and self.unicode_font and not DEJAVU_ITALIC.exists():
-            style = ""
-        if style == "B" and self.unicode_font and not DEJAVU_BOLD.exists():
-            style = ""
         self.set_font(self.font_family_name, style, size)
 
     def s(self, text: str) -> str:

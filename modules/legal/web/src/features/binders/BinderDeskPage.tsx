@@ -9,6 +9,7 @@ import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { ListRow, PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import { AliasForm, AliasList, ExhibitForm, ExhibitList } from "./CaseLabels";
+import { ChatExhibitCopies, useChatExhibitCopies } from "./ChatExhibitCopies";
 import { AddLeavesForm, EditionDetails, Field, LeafDetails, LeafMap, StatusDot, useEditionRefresh } from "./EditionPanel";
 import { CandidateDetails, FieldLookup, LookupBox, LookupResults } from "./PaperLookup";
 import { useBinderMenus } from "./binderMenus";
@@ -32,6 +33,7 @@ import "./binders.css";
  *   ?edition=  edition shown in the leaf map
  *   ?print=    print-friendly private index of that edition (opened in a new tab)
  *   ?export=1  open the Edition tab with that frozen edition's hearing pack export dialog
+ *   ?copies=1  open on the list of exhibit copies of chat messages
  */
 export function BinderDeskPage() {
   const { code = "" } = useParams();
@@ -55,7 +57,9 @@ function BinderDesk({ code }: { code: string }) {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const editionParam = Number(params.get("edition")) || null;
-  const [view, setView] = useState<"lookup" | "map">(query ? "lookup" : "map");
+  const [view, setView] = useState<"lookup" | "map" | "copies">(
+    params.get("copies") === "1" ? "copies" : query ? "lookup" : "map",
+  );
   const [selection, setSelection] = useState<Selection>(null);
   const [rightTab, setRightTab] = useState<RightTab>(() => (params.get("export") === "1" ? "edition" : "selection"));
   const [reveal, setReveal] = useState(() => (params.get("export") === "1" ? 1 : 0));
@@ -67,6 +71,7 @@ function BinderDesk({ code }: { code: string }) {
   });
   const aliases = useQuery({ queryKey: ["binder-aliases", code], queryFn: () => api<AliasRow[]>(`proceedings/${code}/aliases`) });
   const exhibits = useQuery({ queryKey: ["binder-exhibits", code], queryFn: () => api<ExhibitRow[]>(`proceedings/${code}/exhibits`) });
+  const copies = useChatExhibitCopies(code);
   const result = useQuery({
     queryKey: ["binder-resolve", code, query],
     queryFn: () => api<ResolveResult>(`proceedings/${code}/binders/resolve?q=${encodeURIComponent(query)}`),
@@ -184,7 +189,7 @@ function BinderDesk({ code }: { code: string }) {
         ) : (
           <BinderTree
             rows={binders.data ?? []}
-            selected={view === "map" || !query ? shownEdition : null}
+            selected={view !== "copies" && (view === "map" || !query) ? shownEdition : null}
             onSelect={showEdition}
             binderMenu={menus.binder}
             editionMenu={menus.edition}
@@ -198,6 +203,15 @@ function BinderDesk({ code }: { code: string }) {
       </PanelSection>
       <PanelSection title="Exhibits" count={exhibits.data?.length}>
         <ExhibitList code={code} rows={exhibits.data ?? []} onQuery={runQuery} />
+      </PanelSection>
+      <PanelSection title="Exhibit copies of chats" count={copies.data?.count}>
+        <ListRow
+          selected={view === "copies"}
+          aria-pressed={view === "copies"}
+          title="List of copies"
+          secondary="Sources, what was printed, changes since"
+          onClick={() => setView(view === "copies" ? "map" : "copies")}
+        />
       </PanelSection>
     </>
   );
@@ -217,7 +231,9 @@ function BinderDesk({ code }: { code: string }) {
     />
   );
 
-  const centre = lookupActive ? (
+  const centre = view === "copies" ? (
+    <ChatExhibitCopies code={code} />
+  ) : lookupActive ? (
     <>
       <Toolbar>
         <strong>Lookup</strong>

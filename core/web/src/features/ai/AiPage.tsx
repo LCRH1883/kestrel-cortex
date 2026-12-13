@@ -1,16 +1,12 @@
 import {
   CheckOutlined,
   CloseOutlined,
-  DeleteOutlined,
-  KeyOutlined,
-  PlusOutlined,
   ReloadOutlined,
   SendOutlined,
-  StopOutlined,
-  ThunderboltOutlined,
+  SettingOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Input, Segmented, Select, Space, Table, Tag, Tooltip } from "antd";
+import { Alert, App, Button, Dropdown, Input, Segmented, Space, Spin, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -22,29 +18,27 @@ import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { ListRow, PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import "./ai.css";
-import { profileMenuItems, questionMenuItems, snippetMenuItems, tokenMenuItems } from "./aiMenus";
+import { AgentRunsPanel } from "./AgentRunsPanel";
+import { AiModelSelector } from "./AiModelSelector";
+import { ProposalsPanel } from "./ProposalsPanel";
+import { questionMenuItems, snippetMenuItems } from "./aiMenus";
 import type {
-  AiDestination,
+  AgentRegistryEntry,
   AiProfile,
-  AiProfileKind,
   AiQuestion,
-  McpToken,
-  ProbeResult,
+  ProposalListResponse,
+  ReasoningEffort,
   ReindexResult,
   Snippet,
   SnippetStatus,
 } from "./types";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
 
-type CentreMode = "ask" | "review";
+type CentreMode = "ask" | "runs" | "proposals" | "review";
 
-const KIND_OPTIONS: { value: AiProfileKind; label: string }[] = [
-  { value: "local_ollama", label: "Local Ollama (local_ai)" },
-  { value: "hermes_local", label: "Nous Hermes local (local_ai)" },
-  { value: "openai_compatible", label: "OpenAI-compatible" },
-  { value: "openai", label: "OpenAI (hosted_ai)" },
-  { value: "anthropic", label: "Anthropic Claude (hosted_ai)" },
-];
+function isInFlight(status: AiQuestion["status"] | undefined): boolean {
+  return status === "queued" || status === "running";
+}
 
 function readerUrl(code: string, label: string, version: number, page: number | null, anchorId?: number | null) {
   const qs = new URLSearchParams();
@@ -66,34 +60,31 @@ function AiWorkspace({ code }: { code: string }) {
   const snippetMenu = useContextMenuAt();
   const copy = (text: string, what: string) => sharedCopy(message, text, what);
   const [params, setParams] = useSearchParams();
-  const mode: CentreMode = params.get("tab") === "review" ? "review" : "ask";
+  const tabParam = params.get("tab");
+  const mode: CentreMode =
+    tabParam === "review"
+      ? "review"
+      : tabParam === "runs"
+        ? "runs"
+        : tabParam === "proposals"
+          ? "proposals"
+          : "ask";
+  const proposalRunFilter = params.get("run");
+  const initialRunPrompt = params.get("prompt");
   const initialSnippetId = Number(params.get("snippet")) || null;
 
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
+  const [askModelId, setAskModelId] = useState("");
+  const [askReasoningEffort, setAskReasoningEffort] = useState<ReasoningEffort>("");
+  const [askFastMode, setAskFastMode] = useState(false);
   const [selectedQuestionId, setSelectedQuestionId] = useState<number | null>(null);
   const [selectedSnippetId, setSelectedSnippetId] = useState<number | null>(initialSnippetId);
   const [statusFilter, setStatusFilter] = useState<SnippetStatus | "all">("all");
   const [revealCount, setRevealCount] = useState(0);
+  const [handoffPrompt, setHandoffPrompt] = useState<string | null>(null);
 
   // Ask form
   const [questionText, setQuestionText] = useState("");
-  const [probeBanner, setProbeBanner] = useState<ProbeResult | null>(null);
-  const [reindexBanner, setReindexBanner] = useState<ReindexResult | null>(null);
-
-  // New profile inline form
-  const [showNewProfile, setShowNewProfile] = useState(false);
-  const [profName, setProfName] = useState("");
-  const [profKind, setProfKind] = useState<AiProfileKind>("local_ollama");
-  const [profBaseUrl, setProfBaseUrl] = useState("http://localhost:11434");
-  const [profModelId, setProfModelId] = useState("llama3.1:8b");
-  const [profApiKeyEnv, setProfApiKeyEnv] = useState("");
-
-  // New MCP token inline form
-  const [showNewToken, setShowNewToken] = useState(false);
-  const [tokName, setTokName] = useState("");
-  const [tokDest, setTokDest] = useState<AiDestination>("hosted_ai");
-  const [tokScoped, setTokScoped] = useState(true);
-  const [mintedToken, setMintedToken] = useState<string | null>(null);
 
   // Right-panel snippet editor state (explanation & tags ONLY — verbatim_text is immutable)
   const [editExplanation, setEditExplanation] = useState("");
@@ -103,8 +94,19 @@ function AiWorkspace({ code }: { code: string }) {
 
   const profiles = useQuery({
     queryKey: ["ai-profiles"],
-    queryFn: () => api<AiProfile[]>("ai/profiles"),
+    queryFn: () => api<(AiProfile & { can_reindex: boolean })[]>("ai/profiles"),
   });
+
+  const agentRegistry = useQuery({
+    queryKey: ["ai-agent-registry"],
+    queryFn: () => api<{ agents: AgentRegistryEntry[] }>("ai/agents/registry"),
+  });
+
+  const installedAgents = (agentRegistry.data?.agents ?? []).filter((a) => a.available);
+  const readyAgents = installedAgents.filter((a) =>
+    Boolean(a.auth?.signed_in || a.has_api_key || a.api_key_present),
+  );
+  const primaryReadyAgent = readyAgents[0] ?? null;
 
   const questions = useQuery({
     queryKey: ["ai-questions", code],
@@ -119,19 +121,48 @@ function AiWorkspace({ code }: { code: string }) {
       ),
   });
 
-  const tokens = useQuery({
-    queryKey: ["mcp-tokens"],
-    queryFn: () => api<McpToken[]>("ai/mcp-tokens"),
+  const pendingProposals = useQuery({
+    queryKey: ["ai-proposals-pending", code],
+    queryFn: () => api<ProposalListResponse>(`proceedings/${code}/ai/proposals?status=pending`),
   });
 
+  const enabledProfiles = (profiles.data ?? []).filter((p) => p.enabled);
+
   const activeProfile =
-    profiles.data?.find((p) => p.id === selectedProfileId) ??
-    profiles.data?.find((p) => p.is_default && p.enabled) ??
-    profiles.data?.[0] ??
+    enabledProfiles.find((p) => p.id === selectedProfileId) ??
+    enabledProfiles.find((p) => p.is_default) ??
+    enabledProfiles[0] ??
     null;
 
-  const activeQuestion =
+  const listedQuestion =
     questions.data?.find((q) => q.id === selectedQuestionId) ?? questions.data?.[0] ?? null;
+
+  const shouldPoll = isInFlight(listedQuestion?.status);
+
+  const polledQuestion = useQuery({
+    queryKey: ["ai-question", code, listedQuestion?.id],
+    queryFn: () => api<AiQuestion>(`proceedings/${code}/ai/questions/${listedQuestion!.id}`),
+    enabled: Boolean(listedQuestion?.id && shouldPoll),
+    refetchInterval: (query) => (isInFlight(query.state.data?.status) ? 1500 : false),
+  });
+
+  const activeQuestion =
+    polledQuestion.data && polledQuestion.data.id === listedQuestion?.id
+      ? polledQuestion.data
+      : listedQuestion;
+
+  useEffect(() => {
+    const polled = polledQuestion.data;
+    if (
+      polled &&
+      listedQuestion &&
+      polled.id === listedQuestion.id &&
+      !isInFlight(polled.status) &&
+      listedQuestion.status !== polled.status
+    ) {
+      qc.invalidateQueries({ queryKey: ["ai-questions", code] });
+    }
+  }, [polledQuestion.data, listedQuestion, qc, code]);
 
   const activeSnippet = snippets.data?.find((s) => s.id === selectedSnippetId) ?? null;
 
@@ -146,43 +177,44 @@ function AiWorkspace({ code }: { code: string }) {
 
   const setMode = (next: CentreMode) => {
     const p = new URLSearchParams(params);
-    if (next === "review") p.set("tab", "review");
+    if (next === "review" || next === "runs" || next === "proposals") p.set("tab", next);
     else p.delete("tab");
+    if (next !== "proposals") p.delete("run");
     setParams(p, { replace: true });
   };
 
+  const openProposalsForRun = (runId: string) => {
+    const p = new URLSearchParams(params);
+    p.set("tab", "proposals");
+    p.set("run", runId);
+    setParams(p, { replace: true });
+  };
+
+  const clearProposalRunFilter = () => {
+    const p = new URLSearchParams(params);
+    p.delete("run");
+    setParams(p, { replace: true });
+  };
+
+  const clearRunPromptParam = () => {
+    if (params.has("prompt")) {
+      const p = new URLSearchParams(params);
+      p.delete("prompt");
+      setParams(p, { replace: true });
+    }
+    setHandoffPrompt(null);
+  };
+
+  const sendToAgentRuns = (text?: string) => {
+    const clean = (text ?? questionText).trim();
+    if (clean) {
+      setHandoffPrompt(clean);
+      setQuestionText("");
+    }
+    setMode("runs");
+  };
+
   // ---- Mutations ----
-
-  const createProfileMut = useMutation({
-    mutationFn: () =>
-      api<AiProfile>("ai/profiles", {
-        method: "POST",
-        body: JSON.stringify({
-          name: profName.trim(),
-          kind: profKind,
-          base_url: profBaseUrl.trim(),
-          model_id: profModelId.trim(),
-          api_key_env: profApiKeyEnv.trim(),
-          enabled: true,
-        }),
-      }),
-    onSuccess: (created) => {
-      qc.invalidateQueries({ queryKey: ["ai-profiles"] });
-      setSelectedProfileId(created.id);
-      setShowNewProfile(false);
-      setProfName("");
-    },
-  });
-
-  const deleteProfileMut = useMutation({
-    mutationFn: (id: number) => api(`ai/profiles/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-profiles"] }),
-  });
-
-  const probeProfileMut = useMutation({
-    mutationFn: (id: number) => api<ProbeResult>(`ai/profiles/${id}/probe`, { method: "POST" }),
-    onSuccess: (res) => setProbeBanner(res),
-  });
 
   const askMut = useMutation({
     mutationFn: () =>
@@ -191,9 +223,17 @@ function AiWorkspace({ code }: { code: string }) {
         body: JSON.stringify({
           question: questionText.trim(),
           profile_id: activeProfile?.id ?? null,
+          model_id: askModelId.trim(),
+          reasoning_effort: askReasoningEffort,
+          fast_mode: askFastMode,
         }),
       }),
     onSuccess: (q) => {
+      qc.setQueryData(["ai-question", code, q.id], q);
+      qc.setQueryData<AiQuestion[]>(["ai-questions", code], (old) => [
+        q,
+        ...(old ?? []).filter((item) => item.id !== q.id),
+      ]);
       qc.invalidateQueries({ queryKey: ["ai-questions", code] });
       setSelectedQuestionId(q.id);
       setQuestionText("");
@@ -201,13 +241,13 @@ function AiWorkspace({ code }: { code: string }) {
   });
 
   const reindexMut = useMutation({
-    mutationFn: () =>
-      api<ReindexResult>(`proceedings/${code}/ai/reindex-embeddings`, {
+    mutationFn: (profileId: number | null) =>
+      api<ReindexResult & { fallback_count: number }>(`proceedings/${code}/ai/reindex-embeddings`, {
         method: "POST",
-        body: JSON.stringify({ profile_id: activeProfile?.id ?? null }),
+        body: JSON.stringify({ profile_id: profileId }),
       }),
-    onSuccess: (res) => setReindexBanner(res),
   });
+  const reindexBanner = reindexMut.data;
 
   const reviewSnippetMut = useMutation({
     mutationFn: (vars: { status?: SnippetStatus }) => {
@@ -238,32 +278,10 @@ function AiWorkspace({ code }: { code: string }) {
     },
   });
 
-  const createTokenMut = useMutation({
-    mutationFn: () =>
-      api<McpToken>("ai/mcp-tokens", {
-        method: "POST",
-        body: JSON.stringify({
-          name: tokName.trim(),
-          destination: tokDest,
-          proceeding_code: tokScoped ? code : null,
-        }),
-      }),
-    onSuccess: (created) => {
-      qc.invalidateQueries({ queryKey: ["mcp-tokens"] });
-      setMintedToken(created.token ?? null);
-      setShowNewToken(false);
-      setTokName("");
-    },
-  });
-
-  const revokeTokenMut = useMutation({
-    mutationFn: (id: number) => api<McpToken>(`ai/mcp-tokens/${id}/revoke`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["mcp-tokens"] }),
-  });
-
   // ---- Snippet Review Table Columns ----
 
   const candidateCount = (snippets.data ?? []).filter((s) => s.status === "candidate").length;
+  const pendingProposalCount = pendingProposals.data?.pending_count ?? 0;
 
   const snippetColumns: ColumnsType<Snippet> = [
     {
@@ -326,149 +344,75 @@ function AiWorkspace({ code }: { code: string }) {
   const leftContent = (
     <>
       <PanelSection
-        title="AI profiles"
-        count={profiles.data?.length ?? 0}
+        title="Managed agents"
+        count={readyAgents.length}
         extra={
-          <Button
-            type="text"
-            size="small"
-            icon={<PlusOutlined />}
-            aria-label="New AI profile"
-            onClick={() => setShowNewProfile((v) => !v)}
-          />
+          <Link to="/settings?section=ai-agents" style={{ fontSize: 12 }}>
+            Manage
+          </Link>
         }
       >
-        {(profiles.data ?? []).map((p) => (
-          <ContextMenu
-            key={p.id}
-            label={`Actions for profile ${p.name}`}
-            items={() =>
-              profileMenuItems(p, {
-                select: () => setSelectedProfileId(p.id),
-                probe: () => {
-                  setSelectedProfileId(p.id);
-                  probeProfileMut.mutate(p.id);
-                },
-                remove: () => deleteProfileMut.mutate(p.id),
-                copy,
-                busy: deleteProfileMut.isPending,
-              })
-            }
-          >
+        {installedAgents.map((a) => {
+          const signedIn = Boolean(a.auth?.signed_in || a.has_api_key || a.api_key_present);
+          return (
             <ListRow
-              selected={activeProfile?.id === p.id}
-              title={p.name}
-              meta={p.model_id}
+              key={a.id}
+              selected={mode === "runs" && primaryReadyAgent?.id === a.id}
+              title={a.display_name}
+              meta={a.installed_version ? `v${a.installed_version}` : a.provider_name}
               trailing={
-                <span className={`ai-badge ${p.destination === "local_ai" ? "ai-badge-local" : "ai-badge-hosted"}`}>
-                  {p.destination === "local_ai" ? "local" : "hosted"}
+                <span className={`ai-badge ${signedIn ? "ai-badge-local" : "ai-badge-candidate"}`}>
+                  {signedIn ? "signed in" : "sign in"}
                 </span>
               }
-              onClick={() => setSelectedProfileId(p.id)}
+              onClick={() => setMode("runs")}
             />
-          </ContextMenu>
-        ))}
-        {activeProfile && (
-          <div className="ai-form-row" style={{ marginTop: 6 }}>
-            <Button
-              size="small"
-              icon={<ThunderboltOutlined />}
-              loading={probeProfileMut.isPending}
-              onClick={() => probeProfileMut.mutate(activeProfile.id)}
-            >
-              Probe
-            </Button>
-            <Button
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              loading={deleteProfileMut.isPending}
-              onClick={() => deleteProfileMut.mutate(activeProfile.id)}
-            >
-              Delete
-            </Button>
+          );
+        })}
+        {!agentRegistry.isPending && installedAgents.length === 0 && (
+          <div className="muted" style={{ fontSize: 12 }}>
+            No managed CLI installed.{" "}
+            <Link to="/settings?section=ai-agents">Install in Settings → AI agents</Link>.
           </div>
         )}
-        {probeBanner && (
-          <Alert
-            style={{ marginTop: 6 }}
-            type={probeBanner.ok ? "success" : "warning"}
-            showIcon
-            closable
-            onClose={() => setProbeBanner(null)}
-            message={probeBanner.ok ? "Reachable" : "Probe failed"}
-            description={probeBanner.detail}
+      </PanelSection>
+
+      <PanelSection
+        title="AI provider"
+        count={enabledProfiles.length}
+        extra={
+          <Link to="/settings?section=ai-providers" style={{ fontSize: 12 }}>
+            Manage
+          </Link>
+        }
+      >
+        {enabledProfiles.map((p) => (
+          <ListRow
+            key={p.id}
+            selected={activeProfile?.id === p.id}
+            title={p.name}
+            meta={p.model_id}
+            trailing={
+              <span className={`ai-badge ${p.destination === "local_ai" ? "ai-badge-local" : "ai-badge-hosted"}`}>
+                {p.destination === "local_ai" ? "local" : "hosted"}
+              </span>
+            }
+            onClick={() => setSelectedProfileId(p.id)}
           />
-        )}
-        {showNewProfile && (
-          <div className="ai-form">
-            <Input
-              size="small"
-              placeholder="Profile name (e.g. Local Ollama)"
-              value={profName}
-              onChange={(e) => setProfName(e.target.value)}
-            />
-            <Select
-              size="small"
-              value={profKind}
-              options={KIND_OPTIONS}
-              onChange={(v) => {
-                setProfKind(v);
-                if (v === "local_ollama") {
-                  setProfBaseUrl("http://localhost:11434");
-                  setProfModelId("llama3.1:8b");
-                  setProfApiKeyEnv("");
-                } else if (v === "hermes_local") {
-                  setProfBaseUrl("http://localhost:8080");
-                  setProfModelId("NousResearch/Hermes-3-Llama-3.1-8B");
-                  setProfApiKeyEnv("");
-                } else if (v === "openai") {
-                  setProfBaseUrl("");
-                  setProfModelId("gpt-4.1-mini");
-                  setProfApiKeyEnv("OPENAI_API_KEY");
-                } else if (v === "anthropic") {
-                  setProfBaseUrl("");
-                  setProfModelId("claude-sonnet-4-5");
-                  setProfApiKeyEnv("ANTHROPIC_API_KEY");
-                }
-              }}
-            />
-            {(profKind === "local_ollama" || profKind === "hermes_local" || profKind === "openai_compatible") && (
-              <Input
-                size="small"
-                placeholder="Base URL (e.g. http://localhost:11434)"
-                value={profBaseUrl}
-                onChange={(e) => setProfBaseUrl(e.target.value)}
-              />
+        ))}
+        {!profiles.isPending && enabledProfiles.length === 0 && (
+          <div className="muted" style={{ fontSize: 12 }}>
+            {primaryReadyAgent ? (
+              <>
+                Using <strong>{primaryReadyAgent.display_name}</strong> under Agent runs. Or add a direct API/local
+                provider in <Link to="/settings?section=ai-providers">AI providers</Link>.
+              </>
+            ) : (
+              <>
+                No AI provider configured.{" "}
+                <Link to="/settings?section=ai-providers">Configure in Settings → AI providers</Link>.
+              </>
             )}
-            <Input
-              size="small"
-              placeholder="Model ID"
-              value={profModelId}
-              onChange={(e) => setProfModelId(e.target.value)}
-            />
-            {(profKind === "openai" || profKind === "anthropic" || profKind === "openai_compatible") && (
-              <Input
-                size="small"
-                placeholder="API key env var (e.g. OPENAI_API_KEY)"
-                value={profApiKeyEnv}
-                onChange={(e) => setProfApiKeyEnv(e.target.value)}
-              />
-            )}
-            <div className="ai-form-row">
-              <Button
-                type="primary"
-                size="small"
-                disabled={!profName.trim() || !profModelId.trim()}
-                loading={createProfileMut.isPending}
-                onClick={() => createProfileMut.mutate()}
-              >
-                Save profile
-              </Button>
-              <Button size="small" onClick={() => setShowNewProfile(false)}>
-                Cancel
-              </Button>
-            </div>
           </div>
         )}
       </PanelSection>
@@ -480,105 +424,51 @@ function AiWorkspace({ code }: { code: string }) {
             setMode("ask");
           };
           return (
-          <ContextMenu key={q.id} label={`Actions for question ${q.id}`} items={() => questionMenuItems(q, { open: openQ, copy })}>
-            <ListRow
-              selected={activeQuestion?.id === q.id && mode === "ask"}
-              title={q.question}
-              secondary={`${q.profile_name ?? "No profile"} · ${q.status}`}
-              onClick={openQ}
-            />
-          </ContextMenu>
+            <ContextMenu
+              key={q.id}
+              label={`Actions for question ${q.id}`}
+              items={() => questionMenuItems(q, { open: openQ, copy })}
+            >
+              <ListRow
+                selected={activeQuestion?.id === q.id && mode === "ask"}
+                title={q.question}
+                secondary={`${q.profile_name ?? "No profile"} · ${q.status}`}
+                onClick={openQ}
+              />
+            </ContextMenu>
           );
         })}
         {(questions.data?.length ?? 0) === 0 && <div className="muted">No questions asked yet.</div>}
       </PanelSection>
 
-      <PanelSection
-        title="MCP tokens"
-        count={tokens.data?.length ?? 0}
-        defaultOpen={false}
-        extra={
-          <Button
-            type="text"
-            size="small"
-            icon={<KeyOutlined />}
-            aria-label="New MCP token"
-            onClick={() => setShowNewToken((v) => !v)}
-          />
-        }
-      >
-        {mintedToken && (
-          <div className="ai-token-box">
-            <div>Copy now (shown once):</div>
-            <div>{mintedToken}</div>
-          </div>
-        )}
-        {showNewToken && (
-          <div className="ai-form">
-            <Input
-              size="small"
-              placeholder="Token name (e.g. claude-code)"
-              value={tokName}
-              onChange={(e) => setTokName(e.target.value)}
-            />
-            <Select
-              size="small"
-              value={tokDest}
-              onChange={setTokDest}
-              options={[
-                { value: "hosted_ai", label: "hosted_ai (Codex / Claude Code)" },
-                { value: "local_ai", label: "local_ai (Local Hermes only)" },
-              ]}
-            />
-            <Select
-              size="small"
-              value={tokScoped ? "this" : "all"}
-              onChange={(v) => setTokScoped(v === "this")}
-              options={[
-                { value: "this", label: `Pinned to ${code}` },
-                { value: "all", label: "All proceedings" },
-              ]}
-            />
-            <div className="ai-form-row">
-              <Button
-                type="primary"
-                size="small"
-                disabled={!tokName.trim()}
-                loading={createTokenMut.isPending}
-                onClick={() => createTokenMut.mutate()}
-              >
-                Mint token
-              </Button>
-              <Button size="small" onClick={() => setShowNewToken(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
-        {(tokens.data ?? []).map((t) => (
-          <ContextMenu
-            key={t.id}
-            label={`Actions for token ${t.name}`}
-            items={() => tokenMenuItems(t, { revoke: () => revokeTokenMut.mutate(t.id), copy })}
-          >
-            <ListRow
-              title={t.name}
-              secondary={`${t.destination} · ${t.proceeding ?? "all"} · ${t.active ? "active" : "revoked"}`}
-              trailing={
-                t.active ? (
-                  <Tooltip title="Revoke token">
-                    <StopOutlined
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        revokeTokenMut.mutate(t.id);
-                      }}
-                    />
-                  </Tooltip>
-                ) : undefined
-              }
-            />
-          </ContextMenu>
-        ))}
+      <PanelSection title="AI setup" defaultOpen={false}>
+        <ListRow
+          title={
+            <span>
+              <SettingOutlined style={{ marginRight: 6 }} />
+              AI agents (CLI)
+            </span>
+          }
+          onClick={() => navigate("/settings?section=ai-agents")}
+        />
+        <ListRow
+          title={
+            <span>
+              <SettingOutlined style={{ marginRight: 6 }} />
+              AI providers
+            </span>
+          }
+          onClick={() => navigate("/settings?section=ai-providers")}
+        />
+        <ListRow
+          title={
+            <span>
+              <SettingOutlined style={{ marginRight: 6 }} />
+              MCP tokens
+            </span>
+          }
+          onClick={() => navigate("/settings?section=mcp-tokens")}
+        />
       </PanelSection>
     </>
   );
@@ -726,11 +616,20 @@ function AiWorkspace({ code }: { code: string }) {
       <div className="ai-centre">
         <Toolbar>
           <Segmented
+            aria-label="Mode"
             size="small"
             value={mode}
             onChange={(v) => setMode(v as CentreMode)}
             options={[
               { value: "ask", label: "Ask" },
+              { value: "runs", label: "Agent runs" },
+              {
+                value: "proposals",
+                label:
+                  pendingProposalCount > 0
+                    ? `Proposals (${pendingProposalCount})`
+                    : "Proposals",
+              },
               {
                 value: "review",
                 label: candidateCount > 0 ? `AI Review (${candidateCount})` : "AI Review",
@@ -747,30 +646,102 @@ function AiWorkspace({ code }: { code: string }) {
               {activeProfile.name} · {activeProfile.destination}
             </span>
           )}
-          <Button
-            size="small"
-            icon={<ReloadOutlined />}
-            loading={reindexMut.isPending}
-            onClick={() => reindexMut.mutate()}
+          <Dropdown
+            disabled={reindexMut.isPending}
+            trigger={["click"]}
+            menu={{
+              items: [
+                { key: "offline", label: "Offline hash" },
+                ...enabledProfiles.filter((p) => p.can_reindex).map((p) => ({
+                  key: String(p.id),
+                  label: `Local · ${p.name} · ${p.embedding_model_id}`,
+                })),
+              ],
+              onClick: ({ key }) => reindexMut.mutate(key === "offline" ? null : Number(key)),
+            }}
           >
-            Reindex embeddings
-          </Button>
+            <Button size="small" icon={<ReloadOutlined />} loading={reindexMut.isPending}>
+              Reindex embeddings
+            </Button>
+          </Dropdown>
         </Toolbar>
 
         <div className="ai-scroll">
-          {reindexBanner && (
+          {reindexMut.isError && (
             <Alert
-              type="info"
+              type="error"
               showIcon
               closable
               style={{ marginBottom: 10 }}
-              onClose={() => setReindexBanner(null)}
+              onClose={() => reindexMut.reset()}
+              message={`Could not reindex embeddings. ${reindexMut.error.message}`}
+            />
+          )}
+          {reindexBanner && (
+            <Alert
+              type={reindexBanner.fallback_count ? "warning" : "info"}
+              showIcon
+              closable
+              style={{ marginBottom: 10 }}
+              onClose={() => reindexMut.reset()}
               message={`Indexed ${reindexBanner.blocks_indexed} passage(s) and ${reindexBanner.snippets_indexed} approved snippet(s) (${reindexBanner.model_id}).`}
+              description={reindexBanner.fallback_count
+                ? `The selected local model was unavailable. Used offline hashing for ${reindexBanner.fallback_count} item(s).`
+                : undefined}
             />
           )}
 
-          {mode === "ask" ? (
+          {mode === "runs" ? (
+            <AgentRunsPanel
+              code={code}
+              initialPrompt={handoffPrompt ?? initialRunPrompt}
+              onConsumeInitialPrompt={clearRunPromptParam}
+              onViewProposals={openProposalsForRun}
+            />
+          ) : mode === "proposals" ? (
+            <ProposalsPanel
+              code={code}
+              runFilter={proposalRunFilter}
+              onClearRunFilter={clearProposalRunFilter}
+            />
+          ) : mode === "ask" ? (
             <div>
+              {!profiles.isPending && enabledProfiles.length === 0 && primaryReadyAgent && (
+                <Alert
+                  type="success"
+                  showIcon
+                  style={{ marginBottom: 10 }}
+                  message={`${primaryReadyAgent.display_name} is installed and signed in.`}
+                  description={
+                    <span>
+                      Direct Q&amp;A uses an API-key or Ollama provider, while{" "}
+                      <strong>{primaryReadyAgent.display_name}</strong> runs with full sandboxed case tools in{" "}
+                      <strong>Agent runs</strong>. Type a prompt below or open Agent runs directly.
+                    </span>
+                  }
+                  action={
+                    <Button size="small" type="primary" onClick={() => sendToAgentRuns()}>
+                      Use {primaryReadyAgent.display_name}
+                    </Button>
+                  }
+                />
+              )}
+              {!profiles.isPending && enabledProfiles.length === 0 && !primaryReadyAgent && (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 10 }}
+                  message="No AI provider is configured yet."
+                  description={
+                    <span>
+                      Configure a local or API-key hosted provider in{" "}
+                      <Link to="/settings?section=ai-providers">Settings → AI providers</Link>, or install and sign in
+                      to a managed agent CLI in{" "}
+                      <Link to="/settings?section=ai-agents">Settings → AI agents</Link>.
+                    </span>
+                  }
+                />
+              )}
               {activeProfile?.destination === "hosted_ai" && (
                 <Alert
                   type="warning"
@@ -789,20 +760,51 @@ function AiWorkspace({ code }: { code: string }) {
                   onPressEnter={(e) => {
                     if ((e.metaKey || e.ctrlKey) && questionText.trim()) {
                       e.preventDefault();
-                      askMut.mutate();
+                      if (enabledProfiles.length === 0 && primaryReadyAgent) {
+                        sendToAgentRuns();
+                      } else {
+                        askMut.mutate();
+                      }
                     }
                   }}
                 />
                 <div className="ai-form-row">
+                  {enabledProfiles.length > 0 && (
+                    <AiModelSelector
+                      mode="profile"
+                      size="small"
+                      profiles={profiles.data}
+                      value={{
+                        profileId: activeProfile?.id ?? null,
+                        modelId: askModelId,
+                        reasoningEffort: askReasoningEffort,
+                        fastMode: askFastMode,
+                      }}
+                      onChange={(next) => {
+                        setSelectedProfileId(next.profileId);
+                        setAskModelId(next.modelId);
+                        setAskReasoningEffort(next.reasoningEffort);
+                        setAskFastMode(Boolean(next.fastMode));
+                      }}
+                    />
+                  )}
                   <Button
                     type="primary"
                     size="small"
                     icon={<SendOutlined />}
                     disabled={!questionText.trim()}
                     loading={askMut.isPending}
-                    onClick={() => askMut.mutate()}
+                    onClick={() => {
+                      if (enabledProfiles.length === 0 && primaryReadyAgent) {
+                        sendToAgentRuns();
+                      } else {
+                        askMut.mutate();
+                      }
+                    }}
                   >
-                    Ask
+                    {enabledProfiles.length === 0 && primaryReadyAgent
+                      ? `Continue in ${primaryReadyAgent.display_name}`
+                      : "Ask"}
                   </Button>
                   <span className="muted" style={{ fontSize: 12 }}>
                     ⌘/Ctrl+Enter to submit
@@ -818,6 +820,25 @@ function AiWorkspace({ code }: { code: string }) {
                       <Tag>{activeQuestion.destination}</Tag>
                     )}
                   </div>
+
+                  {isInFlight(activeQuestion.status) && (
+                    <div
+                      style={{
+                        marginTop: 10,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        fontSize: 13,
+                      }}
+                    >
+                      <Spin size="small" />
+                      <span>
+                        {activeQuestion.status === "queued"
+                          ? "Queued — waiting for the background AI worker…"
+                          : "Running — generating a cited answer from scoped passages…"}
+                      </span>
+                    </div>
+                  )}
 
                   {activeQuestion.status === "auth_error" && (
                     <Alert
@@ -875,6 +896,7 @@ function AiWorkspace({ code }: { code: string }) {
             <div>
               <div className="ai-form-row" style={{ marginBottom: 8 }}>
                 <Segmented
+                  aria-label="Show"
                   size="small"
                   value={statusFilter}
                   onChange={(v) => setStatusFilter(v as SnippetStatus | "all")}

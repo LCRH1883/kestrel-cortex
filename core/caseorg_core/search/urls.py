@@ -6,4 +6,5 @@ from . import api
 
 urlpatterns = [
     path("proceedings/<slug:code>/search", api.search),
+    path("proceedings/<slug:code>/search/meaning-index", api.meaning_index),
 ]

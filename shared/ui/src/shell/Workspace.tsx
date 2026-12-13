@@ -2,6 +2,7 @@ import { MenuFoldOutlined, MenuUnfoldOutlined } from "@ant-design/icons";
 import { Button, Splitter, Tabs, Tooltip } from "antd";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import "./shell.css";
+import "./inspector.css";
 
 /**
  * The one screen layout: a collapsible LEFT panel for
@@ -19,10 +20,11 @@ export interface PanelTab {
   key: string;
   label: ReactNode;
   children: ReactNode;
+  destroyOnHidden?: boolean;
 }
 
 export interface SidePanel {
-  /** Shown in the 36px panel header when there are no tabs. */
+  /** Shown in the panel header when there are no tabs. */
   title?: ReactNode;
   /** Tabs in the panel header (at most five; the rest go to the overflow menu). */
   tabs?: PanelTab[];
@@ -46,9 +48,9 @@ interface Props {
   defaultCollapsed?: { left?: boolean; right?: boolean };
   /** Per-screen size limits, e.g. a wider right panel for a document viewer. */
   limits?: { left?: Partial<Limit>; right?: Partial<Limit> };
-  /** When one of these values changes to something truthy, that side opens
-   *  (e.g. selecting a source opens the panel that shows it). */
-  reveal?: { left?: unknown; right?: unknown };
+  /** A new truthy value opens that side. With a centre selection, small screens show one
+   * panel at a time. Use inlineRight when details should only open alongside the selection. */
+  reveal?: { left?: unknown; right?: unknown; centre?: string; inlineRight?: unknown };
 }
 
 interface Limit {
@@ -95,6 +97,13 @@ function isTyping(el: Element | null) {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el as HTMLElement).isContentEditable;
 }
 
+function focusPanel(root: HTMLElement, side: "left" | "right") {
+  const panel = root.querySelector<HTMLElement>(`[data-panel="${side}"]`);
+  const target = panel?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    ?? panel?.querySelector<HTMLElement>("[data-collapse]");
+  target?.focus({ preventScroll: true });
+}
+
 export function Workspace({ id, left, right, children, defaultCollapsed, limits, reveal }: Props) {
   const LIMITS = {
     left: { ...DEFAULT_LIMITS.left, ...limits?.left },
@@ -110,58 +119,108 @@ export function Workspace({ id, left, right, children, defaultCollapsed, limits,
       rightOpen: !defaultCollapsed?.right && narrow >= 1280,
     });
   });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== "undefined" ? Math.max(0, window.innerWidth - 52) : 1388,
+  );
+
+  const centre = reveal?.centre;
+  const compact = centre !== undefined && containerWidth < 600;
+  const [compactSide, setCompactSide] = useState<"left" | "right" | null>(null);
+  useLayoutEffect(() => {
+    if (compact) setCompactSide(centre ? null : "left");
+  }, [compact, centre]);
+
   // Saved widths may come from another screen size or older limits.
-  const layout: Layout = { ...stored, left: clamp(stored.left, "left"), right: clamp(stored.right, "right") };
+  const layout: Layout = {
+    left: clamp(stored.left, "left"), right: clamp(stored.right, "right"),
+    leftOpen: compact ? compactSide === "left" : stored.leftOpen,
+    rightOpen: compact ? compactSide === "right" : stored.rightOpen,
+  };
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
-  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sync = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setContainerWidth(w);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const update = useCallback(
     (next: Partial<Layout>) => {
+      if (compact) {
+        setCompactSide(next.leftOpen ? "left" : next.rightOpen ? "right" : null);
+        return;
+      }
       setLayout((prev) => {
         const merged = { ...prev, ...next };
         save(id, merged);
         return merged;
       });
     },
-    [id],
+    [compact, id],
   );
 
   const toggle = useCallback(
     (side: "left" | "right") => {
       const key = side === "left" ? "leftOpen" : "rightOpen";
       const opening = !layoutRef.current[key];
+      // Hiding the panel can send focus to the document before the next frame.
+      const restoreFocus = rootRef.current?.querySelector(`[data-panel="${side}"]`)?.contains(document.activeElement)
+        || document.activeElement?.getAttribute("aria-controls") === `${id}-${side}`;
       update({ [key]: opening } as Partial<Layout>);
-      // Collapsing with focus inside: move focus to the reopen control.
       requestAnimationFrame(() => {
         const root = rootRef.current;
         if (!root) return;
-        const target = opening
-          ? root.querySelector<HTMLElement>(`[data-panel="${side}"] [role="tab"], [data-panel="${side}"] button`)
-          : root.querySelector<HTMLElement>(`[data-reopen="${side}"]`);
-        if (opening || root.querySelector(`[data-panel="${side}"]`)?.contains(document.activeElement)) {
-          target?.focus();
-        }
+        if (opening) focusPanel(root, side);
+        else if (restoreFocus) root.querySelector<HTMLElement>(`[data-reopen="${side}"]`)?.focus();
       });
     },
-    [update],
+    [id, update],
   );
 
   // Open a side when the screen asks for it (e.g. a source was selected).
   const revealLeft = reveal?.left;
   const revealRight = reveal?.right;
+  const inlineRight = compact ? undefined : reveal?.inlineRight;
   useEffect(() => {
     if (revealLeft && !layoutRef.current.leftOpen) update({ leftOpen: true });
   }, [revealLeft, update]);
   useEffect(() => {
-    if (revealRight && !layoutRef.current.rightOpen) update({ rightOpen: true });
-  }, [revealRight, update]);
+    if ((revealRight || inlineRight) && !layoutRef.current.rightOpen) update({ rightOpen: true });
+  }, [revealRight, inlineRight, update]);
+
+  const showLeft = !!left;
+  const showRight = !!right;
+  const rightOpen = showRight && layout.rightOpen;
+  // Keep the other panes mounted until the inspector closes or the window widens.
+  const rightOnly = rightOpen && containerWidth < 600;
+  const leftOpen = showLeft && layout.leftOpen && !rightOnly;
+  const singlePanel = rightOnly || (compact && leftOpen);
+  const hasRightTabs = !!right?.tabs?.length;
+
+  // A selection can reveal details and make the focused list inert. A loading
+  // header can also be replaced by tabs once the selected item arrives.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const active = document.activeElement;
+    if (rightOnly && root && (active === document.body || root.contains(active) && !active?.closest(".ws-right"))) {
+      focusPanel(root, "right");
+    }
+  }, [rightOnly, hasRightTabs]);
 
   // Panel shortcuts, only when not typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(document.activeElement)) return;
-      if (e.key === "[" && left) {
+      if (e.key === "[" && left && !rightOnly) {
         e.preventDefault();
         toggle("left");
       } else if (e.key === "]" && right) {
@@ -175,14 +234,34 @@ export function Workspace({ id, left, right, children, defaultCollapsed, limits,
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [left, right, toggle, update]);
+  }, [left, right, rightOnly, toggle, update]);
 
-  const showLeft = !!left;
-  const showRight = !!right;
-  const leftOpen = showLeft && layout.leftOpen;
-  const rightOpen = showRight && layout.rightOpen;
+  // Scale side-panel sizes and minimums smoothly when the window is narrower than the saved layout,
+  // without overwriting the user's saved widths in localStorage.
+  const effectiveCentreMin =
+    containerWidth > 0 ? Math.min(CENTRE_MIN, Math.max(260, Math.floor(containerWidth * 0.42))) : CENTRE_MIN;
+  const edgeReserve = (showLeft && !leftOpen ? 27 : 0) + (showRight && !rightOpen ? 27 : 0) + 16;
+  const sideBudget = containerWidth > 0 ? Math.max(0, containerWidth - effectiveCentreMin - edgeReserve) : Infinity;
+
+  let effLeft = leftOpen ? layout.left : 0;
+  let effRight = rightOpen ? layout.right : 0;
+  if (Number.isFinite(sideBudget) && effLeft + effRight > sideBudget) {
+    if (leftOpen && rightOpen) {
+      const total = effLeft + effRight || 1;
+      const reserveRight = Math.min(224, LIMITS.right.min, sideBudget);
+      effLeft = Math.min(sideBudget - reserveRight, Math.floor((effLeft / total) * sideBudget));
+      effRight = Math.max(0, sideBudget - effLeft);
+    } else if (leftOpen) {
+      effLeft = Math.min(effLeft, sideBudget);
+    } else if (rightOpen) {
+      effRight = Math.min(effRight, sideBudget);
+    }
+  }
+  const effLeftMin = leftOpen ? Math.min(LIMITS.left.min, effLeft) : 0;
+  const effRightMin = rightOpen ? Math.min(LIMITS.right.min, effRight) : 0;
 
   const onResize = (sizes: number[]) => {
+    if (singlePanel) return;
     const next: Partial<Layout> = {};
     if (showLeft && leftOpen) next.left = Math.round(sizes[0]);
     if (showRight && rightOpen) next.right = Math.round(sizes[sizes.length - 1]);
@@ -202,7 +281,7 @@ export function Workspace({ id, left, right, children, defaultCollapsed, limits,
       const side = sides[i];
       const dragger = bar.querySelector<HTMLElement>(".ant-splitter-bar-dragger");
       if (!dragger || !side) return () => {};
-      const open = side === "left" ? leftOpen : rightOpen;
+      const open = !singlePanel && (side === "left" ? leftOpen : rightOpen);
       dragger.tabIndex = open ? 0 : -1;
       dragger.setAttribute("aria-label", side === "left" ? "Resize left panel" : "Resize right panel");
       dragger.setAttribute("aria-controls", `${id}-${side}`);
@@ -234,29 +313,34 @@ export function Workspace({ id, left, right, children, defaultCollapsed, limits,
     return () => cleanups.forEach((c) => c());
   });
 
-  const panel = (side: "left" | "right", spec: SidePanel, open: boolean) => (
-    <Splitter.Panel
-      key={side}
-      size={open ? layout[side] : 0}
-      min={open ? LIMITS[side].min : 0}
-      max={open ? LIMITS[side].max : 0}
-      resizable={open}
-    >
-      <section
-        id={`${id}-${side}`}
-        data-panel={side}
-        className={`ws-side ws-${side}`}
-        aria-label={spec.label ?? (typeof spec.title === "string" ? spec.title : `${side} panel`)}
-        hidden={!open}
+  const panel = (side: "left" | "right", spec: SidePanel, open: boolean) => {
+    const size = side === "left" ? effLeft : effRight;
+    const min = side === "left" ? effLeftMin : effRightMin;
+    const max = open ? Math.max(min, Math.min(LIMITS[side].max, Number.isFinite(sideBudget) ? sideBudget : LIMITS[side].max)) : 0;
+    return (
+      <Splitter.Panel
+        key={side}
+        size={!open ? 0 : singlePanel ? "100%" : size}
+        min={open && !singlePanel ? min : 0}
+        max={open && singlePanel ? "100%" : max}
+        resizable={open && !singlePanel}
       >
-        <PanelBody spec={spec} side={side} onCollapse={() => toggle(side)} />
-      </section>
-    </Splitter.Panel>
-  );
+        <section
+          id={`${id}-${side}`}
+          data-panel={side}
+          className={`ws-side ws-${side}${side === "right" ? " ws-inspector" : ""}`}
+          aria-label={spec.label ?? (typeof spec.title === "string" ? spec.title : `${side} panel`)}
+          hidden={!open}
+        >
+          <PanelBody spec={spec} side={side} onCollapse={() => toggle(side)} />
+        </section>
+      </Splitter.Panel>
+    );
+  };
 
   return (
     <div className="ws" ref={rootRef}>
-      {showLeft && !leftOpen && (
+      {showLeft && !leftOpen && !rightOnly && (
         <EdgeToggle side="left" title={left.title ?? left.label} onClick={() => toggle("left")} />
       )}
       <Splitter
@@ -269,12 +353,12 @@ export function Workspace({ id, left, right, children, defaultCollapsed, limits,
         }}
       >
         {showLeft && panel("left", left, leftOpen)}
-        <Splitter.Panel min={CENTRE_MIN}>
-          <div className="ws-centre">{children}</div>
+        <Splitter.Panel min={singlePanel ? 0 : effectiveCentreMin} size={singlePanel ? 0 : undefined}>
+          <div className="ws-centre" inert={singlePanel}>{children}</div>
         </Splitter.Panel>
         {showRight && panel("right", right, rightOpen)}
       </Splitter>
-      {showRight && !rightOpen && (
+      {showRight && !rightOpen && !singlePanel && (
         <EdgeToggle side="right" title={right.title ?? right.label} onClick={() => toggle("right")} />
       )}
     </div>
@@ -285,6 +369,7 @@ function PanelBody({ spec, side, onCollapse }: { spec: SidePanel; side: "left" |
   const collapse = (
     <Tooltip title={`Hide panel (${side === "left" ? "[" : "]"})`} placement={side === "left" ? "right" : "left"}>
       <Button
+        data-collapse={side}
         type="text"
         size="small"
         aria-label={`Hide ${side} panel`}

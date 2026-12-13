@@ -1,13 +1,15 @@
 """GET /api/proceedings/{code}/search?q=&mode=&kinds=&page=&limit=&include_notes="""
 
 from django.shortcuts import get_object_or_404
+from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_core.ai.services.local_embeddings import LocalEmbeddingError
 from caseorg_core.cases.models import Proceeding
 
-from . import service
+from . import semantic, service
 
 
 def _int(value, default: int) -> int:
@@ -18,6 +20,7 @@ def _int(value, default: int) -> int:
 
 
 @api_view(["GET"])
+@never_cache
 def search(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     params = request.query_params
@@ -36,3 +39,16 @@ def search(request: Request, code: str) -> Response:
     )
     result["page"] = page
     return Response(result)
+
+
+@api_view(["GET", "POST"])
+@never_cache
+def meaning_index(request: Request, code: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        operation = semantic.index_next if request.method == "POST" else semantic.status
+        return Response({"available": True, **operation(request.user, proceeding)})
+    except LocalEmbeddingError as exc:
+        if request.method == "POST":
+            return Response({"detail": str(exc)}, status=503)
+        return Response({"available": False, "detail": str(exc)})

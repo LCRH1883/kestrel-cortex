@@ -1,4 +1,4 @@
--- Idempotent PostgreSQL hardening for Case Organizer.
+-- Idempotent PostgreSQL hardening for Cortex Case.
 -- Creates a non-superuser application role (NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS)
 -- and enables Row-Level Security (RLS) on the 5 sensitive tables.
 --
@@ -6,7 +6,7 @@
 --   psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
 --     -v app_role=caseorg_app \
 --     -v app_password="$POSTGRES_APP_PASSWORD" \
---     -f deploy/postgres/harden.sql
+--     -f apps/legal/server/postgres/harden.sql
 --
 -- Or via Django management command:
 --   python manage.py setup_db_hardening

@@ -4,11 +4,11 @@
 // inference, which the URL and `target` name by its local id ("I1").
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, csrfHeader, type ClaimRow, type ProceedingParty } from "@caseorg/api-client/api";
+import { api, apiDelete, ApiError, type ClaimRow, type ProceedingParty } from "@caseorg/api-client/api";
 import type { ArgumentRow } from "../../claims/legalApi";
 import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { matrixQuery } from "../api";
-import type { GroupKind, InferencePayload, ProofFlag } from "./types";
+import type { GroupKind, InferencePayload } from "./types";
 
 // ---------------------------------------------------------------- request shapes
 
@@ -80,26 +80,6 @@ export interface ChallengePayload {
 const P = (code: string) => `proceedings/${code}/analysis`;
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
-/** DELETE that tolerates an empty 204 and keeps the server's reason on refusal (e.g. 409 "I2 uses I1 as a premise"). */
-async function del(path: string): Promise<void> {
-  const res = await fetch(`/api/${path}`, {
-    method: "DELETE",
-    credentials: "same-origin",
-    headers: { "X-CSRFToken": csrfHeader(), Accept: "application/json" },
-  });
-  if (!res.ok) {
-    let detail = res.statusText;
-    let data: Record<string, unknown> | undefined;
-    try {
-      data = await res.json();
-      detail = (data?.detail as string) ?? detail;
-    } catch {
-      /* no body */
-    }
-    throw new ApiError(res.status, detail, data);
-  }
-}
-
 export const proofApi = {
   inferences: (code: string, filter: Record<string, string> = {}) => {
     const q = new URLSearchParams(filter);
@@ -109,24 +89,22 @@ export const proofApi = {
   createInference: (code: string, body: InferenceIn) => api<InferencePayload>(`${P(code)}/inferences`, json("POST", body)),
   updateInference: (code: string, localId: string, body: InferencePatch) =>
     api<InferencePayload>(`${P(code)}/inferences/${encodeURIComponent(localId)}`, json("PATCH", body)),
-  deleteInference: (code: string, localId: string) => del(`${P(code)}/inferences/${encodeURIComponent(localId)}`),
+  deleteInference: (code: string, localId: string) => apiDelete(`${P(code)}/inferences/${encodeURIComponent(localId)}`),
 
   addGroup: (code: string, localId: string, body: { label: string; kind: GroupKind }) =>
     api<InferencePayload>(`${P(code)}/inferences/${encodeURIComponent(localId)}/groups`, json("POST", body)),
-  updateGroup: (code: string, id: number, body: { label?: string; kind?: GroupKind }) =>
-    api<InferencePayload>(`${P(code)}/premise-groups/${id}`, json("PATCH", body)),
-  deleteGroup: (code: string, id: number) => del(`${P(code)}/premise-groups/${id}`),
+  deleteGroup: (code: string, id: number) => apiDelete(`${P(code)}/premise-groups/${id}`),
   addPremise: (code: string, groupId: number, body: PremiseIn) =>
     api<InferencePayload>(`${P(code)}/premise-groups/${groupId}/premises`, json("POST", body)),
   updatePremise: (code: string, id: number, body: { note?: string; order?: number }) =>
     api<InferencePayload>(`${P(code)}/premises/${id}`, json("PATCH", body)),
-  deletePremise: (code: string, id: number) => del(`${P(code)}/premises/${id}`),
+  deletePremise: (code: string, id: number) => apiDelete(`${P(code)}/premises/${id}`),
 
   addInferenceSource: (code: string, localId: string, body: SourceIn) =>
     api<unknown>(`${P(code)}/inferences/${encodeURIComponent(localId)}/sources`, json("POST", body)),
   addChallengeSource: (code: string, id: number, body: SourceIn) =>
     api<unknown>(`${P(code)}/challenges/${id}/sources`, json("POST", body)),
-  deleteSource: (code: string, id: number) => del(`${P(code)}/reasoning-sources/${id}`),
+  deleteSource: (code: string, id: number) => apiDelete(`${P(code)}/reasoning-sources/${id}`),
 
   challenge: (code: string, id: number) => api<ChallengePayload>(`${P(code)}/challenges/${id}`),
   createChallenge: (code: string, body: ChallengeIn) => api<ChallengePayload>(`${P(code)}/challenges`, json("POST", body)),
@@ -135,12 +113,12 @@ export const proofApi = {
     id: number,
     body: { revision: number; reasoning?: string; review_status?: string; proponent_id?: number | null },
   ) => api<ChallengePayload>(`${P(code)}/challenges/${id}`, json("PATCH", body)),
-  deleteChallenge: (code: string, id: number) => del(`${P(code)}/challenges/${id}`),
+  deleteChallenge: (code: string, id: number) => apiDelete(`${P(code)}/challenges/${id}`),
 
   /** Pin an authority paragraph to a reasoning step (authorities attach with `inference_id`). */
   attachAuthority: (code: string, pinpointId: number, body: { inference_id: number; role: string; note?: string }) =>
     api<unknown>(`proceedings/${code}/pinpoints/${pinpointId}/uses`, json("POST", body)),
-  removeAuthorityUse: (code: string, id: number) => del(`proceedings/${code}/pinpoint-uses/${id}`),
+  removeAuthorityUse: (code: string, id: number) => apiDelete(`proceedings/${code}/pinpoint-uses/${id}`),
 };
 
 // ---------------------------------------------------------------- errors
@@ -271,11 +249,6 @@ export const REVIEW_TEXT: Record<string, string> = {
   draft: "Draft",
   final: "Final",
 };
-
-/** Flags may arrive as objects (proof map) or bare strings (older matrix payloads). */
-export function flagText(f: ProofFlag | string | { text?: string; code?: string }): string {
-  return typeof f === "string" ? f : (f.text ?? f.code ?? "");
-}
 
 export const useLabel = (u: Pick<EvidenceUse, "label" | "page_start" | "target" | "direction_label" | "quote">) =>
   `${u.label}${u.page_start ? ` p. ${u.page_start}` : ""} · ${u.direction_label} ${u.target}${u.quote ? ` · “${u.quote.slice(0, 70)}${u.quote.length > 70 ? "…" : ""}”` : ""}`;

@@ -2,9 +2,10 @@
 
 import re
 
-from django.http import FileResponse, HttpResponse, StreamingHttpResponse
+from django.http import FileResponse, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils.http import content_disposition_header
 
+from . import volumes
 from .models import Blob
 
 RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -24,6 +25,10 @@ def _iter_range(path, start: int, length: int):
 
 
 def blob_response(request, blob: Blob, download_name: str, inline: bool = True) -> HttpResponse:
+    try:
+        path = blob.path  # the one resolver: main vault, or the blob's drive where it is mounted now
+    except volumes.VolumeOffline as exc:
+        return JsonResponse(volumes.offline_payload(exc), status=exc.status_code)
     size = blob.size
     header = request.headers.get("Range", "")
     match = RANGE_RE.match(header.strip()) if header else None
@@ -41,12 +46,12 @@ def blob_response(request, blob: Blob, download_name: str, inline: bool = True) 
             resp["Content-Range"] = f"bytes */{size}"
             return resp
         length = end - start + 1
-        resp = StreamingHttpResponse(_iter_range(blob.path, start, length), status=206,
+        resp = StreamingHttpResponse(_iter_range(path, start, length), status=206,
                                      content_type=blob.media_type)
         resp["Content-Range"] = f"bytes {start}-{end}/{size}"
         resp["Content-Length"] = str(length)
     else:
-        resp = FileResponse(open(blob.path, "rb"), content_type=blob.media_type)
+        resp = FileResponse(open(path, "rb"), content_type=blob.media_type)
         resp["Content-Length"] = str(size)
 
     resp["Accept-Ranges"] = "bytes"

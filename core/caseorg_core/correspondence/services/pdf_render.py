@@ -23,13 +23,11 @@ from caseorg_core.documents.models import DocumentVersion
 from caseorg_core.extraction import pdf as pdf_extract
 from caseorg_core.extraction.models import ExtractionRun, Rendition, SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.platform.fonts import font_path
 
 log = logging.getLogger(__name__)
 
 PDF_PIPELINE = "email-pdf-v1"
-DEJAVU_REG = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
-DEJAVU_BOLD = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
-DEJAVU_MONO = Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
 
 
 def _safe_text(text: str, *, unicode_font: bool) -> str:
@@ -50,12 +48,10 @@ class _EmailPDF(FPDF):
         self.set_auto_page_break(auto=True, margin=16)
         self.set_margins(15, 15, 15)
         self.alias_nb_pages()
-        self.unicode_font = False
-        if DEJAVU_REG.exists() and DEJAVU_BOLD.exists():
-            self.add_font("Body", "", str(DEJAVU_REG))
-            self.add_font("Body", "B", str(DEJAVU_BOLD))
-            self.unicode_font = True
-        self.font_name = "Body" if self.unicode_font else "Helvetica"
+        self.add_font("Body", "", str(font_path("DejaVuSans")))
+        self.add_font("Body", "B", str(font_path("DejaVuSans-Bold")))
+        self.unicode_font = True
+        self.font_name = "Body"
 
     def footer(self):
         self.set_y(-12)

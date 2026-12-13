@@ -1,7 +1,7 @@
 // Run: node --test core/web/src/features/chats/timeline/rows.test.ts  (Node 22 strips the types)
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildRows, duration, messageIndex, rowAtOrAfter, zonedToUtc, type Row, type RowColumn, type RowMessage } from "./rows.ts";
+import { sameReadings, sliceBounds, buildRows, duration, messageIndex, rowAtOrAfter, zonedToUtc, type Row, type RowColumn, type RowMessage } from "./rows.ts";
 
 let seqs: Record<number, number> = {};
 /** A synthetic message in column `col` at an ISO instant. */
@@ -221,4 +221,24 @@ describe("zone helpers", () => {
     assert.equal(duration(24 * 3600000), "1 day");
     assert.equal(duration((3 * 24 + 4) * 3600000), "3 days 4 h");
   });
+});
+
+it("retains precise slice endpoints and distinguishes both repeated minutes", () => {
+  const tz = "America/Vancouver";
+  const selected = "2024-11-03T09:30:30.123Z";
+  assert.deepEqual(sliceBounds("2024-11-03T01:30", tz, selected, true), [Date.parse(selected)]);
+  assert.deepEqual(sliceBounds("2024-11-03T01:31", tz, selected, false),
+    [Date.parse("2024-11-03T08:31Z"), Date.parse("2024-11-03T09:31Z")]);
+  assert.deepEqual(sliceBounds("2024-03-10T02:30", tz, selected, false), []);
+});
+
+it("rejects pages from different readings, translations, clocks or column orders", () => {
+  const a = { label: "A", version: 1, generation: 3, offset_seconds: 0, translation: { id: 1 } };
+  const b = { ...a, label: "B" };
+  assert.ok(sameReadings([a, b], [{ ...a }, b]));
+  assert.ok(!sameReadings([a], [a, b]));
+  assert.ok(!sameReadings([a, b], [b, a]));
+  for (const change of [{ version: 2 }, { generation: 4 }, { offset_seconds: 60 }, { translation: { id: 2 } }]) {
+    assert.ok(!sameReadings([a, b], [a, { ...b, ...change }]));
+  }
 });

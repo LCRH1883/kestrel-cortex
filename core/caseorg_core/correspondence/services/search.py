@@ -11,9 +11,7 @@ Supported operators (case-insensitive keys; double-quoted values allowed):
     privilege:<state>   claimed/privileged, possible, disputed, any, none/for_court
     type:<kind>         email, letter, chat, fax, other
 
-Every query is scoped through documents.scope.visible_items(proceeding), and
-attachment checks consider only visible child items so hidden attachments
-never leak through has:attachment or filename search.
+Message and attachment searches use the same version checks as the reader.
 """
 
 from __future__ import annotations
@@ -30,6 +28,8 @@ from caseorg_core.extraction.pdf import normalize_for_search
 from caseorg_core.review.models import PrivilegeAssessment
 
 from ..models import Correspondence, MimePart
+from . import visibility
+from .ingest import AREA
 
 TOKEN_RE = re.compile(r'(?P<neg>-)?(?P<key>[A-Za-z_]+):(?:"(?P<qval>[^"]*)"|(?P<val>\S+))')
 DATE_RE = re.compile(r"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$")
@@ -153,6 +153,11 @@ def _apply_privilege(qs, proceeding, priv: str):
     return qs
 
 
+def mailbox_items(proceeding):
+    """Items filed in the case mailbox. Readers of a specific version also check that version."""
+    return scope.visible_items(proceeding).filter(area=AREA)
+
+
 def filter_correspondence(
     proceeding,
     *,
@@ -165,10 +170,12 @@ def filter_correspondence(
     has_attachment: bool | None = None,
     privilege: str = "",
     kind: str = "",
+    direction: str = "",
 ):
-    """Return a scoped, filtered Correspondence queryset and the parsed query."""
-    visible = scope.visible_items(proceeding)
-    base = Correspondence.objects.filter(evidence_item__in=visible)
+    """Return a scoped, filtered Correspondence queryset and the parsed query.
+
+    direction: "sent" for mail the owner sent, "received" for everything else."""
+    base = visibility.mailbox(proceeding)
     qs = base.select_related("evidence_item", "email").prefetch_related("participants")
     parsed = parse_query(q)
 
@@ -208,13 +215,17 @@ def filter_correspondence(
     if eff_kind:
         qs = qs.filter(type=eff_kind)
 
+    if direction == "sent":
+        qs = qs.filter(direction=Correspondence.Direction.OUTGOING)
+    elif direction == "received":
+        qs = qs.exclude(direction=Correspondence.Direction.OUTGOING)
+
     eff_att = has_attachment if has_attachment is not None else parsed.has_attachment
     if eff_att is not None:
         att_exists = Exists(
-            MimePart.objects.filter(
+            visibility.linked_parts(proceeding).filter(
                 message__correspondence=OuterRef("pk"),
                 role__in=[MimePart.Role.ATTACHMENT, MimePart.Role.EMBEDDED_MESSAGE],
-                child_item__in=visible,
             )
         )
         qs = qs.filter(att_exists) if eff_att else qs.filter(~att_exists)
@@ -231,10 +242,9 @@ def filter_correspondence(
             run__status=ExtractionRun.Status.READY,
             search_text__contains=norm,
         )
-        named = MimePart.objects.filter(
+        named = visibility.linked_parts(proceeding).filter(
             message__correspondence=OuterRef("pk"),
             filename__icontains=text,
-            child_item__in=visible,
         )
         qs = qs.filter(
             Q(subject__icontains=text)
@@ -246,7 +256,11 @@ def filter_correspondence(
             | Exists(named)
         )
 
-    return base, qs.distinct().order_by("sent_at", "id"), parsed
+    # Only participant joins can return a message more than once. Avoid sorting complete
+    # header blocks and JSON fields for the ordinary case list.
+    if from_terms or to_terms or parsed.text:
+        qs = qs.distinct()
+    return base, qs.order_by("sent_at", "id"), parsed
 
 
 def search_provider(*, user, proceeding, query: str, normalized: str, limit: int) -> list[dict]:

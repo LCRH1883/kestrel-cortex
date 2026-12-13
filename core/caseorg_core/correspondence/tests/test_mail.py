@@ -136,6 +136,18 @@ def test_same_attachment_in_two_messages_shares_blob_not_provenance(user):
 
 
 @pytest.mark.django_db
+def test_disabled_spreadsheet_import_retains_original_email_attachment(user, settings):
+    settings.CASEORG_DOCUMENT_INTELLIGENCE_DISABLED = {"spreadsheet-import"}
+    csv = b"Date,Amount\n2025-01-12,10.25\n"
+    email = fixtures.with_attachment("Synthetic", "<report@example.invalid>", csv, "report.csv")
+    msg = message(ingest(user, email).label)
+    link = FamilyLink.objects.get(parent_version=msg.native_version, filename="report.csv")
+    assert msg.parse_status == "parsed"
+    assert link.child_version.blob.path.read_bytes() == csv
+    assert link.child_version.extraction_runs.get().status == ExtractionRun.Status.UNSUPPORTED
+
+
+@pytest.mark.django_db
 def test_path_traversal_filename_is_stored_safely(user, isolated_vault):
     out = ingest(user, fixtures.with_attachment("Odd name", "<odd@example.invalid>", b"root:x:0:0\n",
                                                 "../../etc/passwd"))
@@ -313,6 +325,41 @@ def test_html_view_resolves_cid_locally_and_drops_remote_content(user, client):
     assert anonymous.get(f"/api/proceedings/C1/correspondence/{out.label}/html").status_code == 403
 
 
+@pytest.mark.django_db
+def test_inbox_reading_pane_previews_the_stored_email_and_its_attachment(user, client):
+    out = ingest(user, fixtures.email_a(), code=None, destination="correspondence")
+    acquisition = Acquisition.objects.get(evidence_item__label=out.label)
+    endpoint = f"/api/correspondence/inbox-messages/{acquisition.pk}"
+    detail = client.get(endpoint).json()
+    assert detail["subject"] == "Renovation approval: consultant review"
+    assert "balcony membrane drawings" in detail["body"]
+    assert detail["participants"][0]["address"]
+    assert detail["has_html"]
+    attachment, = detail["attachments"]
+    assert (attachment["filename"], attachment["preview"]) == ("consultant-review.pdf", "pdf")
+    url = f"{endpoint}/parts/{attachment['path']}"
+
+    preview = client.get(url, HTTP_RANGE="bytes=0-3")
+    assert preview.status_code == 206 and b"".join(preview.streaming_content) == b"%PDF"
+    download = client.get(f"{url}?download=1")
+    assert download["Content-Disposition"].startswith("attachment;")
+    assert b"".join(download.streaming_content) == fixtures.consultant_pdf()
+    assert APIClient().get(url).status_code in {401, 403}
+
+    other = ingest(user, fixtures.email_b(), code=None, destination="correspondence")
+    other_acq = Acquisition.objects.get(evidence_item__label=other.label)
+    assert client.get(f"/api/correspondence/inbox-messages/{other_acq.pk}/parts/{attachment['path']}").status_code == 404
+    inline = message(out.label).parts.get(role="inline")
+    assert client.get(f"{endpoint}/parts/{inline.path}").status_code == 404
+
+    html = client.get(f"{endpoint}/html")
+    assert html.status_code == 200 and "sandbox" in html["Content-Security-Policy"]
+    assert html["X-Frame-Options"] == "SAMEORIGIN"
+    for unwanted in (b"tracker.example.invalid", b"<script", b"href=", b"cid:"):
+        assert unwanted not in html.content
+    assert not UseGrant.objects.filter(acquisition=acquisition).exists()
+
+
 def test_sanitizer_removes_active_content():
     nasty = (
         "<html><head><link rel=stylesheet href='https://x.example.invalid/s.css'>"
@@ -437,3 +484,65 @@ def test_seed_is_idempotent_and_removable(user):
     assert len(first) == 8
     assert seed.remove_synthetic() == count
     assert EmailMessage.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_mail_imports_are_correspondence_and_evidence_copies_stay_out_of_case_mailbox(user, client):
+    from caseorg_core.correspondence.separate import separate_correspondence
+    from caseorg_core.extraction.jobs import run_extraction
+
+    mail = ingest(user, fixtures.email_a())
+    mailbox_url = "/api/proceedings/C1/correspondence"
+    evidence_url = "/api/proceedings/C1/evidence"
+    for filename, data in [
+        ("evidence.eml", fixtures.email_b()),
+        ("evidence.mbox", fixtures.mbox_archive()),
+    ]:
+        uploaded = client.post("/api/imports/mail-files", {
+            "files": SimpleUploadedFile(filename, data), "destination": "evidence", "proceeding": "C1",
+        }, format="multipart")
+        assert uploaded.status_code == 200, uploaded.content
+        result = uploaded.json()["results"][0]
+        # Mail is always correspondence. Asking for evidence makes evidence copies; it never files the mail as evidence.
+        for label in [result["label"], *result["messages"], *result["children"]]:
+            assert EvidenceItem.objects.get(label=label).area == "correspondence"
+
+    generic_upload = client.post("/api/imports", {
+        "file": SimpleUploadedFile("general-intake.eml", fixtures.email_b()), "proceeding": "C1",
+        "request_id": uuid.uuid4().hex,
+    }, format="multipart")
+    assert generic_upload.status_code == 201, generic_upload.content
+    general_label = generic_upload.json()["label"]
+    assert generic_upload.json()["area"] == "correspondence"  # an email dropped anywhere is correspondence
+    general_run = EvidenceItem.objects.get(label=general_label).versions.get().extraction_runs.get()
+    run_extraction(general_run.pk)
+    assert EmailMessage.objects.filter(correspondence__evidence_item__label=general_label).exists()
+    assert client.get(f"{mailbox_url}/{general_label}").status_code == 200
+
+    promoted = client.patch(f"{mailbox_url}/{mail.label}/evidence-status", {"in_evidence": True}, format="json")
+    copy = EvidenceItem.objects.get(label=promoted.json()["evidence_label"])
+    version = copy.versions.get()
+    run = ExtractionRun.objects.create(version=version, generation=1, profile="default")
+    run_extraction(run.pk)
+    assert EmailMessage.objects.filter(correspondence__evidence_item=copy).exists()
+
+    assert separate_correspondence() == []
+    assert client.get(f"{mailbox_url}/{copy.label}").status_code == 404
+    listed = {row["label"] for row in client.get(mailbox_url).json()["results"]}
+    assert mail.label in listed and general_label in listed and copy.label not in listed
+    thread = {row["label"] for row in client.get(f"{mailbox_url}/{mail.label}/conversation").json()["messages"]}
+    assert mail.label in thread and copy.label not in thread  # the thread is correspondence; the copy is evidence
+    visible_evidence = {row["label"] for row in client.get(evidence_url).json()}
+    assert copy.label in visible_evidence
+    assert client.get(mailbox_url, {"q": f"subject:{message(copy.label).correspondence.subject}"}).status_code == 200
+    assert copy.label not in {row["label"] for row in client.get(mailbox_url, {"q": "type:email"}).json()["results"]}
+
+    grouped = client.patch(f"{mailbox_url}/{mail.label}/evidence-status",
+                           {"in_evidence": True, "include_attachments": True}, format="json")
+    assert grouped.status_code == 200, grouped.content
+    assert grouped.json()["evidence_label"] == copy.label
+    assert grouped.json()["attachments"]
+    for attachment in grouped.json()["attachments"]:
+        item = EvidenceItem.objects.get(label=attachment["evidence_label"])
+        assert item.area == "" and item.copied_from.label == attachment["source_label"]
+        assert item.versions.get().blob_id == item.copied_from.versions.get().blob_id

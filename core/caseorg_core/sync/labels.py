@@ -9,7 +9,8 @@ code, because a code can be renamed and must mean the same proceeding on every r
 - ``reserve_block`` (hub only) hands a range to a spoke and moves the counter past it, so the hub
   and the spoke can both number offline without colliding. Printed labels are never renumbered.
 - On a **spoke** (a paired desktop), ``next_number`` uses its own unexhausted blocks. When none is
-  left it raises ``NoLabelBlock``; provisional labels for that case come with S3 (pairing).
+  left it raises ``NoLabelBlock``; callers fall back to ``next_provisional_label`` so offline or
+  sync-paused uploads and edits never block.
 
 A counter starts lazily, from the existing data (see ``_INITIALIZERS``), so numbering continues
 exactly where it is today.
@@ -60,14 +61,31 @@ def analysis_series(proceeding, prefix: str) -> str:
 
 
 def _evidence_initial() -> int:
-    """Continue exactly where evidence_label_seq is (labels before S0 came from it)."""
+    """Continue where evidence_label_seq is (labels before S0 came from it), or after the highest EV label held
+    (a server that received a desktop's evidence by sync never moved its own sequence)."""
+    from caseorg_core.documents import numbering
+
+    highest = _highest_label(numbering.prefix_for(numbering.EVIDENCE_AREA))
     with connection.cursor() as cur:
         cur.execute("SELECT to_regclass('evidence_label_seq') IS NOT NULL")
         if not cur.fetchone()[0]:
-            return 1
+            return highest + 1
         cur.execute("SELECT last_value, is_called FROM evidence_label_seq")
         last, called = cur.fetchone()
-    return last + 1 if called else last
+    return max(last + 1 if called else last, highest + 1)
+
+
+def _highest_label(prefix: str) -> int:
+    """The highest plain number (PREFIX-0042) held by an item or an old label of one."""
+    from caseorg_core.documents.models import EvidenceItem, LabelAlias
+
+    highest = 0
+    for model in (EvidenceItem, LabelAlias):
+        for value in model.objects.filter(label__startswith=prefix).values_list("label", flat=True):
+            rest = value[len(prefix):]
+            if rest.isdigit():
+                highest = max(highest, int(rest))
+    return highest
 
 
 def _analysis_initial(series: str) -> int:
@@ -93,9 +111,21 @@ def _analysis_initial(series: str) -> int:
     return highest + 1
 
 
+def _area_initial(series: str) -> int:
+    """Continue after the highest label of the area's prefix (or an old label that had it)."""
+    from caseorg_core.documents import numbering
+
+    area = series.split(":", 1)[1]
+    if not numbering.is_numbered(area):
+        return 1
+    return _highest_label(numbering.prefix_for(area)) + 1
+
+
 def initial_value(series: str) -> int:
     if series == EVIDENCE:
         return _evidence_initial()
+    if series.startswith("area:"):
+        return _area_initial(series)
     if series.startswith("analysis:"):
         return _analysis_initial(series)
     return 1
@@ -145,6 +175,19 @@ def next_number(series: str, *, floor: int | None = None, reuse: bool = False) -
         return n
 
 
+def peek_number(series: str) -> int:
+    """The number ``next_number`` would give now, without taking it (for a preview)."""
+    if current_replica().role == Replica.Role.SPOKE:
+        block = (
+            LabelBlock.objects.filter(series=series, replica=current_replica().uuid, exhausted_at__isnull=True)
+            .order_by("start")
+            .first()
+        )
+        return block.next_value if block else 1
+    counter = LabelCounter.objects.filter(series=series).first()
+    return _skip_blocks(series, counter.next_value if counter else initial_value(series))
+
+
 def _next_from_block(series: str, floor: int | None) -> int:
     me = current_replica().uuid
     blocks = LabelBlock.objects.select_for_update().filter(series=series, replica=me, exhausted_at__isnull=True)
@@ -162,6 +205,23 @@ def _next_from_block(series: str, floor: int | None) -> int:
     raise NoLabelBlock(series)
 
 
+def next_provisional_label(prefix: str, series: str, *, width: int = 0, tag_len: int = 6) -> str:
+    """Allocate a replica-scoped provisional label when a spoke has no reserved block.
+
+    Uses the trailing random hex digits of this replica's UUIDv7 plus a local monotonic counter
+    (stored in LOCAL ``LabelCounter`` under ``provisional:<series>``), so offline or sync-paused
+    uploads never block and never collide with the hub or other spokes.
+    """
+    with transaction.atomic():
+        tag = current_replica().uuid.hex[-tag_len:].upper()
+        counter = _locked_counter(f"provisional:{series}")
+        n = counter.next_value
+        counter.next_value = n + 1
+        counter.save(update_fields=["next_value", "updated_at"])
+        num = f"{n:0{width}d}" if width > 0 else str(n)
+        return f"{prefix}{tag}-{num}"
+
+
 def reserve_block(series: str, size: int, replica_uuid) -> LabelBlock:
     """Hub only: reserve the next ``size`` numbers of a series for one replica."""
     if size < 1:
@@ -170,7 +230,8 @@ def reserve_block(series: str, size: int, replica_uuid) -> LabelBlock:
         if current_replica().role != Replica.Role.HUB:
             raise PermissionError("Only the hub reserves label blocks")
         counter = _locked_counter(series)
-        start = _skip_blocks(series, counter.next_value)
+        # Numbers can arrive by sync (a desktop's own cases) without moving the counter: start after them.
+        start = _skip_blocks(series, max(counter.next_value, initial_value(series)))
         end = start + size - 1
         counter.next_value = end + 1
         counter.save(update_fields=["next_value", "updated_at"])

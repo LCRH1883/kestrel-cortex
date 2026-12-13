@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -11,13 +13,20 @@ from abc import ABC, abstractmethod
 from collections.abc import Collection
 from typing import Any
 
+from django.db import transaction
+from django.utils import timezone
+from django_q.tasks import async_task
+
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.review import policy
 
 from caseorg_core.ai.models import AiProfile, AiQuestion
 from caseorg_core.ai.services import embeddings as embedding_service
+from caseorg_core.ai.services import model_catalog
 from caseorg_core.ai.services import scope as ai_scope
 from caseorg_core.ai.services import tools as tool_service
+
+log = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 4
 
@@ -34,6 +43,29 @@ class ProviderError(Exception):
     def __init__(self, message: str, status_code: str = AiQuestion.Status.PROVIDER_ERROR):
         super().__init__(message)
         self.status_code = status_code
+
+
+def profile_with_overrides(
+    profile: AiProfile,
+    *,
+    model_id: str | None = None,
+    reasoning_effort: str | None = None,
+    fast_mode: bool = False,
+) -> AiProfile:
+    """Return an in-memory copy of ``profile`` with optional per-request model/reasoning/fast overrides."""
+    clean_model = (model_id or "").strip()[:200]
+    clean_effort = model_catalog.normalize_reasoning_effort(reasoning_effort)
+    eff_fast = bool(fast_mode and model_catalog.supports_fast_mode(profile.kind, clean_model or profile.model_id))
+    if not clean_model and not clean_effort and not eff_fast:
+        return profile
+    clone = copy.copy(profile)
+    if clean_model:
+        clone.model_id = clean_model
+    if clean_effort:
+        clone.reasoning_effort = clean_effort
+    if eff_fast:
+        clone.fast_mode = True  # type: ignore[attr-defined]
+    return clone
 
 
 def _format_passages_for_prompt(passages: list[dict[str, Any]]) -> str:
@@ -74,6 +106,20 @@ def _openai_tool_specs(allowed_tools: Collection[str] | None = None) -> list[dic
             "name": t["name"],
             "description": t["description"],
             "parameters": t["inputSchema"],
+        }
+        for t in _tool_definitions(_allow_set(allowed_tools))
+    ]
+
+
+def _chat_completions_tool_specs(allowed_tools: Collection[str] | None = None) -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["description"],
+                "parameters": t["inputSchema"],
+            },
         }
         for t in _tool_definitions(_allow_set(allowed_tools))
     ]
@@ -162,13 +208,18 @@ def _local_chat(profile: AiProfile, messages: list[dict[str, Any]], *, max_token
         key = os.environ.get(profile.api_key_env, "").strip()
         if key:
             headers["Authorization"] = f"Bearer {key}"
+    effort = model_catalog.normalize_reasoning_effort(getattr(profile, "reasoning_effort", ""))
     if profile.kind == AiProfile.Kind.LOCAL_OLLAMA:
         url = f"{base}/api/chat"
         payload: dict[str, Any] = {"model": profile.model_id, "messages": messages, "stream": False,
                                    "options": {"num_predict": max_tokens, "temperature": 0.2}}
+        if effort:
+            payload["think"] = True
     else:
         url = f"{base}/v1/chat/completions" if not base.endswith("/v1") else f"{base}/chat/completions"
         payload = {"model": profile.model_id, "messages": messages, "temperature": 0.2, "max_tokens": max_tokens}
+        if effort and profile.kind == AiProfile.Kind.OPENAI_COMPATIBLE:
+            payload["reasoning_effort"] = effort
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -259,7 +310,7 @@ class LocalCompatibleAdapter(BaseAdapter):
             raise ProviderError("Local profile has no base_url configured.", AiQuestion.Status.PROVIDER_ERROR)
 
         context_block = _format_passages_for_prompt(passages)
-        messages = [
+        messages: list[dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": f"Case passages:\n{context_block}\n\nQuestion: {question}"},
         ]
@@ -270,43 +321,113 @@ class LocalCompatibleAdapter(BaseAdapter):
             if key:
                 headers["Authorization"] = f"Bearer {key}"
 
-        if profile.kind == AiProfile.Kind.LOCAL_OLLAMA:
+        allowed = _allow_set(allowed_tools)
+        tool_specs = _chat_completions_tool_specs(allowed) if profile.supports_tools else []
+        is_ollama = profile.kind == AiProfile.Kind.LOCAL_OLLAMA
+        if is_ollama:
             url = f"{base}/api/chat"
-            payload: dict[str, Any] = {
-                "model": profile.model_id,
-                "messages": messages,
-                "stream": False,
-            }
         else:
             url = f"{base}/v1/chat/completions" if not base.endswith("/v1") else f"{base}/chat/completions"
-            payload = {
-                "model": profile.model_id,
-                "messages": messages,
-                "temperature": 0.1,
-            }
 
-        req = urllib.request.Request(
-            url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST"
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            if exc.code in (401, 403):
-                raise ProviderError(f"Authentication rejected by {base} (HTTP {exc.code}).", AiQuestion.Status.AUTH_ERROR) from exc
-            raise ProviderError(f"Provider HTTP error {exc.code} from {base}.", AiQuestion.Status.PROVIDER_ERROR) from exc
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
-            raise ProviderError(f"Could not reach local provider at {base}: {exc}", AiQuestion.Status.PROVIDER_ERROR) from exc
+        last_content = ""
+        effort = model_catalog.normalize_reasoning_effort(getattr(profile, "reasoning_effort", ""))
+        for _ in range(MAX_TOOL_ROUNDS):
+            if is_ollama:
+                payload: dict[str, Any] = {
+                    "model": profile.model_id,
+                    "messages": messages,
+                    "stream": False,
+                }
+                if effort:
+                    payload["think"] = True
+            else:
+                payload = {
+                    "model": profile.model_id,
+                    "messages": messages,
+                    "temperature": 0.1,
+                }
+                if effort and profile.kind == AiProfile.Kind.OPENAI_COMPATIBLE:
+                    payload["reasoning_effort"] = effort
+            if tool_specs:
+                payload["tools"] = tool_specs
 
-        # Ollama response shape
-        if isinstance(body.get("message"), dict) and "content" in body["message"]:
-            return str(body["message"]["content"] or "").strip()
-        # OpenAI-compatible response shape
-        choices = body.get("choices")
-        if isinstance(choices, list) and choices:
-            msg = choices[0].get("message") or {}
-            return str(msg.get("content") or "").strip()
-        raise ProviderError("Unexpected response format from local provider.", AiQuestion.Status.PROVIDER_ERROR)
+            req = urllib.request.Request(
+                url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST"
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                if exc.code in (401, 403):
+                    raise ProviderError(
+                        f"Authentication rejected by {base} (HTTP {exc.code}).", AiQuestion.Status.AUTH_ERROR
+                    ) from exc
+                raise ProviderError(
+                    f"Provider HTTP error {exc.code} from {base}.", AiQuestion.Status.PROVIDER_ERROR
+                ) from exc
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+                raise ProviderError(
+                    f"Could not reach local provider at {base}: {exc}", AiQuestion.Status.PROVIDER_ERROR
+                ) from exc
+
+            # Extract assistant message from either Ollama or OpenAI-compatible response shape
+            msg: dict[str, Any] | None = None
+            if isinstance(body.get("message"), dict):
+                msg = body["message"]
+            else:
+                choices = body.get("choices")
+                if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+                    candidate = choices[0].get("message")
+                    if isinstance(candidate, dict):
+                        msg = candidate
+            if msg is None:
+                raise ProviderError("Unexpected response format from local provider.", AiQuestion.Status.PROVIDER_ERROR)
+
+            last_content = str(msg.get("content") or "").strip()
+            tool_calls = msg.get("tool_calls") or []
+            if not tool_calls or not profile.supports_tools:
+                return last_content
+
+            messages.append(msg)
+            for idx, call in enumerate(tool_calls):
+                fn = call.get("function") if isinstance(call, dict) else {}
+                fn = fn if isinstance(fn, dict) else {}
+                name = str(fn.get("name") or "")
+                raw_args = fn.get("arguments")
+                if isinstance(raw_args, dict):
+                    args = raw_args
+                elif isinstance(raw_args, str):
+                    try:
+                        parsed = json.loads(raw_args) if raw_args else {}
+                        args = parsed if isinstance(parsed, dict) else {}
+                    except json.JSONDecodeError:
+                        args = {}
+                else:
+                    args = {}
+
+                result = _dispatch(
+                    name,
+                    args,
+                    allowed,
+                    user=user,
+                    proceeding=proceeding,
+                    destination=profile.destination,
+                    run_id=run_id,
+                    provider_name=profile.name,
+                    model_id=profile.model_id,
+                )
+                tool_msg: dict[str, Any] = {
+                    "role": "tool",
+                    "content": json.dumps(result, ensure_ascii=False),
+                }
+                call_id = call.get("id") if isinstance(call, dict) else None
+                if not is_ollama:
+                    tool_msg["tool_call_id"] = str(call_id or f"call_{idx}")
+                elif call_id:
+                    tool_msg["tool_call_id"] = str(call_id)
+                messages.append(tool_msg)
+
+        return last_content
 
     def complete(self, profile: AiProfile, system: str, prompt: str, *, max_tokens: int,
                  timeout: float | None = None) -> str:
@@ -378,6 +499,8 @@ class OpenAiAdapter(BaseAdapter):
         allowed = _allow_set(allowed_tools)
         tools = _openai_tool_specs(allowed) if profile.supports_tools else None
 
+        effort = model_catalog.openai_reasoning_effort(getattr(profile, "reasoning_effort", ""))
+        fast = bool(getattr(profile, "fast_mode", False))
         try:
             for _ in range(MAX_TOOL_ROUNDS):
                 kwargs: dict[str, Any] = {
@@ -385,6 +508,10 @@ class OpenAiAdapter(BaseAdapter):
                     "instructions": SYSTEM_PROMPT,
                     "input": input_items,
                 }
+                if effort:
+                    kwargs["reasoning"] = {"effort": effort}
+                if fast:
+                    kwargs["service_tier"] = "priority"
                 if tools:
                     kwargs["tools"] = tools
                 resp = client.responses.create(**kwargs)
@@ -435,11 +562,21 @@ class OpenAiAdapter(BaseAdapter):
     def complete(self, profile: AiProfile, system: str, prompt: str, *, max_tokens: int,
                  timeout: float | None = None) -> str:
         client = self._make_client(profile)
+        effort = model_catalog.openai_reasoning_effort(getattr(profile, "reasoning_effort", ""))
+        fast = bool(getattr(profile, "fast_mode", False))
+        kwargs: dict[str, Any] = {
+            "model": profile.model_id,
+            "instructions": system,
+            "input": [{"role": "user", "content": prompt}],
+            "max_output_tokens": max_tokens,
+            "timeout": timeout or profile.timeout_s or 60,
+        }
+        if effort:
+            kwargs["reasoning"] = {"effort": effort}
+        if fast:
+            kwargs["service_tier"] = "priority"
         try:
-            resp = client.responses.create(
-                model=profile.model_id, instructions=system, input=[{"role": "user", "content": prompt}],
-                max_output_tokens=max_tokens, timeout=timeout or profile.timeout_s or 60,
-            )
+            resp = client.responses.create(**kwargs)
         except ProviderError:
             raise
         except Exception as exc:
@@ -513,15 +650,19 @@ class AnthropicAdapter(BaseAdapter):
         ]
         allowed = _allow_set(allowed_tools)
         tools = _anthropic_tool_specs(allowed) if profile.supports_tools else None
+        thinking_budget = model_catalog.anthropic_thinking_budget(getattr(profile, "reasoning_effort", ""))
 
         try:
             for _ in range(MAX_TOOL_ROUNDS):
+                max_tok = max(1024, thinking_budget + 1024) if thinking_budget else 1024
                 kwargs: dict[str, Any] = {
                     "model": profile.model_id,
-                    "max_tokens": 1024,
+                    "max_tokens": max_tok,
                     "system": SYSTEM_PROMPT,
                     "messages": messages,
                 }
+                if thinking_budget:
+                    kwargs["thinking"] = {"type": "enabled", "budget_tokens": thinking_budget}
                 if tools:
                     kwargs["tools"] = tools
                 resp = client.messages.create(**kwargs)
@@ -563,11 +704,19 @@ class AnthropicAdapter(BaseAdapter):
     def complete(self, profile: AiProfile, system: str, prompt: str, *, max_tokens: int,
                  timeout: float | None = None) -> str:
         client = self._make_client(profile)
+        thinking_budget = model_catalog.anthropic_thinking_budget(getattr(profile, "reasoning_effort", ""))
+        effective_max_tokens = max(max_tokens, thinking_budget + 1024) if thinking_budget else max_tokens
+        kwargs: dict[str, Any] = {
+            "model": profile.model_id,
+            "max_tokens": effective_max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+            "timeout": timeout or profile.timeout_s or 60,
+        }
+        if thinking_budget:
+            kwargs["thinking"] = {"type": "enabled", "budget_tokens": thinking_budget}
         try:
-            resp = client.messages.create(
-                model=profile.model_id, max_tokens=max_tokens, system=system,
-                messages=[{"role": "user", "content": prompt}], timeout=timeout or profile.timeout_s or 60,
-            )
+            resp = client.messages.create(**kwargs)
         except ProviderError:
             raise
         except Exception as exc:
@@ -590,111 +739,174 @@ def probe_profile(profile: AiProfile) -> dict[str, Any]:
     return adapter_for(profile).probe(profile)
 
 
-def ask_question(
+def _resolve_profile(profile: AiProfile | None) -> tuple[AiProfile | None, str | None, str | None]:
+    """Return (profile, error_status, error_detail) after checking availability and hosted credentials."""
+    if profile is None:
+        profile = (
+            AiProfile.objects.filter(enabled=True, is_default=True).first()
+            or AiProfile.objects.filter(enabled=True).first()
+        )
+    if profile is None:
+        return None, AiQuestion.Status.PROVIDER_ERROR, "No enabled AI profile is configured."
+    if not profile.enabled:
+        return profile, AiQuestion.Status.PROVIDER_ERROR, f"AI profile {profile.name!r} is disabled."
+    if profile.kind in (AiProfile.Kind.OPENAI, AiProfile.Kind.ANTHROPIC):
+        try:
+            adapter_for(profile)._get_key(profile)  # type: ignore[attr-defined]
+        except ProviderError as exc:
+            return profile, exc.status_code, str(exc)
+    return profile, None, None
+
+
+def _finish_question(
+    q: AiQuestion,
+    *,
+    status: str,
+    answer: str = "",
+    citations: list[dict[str, Any]] | None = None,
+    error_detail: str = "",
+) -> AiQuestion:
+    q.status = status
+    q.answer = answer
+    q.citations = citations if citations is not None else []
+    q.error_detail = error_detail
+    q.finished_at = timezone.now()
+    q.save(update_fields=["status", "answer", "citations", "error_detail", "finished_at"])
+    return q
+
+
+def _execute_question(q: AiQuestion) -> AiQuestion:
+    """Run destination-scoped retrieval, invoke the AI profile, validate citations, and persist results on ``q``."""
+    profile, err_status, err_detail = _resolve_profile(q.profile)
+    if err_status is not None or profile is None:
+        return _finish_question(q, status=err_status or AiQuestion.Status.PROVIDER_ERROR, error_detail=err_detail or "")
+
+    effective_profile = profile_with_overrides(
+        profile,
+        model_id=q.model_id or None,
+        reasoning_effort=q.reasoning_effort or None,
+        fast_mode=bool(q.fast_mode),
+    )
+    destination = effective_profile.destination
+    adapter = adapter_for(effective_profile)
+
+    passages = embedding_service.hybrid_retrieve(
+        q.user,
+        q.proceeding,
+        q.question,
+        destination=destination,
+        limit=8,
+        profile=effective_profile,
+    )
+    if not passages:
+        return _finish_question(
+            q,
+            status=AiQuestion.Status.NO_RESULTS,
+            error_detail="No permitted passages matched this question in the current proceeding.",
+        )
+
+    run_id = f"q-{q.id or uuid.uuid4().hex[:12]}"
+    from . import sent
+
+    sent.record(
+        q.user,
+        effective_profile,
+        "question",
+        proceeding=q.proceeding,
+        run_id=run_id,
+        question=True,
+        detail={"passages": len(passages), "reasoning_effort": effective_profile.reasoning_effort},
+    )
+    try:
+        answer_text = adapter.answer(
+            effective_profile,
+            user=q.user,
+            proceeding=q.proceeding,
+            question=q.question,
+            passages=passages,
+            run_id=run_id,
+        )
+    except ProviderError as exc:
+        return _finish_question(q, status=exc.status_code, error_detail=str(exc))
+
+    citations = _validate_citations(q.user, q.proceeding, answer_text, passages, destination)
+    return _finish_question(q, status=AiQuestion.Status.OK, answer=answer_text, citations=citations)
+
+
+def run_question_task(question_id: int) -> None:
+    """Django Q worker task: claim a queued AiQuestion, run provider call, and persist the outcome."""
+    claimed = AiQuestion.objects.filter(
+        id=question_id, status=AiQuestion.Status.QUEUED
+    ).update(status=AiQuestion.Status.RUNNING, started_at=timezone.now())
+    if not claimed:
+        return
+
+    q = AiQuestion.objects.select_related("proceeding", "profile", "user").get(id=question_id)
+    try:
+        _execute_question(q)
+    except Exception:  # noqa: BLE001 - worker must always record a terminal state
+        log.exception("AI question %s failed unexpectedly", question_id)
+        _finish_question(
+            q,
+            status=AiQuestion.Status.PROVIDER_ERROR,
+            error_detail="Question failed unexpectedly in the background worker.",
+        )
+
+
+def enqueue_question(
     user,
     proceeding: Proceeding,
     question: str,
     *,
     profile: AiProfile | None = None,
+    model_id: str = "",
+    reasoning_effort: str = "",
+    fast_mode: bool = False,
 ) -> AiQuestion:
-    """Retrieve destination-scoped passages, invoke the selected AI profile, and persist AiQuestion."""
+    """Validate profile/credentials, persist a queued AiQuestion, and enqueue it on Django Q."""
     question_text = (question or "").strip()
-    if profile is None:
-        profile = AiProfile.objects.filter(enabled=True, is_default=True).first() or AiProfile.objects.filter(enabled=True).first()
-
-    if profile is None:
-        return AiQuestion.objects.create(
-            proceeding=proceeding,
-            profile=None,
-            user=user,
-            question=question_text,
-            answer="",
-            citations=[],
-            status=AiQuestion.Status.PROVIDER_ERROR,
-            error_detail="No enabled AI profile is configured.",
-        )
-
-    if not profile.enabled:
+    clean_model = (model_id or "").strip()[:200]
+    clean_effort = model_catalog.normalize_reasoning_effort(reasoning_effort)
+    profile, err_status, err_detail = _resolve_profile(profile)
+    if err_status is not None or profile is None:
+        now = timezone.now()
         return AiQuestion.objects.create(
             proceeding=proceeding,
             profile=profile,
             user=user,
+            model_id=clean_model,
+            reasoning_effort=clean_effort,
+            fast_mode=bool(fast_mode),
             question=question_text,
             answer="",
             citations=[],
-            status=AiQuestion.Status.PROVIDER_ERROR,
-            error_detail=f"AI profile {profile.name!r} is disabled.",
+            status=err_status or AiQuestion.Status.PROVIDER_ERROR,
+            error_detail=err_detail or "",
+            started_at=now,
+            finished_at=now,
         )
 
-    destination = profile.destination
-    adapter = adapter_for(profile)
-
-    # Check hosted credentials before claiming no_results so missing keys always surface as auth_error.
-    if profile.kind in (AiProfile.Kind.OPENAI, AiProfile.Kind.ANTHROPIC):
-        try:
-            adapter._get_key(profile)  # type: ignore[attr-defined]
-        except ProviderError as exc:
-            return AiQuestion.objects.create(
-                proceeding=proceeding,
-                profile=profile,
-                user=user,
-                question=question_text,
-                answer="",
-                citations=[],
-                status=exc.status_code,
-                error_detail=str(exc),
-            )
-
-    passages = embedding_service.hybrid_retrieve(
-        user,
-        proceeding,
-        question_text,
-        destination=destination,
-        limit=8,
-        profile=profile,
-    )
-    if not passages:
-        return AiQuestion.objects.create(
-            proceeding=proceeding,
-            profile=profile,
-            user=user,
-            question=question_text,
-            answer="",
-            citations=[],
-            status=AiQuestion.Status.NO_RESULTS,
-            error_detail="No permitted passages matched this question in the current proceeding.",
-        )
-
-    run_id = f"q-{uuid.uuid4().hex[:12]}"
-    try:
-        answer_text = adapter.answer(
-            profile,
-            user=user,
-            proceeding=proceeding,
-            question=question_text,
-            passages=passages,
-            run_id=run_id,
-        )
-    except ProviderError as exc:
-        return AiQuestion.objects.create(
-            proceeding=proceeding,
-            profile=profile,
-            user=user,
-            question=question_text,
-            answer="",
-            citations=[],
-            status=exc.status_code,
-            error_detail=str(exc),
-        )
-
-    citations = _validate_citations(user, proceeding, answer_text, passages, destination)
-    return AiQuestion.objects.create(
+    eff_fast = bool(fast_mode and model_catalog.supports_fast_mode(profile.kind, clean_model or profile.model_id))
+    q = AiQuestion.objects.create(
         proceeding=proceeding,
         profile=profile,
         user=user,
+        model_id=clean_model or profile.model_id,
+        reasoning_effort=clean_effort or profile.reasoning_effort,
+        fast_mode=eff_fast,
         question=question_text,
-        answer=answer_text,
-        citations=citations,
-        status=AiQuestion.Status.OK,
+        answer="",
+        citations=[],
+        status=AiQuestion.Status.QUEUED,
         error_detail="",
     )
+    timeout = max(profile.timeout_s or 60, 600)
+    transaction.on_commit(
+        lambda: async_task(
+            "caseorg_core.ai.services.providers.run_question_task",
+            q.id,
+            task_name=f"ai-question-{q.id}",
+            timeout=timeout,
+        )
+    )
+    return q

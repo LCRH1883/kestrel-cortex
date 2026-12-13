@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 from fpdf import FPDF
 from PIL import Image, ImageDraw, ImageFont
 
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+from caseorg_core.platform.fonts import font_path
+
+FONT = str(font_path("DejaVuSans"))
 
 
 def _pdf() -> FPDF:

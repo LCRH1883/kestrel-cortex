@@ -1,11 +1,14 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Alert, Button, Spin } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
-import { errorText, useTimeline } from "./api";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText, timelineKeys, useTimeline } from "./api";
 import { ColumnHeaders } from "./Columns";
-import { BandLabel, GridRow, type MessageExtras } from "./GridRows";
-import { buildRows, dayKey, messageIndex, rowAtOrAfter, type Band, type Row } from "./rows";
+import { BandLabel, GridRow, type Duplicates, type MessageExtras } from "./GridRows";
+import type { Slice } from "./excerpts";
+import { buildRows, dayKey, sameReadings, messageIndex, rowAtOrAfter, type Band, type Row } from "./rows";
 import type { Grouping, Origin, TimelineColumn, TimelineMessage } from "./types";
+import { useGutterDrag } from "./useGutterDrag";
 
 const EDGE = 36; // room above and below the rows for "start" / "loading" lines
 
@@ -34,9 +37,16 @@ export function TimelineGrid({
   extras,
   onExtend,
   messagesRef,
+  layers = "",
+  onLayer,
+  onSlice,
 }: {
   code: string;
   sources: string[];
+  /** The translation layer shown per column, as the API takes it ("12,,7"); "" for none. */
+  layers?: string;
+  /** A column's layer was chosen (null = show no translation there). */
+  onLayer?: (label: string, layer: number | null) => void;
   grouping: Grouping;
   gapMinutes: number;
   tz: string;
@@ -53,12 +63,46 @@ export function TimelineGrid({
   onExtend?: (m: TimelineMessage) => void;
   /** Receives the loaded messages, for copying and previews. */
   messagesRef?: { current: TimelineMessage[] };
+  /** A time slice was chosen by dragging in the time gutter. */
+  onSlice?: (s: Slice) => void;
 }) {
   const [origin, setOrigin] = useState<Origin>(() => (jump.msg ? { msg: jump.msg } : jump.at ? { at: jump.at } : null));
-  const query = useTimeline(code, sources, origin);
-  const pages = query.data?.pages;
+  // Another layer is another window: load it around the message now at the top, so the place is kept.
+  const topId = useRef<string | undefined>(undefined);
+  const [shownLayers, setShownLayers] = useState(layers);
+  const pending = useRef<Jump | null>(jump.at || jump.msg ? jump : null);
+  if (shownLayers !== layers) {
+    setShownLayers(layers);
+    if (topId.current && !pending.current) {
+      setOrigin({ msg: topId.current });
+      pending.current = { msg: topId.current, n: jump.n };
+    }
+  }
+  const query = useTimeline(code, sources, origin, shownLayers);
+  const client = useQueryClient();
+  const loaded = query.data?.pages;
+  // Keep stale messages out of the inspector, selection actions and clipboard as well as the grid.
+  const mixed = loaded?.some(p => !sameReadings(p.columns, loaded[0].columns));
+  const pages = mixed ? undefined : loaded;
   const messages = useMemo(() => pages?.flatMap((p) => p.messages) ?? [], [pages]);
   const columns = useMemo(() => pages?.[pages.length - 1]?.columns ?? [], [pages]);
+  // Copies of a message that is in an earlier column stay collapsed until opened; other chats start afresh.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const sourcesKey = sources.join(",");
+  useEffect(() => setOpened(new Set()), [sourcesKey]);
+  const duplicates = useMemo<Duplicates>(
+    () => ({
+      titles: columns.map((c) => c.title || c.label),
+      opened,
+      onToggle: (id) =>
+        setOpened((was) => {
+          const next = new Set(was);
+          if (!next.delete(id)) next.add(id);
+          return next;
+        }),
+    }),
+    [columns, opened],
+  );
   const rows = useMemo(
     () => buildRows(messages, columns, { grouping, gapMinutes, tz }),
     [messages, columns, grouping, gapMinutes, tz],
@@ -86,7 +130,6 @@ export function TimelineGrid({
   useEffect(() => onLoaded(columns, selectedMessage), [columns, selectedMessage, onLoaded]);
 
   // ---- jumps: scroll when the target is in the loaded window, otherwise load a window around it.
-  const pending = useRef<Jump | null>(jump.at || jump.msg ? jump : null);
   const { hasPreviousPage, hasNextPage } = query;
   const scrollTo = useCallback(
     (target: Jump): "done" | "reload" | "wait" => {
@@ -154,6 +197,7 @@ export function TimelineGrid({
   // ---- the row at the top of the view: its bands are the pinned labels, its day the density mark.
   const top = virtualizer.range?.startIndex ?? firstIndex ?? 0;
   const topRow = rows[top];
+  topId.current = (topRow && firstMessage(topRow)) || topId.current;
   const topDay = topRow?.kind === "msgs" ? dayKey(topRow.first, tz) : topRow?.kind === "day" ? topRow.day : undefined;
   useEffect(() => onTopDay?.(topDay), [topDay, onTopDay]);
   const offset = virtualizer.scrollOffset ?? 0;
@@ -189,10 +233,17 @@ export function TimelineGrid({
     );
   };
 
+  const slicing = useGutterDrag({ scrollRef, rows, virtualizer, tz, onSlice });
+
   const syncHead = () => {
     if (headRef.current && scrollRef.current) headRef.current.scrollLeft = scrollRef.current.scrollLeft;
   };
 
+  if (mixed) {
+    const queryKey = timelineKeys.window(code, sourcesKey, origin, shownLayers);
+    return <Alert type="warning" title="The timeline changed. Reload before continuing."
+      action={<Button onClick={() => client.resetQueries({ queryKey, exact: true })}>Reload</Button>} />;
+  }
   if (query.isError)
     return (
       <Alert
@@ -218,20 +269,22 @@ export function TimelineGrid({
   return (
     <div className="ctl-main" style={style}>
       <div ref={headRef} className="ctl-head">
-        <ColumnHeaders code={code} columns={columns} zone={tz} />
+        <ColumnHeaders code={code} columns={columns} zone={tz} onLayer={onLayer} />
       </div>
       {!rows.length ? (
         <p className="muted chat-pad">These chats have no messages with a readable time.</p>
       ) : (
         <div
           ref={scrollRef}
-          className="ctl-scroll"
+          className={`ctl-scroll${onSlice ? " ctl-can-slice" : ""}${slicing.dragging ? " is-slicing" : ""}`}
           role="grid"
           aria-label="Messages of the chosen chats side by side in time order, ↑↓ to move"
           aria-colcount={columns.length + 1}
           onScroll={syncHead}
           onKeyDown={onKeyDown}
+          onPointerDown={slicing.onPointerDown}
         >
+          {slicing.chip}
           <div className="ctl-pins" aria-live="off">
             <div className="ctl-grid" style={{ transform: `translateY(${pinTop}px)` }}>
               <span className="ctl-gutter" />
@@ -243,6 +296,7 @@ export function TimelineGrid({
             </div>
           </div>
           <div className="ctl-canvas" style={{ height: size }}>
+            {slicing.band}
             <div className="ctl-edge" style={{ top: 0 }}>
               {query.isFetchingPreviousPage
                 ? "Loading earlier messages…"
@@ -258,7 +312,7 @@ export function TimelineGrid({
                 className="ctl-vrow"
                 style={{ transform: `translateY(${item.start}px)` }}
               >
-                <GridRow row={rows[item.index]} tz={tz} selected={selected} focusId={focusId} onSelect={select} extras={extras} />
+                <GridRow row={rows[item.index]} tz={tz} selected={selected} focusId={focusId} onSelect={select} extras={extras} duplicates={duplicates} />
               </div>
             ))}
             <div className="ctl-edge" style={{ top: size - EDGE }}>

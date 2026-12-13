@@ -7,10 +7,12 @@ import { PdfReader, type SelectionAction } from "../pdf/PdfReader";
 import { getAnchor, sourceUses } from "../pdf/types";
 import { HtmlViewer } from "./HtmlViewer";
 import { ImageViewer } from "./ImageViewer";
+import { SheetViewer } from "./SheetViewer";
 import { MarkdownViewer } from "./MarkdownViewer";
 import { OcrButton } from "./OcrButton";
 import { ProcessingState } from "./ProcessingState";
-import { readerModel } from "./types";
+import { useReadOnly } from "./readOnly";
+import { readerQuery } from "./types";
 import "./source.css";
 
 export interface SourceViewerProps {
@@ -21,10 +23,17 @@ export interface SourceViewerProps {
   kind: string;
   page: number;
   anchorId?: number;
+  readingId?: number;
+  readingLine?: number;
+  readingPassage?: number;
+  rowId?: number;
+  cell?: string;
   onPageChange: (page: number) => void;
   defaultClaim?: string;
   /** Screen-specific action on a selected PDF passage (PDFs only). */
   selectionAction?: SelectionAction;
+  /** A new reading was explicitly published outside this viewer. */
+  readingRevision?: number;
 }
 
 /** "Where am I" text for SourceHeader, by kind. */
@@ -36,6 +45,10 @@ export function viewerWhere(kind: string | undefined, page: number): string | un
       return "HTML (sanitized preview)";
     case "markdown":
       return "Markdown";
+    case "xlsx":
+      return "Excel workbook";
+    case "csv":
+      return "CSV";
     case "image":
       return "image";
     case "email":
@@ -47,11 +60,11 @@ export function viewerWhere(kind: string | undefined, page: number): string | un
 
 /** Picks the reader for a version's kind. PDFs keep the existing PdfReader. */
 export function SourceViewer(props: SourceViewerProps) {
-  const { code, label, version: v, kind, page, anchorId, onPageChange, defaultClaim, selectionAction } = props;
+  const { code, label, version: v, kind, page, anchorId, readingId, onPageChange, defaultClaim, selectionAction } = props;
   const paged = kind === "pdf";
+  const readOnly = useReadOnly();
   const model = useQuery({
-    queryKey: ["reader", code, label, v],
-    queryFn: () => readerModel(code, label, v),
+    ...readerQuery(code, label, v, kind, anchorId, props.rowId, readingId),
     refetchInterval: (q) => {
       const s = q.state.data?.latest_run?.status;
       return s === "pending" || s === "running" ? 4000 : false;
@@ -91,10 +104,13 @@ export function SourceViewer(props: SourceViewerProps) {
         version={v}
         page={page}
         anchorId={anchorId}
+        readingId={readingId}
+        readingLine={props.readingLine}
         onPageChange={onPageChange}
         defaultClaim={defaultClaim}
-        rev={rev}
+        rev={props.readingRevision == null ? rev : `${props.readingRevision}-${rev}`}
         selectionAction={selectionAction}
+        latestRun={model.data?.latest_run}
         toolbarExtra={<OcrButton code={code} label={label} version={v} run={model.data?.latest_run} />}
       />
     );
@@ -103,7 +119,8 @@ export function SourceViewer(props: SourceViewerProps) {
   if (model.isError) return <Alert type="error" showIcon banner title={`Could not open this source: ${model.error.message}`} />;
 
   const m = model.data;
-  const state = <ProcessingState code={code} label={label} version={v} run={m.latest_run} />;
+  const state = m.historical || readOnly ? null
+    : <ProcessingState code={code} label={label} version={v} run={m.latest_run} />;
   const common = { code, model: m, focus: focus.data, uses: uses.data, defaultClaim };
   const focusNote =
     focus.isError ? (
@@ -120,11 +137,23 @@ export function SourceViewer(props: SourceViewerProps) {
   let body;
   if (m.kind === "docx") {
     const tracked = m.run?.details?.tracked_changes;
+    const passage = readingId && props.readingPassage
+      ? m.blocks.find((block) => block.id === props.readingPassage)
+      : undefined;
     body = (
       <>
+        {readingId && props.readingPassage && (passage
+          ? <div className="src-note" role="note">
+              <div><strong>Compared text from this reading</strong>
+                <blockquote>{passage.text}</blockquote>
+                {passage.page_hint == null && <small>No fixed PDF page was recorded for this passage.</small>}
+              </div>
+            </div>
+          : <Alert type="warning" title="The linked passage is unavailable in this reading." />)}
         <div className="src-note" role="note">
           <span>
-            Fixed PDF rendering of the Word file. Page numbers and highlights refer to this frozen rendering
+            {m.rendition ? "Fixed PDF rendering of the Word file. Page numbers and highlights refer to this frozen rendering"
+              : "No fixed PDF rendering is available for this reading"}
             {m.run?.details?.rendering ? ` (${String(m.run.details.rendering.converter ?? "")})` : ""}.
             {tracked?.rendered_as_markup &&
               " The Word file has tracked changes: the rendering shows them as markup (deleted text struck through); search uses the accepted text."}
@@ -147,8 +176,10 @@ export function SourceViewer(props: SourceViewerProps) {
               version={v}
               page={page}
               anchorId={anchorId}
+              readingId={readingId}
               onPageChange={onPageChange}
               defaultClaim={defaultClaim}
+              latestRun={null}
             />
           </div>
         ) : null}
@@ -181,12 +212,16 @@ export function SourceViewer(props: SourceViewerProps) {
             anchorId={anchorId}
             onPageChange={onPageChange}
             defaultClaim={defaultClaim}
+            latestRun={null}
           />
         </div>
       </>
     );
   } else if (m.kind === "html") {
     body = <HtmlViewer {...common} />;
+  } else if (m.kind === "xlsx" || m.kind === "csv") {
+    body = <SheetViewer key={`${code}:${label}:${v}:${m.run?.id}:${!!m.historical}`}
+      rowId={anchorId ? undefined : props.rowId} cell={anchorId ? undefined : props.cell} {...common} />;
   } else if (m.kind === "markdown") {
     body = <MarkdownViewer {...common} />;
   } else if (m.kind === "image") {

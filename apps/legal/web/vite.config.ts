@@ -61,6 +61,7 @@ export default defineConfig({
     },
     proxy: {
       "/api": { target: process.env.API_TARGET ?? "http://localhost:8000", changeOrigin: false },
+      "/mcp": { target: process.env.API_TARGET ?? "http://localhost:8000", changeOrigin: false },
     },
   },
 });

@@ -7,7 +7,7 @@ import { StatusDot } from "../evidence/StatusDot";
 import { AUDIENCES, PURPOSES, RELEVANCE, type AssignResponse } from "./types";
 
 interface Choice {
-  proceeding?: string;
+  proceedings: string[];
   purpose: string;
   audience: string;
   relevance: string;
@@ -23,37 +23,54 @@ const ACTION_TEXT: Record<string, string> = {
  * Assign one or more inbox copies to a proceeding, in the right panel:
  * choose, preview (dry run), confirm. Nothing changes until "Assign".
  */
-export function AssignForm({ ids, onDone }: { ids: number[]; onDone?: () => void }) {
+export function AssignForm({
+  ids,
+  assignedCodes = [],
+  onDone,
+  multiple = false,
+}: {
+  ids: number[];
+  assignedCodes?: string[];
+  onDone?: () => void;
+  multiple?: boolean;
+}) {
   const queryClient = useQueryClient();
   const { message } = App.useApp();
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
+  const assignedSet = new Set(assignedCodes);
   const [choice, setChoice] = useState<Choice>({
+    proceedings: [],
     purpose: "litigation",
     audience: "private",
     relevance: "potentially_relevant",
   });
-  const [preview, setPreview] = useState<AssignResponse | null>(null);
+  const [prepared, setPrepared] = useState<{ response: AssignResponse; body: string } | null>(null);
   const idKey = ids.join(",");
 
-  useEffect(() => setPreview(null), [idKey]);
+  useEffect(() => setPrepared(null), [idKey]);
 
-  const body = () => JSON.stringify({ ids, action: "assign", ...choice });
-  const run = (dryRun: boolean) =>
-    api<AssignResponse>(`inbox/bulk${dryRun ? "?dry_run=1" : ""}`, { method: "POST", body: body() });
+  const { proceedings: selectedCases, ...options } = choice;
+  const body = JSON.stringify({ ids, action: "assign", ...options,
+    ...(multiple ? { proceedings: selectedCases } : { proceeding: selectedCases[0] }),
+  });
+  const preview = prepared?.body === body ? prepared.response : null;
+  const run = (dryRun: boolean, payload: string) =>
+    api<AssignResponse>(`inbox/bulk${dryRun ? "?dry_run=1" : ""}`, { method: "POST", body: payload });
 
   const previewMut = useMutation({
-    mutationFn: () => run(true),
-    onSuccess: setPreview,
+    mutationFn: (payload: string) => run(true, payload),
+    onSuccess: (response, payload) => setPrepared({ response, body: payload }),
     onError: (e: Error) => message.error(e.message),
   });
   const apply = useMutation({
-    mutationFn: () => run(false),
+    mutationFn: (payload: string) => run(false, payload),
     onSuccess: (r) => {
-      message.success(`${r.count} item(s) assigned to ${r.proceeding}`);
+      message.success(`${r.count} item(s) assigned to ${r.cases?.map((result) => result.proceeding).join(", ") ?? r.proceeding}`);
       queryClient.invalidateQueries({ queryKey: ["inbox"] });
       queryClient.invalidateQueries({ queryKey: ["evidence"] });
+      queryClient.invalidateQueries({ queryKey: ["correspondence"] });
       queryClient.invalidateQueries({ queryKey: ["item-review"] });
-      setPreview(null);
+      setPrepared(null);
       onDone?.();
     },
     onError: (e: Error) => message.error(e.message),
@@ -61,22 +78,35 @@ export function AssignForm({ ids, onDone }: { ids: number[]; onDone?: () => void
 
   const update = (patch: Partial<Choice>) => {
     setChoice((c) => ({ ...c, ...patch }));
-    setPreview(null);
+    setPrepared(null);
   };
-  const adding = preview?.items.filter((i) => i.action !== "already_approved").length ?? 0;
+  const plans = preview?.cases ?? (preview ? [{ proceeding: preview.proceeding, items: preview.items, count: preview.count }] : []);
 
   return (
     <div className="form-rows">
+      {assignedCodes.length > 0 && (
+        <p className="note" style={{ margin: 0 }}>
+          Already in <span className="mono">{assignedCodes.join(", ")}</span>. Choose another proceeding only if you
+          want to manually share this copy there.
+        </p>
+      )}
       <PropertyList labelWidth={84}>
-        <Prop label="Proceeding">
+        <Prop label={multiple ? "Cases" : "Proceeding"}>
           <Select
             size="small"
-            aria-label="Proceeding"
+            aria-label={multiple ? "Cases" : "Proceeding"}
             style={{ width: "100%" }}
-            placeholder="Choose…"
-            value={choice.proceeding}
-            onChange={(v) => update({ proceeding: v })}
-            options={(proceedings.data ?? []).map((p) => ({ value: p.code, label: `${p.code} · ${p.title}` }))}
+            mode={multiple ? "multiple" : undefined}
+            maxCount={multiple ? 20 : undefined}
+            showSearch={{ optionFilterProp: "label" }}
+            placeholder={multiple ? "Select one or more cases" : "Choose…"}
+            value={multiple ? selectedCases : selectedCases[0]}
+            onChange={(v: string | string[]) => update({ proceedings: Array.isArray(v) ? v : [v] })}
+            disabled={apply.isPending}
+            options={(proceedings.data ?? []).map((p) => ({
+              value: p.code,
+              label: assignedSet.has(p.code) ? `${p.code} · ${p.title} (already assigned)` : `${p.code} · ${p.title}`,
+            }))}
           />
         </Prop>
         <Prop label="Purpose">
@@ -111,16 +141,15 @@ export function AssignForm({ ids, onDone }: { ids: number[]; onDone?: () => void
         </Prop>
       </PropertyList>
       <p className="note" style={{ margin: 0 }}>
-        Assigning makes these copies usable in the chosen proceeding only. Other proceedings still can&apos;t see them.
-        Attachments and parent emails are not assigned automatically.
+        Each chosen case receives access to the selected copies. Select attachments separately to assign them too.
       </p>
 
-      {preview && (
-        <div role="status" style={{ display: "grid", gap: 4 }}>
+      {plans.map((plan) => (
+        <div key={plan.proceeding} role="status" style={{ display: "grid", gap: 4 }}>
           <div style={{ fontWeight: 600 }}>
-            Preview: {adding} of {preview.count} item(s) will be added to {preview.proceeding}. Nothing has changed yet.
+            {plan.proceeding} · {plan.items.filter((i) => i.action !== "already_approved").length} of {plan.count} items to add
           </div>
-          {preview.items.map((i) => (
+          {plan.items.map((i) => (
             <div key={i.acquisition_id} style={{ lineHeight: "20px" }}>
               <div style={{ display: "flex", gap: 8, alignItems: "baseline", minWidth: 0 }}>
                 <span className="mono">{i.label}</span>
@@ -137,25 +166,25 @@ export function AssignForm({ ids, onDone }: { ids: number[]; onDone?: () => void
             </div>
           ))}
         </div>
-      )}
+      ))}
 
       <div className="row-end">
         {preview ? (
           <>
-            <Button size="small" onClick={() => setPreview(null)}>
+            <Button size="small" disabled={apply.isPending} onClick={() => setPrepared(null)}>
               Back
             </Button>
-            <Button size="small" type="primary" loading={apply.isPending} onClick={() => apply.mutate()}>
-              Assign to {choice.proceeding}
+            <Button size="small" type="primary" loading={apply.isPending} onClick={() => apply.mutate(body)}>
+              {selectedCases.length === 1 ? `Assign to ${selectedCases[0]}` : `Assign to ${selectedCases.length} cases`}
             </Button>
           </>
         ) : (
           <Button
             size="small"
             type="primary"
-            disabled={!choice.proceeding}
+            disabled={!selectedCases.length || apply.isPending}
             loading={previewMut.isPending}
-            onClick={() => previewMut.mutate()}
+            onClick={() => previewMut.mutate(body)}
           >
             Preview assignment
           </Button>

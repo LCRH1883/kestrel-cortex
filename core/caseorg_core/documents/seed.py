@@ -2,15 +2,13 @@
 
 import io
 
-from django.db import transaction
+from django.db import connection, models, transaction
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.extraction.models import ExtractionRun, Rendition
 
 from . import fixtures
 from .intake import ImportMeta, import_file
-from django.db import models
-
 from .models import Acquisition, CaseEvidence, DocumentVersion, EvidenceItem, FamilyLink, UseGrant
 
 M = Acquisition.Method
@@ -73,7 +71,15 @@ def remove_synthetic() -> int:
         run.blocks.all().delete()
     runs.delete()
     Rendition.objects.filter(source_version__in=versions).delete()
-    UseGrant.objects.filter(acquisition__evidence_item__in=items).delete()
+    grant_ids = list(UseGrant.objects.filter(acquisition__evidence_item__in=items).values_list("id", flat=True))
+    if grant_ids:
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL caseorg.allow_synthetic_purge = 'on'")
+            try:
+                cursor.execute("DELETE FROM documents_usegrantchange WHERE grant_id = ANY(%s)", [grant_ids])
+            finally:
+                cursor.execute("SET LOCAL caseorg.allow_synthetic_purge = 'off'")
+        UseGrant.objects.filter(id__in=grant_ids).delete()
     Acquisition.objects.filter(evidence_item__in=items).delete()
     CaseEvidence.objects.filter(evidence_item__in=items).delete()
     # Children before parents: versions reference their parent version.

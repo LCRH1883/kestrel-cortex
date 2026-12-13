@@ -4,16 +4,41 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from django.db.models import Q
+from django.http import Http404
 from django.utils import timezone
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.citations.api import anchor_in_scope
 from caseorg_core.citations.models import Anchor
+from caseorg_core.citations.services import spreadsheet_label
+from caseorg_core.documents import scope
+from caseorg_core.documents.models import DocumentVersion
+from caseorg_core.extraction.models import SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.review import policy
 
 from .models import Task
 
 
-def infer_source_fields(proceeding: Proceeding, data: dict) -> dict:
+def scoped_tasks(proceeding):
+    versions = scope.all_visible_versions(proceeding)
+    return Task.objects.filter(proceeding=proceeding).filter(
+        Q(review_anchor__isnull=True) | Q(review_anchor__version__in=versions),
+        Q(comparison_anchor__isnull=True) | Q(comparison_anchor__version__in=versions),
+    )
+
+
+def review_links(user, proceeding, task):
+    ids = [pk for pk in (task.review_anchor_id, task.comparison_anchor_id) if pk is not None]
+    links = []
+    for pk in ids:
+        fields = infer_source_fields(proceeding, {"anchor_id": pk}, user=user)
+        links.append({"label": fields["source_label"], "url": fields["source_url"]})
+    return links
+
+
+def infer_source_fields(proceeding: Proceeding, data: dict, *, user) -> dict:
     """Fill missing source_url / source_label / source_kind from structured IDs."""
     out = dict(data)
     code = proceeding.code
@@ -27,6 +52,16 @@ def infer_source_fields(proceeding: Proceeding, data: dict) -> dict:
     draft_id = out.get("draft_id")
     anchor_id = out.get("anchor_id")
     comment_id = out.get("comment_id")
+    anchor = None
+    if anchor_id:
+        anchor = anchor_in_scope(proceeding, anchor_id)
+        if not policy.decide(user, proceeding, version=anchor.version, destination=policy.UI).allowed:
+            raise Http404
+        if (evidence_label and evidence_label != anchor.version.evidence_item.label
+                and scope.item_or_404(proceeding, evidence_label).pk != anchor.version.evidence_item_id):
+            raise Http404
+        if not evidence_label:
+            out["evidence_label"] = evidence_label = anchor.version.evidence_item.label
 
     if correspondence_label:
         if not source_url:
@@ -36,13 +71,8 @@ def infer_source_fields(proceeding: Proceeding, data: dict) -> dict:
         if not source_kind:
             source_kind = "correspondence"
     elif evidence_label:
-        page = None
-        version_num = None
-        if anchor_id:
-            anchor = Anchor.objects.select_related("version").filter(pk=anchor_id).first()
-            if anchor is not None:
-                version_num = anchor.version.number
-                page = anchor.page_start
+        page = anchor.page_start if anchor else None
+        version_num = anchor.version.number if anchor else None
         if not source_url:
             base = f"/c/{code}/read/{quote(evidence_label, safe='')}"
             params = []
@@ -83,7 +113,30 @@ def infer_source_fields(proceeding: Proceeding, data: dict) -> dict:
     return out
 
 
-def serialize_task(task: Task) -> dict:
+def source_labels(proceeding, user, tasks):
+    """Resolve worksheet names at read time so a revoked grant also hides the cell labels."""
+    ids = {t.anchor_id for t in tasks if t.anchor_id and t.source_label == t.evidence_label}
+    if not ids:
+        return {}
+    anchors = Anchor.objects.filter(
+        pk__in=ids, version__in=scope.all_visible_versions(proceeding),
+        version__kind__in=(DocumentVersion.Kind.CSV, DocumentVersion.Kind.XLSX),
+    ).select_related("version__evidence_item")
+    allowed, visible = {}, []
+    for anchor in anchors:
+        if anchor.version_id not in allowed:
+            allowed[anchor.version_id] = policy.decide(
+                user, proceeding, version=anchor.version, destination=policy.UI
+            ).allowed
+        if allowed[anchor.version_id]:
+            visible.append(anchor)
+    block_ids = {s["block_id"] for anchor in visible for s in anchor.segments if s.get("block_id")}
+    blocks = SourceBlock.objects.filter(run_id__in={a.run_id for a in visible}).defer("words").in_bulk(block_ids)
+    return {a.pk: spreadsheet_label(a, blocks=blocks) for a in visible}
+
+
+def serialize_task(task: Task, *, labels=None, review_sources=()) -> dict:
+    location = (labels or {}).get(task.anchor_id) if task.source_label == task.evidence_label else None
     return {
         "id": task.id,
         "proceeding": task.proceeding.code,
@@ -97,8 +150,9 @@ def serialize_task(task: Task) -> dict:
         "is_overdue": task.is_overdue,
         "assignee": task.assignee,
         "source_kind": task.source_kind,
-        "source_label": task.source_label,
+        "source_label": f"{task.source_label} · {location}" if location else task.source_label,
         "source_url": task.source_url,
+        "review_sources": review_sources,
         "claim_local_id": task.claim_local_id,
         "evidence_label": task.evidence_label,
         "anchor_id": task.anchor_id,
@@ -132,7 +186,7 @@ def gap_task_ref(task: Task) -> dict:
 
 def summary_counts(proceeding: Proceeding) -> dict:
     today = timezone.localdate()
-    qs = Task.objects.filter(proceeding=proceeding)
+    qs = scoped_tasks(proceeding)
     open_qs = qs.filter(status__in=Task.OPEN_STATUSES)
     return {
         "open": open_qs.count(),
@@ -149,7 +203,7 @@ def search_provider(*, user, proceeding: Proceeding, query: str, normalized: str
         return []
 
     hits: list[dict] = []
-    for task in Task.objects.filter(proceeding=proceeding).ordered():
+    for task in scoped_tasks(proceeding).ordered():
         haystack = normalize_for_search(
             " ".join(filter(None, [task.title, task.description, task.source_label, task.assignee]))
         )

@@ -118,16 +118,12 @@ export interface ParseReferenceResult {
   existing: AuthoritySummary | null;
 }
 
-export const PINPOINT_ROLES: { value: PinpointRole; label: string; color: string }[] = [
-  { value: "supporting", label: "Supporting", color: "green" },
-  { value: "adverse", label: "Adverse", color: "volcano" },
-  { value: "limiting", label: "Limiting", color: "gold" },
-  { value: "distinguishing", label: "Distinguishing", color: "purple" },
+export const PINPOINT_ROLES: { value: PinpointRole; label: string }[] = [
+  { value: "supporting", label: "Supporting" },
+  { value: "adverse", label: "Adverse" },
+  { value: "limiting", label: "Limiting" },
+  { value: "distinguishing", label: "Distinguishing" },
 ];
-
-export function roleColor(role: PinpointRole): string {
-  return PINPOINT_ROLES.find((r) => r.value === role)?.color ?? "default";
-}
 
 export function attachPinpoint(code: string, pinpointId: number, body: Record<string, unknown>) {
   return api<AuthorityUse>(`proceedings/${code}/pinpoints/${pinpointId}/uses`, {

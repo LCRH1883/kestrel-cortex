@@ -1,28 +1,36 @@
-import { DownloadOutlined } from "@ant-design/icons";
-import { useQuery } from "@tanstack/react-query";
-import { Alert, App, Button, Drawer, Skeleton, Tabs, Typography } from "antd";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, Button, Drawer, Skeleton, Tabs, Typography } from "antd";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError, fileUrl, type EvidenceDetail } from "@caseorg/api-client/api";
+import { api, ApiError, fileUrl, type EvidenceDetail, type PassageCarry } from "@caseorg/api-client/api";
+import { storedOnLine } from "../settings/storage";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { evidenceUrl } from "@caseorg/ui/links/urls";
 import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
 import { readerHref, sourceUses, targetHref } from "@caseorg/viewers/pdf/types";
 import { OcrButton } from "@caseorg/viewers/source/OcrButton";
 import type { PanelTab } from "@caseorg/ui/shell/Workspace";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { ExhibitLinks } from "../chats/exhibits/ExhibitLinks";
 import { ReviewPanel } from "../inbox/ReviewPanel";
 import { LinkedTitleRow, pageOf, passageLine } from "../reader/ReaderLists";
-import { evidenceUseItems } from "../reader/readerMenus";
+import { usePassageMenu } from "../reader/readerMenus";
 import { FlagBadges } from "./FlagBadges";
-import { bytes, kindLabel, READABLE, readerLink, shortDate } from "./kinds";
+import { LinkedCasesTab } from "./LinkedCasesTab";
+import { bytes, canRead, kindLabel, readerLink, shortDate } from "./kinds";
 import { ProcessingStatus } from "./ProcessingStatus";
+import { GrantChangeLine, RevokeGrantButton } from "./RevokeGrant";
+import { EvidencePreview } from "./EvidencePreview";
+import { EvidenceOverview } from "./EvidenceOverview";
+import { RelatedEvidence } from "./RelatedEvidence";
 import { DirectionDot } from "./StatusDot";
+import { VersionFiles } from "./VersionFiles";
 import "./dense.css";
 
 export function useEvidenceDetail(code: string, label?: string) {
   return useQuery({
     queryKey: ["evidence", code, label],
-    queryFn: () => api<EvidenceDetail>(`proceedings/${code}/evidence/${label}`),
+    queryFn: () => api<EvidenceDetail>(`proceedings/${code}/evidence/${encodeURIComponent(label!)}`),
     enabled: !!label,
     refetchInterval: (q) =>
       q.state.data?.versions.some((v) => ["pending", "running"].includes(v.extraction?.status ?? "")) ? 3000 : false,
@@ -39,6 +47,7 @@ function DetailState({ code, label, detail }: { code: string; label: string; det
         <Alert
           type="error"
           showIcon
+          action={<Button size="small" onClick={() => detail.refetch()}>Retry</Button>}
           title={
             detail.error instanceof ApiError && detail.error.status === 404
               ? `${label} is not available in ${code}`
@@ -51,10 +60,12 @@ function DetailState({ code, label, detail }: { code: string; label: string; det
 }
 
 /** Item header, versions and copies as property lists. "Open in reader" is the one primary action. */
-export function EvidenceDetailsTab({ code, label, detail }: { code: string; label: string; detail: DetailQuery }) {
+export function EvidenceDetailsTab({ code, label, detail, onRemoved, onLink }: {
+  code: string; label: string; detail: DetailQuery; onRemoved: (label: string) => void; onLink?: (label: string) => void;
+}) {
   const navigate = useNavigate();
   const d = detail.data;
-  if (!d) return <DetailState code={code} label={label} detail={detail} />;
+  if (!d || detail.isError) return <DetailState code={code} label={label} detail={detail} />;
   const versions = [...d.versions].sort((a, b) => b.number - a.number);
   const latest = versions[0];
   return (
@@ -65,73 +76,83 @@ export function EvidenceDetailsTab({ code, label, detail }: { code: string; labe
           <span>{d.title}</span>
         </div>
         <FlagBadges flags={d.flags} />
-        {latest && (
-          <div className="item-actions">
-            {READABLE.has(latest.kind) && (
-              <Button type="primary" size="small" onClick={() => navigate(readerLink(code, d.label, latest.number, latest.kind))}>
-                Open in reader
-              </Button>
-            )}
-            <Button size="small" href={fileUrl(code, d.label, latest.number)} target="_blank" rel="noreferrer">
-              Original
-            </Button>
-            {latest.extraction?.has_reading_copy && (
-              <Button size="small" href={fileUrl(code, d.label, latest.number, "reading")} target="_blank" rel="noreferrer">
-                OCR reading copy
-              </Button>
-            )}
-            {(latest.kind === "pdf" || latest.kind === "image") && (
-              <OcrButton code={code} label={d.label} version={latest.number} run={latest.extraction} />
-            )}
-            <Button
-              size="small"
-              type="text"
-              icon={<DownloadOutlined />}
-              aria-label="Download original"
-              title="Download original"
-              href={`${fileUrl(code, d.label, latest.number)}&download=1`}
-            />
+        {d.copied_from && (
+          <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+            Copy of <RefLink to={evidenceUrl(code, d.copied_from.label)} className="mono">{d.copied_from.label}</RefLink>
+            {d.copied_from.version ? ` v${d.copied_from.version}` : ""}
           </div>
+        )}
+        {(d.evidence_copies ?? []).length > 0 && (
+          <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+            Copies {d.evidence_copies!.map((copy) => (
+              <RefLink key={copy} className="mono" to={evidenceUrl(code, copy)}>{copy}{" "}</RefLink>
+            ))}
+          </div>
+        )}
+        {(d.old_labels ?? []).length > 0 && (
+          <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+            Earlier number: <span className="mono">{d.old_labels!.join(", ")}</span>
+          </div>
+        )}
+        {storedOnLine(latest?.storage) && <div style={{ fontSize: 12, color: "var(--ink-muted)" }} role="status">{storedOnLine(latest?.storage)}</div>}
+        {latest && canRead(latest) && (
+          <Button type="primary" onClick={() => navigate(readerLink(code, d.label, latest))}>
+            {latest.kind === "chat" ? "Open in Chats" : "Open in reader"}
+          </Button>
         )}
       </div>
 
+      {!d.area && <RelatedEvidence key={d.label} code={code} item={d} onLink={onLink} />}
+      {!d.area && <EvidenceOverview code={code} label={d.label} />}
+      <ExhibitLinks code={code} label={d.label} />
       {versions.map((v) => (
         <PanelSection key={v.number} title={`Version ${v.number}${v === latest ? "" : " (earlier)"}`}>
-          <PropertyList>
+          {v === latest && <VersionFiles code={code} label={d.label} version={v} />}
+          <PropertyList labelWidth={72}>
             <Prop label="File">{v.original_name}</Prop>
             <Prop label="Kind">{kindLabel(v.kind)}</Prop>
             <Prop label="Size">
               <span className="num">{bytes(v.size)}</span>
             </Prop>
             <Prop label="Text">
-              <ProcessingStatus run={v.extraction} code={code} label={d.label} version={v.number} />
+              <div className="item-processing">
+                <ProcessingStatus run={v.extraction} code={code} label={d.label} version={v.number} />
+                {v === latest && (v.kind === "pdf" || v.kind === "image") && (
+                  <OcrButton code={code} label={d.label} version={v.number} run={v.extraction} />
+                )}
+              </div>
             </Prop>
+            {v.passages && (
+              <Prop label="Passages">
+                <CarriedPassages carry={v.passages} onOpen={(l) => navigate(readerHref(code, d.label, l.version, l.page, l.anchor_id))} />
+              </Prop>
+            )}
             <Prop label="Added">
               <span className="num">{shortDate(v.created_at)}</span>
             </Prop>
-            <Prop label="SHA-256">
-              <Typography.Text className="mono" style={{ fontSize: 12, wordBreak: "break-all" }} copyable={{ text: v.sha256 }}>
-                {v.sha256}
-              </Typography.Text>
-            </Prop>
           </PropertyList>
-          {v !== latest && READABLE.has(v.kind) && (
-            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate(readerLink(code, d.label, v.number, v.kind))}>
-              Open version {v.number} in reader
+          <details className="ev-hash">
+            <summary>Verify original · SHA-256</summary>
+            <Typography.Text className="mono" copyable={{ text: v.sha256 }}>{v.sha256}</Typography.Text>
+            <p className="note">The original is read-only. Its checksum is verified after a restore.</p>
+          </details>
+          {v !== latest && (
+            <Button type="link" size="small" style={{ paddingLeft: 0 }} href={fileUrl(code, d.label, v.number)} target="_blank" rel="noreferrer">
+              Original v{v.number}
             </Button>
           )}
-          {v === latest && (
-            <p className="note">
-              The original is stored read-only; its SHA-256 is checked by <code>verify_vault</code> after a restore.
-            </p>
+          {v !== latest && canRead(v) && (
+            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate(readerLink(code, d.label, v))}>
+              Open version {v.number} in {v.kind === "chat" ? "Chats" : "reader"}
+            </Button>
           )}
         </PanelSection>
       ))}
 
-      <PanelSection title="Copies" count={d.acquisitions.length}>
+      <PanelSection title="Sources and permissions" count={d.acquisitions.length}>
         <div style={{ display: "grid", gap: 12 }}>
           {d.acquisitions.map((a) => (
-            <PropertyList key={a.id}>
+            <PropertyList key={a.id} labelWidth={96}>
               <Prop label="Obtained">{a.method}</Prop>
               <Prop label="From">{a.received_from || null}</Prop>
               <Prop label="Received">{a.received_on ? <span className="num">{a.received_on}</span> : null}</Prop>
@@ -145,9 +166,11 @@ export function EvidenceDetailsTab({ code, label, detail }: { code: string; labe
                 </Prop>
               )}
               <Prop label={`Permitted in ${code}`}>
-                {a.grants.map((g, i) => (
-                  <div key={i}>
+                {a.grants.map((g) => (
+                  <div key={g.id}>
                     {g.purpose} · {g.audience} <span className="muted">({g.status})</span>
+                    <GrantChangeLine change={g.latest_change} />
+                    {g.status === "approved" && <RevokeGrantButton code={code} label={d.label} grantId={g.id} onRemoved={onRemoved} />}
                   </div>
                 ))}
               </Prop>
@@ -162,28 +185,66 @@ export function EvidenceDetailsTab({ code, label, detail }: { code: string; labe
   );
 }
 
-/** Where this item's passages are linked to allegations (latest version). */
+/** What happened to the earlier version's passages when this file replaced it. */
+function CarriedPassages({ carry, onOpen }: { carry: PassageCarry; onOpen: (l: PassageCarry["left"][number]) => void }) {
+  return (
+    <div>
+      <div>
+        <span className="num">{carry.moved}</span> moved to this version
+        {carry.left.length > 0 && (
+          <>
+            {" · "}
+            <span className="num">{carry.left.length}</span> left on the earlier version: check them
+          </>
+        )}
+      </div>
+      {carry.left.map((l) => (
+        <div key={l.anchor_id} style={{ fontSize: 12 }}>
+          <Button type="link" size="small" style={{ padding: 0, height: "auto", textAlign: "left", whiteSpace: "normal" }} onClick={() => onOpen(l)}>
+            v{l.version}
+            {l.page ? ` p. ${l.page}` : ""}: “{l.quote}”
+          </Button>{" "}
+          <span style={{ color: "var(--ink-muted)" }}>
+            {l.status === "region" ? "(picture area: no text to match)" : "(text not found in this version)"}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Passage links include earlier versions, even if a replacement could not carry a passage over. */
 export function EvidenceUsesTab({ code, label, detail }: { code: string; label: string; detail: DetailQuery }) {
   const navigate = useNavigate();
-  const { message } = App.useApp();
-  const latest = detail.data?.versions.reduce((a, b) => (b.number > a.number ? b : a), detail.data.versions[0]);
+  const passageMenu = usePassageMenu(code);
+  const item = detail.data;
   const uses = useQuery({
-    queryKey: ["uses", code, label, latest?.number],
-    queryFn: () => sourceUses(code, label, latest!.number),
-    enabled: !!latest,
+    queryKey: ["uses", code, item?.label, "all"],
+    queryFn: () => sourceUses(code, item!.label),
+    enabled: !!item && !detail.isError,
   });
-  if (!detail.data) return <DetailState code={code} label={label} detail={detail} />;
+  if (!item || detail.isError) return <DetailState code={code} label={label} detail={detail} />;
   if (uses.isPending) return <Skeleton active style={{ padding: 12 }} />;
-  if (uses.isError) return <div className="empty-line">Could not load uses: {uses.error.message}</div>;
-  if (!uses.data.length)
-    return <div className="empty-line">No passage of {label} is linked to an allegation yet.</div>;
+  if (uses.isError) return <Alert type="error" title={uses.error.message} action={<Button onClick={() => uses.refetch()}>Retry</Button>} />;
+  if (!uses.data.length) {
+    const latest = item.versions.at(-1);
+    return (
+      <div className="pad">
+        <p>No passages are linked to an allegation or proposition yet.</p>
+        {latest && canRead(latest) && (
+          <RefLink to={readerLink(code, item.label, latest)}>Open {item.label} to select a passage</RefLink>
+        )}
+      </div>
+    );
+  }
   return (
-    <div style={{ padding: "4px 0" }}>
+    <div className="ev-uses">
       {uses.data.map((u) => (
         <ContextMenu
           key={u.id}
+          className="ev-use-menu"
           label={`Actions for passage linked to ${u.target}`}
-          items={() => evidenceUseItems(code, [u], { navigate, message })}
+          items={() => passageMenu([u])}
         >
           <LinkedTitleRow
             lead={<DirectionDot direction={u.direction} label={u.direction_label} />}
@@ -194,7 +255,7 @@ export function EvidenceUsesTab({ code, label, detail }: { code: string; label: 
             }
             rest={<span>{u.claim_title ?? u.proposition?.text}</span>}
             hitLabel={`Open passage linked to ${u.target} in the reader`}
-            meta={pageOf(u) && <span className="mono">{pageOf(u)}</span>}
+            meta={<span className="mono">v{u.version} {pageOf(u)}</span>}
             secondary={passageLine(u) || u.direction_label}
             onClick={() =>
               navigate(`${readerHref(code, u.label, u.version, u.page_start, u.anchor_id)}${u.claim ? `&claim=${encodeURIComponent(u.claim)}` : ""}`)
@@ -203,37 +264,73 @@ export function EvidenceUsesTab({ code, label, detail }: { code: string; label: 
         </ContextMenu>
       ))}
       <p className="note" style={{ padding: "0 12px" }}>
-        Version {latest?.number}. Selecting a use opens the passage in the reader.
+        Select a passage to read it in the version it cites.
       </p>
     </div>
   );
 }
 
-/** The Details / Review / Uses tabs for one evidence item (right panel or drawer). */
-export function useEvidenceTabs(code: string, label?: string): { tabs: PanelTab[]; detail: DetailQuery } {
+function PreviewTab({ code, label, detail, onLink }: {
+  code: string; label: string; detail: DetailQuery; onLink?: (label: string) => void;
+}) {
+  const item = detail.data;
+  if (!item || detail.isError) return <DetailState code={code} label={label} detail={detail} />;
+  const latest = item.versions.reduce((a, b) => a.number > b.number ? a : b, item.versions[0]);
+  return <>
+    <div className="item-head ev-preview-tab">
+      <div className="item-head__title"><span className="mono">{item.label}</span><span>{item.title}</span></div>
+      <FlagBadges flags={item.flags} />
+      <EvidencePreview code={code} label={item.label} version={latest} />
+      {latest && (canRead(latest) ? <RefLink to={readerLink(code, item.label, latest)}>
+        {latest.kind === "chat" ? "Open in Chats" : "Open in reader"} · v{latest.number}
+      </RefLink> : <VersionFiles code={code} label={item.label} version={latest} />)}
+    </div>
+    {!item.area && <RelatedEvidence key={item.label} code={code} item={item} onLink={onLink} />}
+  </>;
+}
+
+/** Tabs for one evidence item (right panel or drawer). */
+export function useEvidenceTabs(
+  code: string, label: string | undefined, onRemoved: (label: string) => void, onLink?: (label: string) => void,
+): { tabs: PanelTab[]; detail: DetailQuery } {
   const detail = useEvidenceDetail(code, label);
   if (!label) return { tabs: [], detail };
   return {
     detail,
     tabs: [
-      { key: "details", label: "Details", children: <EvidenceDetailsTab code={code} label={label} detail={detail} /> },
+      { key: "details", label: "Details", children: <EvidenceDetailsTab key={label} code={code} label={label} detail={detail} onRemoved={onRemoved} onLink={onLink} /> },
+      {
+        key: "preview", label: "Preview", destroyOnHidden: true,
+        children: <PreviewTab code={code} label={label} detail={detail} onLink={onLink} />,
+      },
       {
         key: "review",
         label: "Review",
-        children: detail.data ? (
+        children: detail.data && !detail.isError ? (
           <ReviewPanel key={detail.data.label} label={detail.data.label} proceeding={code} />
         ) : (
           <DetailState code={code} label={label} detail={detail} />
         ),
       },
       { key: "uses", label: "Uses", children: <EvidenceUsesTab code={code} label={label} detail={detail} /> },
+      {
+        key: "linked-cases",
+        label: "Linked cases",
+        children: detail.data && !detail.isError ? <LinkedCasesTab code={code} label={detail.data.label} /> : <DetailState code={code} label={label} detail={detail} />,
+      },
     ],
   };
 }
 
 /** Drawer form of the evidence details, for screens that open an item over their own content. */
 export function EvidenceDetailDrawer({ code, label, onClose }: { code: string; label?: string; onClose: () => void }) {
-  const { tabs, detail } = useEvidenceTabs(code, label);
+  const qc = useQueryClient();
+  const { tabs, detail } = useEvidenceTabs(code, label, (id) => {
+    onClose();
+    qc.removeQueries({ queryKey: ["evidence", code, id] });
+    qc.removeQueries({ queryKey: ["uses", code, id] });
+    void qc.invalidateQueries({ queryKey: ["evidence", code], refetchType: "none" });
+  });
   const [tab, setTab] = useState("details");
   return (
     <Drawer
@@ -243,11 +340,11 @@ export function EvidenceDetailDrawer({ code, label, onClose }: { code: string; l
       styles={{ body: { padding: 0, background: "var(--c-side)" } }}
       title={
         <span>
-          <span className="mono">{label}</span> {detail.data ? `· ${detail.data.title}` : ""}
+          <span className="mono">{label}</span> {detail.isSuccess ? `· ${detail.data.title}` : ""}
         </span>
       }
     >
-      <Tabs className="ws-tabs" size="small" activeKey={tab} onChange={setTab} items={tabs} />
+      <Tabs className="ws-tabs ws-inspector" size="small" activeKey={tab} onChange={setTab} items={tabs} />
     </Drawer>
   );
 }

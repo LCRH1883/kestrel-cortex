@@ -32,6 +32,15 @@ def _ampm_alternation() -> str:
 
 AMPM = _ampm_alternation()
 
+MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+          "november", "december"]
+
+
+def _month_alternation() -> str:
+    words = sorted({w for m in MONTHS for w in (m, m.capitalize(), m[:3].capitalize(), m[:3].capitalize() + ".")},
+                   key=len, reverse=True)
+    return "(?:" + "|".join(regex.escape(w) for w in words) + ")"
+
 # Bounded pieces. Dates are captured loosely here; their order is resolved per file (dates.py).
 PIECES = {
     "date": r"(?P<date>\d{1,4}(?:[./\-]" + SPACE + r"?|" + SPACE + r")\d{1,2}(?:[./\-]" + SPACE + r"?|" + SPACE
@@ -42,10 +51,17 @@ PIECES = {
     "title": r"(?P<title>[^\n]{1,300}?)",
     "count": r"(?P<count>\d{1,9})",
     "rest": r"(?P<rest>.*)",
+    # Day-separator lines (KakaoTalk "--- Wednesday, October 9, 2024 ---"): the date in parts.
+    "year": r"(?P<year>\d{4})",
+    "month": r"(?P<month>\d{1,2}|" + _month_alternation() + ")",
+    "day": r"(?P<day>\d{1,2})",
+    "weekday": r"(?P<weekday>[^\W\d_]{1,20}\.?)",
     "body": r"(?P<body>.*)",
     "any": r"(?:.*?)",
+    "rule": r"(?:-{3,}|={3,})",
 }
 
+UNNAMED = {"any", "rule"}  # pieces with no group, so they may appear more than once
 PIECE_RE = stdlib_re.compile(r"\{([a-z_]+)\}")
 
 
@@ -61,7 +77,7 @@ def template_to_pattern(template: str, directions: list[str] | None = None) -> s
     for m in PIECE_RE.finditer(template):
         out.append(_literal(template[pos:m.start()]))
         name = m.group(1)
-        if name in seen:
+        if name in seen and name not in UNNAMED:
             raise TemplateError(f"{{{name}}} appears twice in the layout")
         seen.add(name)
         if name == "direction":

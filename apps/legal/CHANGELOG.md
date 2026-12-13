@@ -8,6 +8,11 @@ All notable changes to Cortex Case are documented in this file.
 - Reorganised repository into modular monorepo layout (`apps/legal/`, `core/`, `modules/legal/`, `shared/`).
 - Rebranded application UI to **Cortex Case**.
 
+## [0.9.10] - 2026-12-10
+
+- Bundled Outlook sign-in, folder sync, and inbox improvements in the desktop and server builds.
+- Included the correspondence migrations needed to open databases previously used with the Outlook development build.
+
 ## [0.9.0] - 2026-12-06
 
 ### Added

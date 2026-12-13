@@ -15,10 +15,12 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntApp, Button, Drawer, Input, InputNumber, Modal, Select, Space, Spin, Tooltip, Typography } from "antd";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useReadOnly } from "../source/readOnly";
+import { ProcessingState } from "../source/ProcessingState";
 import { Document, Page } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError, fileUrl } from "@caseorg/api-client/api";
+import { api, ApiError, fileUrl, type RunSummary } from "@caseorg/api-client/api";
 import { align, cpSlice, normalizedRects, wordBoxes } from "./align";
 import { useInlineForms } from "./inline";
 import { LinkToClaimModal } from "./LinkToClaimModal";
@@ -29,7 +31,7 @@ import {
   citationText,
   createAnchor,
   getAnchor,
-  pageText,
+  pageTextQuery,
   sourceUses,
   type Anchor,
   type AnchorSegment,
@@ -37,6 +39,9 @@ import {
   type Rect,
 } from "./types";
 import { PDF_OPTIONS } from "./worker";
+
+/** Width kept free for a vertical scrollbar when fitting the page to the pane (classic scrollbars are ~15px). */
+const SCROLLBAR_ALLOWANCE = 16;
 
 export type CommentCategory = "note" | "question" | "issue" | "followup";
 
@@ -67,6 +72,7 @@ export interface SourceComment {
     version: number;
     page_start: number | null;
     page_end: number | null;
+    locator_label?: string;
     quote: string;
     description: string;
     origin: Anchor["origin"];
@@ -89,6 +95,8 @@ export interface PdfReaderProps {
   page: number;
   /** Anchor to highlight and scroll to (from ?anchor=). */
   anchorId?: number;
+  readingId?: number;
+  readingLine?: number;
   onPageChange: (page: number) => void;
   /** Pre-selected allegation in the Link to claim form. */
   defaultClaim?: string;
@@ -99,16 +107,18 @@ export interface PdfReaderProps {
   /** Extra toolbar controls (e.g. Run OCR), placed before Passages. */
   toolbarExtra?: ReactNode;
   /** Bump to reload the reading copy after it was re-made (e.g. by OCR). */
-  rev?: number;
+  rev?: number | string;
   /** A screen-specific action on the selected passage, shown first (e.g. Add as paragraph). */
   selectionAction?: SelectionAction;
+  /** Latest extraction run to show processing/error state; pass null when a parent already renders ProcessingState. */
+  latestRun?: RunSummary | null;
 }
 
 export interface SelectionAction {
   label: string;
   icon?: ReactNode;
-  /** Gets the stored text of the selection, its page and the anchor made for it. */
-  onSelect: (sel: { page: number; text: string; anchorId: number | null }) => void | Promise<void>;
+  /** Gets the stored text of the selection, its page, where it starts in that page's stored text, and its anchor. */
+  onSelect: (sel: { page: number; text: string; start: number; anchorId: number | null }) => void | Promise<void>;
 }
 
 /**
@@ -122,6 +132,8 @@ export function PdfReader({
   version: v,
   page,
   anchorId,
+  readingId,
+  readingLine,
   onPageChange,
   defaultClaim,
   comments: commentsProp,
@@ -129,6 +141,7 @@ export function PdfReader({
   toolbarExtra,
   rev = 0,
   selectionAction,
+  latestRun,
 }: PdfReaderProps) {
   const { message } = AntApp.useApp();
   const qc = useQueryClient();
@@ -136,6 +149,7 @@ export function PdfReader({
   // In a side panel the passage tools dock inside the reader instead of a drawer or modal.
   const docked = useInlineForms();
   const [numPages, setNumPages] = useState<number>();
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [zoom, setZoom] = useState<"fit" | number>("fit");
   const [fitWidth, setFitWidth] = useState(600);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -147,6 +161,7 @@ export function PdfReader({
   const [linkOpen, setLinkOpen] = useState(false);
   const [modalAnchor, setModalAnchor] = useState<Anchor | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  const inheritedReadOnly = useReadOnly();
   const [commentOpen, setCommentOpen] = useState(false);
   const [commentBody, setCommentBody] = useState("");
   const [commentCategory, setCommentCategory] = useState<CommentCategory>("note");
@@ -155,12 +170,12 @@ export function PdfReader({
   const [passagesOpen, setPassagesOpen] = useState(false);
   const anchorCache = useRef(new Map<string, Anchor>());
 
-  const file = useMemo(() => `${fileUrl(code, label, v, "reading")}${rev ? `&rev=${rev}` : ""}`, [code, label, v, rev]);
-  const text = useQuery({
-    queryKey: ["pageText", code, label, v, page],
-    queryFn: () => pageText(code, label, v, page),
-  });
-  const block = text.data?.blocks[0];
+  const file = useMemo(() => fileUrl(code, label, v, "reading") + (rev ? `&rev=${rev}` : "")
+    + (readingId ? `&reading=${readingId}` : anchorId ? `&anchor=${anchorId}` : ""), [code, label, v, rev, anchorId, readingId]);
+  const text = useQuery(pageTextQuery(code, label, v, page, anchorId, readingId));
+  const runId = text.isSuccess ? text.data.run?.id : undefined;
+  const readOnly = inheritedReadOnly || !!readingId || !!text.data?.historical || (!!anchorId && !text.isSuccess);
+  const block = text.isSuccess ? text.data.blocks[0] : undefined;
   const focus = useQuery({
     queryKey: ["anchor", code, anchorId],
     queryFn: () => getAnchor(code, anchorId!),
@@ -174,11 +189,13 @@ export function PdfReader({
   });
   const commentsList = commentsProp ?? commentsQuery.data ?? [];
 
-  // Fit-to-width follows the pane size.
+  // Fit-to-width follows the pane size. It is measured from the pane's outer width with room for a
+  // scrollbar always set aside: measuring the inner width (which shrinks when a scrollbar appears)
+  // made the page flicker endlessly when fitting it toggled the scrollbar on and off.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setFitWidth(Math.max(200, el.clientWidth - 32)));
+    const ro = new ResizeObserver(() => setFitWidth(Math.max(200, el.offsetWidth - 32 - SCROLLBAR_ALLOWANCE)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -189,15 +206,26 @@ export function PdfReader({
     setAlignError(null);
   }, []);
 
-  useEffect(() => clearSelection(), [page, label, v, clearSelection]);
+  useEffect(() => clearSelection(), [page, label, v, runId, anchorId, clearSelection]);
 
   // Map DOM selections inside this page's text layer to stored-text offsets.
   useEffect(() => {
     let timer: number | undefined;
+    // A click on the page itself (not on a button or the selection toolbar) that leaves nothing
+    // selected deselects, as in any document. Clicks elsewhere keep the selection for the actions.
+    let pressedOnPage = false;
+    function onPress(e: PointerEvent) {
+      const t = e.target as HTMLElement | null;
+      pressedOnPage = !!t && !!scrollRef.current?.contains(t) && !t.closest("button, a, input, textarea, .pdf-sel-toolbar");
+    }
     function check() {
       const sel = window.getSelection();
       const pageEl = pageRef.current;
-      if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !pageEl) return;
+      if (!pageEl) return;
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+        if (pressedOnPage) clearSelection();
+        return;
+      }
       const range = sel.getRangeAt(0);
       if (!pageEl.contains(range.startContainer) || !pageEl.contains(range.endContainer)) return;
       if (!block) {
@@ -229,23 +257,25 @@ export function PdfReader({
       timer = window.setTimeout(check, 200);
     }
     document.addEventListener("selectionchange", onChange);
+    document.addEventListener("pointerdown", onPress, true);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("selectionchange", onChange);
+      document.removeEventListener("pointerdown", onPress, true);
     };
-  }, [block, page]);
+  }, [block, page, clearSelection]);
 
   // Scroll the focused anchor into view once per page render.
   const scrolledFor = useRef("");
   useEffect(() => {
-    const key = `${anchorId}:${page}:${zoom}`;
-    if (!anchorId || !focus.data || scrolledFor.current === key) return;
+    const key = `${anchorId}:${readingId}:${readingLine}:${page}:${zoom}`;
+    if ((!readingLine && (!anchorId || !focus.data)) || scrolledFor.current === key) return;
     const el = pageRef.current?.querySelector(".pdf-hl--focus");
     if (el) {
       el.scrollIntoView({ block: "center", behavior: "auto" });
       scrolledFor.current = key;
     }
-  }, [rendered, focus.data, anchorId, page, zoom]);
+  }, [rendered, focus.data, anchorId, page, zoom, readingId, readingLine, block]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -256,10 +286,11 @@ export function PdfReader({
   }, [pending, linkOpen, commentOpen, clearSelection]);
 
   async function ensureAnchor(sel: PendingSelection): Promise<Anchor> {
-    const key = `${sel.page}:${sel.start}:${sel.end}`;
+    if (!runId || readOnly) throw new Error("Reload the reading and select the passage again.");
+    const key = `${runId}:${sel.page}:${sel.start}:${sel.end}`;
     const cached = anchorCache.current.get(key);
     if (cached) return cached;
-    const a = await createAnchor(code, label, v, sel);
+    const a = await createAnchor(code, label, v, sel, runId);
     anchorCache.current.set(key, a);
     return a;
   }
@@ -390,7 +421,7 @@ export function PdfReader({
     // passages share is drawn once (stacked tints would darken the text), current claim first.
     const seen = new Map<string, number>();
     for (const g of [...groups].sort((a, b) => Number(b.linked) - Number(a.linked))) {
-      if (g.anchorId === anchorId) continue;
+      if (g.uses.some((u) => u.anchor_id === anchorId)) continue;
       const cls = groupMods(g).map((m) => `pdf-hl--${m}`).join(" ");
       g.lead.segments
         .filter((s) => s.page === page)
@@ -417,13 +448,23 @@ export function PdfReader({
           ),
         );
     }
+    if (readingId && readingLine && block?.words) {
+      const lines = block.text.split("\n", readingLine);
+      if (lines.length === readingLine) {
+        const length = Array.from(lines.pop() ?? "").length;
+        const start = lines.reduce((offset, line) => offset + Array.from(line).length + 1, 0);
+        wordBoxes(block.words, start, start + length).forEach((r, i) =>
+          out.push({ key: `reading${i}`, rect: r, cls: "pdf-hl--focus", title: "Compared line" }),
+        );
+      }
+    }
     if (pending && block?.words) {
       wordBoxes(block.words, pending.start, pending.end).forEach((r, i) =>
         out.push({ key: `p${i}`, rect: r, cls: "pdf-hl--pending", title: "Selected passage" }),
       );
     }
     return out;
-  }, [groups, focus.data, pending, block, page, anchorId]);
+  }, [groups, focus.data, pending, block, page, anchorId, readingId, readingLine]);
 
   // One margin marker per line where passages start: the direction glyph for the current
   // claim, a plain tick for other claims, and a count when several links meet there.
@@ -478,6 +519,14 @@ export function PdfReader({
 
   const zoomIndex = zoom === "fit" ? -1 : ZOOMS.indexOf(zoom);
   const pageWidth = zoom === "fit" ? fitWidth : undefined;
+  const pdfError = (
+    <Alert
+      type="error"
+      showIcon
+      title="This file could not be displayed."
+      action={<Button size="small" onClick={() => setLoadAttempt((n) => n + 1)}>Retry</Button>}
+    />
+  );
   const pageScale = zoom === "fit" ? 1 : zoom;
 
   async function runSelectionAction() {
@@ -486,7 +535,7 @@ export function PdfReader({
     setBusy("custom");
     try {
       const anchor = await ensureAnchor(sel).catch(() => null);
-      await selectionAction.onSelect({ page: sel.page, text: sel.preview, anchorId: anchor?.id ?? null });
+      await selectionAction.onSelect({ page: sel.page, text: sel.preview, start: sel.start, anchorId: anchor?.id ?? null });
       window.getSelection()?.removeAllRanges();
       clearSelection();
     } finally {
@@ -501,6 +550,7 @@ export function PdfReader({
           size="small"
           type="primary"
           icon={selectionAction.icon}
+          data-selection-action=""
           onClick={runSelectionAction}
           loading={busy === "custom"}
           disabled={!pending}
@@ -715,7 +765,7 @@ export function PdfReader({
           onClick={() => setZoom(zoomIndex < 0 ? ZOOMS[3] : ZOOMS[zoomIndex + 1])}
         />
         <span style={{ flex: 1 }} />
-        {toolbarExtra}
+        {!readOnly && toolbarExtra}
         <Tooltip title="Choose a passage from the stored text lines (keyboard friendly)">
           <Button
             size="small"
@@ -731,7 +781,12 @@ export function PdfReader({
       </div>
 
       <div className="pdf-reader__selection" aria-live="polite">
-        {pending ? (
+        {readOnly ? (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {text.data?.historical && text.data.run ? `Read-only · This citation opens reading ${text.data.run.generation}.`
+              : "Read-only. Nothing can be linked, commented on or cited from this copy."}
+          </Typography.Text>
+        ) : pending ? (
           <>
             <Typography.Text strong style={{ fontSize: 13 }}>
               Selected:
@@ -752,7 +807,11 @@ export function PdfReader({
           </Typography.Text>
         ) : (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Select text on the page, or use <b>Passages</b>, to link, extract or cite it.
+            {block?.line_geometry ? (
+              <>Use <b>Passages</b> to select and cite the OCR text. Highlights cover detected lines.</>
+            ) : (
+              <>Select text on the page, or use <b>Passages</b>, to link, extract or cite it.</>
+            )}
           </Typography.Text>
         )}
       </div>
@@ -811,22 +870,29 @@ export function PdfReader({
           </Button>
         </div>
       )}
-      {text.data?.run && text.data.run.status !== "ready" && (
-        <div className="pdf-reader__note">
-          Text for this source is still being processed; selection is available once it is ready.
-        </div>
-      )}
+      {!readOnly && <ProcessingState
+        code={code}
+        label={label}
+        version={v}
+        run={latestRun === undefined ? text.data?.run : latestRun}
+      />}
 
       <div className="pdf-reader__scroll" ref={scrollRef}>
+        {/* Keep failed requests in the reader. React-PDF otherwise throws past its own error UI. */}
         <Document
+          key={`${loadAttempt}:${file}`}
           file={file}
+          suspense={false}
           options={PDF_OPTIONS}
           onLoadSuccess={(pdf) => setNumPages(pdf.numPages)}
           loading={<Spin style={{ display: "block", margin: 48 }} />}
-          error={<Alert type="error" showIcon title="This file could not be displayed." />}
+          error={pdfError}
         >
           <div className="pdf-reader__page">
             <Page
+              key={page}
+              suspense={false}
+              error={pdfError}
               pageNumber={page}
               width={pageWidth}
               scale={pageScale}
@@ -882,7 +948,7 @@ export function PdfReader({
                   />
                 ))}
               </div>
-              {pending && selBox && (
+              {pending && selBox && !readOnly && (
                 <div
                   className="pdf-sel-toolbar"
                   style={{ left: `${Math.min(selBox[0], 0.6) * 100}%`, top: `${selBox[3] * 100}%` }}

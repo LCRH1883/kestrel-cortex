@@ -50,7 +50,8 @@ export function GapsPage() {
         : null;
   // ?origin=SO1 (overview "common sources" rows): open Source origins on that group.
   const originParam = params.get("origin") ?? null;
-  const [rightTab, setRightTab] = useState<RightTab>(urlImpact ? "impact" : originParam ? "origins" : "gap");
+  const originCandidate = params.get("candidate");
+  const [rightTab, setRightTab] = useState<RightTab>(urlImpact ? "impact" : originParam || originCandidate ? "origins" : "gap");
 
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const proceeding = proceedings.data?.find((p) => p.code === code);
@@ -102,8 +103,12 @@ export function GapsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlImpact?.kind, urlImpact?.id]);
 
+  useEffect(() => {
+    if (originParam || originCandidate) setRightTab("origins");
+  }, [originParam, originCandidate]);
+
   function select(r: GapRow) {
-    update({ sel: r.key, prop: undefined, inference: undefined, use: undefined });
+    update({ sel: r.key, prop: undefined, inference: undefined, use: undefined, origin: undefined, candidate: undefined });
     // Stay on the open tab when it still applies to the new row.
     if (rightTab === "impact" && !impactTargetOf(r.target)) setRightTab(r.type === "provenance" ? "origins" : "gap");
   }
@@ -194,7 +199,8 @@ export function GapsPage() {
           {
             key: "origins",
             label: "Source origins",
-            children: <OriginsPane code={code} focusKey={selected?.type === "provenance" ? candidateKeyOf(selected.key) : null}
+            children: <OriginsPane code={code}
+                focusKey={originCandidate ?? (selected?.type === "provenance" ? candidateKeyOf(selected.key) : null)}
                 focusGroup={originParam}
               />,
           },

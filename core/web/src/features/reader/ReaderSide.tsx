@@ -1,9 +1,11 @@
-import { CopyOutlined, DownloadOutlined } from "@ant-design/icons";
+import { refreshPassageLinks } from "@caseorg/viewers/pdf/passageLinks";
+import { CopyOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Input, Radio, Select, Skeleton, Typography } from "antd";
+import { App as AntApp, Button, Input, Radio, Select, Skeleton, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, fileUrl, type EvidenceDetail, type VersionSummary } from "@caseorg/api-client/api";
+import type { EvidenceDetail, VersionSummary } from "@caseorg/api-client/api";
+import { storedOnLine } from "../settings/storage";
 import {
   anchorWhere,
   binderSummary,
@@ -16,17 +18,20 @@ import {
   targetHref,
   targetTitle,
 } from "@caseorg/viewers/pdf/types";
-import { claimTarget, LinkTargetSelect, targetBody, type LinkTarget } from "@caseorg/viewers/pdf/LinkTargetSelect";
+import { claimTarget, LinkTargetSelect, targetBody, usePassageTargets, type LinkTarget } from "@caseorg/viewers/pdf/LinkTargetSelect";
+import { samePassage } from "@caseorg/viewers/pdf/linkTargets";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
-import { binderLocationUrl } from "@caseorg/ui/links/urls";
+import { binderLocationUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { ListRow, PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import { FlagBadges } from "../evidence/FlagBadges";
+import { VersionFiles } from "../evidence/VersionFiles";
+import { RelatedEvidence } from "../evidence/RelatedEvidence";
 import { bytes, kindLabel, shortDate } from "../evidence/kinds";
 import { ProcessingStatus } from "../evidence/ProcessingStatus";
 import { DirectionDot } from "../evidence/StatusDot";
 import { arrowNav, pageOf, passageLine } from "./ReaderLists";
-import { evidenceUseItems } from "./readerMenus";
+import { usePassageMenu } from "./readerMenus";
 
 export { CommentsPanel } from "./CommentsPanel";
 
@@ -35,6 +40,7 @@ function LinkForm({ code, anchor, defaultClaim }: { code: string; anchor: Anchor
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
   const [claim, setClaim] = useState<LinkTarget | undefined>(claimTarget(defaultClaim));
+  const targets = usePassageTargets(code, anchor, claim);
   const [direction, setDirection] = useState<Direction>("supports");
   const [explanation, setExplanation] = useState("");
   useEffect(() => {
@@ -43,27 +49,28 @@ function LinkForm({ code, anchor, defaultClaim }: { code: string; anchor: Anchor
     setExplanation("");
   }, [anchor.id, defaultClaim]);
   const save = useMutation({
-    mutationFn: () => createUse(code, { ...targetBody(claim!), anchor_id: anchor.id, direction, explanation }),
+    mutationFn: () => createUse(code, { ...targetBody(targets.selected!), anchor_id: anchor.id, direction, explanation }),
     onSuccess: (use) => {
-      qc.invalidateQueries({ queryKey: ["matrix", code] });
-      qc.invalidateQueries({ queryKey: ["brief", code, use.claim] });
-      qc.invalidateQueries({ queryKey: ["claims", code] });
-      qc.invalidateQueries({ queryKey: ["uses", code] });
+      void refreshPassageLinks(qc, code, use);
       message.success(`Linked to ${use.target} (${use.direction_label})`);
+      setClaim(undefined);
       setExplanation("");
     },
-    onError: (e: Error) => message.error(e.message),
+    onError: (e: Error) => {
+      qc.invalidateQueries({ queryKey: ["uses", code] });
+      message.error(e.message);
+    },
   });
   return (
     <div className="form-rows">
       <PropertyList labelWidth={76}>
         <Prop label="Link to">
-          <LinkTargetSelect code={code} value={claim} onChange={setClaim} size="small" />
+          <LinkTargetSelect targets={targets} onChange={setClaim} size="small" />
         </Prop>
         <Prop label="Bears on it">
           <Radio.Group
             size="small"
-            aria-label="How it bears on the allegation"
+            aria-label="How the passage relates to the allegation or proposition"
             value={direction}
             onChange={(e) => setDirection(e.target.value)}
             optionType="button"
@@ -81,7 +88,7 @@ function LinkForm({ code, anchor, defaultClaim }: { code: string; anchor: Anchor
         </Prop>
       </PropertyList>
       <div className="row-end">
-        <Button size="small" type="primary" disabled={!claim} loading={save.isPending} onClick={() => save.mutate()}>
+        <Button size="small" type="primary" disabled={!targets.selected} loading={save.isPending} onClick={() => save.mutate()}>
           Link passage
         </Button>
       </div>
@@ -92,37 +99,29 @@ function LinkForm({ code, anchor, defaultClaim }: { code: string; anchor: Anchor
 /** The opened passage (?anchor=): its quote, where it is, what it is linked to, and a form to link it. */
 export function PassageTab({
   code,
-  anchorId,
+  passage: a,
   uses,
   defaultClaim,
+  from,
+  readOnly = !!from,
 }: {
   code: string;
-  anchorId?: number;
+  passage?: Anchor;
   uses: EvidenceUse[];
   defaultClaim?: string;
+  /** Another case's copy: no form to link the passage there. */
+  from?: string;
+  readOnly?: boolean;
 }) {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
-  const focus = useQuery({
-    queryKey: ["anchor", code, anchorId],
-    queryFn: () => api<Anchor>(`proceedings/${code}/anchors/${anchorId}`),
-    enabled: !!anchorId,
-  });
-  if (!anchorId)
-    return (
-      <div className="empty-line">
-        No passage is open. Choose one under <b>Passages</b>, or select text in the document to link or cite it.
-      </div>
-    );
-  if (focus.isPending) return <Skeleton active style={{ padding: 12 }} />;
-  if (focus.isError)
-    return (
-      <div className="pad">
-        <Alert type="error" showIcon title="The linked passage is not available in this proceeding." />
-      </div>
-    );
-  const a = focus.data;
-  const links = uses.filter((u) => u.anchor_id === a.id);
+  const passageMenu = usePassageMenu(code, from);
+  if (!a) return (
+    <div className="empty-line">
+      Choose a linked passage under <b>Passages</b>.{!readOnly && " Or select text in the document to link or cite it."}
+    </div>
+  );
+  const links = uses.filter((u) => samePassage(a, u));
   return (
     <>
       <PanelSection title="Passage">
@@ -164,14 +163,15 @@ export function PassageTab({
       </PanelSection>
       <PanelSection title="Linked to" count={links.length}>
         {links.length === 0 ? (
-          <span className="muted">Not linked to an allegation yet.</span>
+          <span className="muted">No links for this passage yet.</span>
         ) : (
           <div style={{ margin: "0 -12px" }} onKeyDown={arrowNav}>
             {links.map((u) => (
               <ContextMenu
                 key={u.id}
+                className="reader-linked-target"
                 label={`Actions for link to ${u.target}`}
-                items={() => evidenceUseItems(code, [u], { navigate, message })}
+                items={() => passageMenu([u])}
               >
                 <ListRow
                   title={
@@ -190,9 +190,11 @@ export function PassageTab({
           </div>
         )}
       </PanelSection>
-      <PanelSection title="Link to an allegation">
-        <LinkForm code={code} anchor={a} defaultClaim={defaultClaim} />
-      </PanelSection>
+      {!readOnly && (
+        <PanelSection title="Link to an allegation or proposition">
+          <LinkForm code={code} anchor={a} defaultClaim={defaultClaim} />
+        </PanelSection>
+      )}
     </>
   );
 }
@@ -200,6 +202,7 @@ export function PassageTab({
 /** Every allegation this source version is linked to, with its passages. */
 export function LinkedClaimsTab({
   code,
+  from,
   uses,
   loading,
   anchorId,
@@ -208,18 +211,18 @@ export function LinkedClaimsTab({
   code: string;
   uses: EvidenceUse[];
   loading?: boolean;
+  from?: string;
   anchorId?: number;
   onSelect: (u: EvidenceUse) => void;
 }) {
-  const navigate = useNavigate();
-  const { message } = AntApp.useApp();
+  const passageMenu = usePassageMenu(code, from);
   const groups = useMemo(() => {
     const m = new Map<string, EvidenceUse[]>();
     for (const u of uses) m.set(u.target, [...(m.get(u.target) ?? []), u]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
   }, [uses]);
   if (loading) return <Skeleton active style={{ padding: 12 }} />;
-  if (!groups.length) return <div className="empty-line">No passage of this source is linked to an allegation yet.</div>;
+  if (!groups.length) return <div className="empty-line">No passages linked in this version.</div>;
   return (
     <>
       {groups.map(([claim, list]) => (
@@ -238,7 +241,7 @@ export function LinkedClaimsTab({
               <ContextMenu
                 key={u.id}
                 label={`Actions for passage ${pageOf(u) ?? ""}`.trim()}
-                items={() => evidenceUseItems(code, [u], { navigate, message, onOpen: () => onSelect(u) })}
+                items={() => passageMenu([u], () => onSelect(u))}
               >
                 <ListRow
                   selected={anchorId === u.anchor_id}
@@ -265,6 +268,7 @@ export function LinkedClaimsTab({
 export function DetailsTab({
   code,
   detail,
+  readOnly,
   version,
   page,
   paged,
@@ -272,6 +276,7 @@ export function DetailsTab({
 }: {
   code: string;
   detail: EvidenceDetail;
+  readOnly: boolean;
   version?: VersionSummary;
   page: number;
   paged: boolean;
@@ -294,33 +299,15 @@ export function DetailsTab({
           <span>{detail.title}</span>
         </div>
         <FlagBadges flags={detail.flags} />
+        {storedOnLine(version?.storage) && <div style={{ fontSize: 12, color: "var(--ink-muted)" }} role="status">{storedOnLine(version?.storage)}</div>}
         {version && (
-          <div className="item-actions">
-            <Button size="small" href={fileUrl(code, label, version.number)} target="_blank" rel="noreferrer">
-              Original
-            </Button>
-            {version.extraction?.has_reading_copy && (
-              <Button size="small" href={fileUrl(code, label, version.number, "reading")} target="_blank" rel="noreferrer">
-                OCR reading copy
-              </Button>
-            )}
-            <Button
-              size="small"
-              type="text"
-              icon={<DownloadOutlined />}
-              aria-label="Download original"
-              title="Download original"
-              href={`${fileUrl(code, label, version.number)}&download=1`}
-            />
-            <span style={{ flex: 1 }} />
-            <Link to={`/c/${code}/evidence/${encodeURIComponent(label)}`} style={{ fontSize: 12 }}>
-              Evidence record
-            </Link>
-          </div>
+          <RefLink to={evidenceUrl(code, label)}>Evidence record</RefLink>
         )}
       </div>
+      {!readOnly && !detail.area && <RelatedEvidence key={label} code={code} item={detail} />}
       {version && (
         <PanelSection title="Version">
+          <VersionFiles code={code} label={label} version={version} />
           <PropertyList labelWidth={88}>
             <Prop label="Version">
               {detail.versions.length > 1 ? (
@@ -342,7 +329,7 @@ export function DetailsTab({
               <span className="num">{bytes(version.size)}</span>
             </Prop>
             <Prop label="Text">
-              <ProcessingStatus run={version.extraction} code={code} label={label} version={version.number} />
+              <ProcessingStatus run={version.extraction} code={code} label={label} version={version.number} readOnly={readOnly} />
             </Prop>
             <Prop label="Added">
               <span className="num">{shortDate(version.created_at)}</span>

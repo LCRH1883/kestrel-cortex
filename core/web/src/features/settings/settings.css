@@ -1,3 +1,10 @@
+.settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
 .settings-block {
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);
@@ -141,3 +148,26 @@
 }
 
 
+
+.settings-field-label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.settings-numbering {
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.settings-numbering th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding: 4px 16px 4px 0;
+}
+.settings-numbering td {
+  padding: 4px 16px 4px 0;
+}

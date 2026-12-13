@@ -41,7 +41,9 @@ export function OriginsPane({ code, focusKey, focusGroup = null }: { code: strin
   const { message } = AntApp.useApp();
   const origins = useQuery({
     queryKey: gapsKeys.origins(code),
-    queryFn: () => gapsApi.origins(code),
+    queryFn: ({ signal }) => gapsApi.origins(code, signal),
+    staleTime: 0,
+    gcTime: 0,
     retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 1,
   });
 
@@ -66,11 +68,13 @@ export function OriginsPane({ code, focusKey, focusGroup = null }: { code: strin
     return [...m.values()].sort((a, b) => a.label.localeCompare(b.label));
   }, [origins.data]);
 
-  if (origins.isPending) return <Skeleton active style={{ padding: 12 }} />;
+  if (origins.isPending || origins.isFetching) return <Skeleton active style={{ padding: 12 }} />;
   if (origins.isError) return <Alert type="error" showIcon banner title={errorText(origins.error, "source origins")} />;
   const { groups, candidates } = origins.data;
   return (
     <div className="gp-pane gp-origins">
+      {focusKey && !candidates.some((candidate) => candidate.key === focusKey) &&
+        <Alert type="info" showIcon title="This common-origin lead is no longer available." />}
       <p className="an-note an-pad">
         Origins count copies once: identical bytes are one origin, and so are items in a group reviewed as one origin.
         Grouping never merges, hides or removes an item or a use. A source count is a review aid, not evidentiary
@@ -83,7 +87,8 @@ export function OriginsPane({ code, focusKey, focusGroup = null }: { code: strin
         ))}
       </PanelSection>
       <PanelSection title="Possible common origins" count={candidates.length}>
-        {candidates.length === 0 && <div className="an-pad an-none">None found from bytes or families.</div>}
+        {candidates.length === 0 && <div className="an-pad an-none">None found in the reviewed material.</div>}
+        {origins.data.truncated && <p className="an-pad an-note">Only the first 500 candidate leads are shown.</p>}
         {candidates.map((c) => (
           <CandidateBlock key={c.key} code={code} c={c} focused={focusKey === c.key} onChanged={refresh} onError={onError} />
         ))}
@@ -342,7 +347,7 @@ function CandidateBlock({
 }) {
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState(`Common origin: ${c.items.map((i) => i.label).join(", ")}`);
-  const [status, setStatus] = useState<OriginStatus>("reviewed");
+  const [status, setStatus] = useState<OriginStatus>("proposed");
   const [basis, setBasis] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const ids = { label: useId(), basis: useId() };
@@ -353,7 +358,10 @@ function CandidateBlock({
 
   const create = useMutation({
     mutationFn: () =>
-      gapsApi.createOrigin(code, { label: label.trim(), basis: basis.trim() || undefined, review_status: status, item_ids: c.items.map((i) => i.id) }),
+      gapsApi.createOrigin(code, {
+        label: label.trim(), basis: basis.trim() || undefined, review_status: status,
+        item_ids: c.items.map((i) => i.id), candidate: c.key,
+      }),
     onSuccess: () => {
       setOpen(false);
       onChanged();
@@ -377,7 +385,7 @@ function CandidateBlock({
     <div ref={ref} className={`gp-block${focused ? " gp-focus" : ""}`} data-candidate={c.key} aria-current={focused ? "true" : undefined}>
       <div className="gp-block-head">
         <span className="gp-block-title">{REASON_WORDS[c.reason] ?? c.reason}</span>
-        {focused && <span className="cl-meta"> · selected gap</span>}
+        {focused && <span className="cl-meta"> · selected lead</span>}
       </div>
       <p className="gp-basis">{c.message}</p>
       <ul className="gp-members" aria-label="Items">
@@ -412,7 +420,7 @@ function CandidateBlock({
                 rows={2}
                 aria-labelledby={ids.basis}
                 value={basis}
-                placeholder="e.g. The forwarded copy reproduces the same message."
+                placeholder="Why these sources share an origin"
                 onChange={(e) => setBasis(e.target.value)}
               />
             </label>

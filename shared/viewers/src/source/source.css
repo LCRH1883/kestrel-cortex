@@ -327,3 +327,76 @@
   border: 2px dashed var(--c-accent);
   background: color-mix(in srgb, var(--c-accent) 12%, transparent);
 }
+
+.src-grid {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.src-grid th, .src-grid td { border: 1px solid var(--c-line); text-align: left; padding: 0; }
+.src-grid th { background: var(--c-ground); font-weight: 500; padding: 6px 10px; white-space: nowrap; }
+.src-grid thead th { position: sticky; top: 0; z-index: 1; }
+.src-grid td button {
+  background: transparent;
+  border: none;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  min-width: 12ch;
+  max-width: 36ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.src-grid td button:hover, .src-grid td button:focus-visible { background: var(--c-hover); }
+
+.src-grid tr[aria-current="true"] > th { box-shadow: inset 3px 0 var(--c-accent); }
+
+.src-grid td button:disabled { cursor: text; background: transparent; }
+.src-cell-note { display: block; max-width: 36ch; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.src-grid td .src-cell-note { padding: 0 10px 6px; color: var(--c-warn); }
+
+@container (max-width: 460px) {
+  .src-grid th[scope="row"] {
+    min-width: 10ch;
+    max-width: 13ch;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .src-grid td button { min-width: 14ch; min-height: 40px; }
+}
+
+.src-csv-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.src-csv-settings p { margin: 0; }
+.src-csv-settings__controls {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.src-csv-settings__controls label {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 4px;
+}
+.src-csv-settings__preview {
+  overflow: auto;
+  max-height: 35vh;
+  border: 1px solid var(--c-line);
+}
+.src-csv-settings__preview td {
+  min-width: 12ch;
+  max-width: 36ch;
+  padding: 6px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

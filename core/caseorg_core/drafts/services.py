@@ -10,6 +10,7 @@ from django.db.models import Max
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations.models import Anchor
+from caseorg_core.citations.services import spreadsheet_label
 from caseorg_core.documents import scope, vault
 from caseorg_core.documents.models import Blob, DocumentVersion
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
@@ -112,6 +113,10 @@ def link_payload(link: DocumentSourceLink, text: str, code: str, visible: Visibi
         # Revoked or never permitted here: reveal nothing about the source.
         return {"id": link.id, "position": link.position, "status": STATUS_UNAVAILABLE, "available": False}
     item = version.evidence_item
+    location = page_label(link.page_start, link.page_end)
+    if version.kind in (DocumentVersion.Kind.CSV, DocumentVersion.Kind.XLSX) and link.anchor_id:
+        if link.anchor.version_id == version.id:
+            location = spreadsheet_label(link.anchor)
     return {
         "id": link.id,
         "position": link.position,
@@ -122,7 +127,7 @@ def link_payload(link: DocumentSourceLink, text: str, code: str, visible: Visibi
         "version": version.number,
         "page_start": link.page_start,
         "page_end": link.page_end,
-        "page_label": page_label(link.page_start, link.page_end),
+        "page_label": location,
         "origin": link.origin,
         "section_ref": link.section_ref,
         "original_quote": link.original_quote,
@@ -227,7 +232,7 @@ def build_markdown(title: str, sections: list[Section], include_headings: bool =
     built = Built(content="")
     for position, s in enumerate(sections, start=1):
         item = s.version.evidence_item
-        pages = page_label(s.page_start, s.page_end)
+        pages = page_label(s.page_start, s.page_end) or spreadsheet_label(s.anchor)
         heading = ""
         if include_headings:
             parts = [item.label, item.title, pages, _origin_note(s.origin)]
@@ -249,7 +254,7 @@ def build_markdown(title: str, sections: list[Section], include_headings: bool =
             "page_start": s.page_start,
             "page_end": s.page_end,
             "origin": s.origin,
-            "section_ref": heading or f"lines {first}–{last}",
+            "section_ref": heading[:300] or f"lines {first}–{last}",
             "original_quote": s.quote,
         })
         if item.label not in built.labels:
@@ -263,9 +268,11 @@ def default_title(sections: list[Section]) -> str:
     for s in sections:
         if s.version.evidence_item.label not in labels:
             labels.append(s.version.evidence_item.label)
-    if len(sections) == 1 and sections[0].page_start:
+    if len(sections) == 1:
         s = sections[0]
-        return f"Note from {labels[0]} {page_label(s.page_start, s.page_end)}"
+        location = page_label(s.page_start, s.page_end) or spreadsheet_label(s.anchor)
+        if location:
+            return f"Note from {labels[0]} {location}"[:300]
     return "Note from " + ", ".join(labels[:4]) + (" and others" if len(labels) > 4 else "")
 
 
@@ -295,12 +302,13 @@ def create_document(
     links: list[dict] | None = None, copy_links_from: WorkingRevision | None = None,
     idempotency_key: str = "initial", document_format: str = WorkingDocument.Format.MARKDOWN,
     data: bytes | None = None, derived_from: WorkingRevision | None = None, derivation: dict | None = None,
+    kind: str = WorkingDocument.Kind.NOTE,
 ) -> WorkingDocument:
     """A new private document with revision 1. For DOCX, `data` is the bytes and `content` their text."""
     blob = store_for(document_format, content, data)
     doc = WorkingDocument.objects.create(
         proceeding=proceeding, title=title, origin=origin, created_by=user,
-        kind=WorkingDocument.Kind.NOTE, format=document_format,
+        kind=kind, format=document_format,
         derived_from=derived_from, derivation=derivation or {},
     )
     rev = WorkingRevision.objects.create(

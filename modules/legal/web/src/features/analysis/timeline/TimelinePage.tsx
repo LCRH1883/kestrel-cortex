@@ -15,6 +15,7 @@ import { sharedContext } from "../selection";
 import { linkIndex, selectedItemId, splitResponse } from "./adapter";
 import { lensReady, LENSES, readRequest, subjectText, timelineApi, timelineSearch, type TimelineRequest } from "./api";
 import { ContextLists } from "./ContextLists";
+import { factChronologyKey, pendingFacts } from "./factRows";
 import { TimelineCanvas, type TimelineCanvasHandle } from "./TimelineCanvas";
 import { TimelineInspector } from "./TimelineInspector";
 import { TimelineLens } from "./TimelineLens";
@@ -48,7 +49,7 @@ function TimelineScreen({ code }: { code: string }) {
   const eventId = Number(params.get("event")) || undefined;
   const accountId = Number(params.get("account")) || undefined;
   const [rightTab, setRightTab] = useState<RightTab>(source.label ? "source" : "details");
-  const [display, setDisplay] = useState<"timeline" | "table">("timeline");
+  const display = params.get("show") === "table" ? "table" : "timeline";
   const canvas = useRef<TimelineCanvasHandle>(null);
   const centre = useRef<HTMLDivElement>(null);
   /** Set when the canvas itself made the selection (no need to move it). */
@@ -81,6 +82,12 @@ function TimelineScreen({ code }: { code: string }) {
     placeholderData: keepPreviousData,
     retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
   });
+  const showFacts = display === "table" && req.lens === "case" && req.dimension === "occurrence" && !req.compare.length;
+  const facts = useQuery({
+    queryKey: factChronologyKey(code),
+    queryFn: () => pendingFacts(code),
+    enabled: !!proceeding && showFacts,
+  });
 
   const split = useMemo(() => splitResponse(timeline.data), [timeline.data]);
   const allItems = useMemo(() => [...split.byId.values()], [split]);
@@ -112,7 +119,7 @@ function TimelineScreen({ code }: { code: string }) {
   });
 
   useEffect(() => {
-    if (source.label) setRightTab("source");
+    setRightTab(source.label ? "source" : "details");
   }, [source.label, source.anchor]);
 
   function update(changes: Record<string, string | string[] | undefined>, replace = false) {
@@ -297,7 +304,7 @@ function TimelineScreen({ code }: { code: string }) {
             size="small"
             aria-label="Show as"
             value={display}
-            onChange={(v) => setDisplay(v as "timeline" | "table")}
+            onChange={(v) => update({ show: v === "table" ? "table" : undefined })}
             options={[
               { value: "timeline", label: "Timeline" },
               { value: "table", label: "Table" },
@@ -359,7 +366,7 @@ function TimelineScreen({ code }: { code: string }) {
             />
           ) : (
             <>
-              {split.placed.length === 0 && (
+              {split.placed.length === 0 && !(showFacts && facts.data?.results.some((row) => row.date.sort)) && (
                 <Alert type="info" showIcon banner title="Nothing dated to show in this window. Context and undated items are listed below." />
               )}
               <div className="tl-main" hidden={display !== "timeline"}>
@@ -371,8 +378,8 @@ function TimelineScreen({ code }: { code: string }) {
                   dimension={req.dimension}
                   selected={selId}
                   linked={linked}
-                  from={req.from}
-                  to={req.to}
+                  from={req.from ?? ""}
+                  to={req.to ?? ""}
                   onSelect={(id) => selectItem(id, true)}
                   onRange={(from, to) => update({ from, to }, true)}
                   summary={summary}
@@ -397,18 +404,26 @@ function TimelineScreen({ code }: { code: string }) {
                 />
               </div>
               {display === "table" && (
-                <TimelineTable
-                  placed={split.placed}
-                  earlier={split.earlier}
-                  later={split.later}
-                  undated={split.undated}
-                  groups={timeline.data?.groups ?? []}
-                  dimension={req.dimension}
-                  selected={selId}
-                  linked={linked}
-                  onSelect={(id) => selectItem(id)}
-                  menu={tlMenu}
-                />
+                <>
+                  {showFacts && facts.error && <Alert type="warning" title={facts.error.message} />}
+                  {showFacts && facts.data?.limited && <p className="an-note">Showing the most recent pending fact proposals only.</p>}
+                  <TimelineTable
+                    code={code}
+                    facts={showFacts ? facts.data?.results ?? [] : []}
+                    from={req.from ?? ""}
+                    to={req.to ?? ""}
+                    placed={split.placed}
+                    earlier={split.earlier}
+                    later={split.later}
+                    undated={split.undated}
+                    groups={timeline.data?.groups ?? []}
+                    dimension={req.dimension}
+                    selected={selId}
+                    linked={linked}
+                    onSelect={(id) => selectItem(id)}
+                    menu={tlMenu}
+                  />
+                </>
               )}
             </>
           )}

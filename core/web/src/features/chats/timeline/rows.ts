@@ -5,6 +5,17 @@
  */
 import type { Grouping, TimelineColumn, TimelineMessage } from "./types";
 
+type Reading = Pick<TimelineColumn, "label" | "version" | "generation" | "offset_seconds"> & {
+  translation?: { id: number } | null;
+};
+
+export function sameReadings(a: Reading[], b: Reading[]) {
+  return a.length === b.length && a.every((c, i) =>
+    c.label === b[i].label && c.version === b[i].version && c.generation === b[i].generation &&
+    c.offset_seconds === b[i].offset_seconds && c.translation?.id === b[i].translation?.id
+  );
+}
+
 export type RowMessage = Pick<TimelineMessage, "id" | "col" | "seq" | "at">;
 export type RowColumn = Pick<TimelineColumn, "col" | "coverage_start" | "coverage_end">;
 
@@ -374,4 +385,20 @@ export function rowAtOrAfter<M>(rows: Row<M>[], ms: number) {
     if (r.kind === "msgs" && r.last >= ms) return i;
   }
   return rows.length;
+}
+
+/** Keep the exact selected instant. An edited wall time may occur twice or be skipped. */
+export function sliceBounds(value: string, tz: string, initial: string, end: boolean) {
+  const original = Date.parse(initial);
+  const wall = (ms: number) => dayKey(ms, tz) + "T" + clock(ms, tz, value.length > 16);
+  if (wall(original) === value) return [original];
+  const guess = zonedToUtc(value, tz);
+  if (guess == null) return [];
+  const offset = zoneParts(guess, tz).offset;
+  const choices = new Set([guess]);
+  for (const delta of [-86400000, 86400000]) {
+    choices.add(guess + (offset - zoneParts(guess + delta, tz).offset) * 60000);
+  }
+  return [...choices].filter(ms => wall(ms) === value).sort((a, b) => a - b)
+    .map(ms => ms + (end ? (value.length <= 16 ? 59999 : 999) : 0));
 }

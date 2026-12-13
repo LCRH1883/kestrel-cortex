@@ -237,7 +237,7 @@ def test_run_rules_twice_creates_nothing_new(sw):
     first = client.post(RULES.format(code="C1"))
     assert first.status_code == 200, first.content
     rules = {r["name"]: r for r in first.json()["rules"]}
-    assert set(rules) == {"shared_passage", "origin_candidates", "undated_with_wording"}
+    assert set(rules) == {"shared_passage", "origin_candidates", "undated_with_wording", "invoice_receipt"}
     assert rules["shared_passage"]["created"] >= 1 and rules["shared_passage"]["label"] == "Shared passage"
     total = sum(r["created"] for r in rules.values())
     stored = GraphSuggestion.objects.filter(proceeding=sw["C1"], origin="rule")

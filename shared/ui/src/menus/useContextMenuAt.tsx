@@ -19,7 +19,12 @@ export function useContextMenuAt() {
     setOpened((cur) => {
       if (refocus && cur?.returnTo) {
         const el = cur.returnTo;
-        requestAnimationFrame(() => el.focus({ preventScroll: true }));
+        requestAnimationFrame(() => {
+          // An item that opened an editor has already moved focus there; leave it alone.
+          const now = document.activeElement as HTMLElement | null;
+          if (now && now !== document.body && !now.closest(".ant-dropdown")) return;
+          el.focus({ preventScroll: true });
+        });
       }
       return null;
     });
@@ -90,5 +95,10 @@ export function useContextMenuAt() {
     </Dropdown>
   ) : null;
 
-  return { bind, menu, close: () => close(false) };
+  function openAtButton(button: HTMLElement, items: ContextMenuItem[]) {
+    const rect = button.getBoundingClientRect();
+    setOpened({ x: rect.left, y: rect.bottom, items, returnTo: button });
+  }
+
+  return { bind, openAtButton, menu, close: () => close(false) };
 }

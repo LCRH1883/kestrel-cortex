@@ -2,13 +2,16 @@ import { InboxOutlined } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Checkbox, Form, Input, Modal, Segmented, Select, Typography, Upload } from "antd";
 import type { UploadFile } from "antd";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type Proceeding } from "@caseorg/api-client/api";
+import { RefLink } from "@caseorg/ui/links/RefLink";
 import { METHODS } from "../../inbox/types";
-import { MAX_UPLOAD_BYTES, errorText, fetchProfiles, formatBytes, importPath, newRequestId, profilesKey, uploadChats } from "./api";
+import { MAX_UPLOAD_BYTES, errorText, fetchProfiles, formatBytes, importPath, importPurview, newRequestId, profilesKey, uploadChats } from "./api";
 import { FolderPicker } from "./FolderPicker";
 import { DATE_ORDER_LABELS, ImportResults } from "./ImportResults";
-import type { ChatImportFields, ChatImportResult, DateOrderValue, PickedPath } from "./types";
+import { mergePurviewPages } from "./purview";
+import { PurviewResults } from "./PurviewResults";
+import type { ChatImportFields, ChatImportResult, DateOrderValue, PickedPath, PurviewResponse } from "./types";
 import "./chatImport.css";
 
 const INBOX = "__inbox__";
@@ -24,6 +27,8 @@ interface Props {
   onImported?: (label: string, proceeding: string) => void;
   /** Proceeding code to import into by default; omitted means the Evidence Inbox. */
   proceeding?: string;
+  /** Files dropped on the screen; added to the upload list. */
+  droppedFiles?: File[];
 }
 
 interface FormValues {
@@ -74,15 +79,30 @@ export function ChatImportModal(props: Props) {
   return <ChatImportDialog key={session} {...props} />;
 }
 
-function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
+function ChatImportDialog({ open, onClose, onImported, proceeding, droppedFiles }: Props) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<FormValues>();
   const [source, setSource] = useState<Source>("upload");
   const [files, setFiles] = useState<UploadFile[]>([]);
+  useEffect(() => {
+    if (!open || !droppedFiles?.length) return;
+    setFiles((prev) => [
+      ...prev,
+      ...droppedFiles.map((f, i) => ({
+        uid: `drop-${Date.now()}-${i}`,
+        name: f.name,
+        size: f.size,
+        type: f.type,
+        originFileObj: f as UploadFile["originFileObj"],
+      })),
+    ]);
+  }, [open, droppedFiles]);
   const [picked, setPicked] = useState<PickedPath | null>(null);
+  const [destinations] = useState(() => new Map<string, string>());
   const [fileIds] = useState(() => new Map<string, string>());
   const [pathIds] = useState(() => new Map<string, string>());
   const [results, setResults] = useState<ChatImportResult[]>([]);
+  const [purview, setPurview] = useState<PurviewResponse | null>(null);
   const [importedInto, setImportedInto] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -94,10 +114,24 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
   const folders = !!profiles.data?.import_folders;
   const tooBig = files.filter((f) => (f.size ?? 0) > MAX_UPLOAD_BYTES);
   const ready = source === "upload" ? files.length > 0 && tooBig.length === 0 : !!picked;
-  const single = source === "folder" || files.length === 1;
+  const isPurview = source === "folder" && !!picked?.purview;
+  const single = (source === "folder" && !isPurview) || files.length === 1;
+
+  function resultForDestination(result: ChatImportResult): ChatImportResult {
+    if (result.chat !== false) return result;
+    return { ...result, status: "error", errors: [result.detail + " Nothing was filed here. Check the original destination."] };
+  }
 
   async function submit() {
     const values = await form.validateFields();
+    const keys = source === "upload" ? files.map(f => `file:${f.uid}`) : picked ? [`path:${picked.path}`] : [];
+    if (keys.some(key => destinations.has(key) && destinations.get(key) !== values.proceeding)) {
+      setResults([]);
+      setPurview(null);
+      setError("These files were already submitted to another destination. Check the original destination before importing again.");
+      return;
+    }
+    keys.forEach(key => destinations.set(key, values.proceeding));
     setBusy(true);
     setError(undefined);
     const fields: ChatImportFields = {
@@ -105,7 +139,7 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
       method: values.method,
       received_from: values.received_from?.trim() ?? "",
       received_on: values.received_on ?? "",
-      timezone: values.timezone,
+      timezone: values.timezone ?? zone,
       timezone_confirmed: !!values.timezone_confirmed,
       date_order: values.date_order ?? "",
       self_name: values.self_name?.trim() ?? "",
@@ -119,19 +153,32 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
           return { file: f.originFileObj as File, name: f.name, requestId: fileIds.get(f.uid)! };
         });
         const res = await uploadChats(batch, fields);
-        setResults(res.results);
+        setResults(res.results.map(resultForDestination));
+        setPurview(null);
         setImportedInto(res.proceeding);
+      } else if (picked?.purview) {
+        // A page of the export at a time; a page sent again stores nothing twice, so Retry starts over safely.
+        setResults([]);
+        let all: PurviewResponse | null = null;
+        let offset: number | null = 0;
+        while (offset !== null) {
+          all = mergePurviewPages(all, await importPurview(picked.path, fields, offset));
+          setPurview(all);
+          offset = all.next_offset;
+        }
+        setImportedInto(all?.proceeding ?? null);
       } else if (picked) {
         if (!pathIds.has(picked.path)) pathIds.set(picked.path, newRequestId());
         const res = await importPath(picked.path, pathIds.get(picked.path)!, fields);
-        setResults([{ ...res, filename: picked.dir ? `${picked.name} (folder)` : picked.name }]);
+        setResults([{ ...res, filename: picked.dir ? `${picked.name} (folder)` : picked.name }].map(resultForDestination));
+        setPurview(null);
         setImportedInto(res.proceeding);
       }
       queryClient.invalidateQueries({ queryKey: ["chats"] });
       queryClient.invalidateQueries({ queryKey: ["evidence"] });
       queryClient.invalidateQueries({ queryKey: ["inbox"] });
     } catch (e) {
-      setError(`${errorText(e)}. Retrying is safe: the same files keep their request ids.`);
+      setError(`${errorText(e)}. Retrying is safe: ${isPurview ? "files already stored are not stored again" : "the same files keep their request ids"}.`);
     } finally {
       setBusy(false);
     }
@@ -139,7 +186,7 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
 
   const ok = results.filter((r) => r.status !== "error");
   const openLabel = results.length === 1 && ok.length === 1 && importedInto && onImported ? ok[0].label : undefined;
-  const hasErrors = results.some((r) => r.status === "error");
+  const hasErrors = results.some((r) => r.status === "error") || (isPurview && !!purview && (!!error || purview.failed.length > 0));
 
   return (
     <Modal
@@ -181,7 +228,7 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
         className="chat-imp-form"
         layout="horizontal"
         labelCol={{ flex: "168px" }}
-        labelAlign="left"
+        labelAlign="start"
         labelWrap
         colon={false}
         disabled={busy}
@@ -196,6 +243,7 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
       >
         {folders && (
           <Segmented<Source>
+            aria-label="Import from"
             className="chat-imp-source"
             value={source}
             onChange={(v) => setSource(v)}
@@ -210,13 +258,13 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
             <Upload.Dragger
               className="chat-imp-dragger"
               multiple
-              accept=".txt,.zip,text/plain,application/zip"
+              accept=".txt,.zip,.html,.htm,text/plain,text/html,application/zip"
               fileList={files}
               beforeUpload={() => false}
               onChange={({ fileList }) => setFiles(fileList)}
             >
               <div>
-                <InboxOutlined aria-hidden /> Drop WhatsApp or SMS exports (.txt or .zip) here, or click to choose
+                <InboxOutlined aria-hidden /> Drop WhatsApp, SMS or KakaoTalk exports (.txt or .zip) or Teams transcripts (.html) here, or click to choose
               </div>
               <Typography.Text type="secondary" className="chat-imp-hint">
                 The original is stored unchanged before anything is parsed. Uploads are limited to{" "}
@@ -240,8 +288,9 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
         ) : (
           <>
             <div className="chat-imp-hint chat-imp-folder-intro">
-              Files the server can read directly, with no upload size limit. Choose a single .txt or .zip, or open an
-              unzipped export folder and use it whole so its photos and files are kept as attachments.
+              Files the server can read directly, with no upload size limit. Choose a single .txt, .html or .zip, or open an
+              unzipped export folder and use it whole so its photos and files are kept as attachments. A Microsoft Purview
+              eDiscovery export folder is offered as "Import Purview export" and brings in all of its Teams chats at once.
             </div>
             <FolderPicker value={picked} onChange={setPicked} disabled={busy} />
           </>
@@ -262,13 +311,18 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
           <Select options={METHODS} />
         </Form.Item>
         <Form.Item name="received_from" label="Who produced it" tooltip="The person or party whose phone or account this came from">
-          <Input placeholder="e.g. own phone, disclosure from the respondent" maxLength={200} />
+          <Input placeholder="Source of the chat export" maxLength={200} />
         </Form.Item>
         <Form.Item name="received_on" label="Date received">
           <Input type="date" />
         </Form.Item>
 
         <div className="chat-imp-section">How to read it</div>
+        {isPurview && (
+          <div className="chat-imp-hint chat-imp-under">
+            Not used for a Purview export: Teams transcripts state their own times (UTC) and whose mailbox they came from.
+          </div>
+        )}
         <Form.Item
           label="Phone or account time zone"
           tooltip="Times in an export have no offset. Use the time zone the phone or account was set to when the chat was exported."
@@ -294,7 +348,7 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
           label="Owner's name"
           extra="Optional. The name the phone or account owner appears under. You can also choose it after import from the senders found."
         >
-          <Input placeholder="e.g. Jordan Lee" maxLength={200} />
+          <Input placeholder="Phone or account owner’s name" maxLength={200} />
         </Form.Item>
         <Form.Item name="profile_key" label="Format">
           <Select
@@ -317,6 +371,10 @@ function ChatImportDialog({ open, onClose, onImported, proceeding }: Props) {
       {error && <Alert className="chat-imp-alert" type="error" showIcon title={error} />}
       {busy && source === "folder" && (
         <div className="chat-imp-hint">Storing the original. Large exports can take a few minutes.</div>
+      )}
+      {purview && <PurviewResults result={purview} running={busy} />}
+      {(error || results.some(r => r.chat === false)) && (
+        <p>If the item is in the <RefLink to="/inbox" onClick={onClose}>Evidence Inbox</RefLink>, assign it to the case there.</p>
       )}
       <ImportResults results={results} profiles={profiles.data?.profiles ?? []} />
     </Modal>

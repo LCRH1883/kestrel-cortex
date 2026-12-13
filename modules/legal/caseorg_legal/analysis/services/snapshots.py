@@ -196,7 +196,9 @@ class Gate:
         return self._versions[version.id]
 
     def anchor_ok(self, anchor) -> bool:
-        return anchor is not None and self.version_ok(anchor.version)
+        # A passage over chat messages marked not for court stays out of a shareable export, like a privileged item.
+        return (anchor is not None and self.version_ok(anchor.version)
+                and not policy.anchor_blocked(anchor, self.destination))
 
     def source_ok(self, use=None, anchor=None) -> bool:
         """Every given source passes (use: still a permitted use here AND its passage cleared)."""

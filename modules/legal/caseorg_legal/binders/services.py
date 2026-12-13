@@ -29,10 +29,12 @@ from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from caseorg_core import audit
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import DocumentVersion, FamilyLink, UseGrant
 from caseorg_core.review import policy
 
+from . import chat_exhibit_links
 from .models import Audience, Binder, BinderEdition, BinderLeaf, BinderPlacement, CaseAlias, CourtExhibit, RecordProfile
 
 PDF_PAGE = "PDF page"
@@ -667,7 +669,8 @@ def court_privilege_problem(proceeding, version: DocumentVersion) -> str | None:
     hold anything the user can see."""
     flag = policy.privilege_block(proceeding, version=version)
     if flag is None:
-        return None
+        # An exhibit copy of chat messages whose chat or messages were tagged or marked since it was made.
+        return chat_exhibit_links.court_problem(proceeding, version)
     label = version.evidence_item.label
     if flag == policy.PRIVILEGE_ASSERTED:
         why = "is marked privileged"
@@ -678,9 +681,20 @@ def court_privilege_problem(proceeding, version: DocumentVersion) -> str | None:
     return f"{label} {why}, so it can't be used in court. Use a private binder, or change its privilege review first."
 
 
-def _check_court_use(edition: BinderEdition, proceeding, version: DocumentVersion) -> None:
+def court_messages_problem(anchor) -> str | None:
+    """The same tag on some messages of a chat: a passage that includes one stays out of court papers."""
+    seqs = policy.marked_in_anchor(anchor)
+    if not seqs:
+        return None
+    listed = ", ".join(str(s) for s in seqs[:20]) + ("…" if len(seqs) > 20 else "")
+    return (f"{anchor.version.evidence_item.label}: {'message' if len(seqs) == 1 else 'messages'} {listed} "
+            f"{'is' if len(seqs) == 1 else 'are'} marked not for court, so this passage can't be used in court. "
+            "Choose a passage without them, use a private binder, or remove the mark first.")
+
+
+def _check_court_use(edition: BinderEdition, proceeding, version: DocumentVersion, anchor=None) -> None:
     if edition.binder.audience == Audience.SHAREABLE:
-        problem = court_privilege_problem(proceeding, version)
+        problem = court_privilege_problem(proceeding, version) or court_messages_problem(anchor)
         if problem:
             raise MappingError(problem)
 
@@ -918,7 +932,7 @@ def add_placement(edition: BinderEdition, leaf: BinderLeaf, *, version: Document
         raise MappingError("That version is not available in this proceeding.")
     if anchor is not None and anchor.version_id != version.pk:
         raise MappingError("The passage belongs to a different version.")
-    _check_court_use(edition, proceeding, version)
+    _check_court_use(edition, proceeding, version, anchor)
     page_end = page_end or page_start
     return BinderPlacement.objects.create(
         edition=edition, leaf=leaf, anchor=anchor, version=version, page_start=page_start, page_end=page_end
@@ -1042,6 +1056,11 @@ def sharing_problem(proceeding, version: DocumentVersion) -> str | None:
     return None if cleared else f"{version} is not cleared for sharing."
 
 
+# Activity-log actions of this module; their plain words are registered in apps.py.
+AUDIT_EDITION_FROZEN = "binder.edition_frozen"
+AUDIT_HEARING_PACK = "export.hearing_pack"
+
+
 @transaction.atomic
 def freeze(edition, user) -> BinderEdition:
     """Freeze an edition: verify it, store its deterministic manifest and hash, and lock it."""
@@ -1057,6 +1076,11 @@ def freeze(edition, user) -> BinderEdition:
     edition.frozen_at = timezone.now()
     edition.frozen_by = user
     edition.save()
+    binder = edition.binder
+    audit.record(user, AUDIT_EDITION_FROZEN, proceeding=binder.proceeding,
+                 target=("binder edition", edition.id, f"{binder.title} ed. {edition.number}"),
+                 detail={"binder": binder.id, "edition": edition.number, "audience": binder.audience,
+                         "manifest_sha256": edition.manifest_sha256})
     return edition
 
 

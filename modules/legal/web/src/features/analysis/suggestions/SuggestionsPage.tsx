@@ -15,6 +15,7 @@ import { useSuggestionMenu } from "./suggestionMenus";
 import { errorText, KIND_LABELS, listQuery, ORIGIN_OPTIONS, sgApi, sgKeys, STATUS_OPTIONS, type StatusFilter } from "./api";
 import { CitationState } from "./CitationState";
 import { FindPanel } from "./FindPanel";
+import { FactScanPanel } from "./FactScanPanel";
 import { SearchTermsPane } from "./SearchTermsPane";
 import { SuggestionPane } from "./SuggestionPane";
 import type { SuggestionKind, SuggestionSummary } from "./types";
@@ -120,6 +121,11 @@ export function SuggestionsPage() {
                 onClick={() => update({ status: "all", sel: undefined })}
               />
             </PanelSection>
+            <PanelSection title="Statement transactions">
+              <div className="an-pad">
+                <RefLink to={`/c/${encodeURIComponent(code)}/analysis/documents`}>Review document runs</RefLink>
+              </div>
+            </PanelSection>
             <PanelSection title="Kind">
               <div className="an-pad mp-field">
                 <Select
@@ -146,6 +152,7 @@ export function SuggestionsPage() {
               ))}
             </PanelSection>
             <FindPanel code={code} ready={ready} />
+            <FactScanPanel key={code} code={code} ready={ready} />
           </div>
         ),
       }}

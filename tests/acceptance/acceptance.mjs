@@ -15,6 +15,7 @@
 //   set -a; . "<repo>/.env"; set +a          # DEMO_USERNAME / DEMO_PASSWORD; nothing is printed
 //   REPO_DIR="<repo>" node /tmp/caseorg-acc/acceptance.mjs http://127.0.0.1:5173 ./out
 import { execSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -69,6 +70,7 @@ const rand = Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz"[Math.floo
 const TOKEN = `quillmark${rand}`;
 const checks = [];
 const t0 = Date.now();
+const linkExplanation = `Acceptance check ${randomUUID()} · passage linked from the reader (synthetic).`;
 async function check(id, name, fn) {
   const start = Date.now();
   try {
@@ -86,6 +88,11 @@ const expect = (cond, msg) => {
 };
 
 const { browser, page, errors, api } = await launch(base);
+const proceedings = await api("proceedings");
+if (!Array.isArray(proceedings.body) || !proceedings.body.some((c) => c.code === CODE && c.is_synthetic === true)) {
+  await browser.close();
+  throw new Error("Only run against the synthetic demo case");
+}
 const state = {};
 
 await check("1", `Open allegation ${CODE} ${CLAIM}`, async () => {
@@ -118,7 +125,8 @@ await check("3", "Select a passage with the keyboard (Passages on this page)", a
   await boxes.nth(1).focus();
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: /Use lines 1–2/ }).click();
-  state.preview = (await page.locator(".pdf-reader__selection .preview").innerText()).trim();
+  // The displayed preview adds curly quotes around the selected text.
+  state.preview = ((await page.locator(".pdf-reader__selection .preview").getAttribute("title")) ?? "").trim();
   expect(state.preview.length > 10, "no selection preview");
   await page.screenshot({ path: `${out}/acc-3-selected.png` });
   return `"${state.preview.replace(/\s+/g, " ").slice(0, 90)}"`;
@@ -126,26 +134,24 @@ await check("3", "Select a passage with the keyboard (Passages on this page)", a
 
 await check("4", `Link the passage to ${CLAIM}`, async () => {
   await page.locator(".pdf-reader__selection").getByRole("button", { name: "Link to claim" }).click();
-  await page.waitForSelector("[aria-label='Quoted passage (as stored)']");
-  const modal = page.locator(".ant-modal");
-  const chosen = await modal.locator(".ant-select").innerText();
-  if (!chosen.includes(CLAIM)) {
-    await modal.getByLabel("Allegation").fill(CLAIM);
-    await page.keyboard.press("Enter");
-  }
-  await modal.getByLabel("Explanation").fill("Acceptance check: passage linked from the reader (synthetic).");
+  const modal = page.getByRole("dialog", { name: "Link a passage" });
+  await modal.getByLabel("Quoted passage (as stored)", { exact: true }).waitFor();
+  // The reader preselects the requested claim once it has checked the existing links.
+  await modal.getByText(new RegExp(`^${CLAIM} · `)).waitFor();
+  await modal.getByLabel("Explanation").fill(linkExplanation);
   await page.screenshot({ path: `${out}/acc-4-link.png` });
-  await page.getByRole("button", { name: "Link passage" }).click();
-  await page.waitForSelector(".ant-modal", { state: "detached", timeout: 15000 });
+  await modal.getByRole("button", { name: "Link passage" }).click();
+  await modal.waitFor({ state: "hidden", timeout: 15000 });
   const brief = (await api(`proceedings/${CODE}/claims/${CLAIM}/brief`)).body;
   expect(brief.evidence_uses.length === state.usesBefore + 1, `uses ${state.usesBefore} → ${brief.evidence_uses.length}`);
-  const use = brief.evidence_uses
-    .filter((u) => u.explanation?.startsWith("Acceptance check"))
-    .sort((a, b) => b.id - a.id)[0];
+  const use = brief.evidence_uses.find((u) => u.explanation === linkExplanation);
   expect(use, "new use not in the claim brief");
+  expect(use.claim === CLAIM && use.label === SOURCE && use.version === 1 && use.page_start === PAGE && use.page_end === PAGE,
+    "the linked passage points to a different claim, source, version or page");
+  const words = (text) => text.trim().replace(/\s+/g, " ");
+  expect(words(use.quote) === words(state.preview), "the stored quote differs from the selected text");
   state.use = use;
-  state.quote = use.quote ?? use.anchor?.quote ?? "";
-  return `use ${use.id}: ${use.label ?? SOURCE} p.${use.page_start ?? use.anchor?.page_start} "${String(state.quote).slice(0, 60)}"`;
+  return `use ${use.id}: ${use.label} p.${use.page_start} "${words(use.quote).slice(0, 60)}"`;
 });
 
 await check("5", "Extract the passage to a note and edit it (autosave)", async () => {
@@ -179,7 +185,7 @@ await check("5", "Extract the passage to a note and edit it (autosave)", async (
 });
 
 await check("6", "Search finds the note (header search box)", async () => {
-  const box = page.getByLabel(`Quick search ${CODE}`);
+  const box = page.getByRole("textbox", { name: /^Quick search / });
   await box.fill(TOKEN);
   await box.press("Enter");
   await page.waitForURL(new RegExp(`/c/${CODE}/search\\?q=${TOKEN}`));
@@ -224,6 +230,8 @@ await check("8", "Binder: C1-D017 forward lookup and reverse lookup of leaf / pr
   const btn = page.getByRole("button", { name: `Open ${SOURCE} PDF page 5` }).first();
   await btn.click();
   await page.waitForURL(new RegExp(`/c/${CODE}/read/${SOURCE}\\?v=1&page=5`));
+  // Navigation finishes before the file request. Verify the binder page before restarting the server.
+  await page.locator('[data-page-number="5"] .textLayer span').first().waitFor();
   return `C1-D017 p.5 → 2 locations; leaf 143 → EV-0042 PDF p.5; "${printed.message}"; Open page → ${page.url().replace(base, "")}`;
 });
 
@@ -244,7 +252,11 @@ if (restart) {
   await check("10", "After restart: link, note, search and binder lookup are all still there", async () => {
     await page.goto(`${base}/c/${CODE}/claims/${CLAIM}`);
     const brief = (await api(`proceedings/${CODE}/claims/${CLAIM}/brief`)).body;
-    expect(brief.evidence_uses.some((u) => u.id === state.use.id), "evidence use missing after restart");
+    const restored = brief.evidence_uses.find((u) => u.id === state.use.id);
+    expect(restored && restored.anchor_id === state.use.anchor_id && restored.quote === state.use.quote,
+      "linked passage missing or changed after restart");
+    await page.goto(`${base}/c/${CODE}/read/${SOURCE}?v=1&page=${PAGE}&anchor=${restored.anchor_id}`);
+    await page.locator(`[data-page-number="${PAGE}"] .textLayer span`).first().waitFor();
     await page.goto(`${base}/c/${CODE}/drafts/${state.draftId}`);
     await page.waitForSelector(`.cm-content:has-text("${TOKEN}")`, { timeout: 20000 });
     await page.screenshot({ path: `${out}/acc-10-note-after-restart.png` });
@@ -263,19 +275,16 @@ if (restart) {
   });
 }
 
-// Leave the demo data as we found it. Every link this script makes carries the
-// "Acceptance check" explanation, so this also clears leftovers from earlier runs.
-// Notes and their revisions are immutable, so the note this run made is archived (hidden from the
-// notes list, every revision kept, restorable) rather than deleted.
-await check("11", "Clean up: remove the acceptance links and archive the note", async () => {
+// Other runs can share the demo case. Remove only this run's link and archive its note with revisions intact.
+await check("11", "Remove this run's link and archive its note", async () => {
   const brief = (await api(`proceedings/${CODE}/claims/${CLAIM}/brief`)).body;
-  const ours = brief.evidence_uses.filter((u) => u.explanation?.startsWith("Acceptance check"));
+  const ours = brief.evidence_uses.filter((u) => u.explanation === linkExplanation);
   for (const u of ours) {
     const r = await api(`proceedings/${CODE}/evidence-uses/${u.id}`, { method: "DELETE" });
     expect(r.status === 204 || r.status === 200, `delete use ${u.id}: HTTP ${r.status}`);
   }
   const after = (await api(`proceedings/${CODE}/claims/${CLAIM}/brief`)).body.evidence_uses;
-  expect(!after.some((u) => u.explanation?.startsWith("Acceptance check")), "acceptance links still present");
+  expect(!after.some((u) => u.explanation === linkExplanation), "link still present after cleanup");
   let note = "no note made";
   if (state.draftId) {
     const r = await api(`proceedings/${CODE}/drafts/${state.draftId}/archive`, { method: "POST" });

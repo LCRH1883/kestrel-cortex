@@ -1,7 +1,7 @@
 // Calls for the gaps page: gaps and gap tasks, review impact, source origins.
 // Endpoints: server/analysis/api_gaps.py, server/analysis/api_origins.py. Shapes: ../insights/types.ts.
 
-import { api, ApiError, csrfHeader } from "@caseorg/api-client/api";
+import { api, apiDelete, ApiError } from "@caseorg/api-client/api";
 import type {
   GapsResponse,
   GapTaskRef,
@@ -27,26 +27,6 @@ export interface GapTaskIn {
 const P = (code: string) => `proceedings/${encodeURIComponent(code)}/analysis`;
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
-/** DELETE that tolerates an empty 204 and keeps the server's reason on refusal. */
-async function del(path: string): Promise<void> {
-  const res = await fetch(`/api/${path}`, {
-    method: "DELETE",
-    credentials: "same-origin",
-    headers: { "X-CSRFToken": csrfHeader(), Accept: "application/json" },
-  });
-  if (!res.ok) {
-    let detail = res.statusText;
-    let data: Record<string, unknown> | undefined;
-    try {
-      data = await res.json();
-      detail = (data?.detail as string) ?? detail;
-    } catch {
-      /* no body */
-    }
-    throw new ApiError(res.status, detail, data);
-  }
-}
-
 export const gapsKeys = {
   all: (code: string) => ["analysis-gaps", code] as const,
   gaps: (code: string, q: string) => ["analysis-gaps", code, "list", q] as const,
@@ -68,18 +48,21 @@ export const gapsApi = {
   impact: (code: string, t: ImpactTarget) =>
     api<ImpactResponse>(`${P(code)}/impact?${new URLSearchParams({ [t.kind]: t.id })}`),
 
-  origins: (code: string) => api<OriginsResponse>(`${P(code)}/source-origins`),
-  createOrigin: (code: string, body: { label: string; basis?: string; review_status?: OriginStatus; item_ids: number[] }) =>
+  origins: (code: string, signal: AbortSignal) =>
+    api<OriginsResponse>(`${P(code)}/source-origins`, { signal, cache: "no-store" }),
+  createOrigin: (code: string, body: {
+    label: string; basis?: string; review_status?: OriginStatus; item_ids: number[]; candidate?: string;
+  }) =>
     api<OriginGroup>(`${P(code)}/source-origins`, json("POST", body)),
   updateOrigin: (
     code: string,
     localId: string,
     body: { revision: number; label?: string; basis?: string; review_status?: OriginStatus },
   ) => api<OriginGroup>(`${P(code)}/source-origins/${encodeURIComponent(localId)}`, json("PATCH", body)),
-  deleteOrigin: (code: string, localId: string) => del(`${P(code)}/source-origins/${encodeURIComponent(localId)}`),
+  deleteOrigin: (code: string, localId: string) => apiDelete(`${P(code)}/source-origins/${encodeURIComponent(localId)}`),
   addMember: (code: string, localId: string, body: { item_id: number; note?: string }) =>
     api<OriginGroup>(`${P(code)}/source-origins/${encodeURIComponent(localId)}/members`, json("POST", body)),
-  removeMember: (code: string, memberId: number) => del(`${P(code)}/source-origin-members/${memberId}`),
+  removeMember: (code: string, memberId: number) => apiDelete(`${P(code)}/source-origin-members/${memberId}`),
 };
 
 /** Plain labels for every gap type (the server sends `type_label` on rows; these cover counts without rows). */

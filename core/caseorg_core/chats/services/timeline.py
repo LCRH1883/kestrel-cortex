@@ -20,6 +20,7 @@ from django.db.models import Count, DateTimeField, DurationField, ExpressionWrap
 from django.db.models.functions import Trunc
 
 from ..models import ChatMessage, ChatSource
+from . import dedup, people
 
 # (at, col, seq): one position in the merged stream.
 Key = tuple[datetime, int, int]
@@ -180,13 +181,21 @@ def message_key(c: Column, seq: int) -> Key | None:
 # ------------------------------------------------------------------ payloads
 
 
-def message_payload(key: Key, m: ChatMessage) -> dict:
+def _overlap(match: dict | None) -> dict:
+    if match and match.get("conflict"):
+        return {"duplicate_of": None, "conflict": True}
+    return {"duplicate_of": match}
+
+
+def message_payload(key: Key, m: ChatMessage, name: str = "", duplicate_of: dict | None = None) -> dict:
+    """``duplicate_of``: {col, seq} of the same message in an earlier column (dedup.mark), else None."""
     at, col, seq = key
     return {
+        **_overlap(duplicate_of),
         "id": message_id(col, seq), "col": col, "seq": seq, "at": at, "sent_at": m.sent_at,
         "sent_local": m.sent_local or None, "sent_raw": m.sent_raw, "precision": m.precision,
-        "tz_status": m.tz_status, "sender": m.sender, "direction": m.direction, "kind": m.kind,
-        "body": m.body_text, "edited": m.edited, "media": m.media_refs, "lines": [m.line_start, m.line_end],
+        "tz_status": m.tz_status, "sender": m.sender, "name": name or m.sender, "direction": m.direction,
+        "kind": m.kind, "body": m.body_text, "edited": m.edited, "media": m.media_refs, "lines": [m.line_start, m.line_end],
     }
 
 
@@ -225,8 +234,11 @@ def density(columns: list[Column], tz: ZoneInfo, bucket: str) -> list[dict]:
     return [{"start": label, "counts": counts[label]} for label in sorted(counts)]
 
 
-def search(columns: list[Column], q: str, limit: int) -> tuple[list[dict], int]:
-    """Timed messages whose text or sender contains ``q``, in stream order; total counts every match."""
+def search(columns: list[Column], q: str, limit: int, shared=(), proceeding=None) -> tuple[list[dict], int]:
+    """Timed messages whose text or sender contains ``q``, in stream order; total counts every match.
+
+    A hit that is the same message as one in an earlier column carries ``duplicate_of`` and is still counted.
+    ``shared``: chats whose sender names may apply here, ``proceeding`` its people (people.names_for)."""
     total = 0
     rows: list[tuple[Key, ChatMessage]] = []
     for c in columns:
@@ -234,6 +246,11 @@ def search(columns: list[Column], q: str, limit: int) -> tuple[list[dict], int]:
         total += qs.count()
         rows += [((m.sent_at + c.offset, c.col, m.seq), m) for m in qs.order_by("sent_at", "seq")[:limit]]
     rows.sort(key=lambda r: r[0])
+    rows = rows[:limit]
+    names = people.names_for((c.source.id for c in columns), shared, proceeding=proceeding)
+    by_col = {c.col: names[c.source.id] for c in columns}
+    copies = dedup.mark(columns, rows)
     hits = [{"id": message_id(k[1], k[2]), "col": k[1], "seq": k[2], "at": k[0], "sender": m.sender,
-             "body": m.body_text} for k, m in rows[:limit]]
+             "name": people.shown(by_col[k[1]], m.sender, m.phone), "body": m.body_text,
+             **_overlap(copies.get((k[1], k[2])))} for k, m in rows]
     return hits, total

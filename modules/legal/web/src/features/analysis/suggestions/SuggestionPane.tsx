@@ -8,6 +8,8 @@ import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
 import { destinationWords, errorText, FIELD_CHOICES, sgApi, sgKeys } from "./api";
 import { CitationState } from "./CitationState";
+import { FactChronologyActions } from "./FactChronologyActions";
+import { factChronologyKey } from "../timeline/factRows";
 import { InferenceRefsEditor, initialRefs, refsChanged, type InferenceRefs } from "./InferenceRefsEditor";
 import type { ReviewAction, SuggestionCitation, SuggestionDetail } from "./types";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
@@ -83,6 +85,24 @@ export function SuggestionPane({ code, localId, onOpenSource }: { code: string; 
           )}
         </div>
       </PanelSection>
+
+      {s.fact && <PanelSection title="Extracted wording · not verified">
+        <div className="an-pad">
+          <PropertyList labelWidth={112}>
+            <Prop label="Reading">{s.fact.stance}</Prop>
+            {s.fact.message_date && <Prop label="Message timestamp">
+              <bdi>{s.fact.message_date.written}</bdi>
+              {s.fact.message_date.timezone_status && s.fact.message_date.timezone_status !== "ok" &&
+                <span className="cl-meta"> · time zone or precision uncertain</span>}
+            </Prop>}
+            {Object.entries(s.fact.fields).map(([field, text]) => (
+              <Prop key={field} label={field === "date" ? "Stated date" : label(field)}><bdi>{text}</bdi></Prop>
+            ))}
+          </PropertyList>
+        </div>
+      </PanelSection>}
+      {s.kind === "proposition" && s.status === "proposed" && s.fact?.kind === "reported_event" &&
+        s.fact.stance === "reported" && <FactChronologyActions key={s.local_id} code={code} s={s} />}
 
       {(s.rationale || s.unresolved_questions.length > 0) && (
         <PanelSection title="Rationale">
@@ -249,6 +269,7 @@ function ReviewSection({ code, s }: { code: string; s: SuggestionDetail }) {
   function refresh(next?: SuggestionDetail) {
     if (next) qc.setQueryData(sgKeys.detail(code, s.local_id), next);
     qc.invalidateQueries({ queryKey: sgKeys.all(code) });
+    if (s.fact) void qc.invalidateQueries({ queryKey: factChronologyKey(code) });
   }
   function onFail(e: Error) {
     if (e instanceof ApiError && e.status === 409 && e.data?.code === "stale_revision") {
@@ -377,7 +398,7 @@ function ReviewSection({ code, s }: { code: string; s: SuggestionDetail }) {
             value={note}
             maxLength={2000}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Why? e.g. The cited passage is about a different meeting."
+            placeholder="Explain your decision"
           />
         </label>
         <div className="an-actions">
@@ -533,6 +554,7 @@ function EditForm({
     onSuccess: ({ next, accepted }, { accept }) => {
       qc.setQueryData(sgKeys.detail(code, s.local_id), next);
       qc.invalidateQueries({ queryKey: sgKeys.all(code) });
+      if (s.fact) void qc.invalidateQueries({ queryKey: factChronologyKey(code) });
       if (accepted) {
         qc.invalidateQueries({ queryKey: ["graph", code] });
         message.success(`Accepted ${s.local_id} with your changes.`);
@@ -552,8 +574,8 @@ function EditForm({
   return (
     <div className="an-form sg-review" role="form" aria-label={`Edit ${s.local_id}`}>
       <p className="an-note">
-        Change the wording{isStep ? ", the records it refers to" : ""} or the cited references{canAccept ? " before accepting" : ""}. Quotes always come from the cited
-        passage itself; the server checks every reference again when you save.
+        Change the wording{isStep ? ", the records it refers to" : ""}{s.provenance.rule === "fact-spans-v1" ? "" : " or the cited references"}
+        {canAccept ? " before accepting" : ""}. The server checks the cited passage again when you save.
       </p>
       <label className="sg-field">
         <span>Rationale</span>
@@ -588,7 +610,7 @@ function EditForm({
         );
       })}
       {isStep && <InferenceRefsEditor code={code} s={s} value={refs} onChange={setRefs} />}
-      <fieldset className="sg-cite-edit">
+      {s.provenance.rule !== "fact-spans-v1" && <fieldset className="sg-cite-edit">
         <legend>Citations</legend>
         {cites.length === 0 && <p className="an-none">No citations.</p>}
         {cites.map((c, i) => (
@@ -616,7 +638,7 @@ function EditForm({
         <Button size="small" type="link" className="sg-open" onClick={() => setCites((x) => [...x, { ref: "", role: "supports" }])}>
           Add a citation
         </Button>
-      </fieldset>
+      </fieldset>}
       {canAccept && <p className="sg-statement">{ACCEPT_STATEMENT}</p>}
       {(localError || error) && (
         <p className="sg-error" role="alert">

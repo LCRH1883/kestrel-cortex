@@ -44,6 +44,44 @@ def test_detect_paragraphs_parts_sequence_and_continuations():
     assert "Form 2" not in " ".join(p.text for p in found), "front matter before paragraph 1 is skipped"
 
 
+def test_detect_paragraphs_recovers_from_ocr_gaps_strips_page_footers_and_colon_typos():
+    page_1 = """Part 1: STATEMENT OF FACTS
+1. The Plaintiff is incorporated under the
+Page 1 of 11
+laws of British Columbia.
+2: The Defendant carries on business in Vancouver.
+The Plaintiff delivered notice.
+10. The Plaintiff exercised its option right.
+11. The option price was fixed under Schedule A.
+"""
+    found = detect_paragraphs([(1, page_1)])
+    assert [(p.part, p.label) for p in found] == [
+        ("Part 1: Statement of facts", "1"),
+        ("Part 1: Statement of facts", "2"),
+        ("Part 1: Statement of facts", "10"),
+        ("Part 1: Statement of facts", "11"),
+    ]
+    assert "Page 1 of 11" not in found[0].text
+    assert "laws of British Columbia." in found[0].text
+    assert found[1].text.startswith("The Defendant carries on business")
+    assert found[2].text.startswith("The Plaintiff exercised its option right.")
+    assert found[3].text.startswith("The option price was fixed")
+
+
+def test_detect_paragraphs_recovers_when_paragraph_1_is_ocr_garbled():
+    page_1 = """Form 1 (Rule 3-1(1))
+NOTICE OF CIVIL CLAIM
+Part 1: STATEMENT OF FACTS
+13 The Plaintiff is incorporated in British Columbia.
+3. On March 1, 2024 the parties entered into a lease.
+4, Under Section 4.1 the Plaintiff held an option.
+8. The closing date was August 30, 2024.
+9. The Plaintiff was ready to complete.
+"""
+    found = detect_paragraphs([(1, page_1)])
+    assert [p.label for p in found] == ["3", "4", "8", "9"]
+
+
 @pytest.mark.django_db
 def test_detect_endpoint_stores_missing_paragraphs_once(api_client, api_user, two_proceedings):  # noqa: F811
     p1, p2, pp_a, _pp_b, _pp_c = two_proceedings

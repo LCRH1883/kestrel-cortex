@@ -2,10 +2,12 @@
 
 from django.urls import path
 
-from . import api
+from . import api, api_linked, api_overview
 
 urlpatterns = [
     path("proceedings/<slug:code>/evidence-uses", api.evidence_uses),
+    path("proceedings/<slug:code>/evidence/<str:label>/overview", api_overview.evidence_overview),
+    path("proceedings/<slug:code>/evidence/<str:label>/linked-cases", api_linked.evidence_in_linked_cases),
     path("proceedings/<slug:code>/evidence-uses/<int:use_id>", api.evidence_use_detail),
     path("proceedings/<slug:code>/claims/<str:local_id>/evidence-uses", api.claim_uses),
     path("proceedings/<slug:code>/arguments", api.arguments_list),

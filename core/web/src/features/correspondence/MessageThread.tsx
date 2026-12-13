@@ -9,6 +9,8 @@ import { correspondenceUrl } from "@caseorg/ui/links/urls";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
 import { messageMenuItems } from "./corrMenus";
+import { useCorrActions } from "./useCorrActions";
+import { useSendTo } from "./sendTo";
 import type { ConversationView } from "./types";
 
 type Link = ConversationView["links"][number];
@@ -18,6 +20,8 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
   const navigate = useNavigate();
   const { message } = AntApp.useApp();
   const { bind, menu } = useContextMenuAt();
+  const actions = useCorrActions(code);
+  const send = useSendTo(code);
   const conv = useQuery({
     queryKey: ["correspondence", code, label, "conversation"],
     queryFn: () => api<ConversationView>(`proceedings/${code}/correspondence/${label}/conversation`),
@@ -85,7 +89,12 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
                 role="listitem"
                 key={m.label}
                 {...bind(() =>
-                  messageMenuItems(code, m, { onOpen: () => navigate(`/c/${code}/correspondence/${m.label}`), message }),
+                  messageMenuItems(code, m, {
+                    onOpen: () => navigate(`/c/${code}/correspondence/${m.label}`),
+                    sendTo: send.submenu({ label: m.label, title: m.subject || m.label, emailLabel: m.label, isEmail: true }),
+                    onDelete: () => actions.deleteItem(m.label, "The email"),
+                    message,
+                  }),
                 )}
               >
                 <ListRow
@@ -109,6 +118,7 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
           })}
         </div>
       </PanelSection>
+      {send.node}
       {c.missing.length > 0 && (
         <PanelSection title="Missing from this proceeding" count={c.missing.length}>
           {c.missing.map((m) => (

@@ -37,12 +37,6 @@ def _clean_tags(tags: list[str] | None) -> list[str]:
     return out[:25]
 
 
-def _authoritative_quote(anchors: list[Anchor]) -> str:
-    """Resolve authoritative verbatim text from anchors in source order."""
-    parts = [a.quote or a.description or "" for a in anchors]
-    return "\n\n".join(p for p in parts if p)
-
-
 def _source_order_key(anchor: Anchor) -> tuple[int, int, int, int]:
     first_start = 0
     if anchor.segments and isinstance(anchor.segments, list) and isinstance(anchor.segments[0], dict):
@@ -64,6 +58,7 @@ def propose_snippet(
     provider_name: str = "",
     model_id: str = "",
     destination: str = policy.UI,
+    privilege_override=None,
 ) -> tuple[Snippet, bool]:
     """Durably persist a candidate snippet backed by authoritative source anchors.
 
@@ -92,7 +87,9 @@ def propose_snippet(
             .first()
         )
         if existing is not None:
-            if not ai_scope.is_snippet_allowed(user, existing, proceeding, destination=destination):
+            if not ai_scope.is_snippet_allowed(
+                user, existing, proceeding, destination=destination, privilege_override=privilege_override
+            ):
                 raise SnippetError("Underlying source is not permitted in this scope.", 403)
             return existing, False
 
@@ -106,10 +103,13 @@ def propose_snippet(
 
     ordered_anchors = sorted(anchors_by_id.values(), key=_source_order_key)
     for anchor in ordered_anchors:
-        decision = ai_scope.decide_version(user, anchor.version, proceeding, destination=destination)
-        if not decision.allowed:
+        decision = ai_scope.decide_version(
+            user, anchor.version, proceeding, destination=destination, privilege_override=privilege_override
+        )
+        if not decision.allowed or policy.anchor_blocked(anchor, destination):
+            reason = decision.reason_code if not decision.allowed else policy.MESSAGE_MARKED
             raise SnippetError(
-                f"Source anchor {anchor.id} is not permitted for destination {destination!r} ({decision.reason_code}).",
+                f"Source anchor {anchor.id} is not permitted for destination {destination!r} ({reason}).",
                 403,
             )
 
@@ -119,7 +119,7 @@ def propose_snippet(
         if claim is None:
             raise SnippetError(f"Claim {claim_local_id!r} not found in proceeding {proceeding.code}.", 404)
 
-    verbatim_text = _authoritative_quote(ordered_anchors)
+    verbatim_text = ai_scope.authoritative_quote(ordered_anchors)
     quote_sha256 = hashlib.sha256(verbatim_text.encode("utf-8")).hexdigest()
     version_ids = {a.version_id for a in ordered_anchors}
     single_version = ordered_anchors[0].version if len(version_ids) == 1 else None

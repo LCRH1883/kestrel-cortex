@@ -27,9 +27,11 @@ from django_q.tasks import async_task
 
 from caseorg_core.documents import vault
 from caseorg_core.documents.models import Acquisition, DocumentVersion, FamilyLink, UseGrant
+from caseorg_core.documents.volumes import VolumeOffline
+from caseorg_core.platform import tools
 
-from . import docx, html, image, markdown, pdf
-from .models import ExtractionRun, Rendition, SourceBlock
+from . import docx, html, image, markdown, pdf, sheets, workbook_review
+from .models import ExtractionRun, Rendition, SourceBlock, WorkbookReview
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +41,8 @@ STRANDED_PENDING = timedelta(minutes=5)
 STALE_TEMP = timedelta(hours=24)
 
 Kind = DocumentVersion.Kind
-HANDLERS = {Kind.PDF: pdf, Kind.DOCX: docx, Kind.HTML: html, Kind.MARKDOWN: markdown, Kind.IMAGE: image}
+HANDLERS = {Kind.PDF: pdf, Kind.DOCX: docx, Kind.HTML: html, Kind.MARKDOWN: markdown, Kind.IMAGE: image,
+            Kind.CSV: sheets, Kind.XLSX: sheets}
 SUPPORTED = set(HANDLERS)
 MAIL = {Kind.EMAIL: "email-dispatch", Kind.MAILBOX: "mailbox-dispatch"}
 CHAT = {Kind.CHAT: "chat-dispatch"}
@@ -52,7 +55,8 @@ MAIL_DELAY = timedelta(seconds=30)
 OCR_KINDS = {Kind.PDF, Kind.IMAGE}
 
 
-def queue_extraction(version: DocumentVersion, force_ocr: bool = False) -> ExtractionRun:
+def queue_extraction(version: DocumentVersion, force_ocr: bool = False, *, csv_options=None,
+                     review_workbook=False) -> ExtractionRun:
     """Create the next generation for a version. Call inside a transaction.
     `force_ocr` records the user's request on the run (details["force_ocr"])."""
     supported = version.kind in SUPPORTED or version.kind in MAIL or version.kind in CHAT
@@ -68,7 +72,9 @@ def queue_extraction(version: DocumentVersion, force_ocr: bool = False) -> Extra
             status=ExtractionRun.Status.PENDING if supported else ExtractionRun.Status.UNSUPPORTED,
             error="" if supported else "This file type is stored but cannot be read or searched in the app yet",
             languages="" if version.kind in MAIL or version.kind in CHAT else "eng+kor",
-            details={"force_ocr": True} if force_ocr and version.kind in OCR_KINDS else {},
+            details=({"csv_options": sheets.csv_options(csv_options)} if version.kind == Kind.CSV else
+                     {"workbook_review": True} if review_workbook and version.kind == Kind.XLSX else
+                     {"force_ocr": True} if force_ocr and version.kind in OCR_KINDS else {}),
         )
     if version.kind in MAIL:
         transaction.on_commit(lambda: _enqueue_later(run.id))
@@ -93,7 +99,9 @@ def _enqueue_later(run_id: int) -> None:
 def retry(run: ExtractionRun) -> ExtractionRun:
     """User-requested retry: a fresh generation, so earlier anchors stay valid."""
     with transaction.atomic():
-        return queue_extraction(run.version)
+        options = run.details or {}
+        return queue_extraction(run.version, force_ocr=options.get("force_ocr") is True,
+                                csv_options=options.get("csv_options"))
 
 
 def run_extraction(run_id: int) -> str:
@@ -120,12 +128,28 @@ def run_extraction(run_id: int) -> str:
 
         return run_chat(run)
 
-    work = Path(tempfile.mkdtemp(prefix=f"run-{run.id}-", dir=vault.tmp_dir()))
+    work = None
     try:
+        work = Path(tempfile.mkdtemp(prefix=f"run-{run.id}-", dir=vault.tmp_dir()))
+        # Refresh cached tool lookups in the long-lived worker so tools installed while running are picked up.
+        tools.refresh()
         handler = HANDLERS[run.version.kind]
-        args = (run.version.blob.path, run.version.blob.sha256, work, run.languages or "eng+kor")
-        if run.version.kind == Kind.PDF and (run.details or {}).get("force_ocr"):
-            result = handler.extract(*args, force_ocr=True)
+        include = workbook_review.authorised_groups(run) if handler is sheets else []
+        source = run.version.blob.path
+        if not source.is_file():
+            raise pdf.StepFailed("source_missing", "The original file is unavailable. Check the evidence drive.")
+        args = (source, run.version.blob.sha256, work, run.languages or "eng+kor")
+        if handler is sheets:
+            result = handler.extract(*args, kind=run.version.kind, csv_options=(run.details or {}).get("csv_options"),
+                                     include_hidden=include)
+        elif handler is pdf:
+            options = {"force_ocr": True} if (run.details or {}).get("force_ocr") else {}
+            if getattr(settings, "CASEORG_PDF_OCR_PACK", ""):
+                from . import pdf_review
+
+                if pdf_review.can_keep_original(run.version):
+                    options["original_review_limit"] = pdf_review.MAX_PAGES
+            result = handler.extract(*args, **options)
         else:
             result = handler.extract(*args)
         if result.rendition_path:  # PDF OCR reading copy
@@ -138,24 +162,43 @@ def run_extraction(run_id: int) -> str:
             temp = vault.receive_path(derived.path)
             blob, _ = vault.commit(temp, derived.media_type)
             committed.append((derived, blob))
-        _publish(run, result, committed)
+        if not _publish(run, result, committed):
+            return "skipped"
+        if run.version.parent_id and ExtractionRun.objects.filter(id=run.id, status=ExtractionRun.Status.READY).exists():
+            _carry_passages(run.version)
         return "ready"
+    except VolumeOffline:
+        recorded = _fail(run, "volume_offline", "Reconnect the evidence drive and retry this reading.")
+        return "failed" if recorded else "skipped"
     except pdf.StepFailed as exc:
-        _fail(run, exc.step, str(exc), needs_review=exc.needs_review)
-        return "failed"
+        recorded = _fail(run, exc.step, str(exc), needs_review=exc.needs_review)
+        return "failed" if recorded else "skipped"
     except Exception as exc:  # noqa: BLE001 - recorded for the user, then swallowed
         log.exception("Extraction run %s failed", run.id)
-        _fail(run, "unexpected", f"Unexpected error ({type(exc).__name__}); see worker log for run {run.id}")
-        return "failed"
+        recorded = _fail(run, "unexpected", f"Unexpected error ({type(exc).__name__}); see worker log for run {run.id}")
+        return "failed" if recorded else "skipped"
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        if work is not None:
+            shutil.rmtree(work, ignore_errors=True)
 
 
-def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> None:
+def _current_attempt(run):
+    # A timed-out worker can still finish after its replacement has claimed the same run.
+    return ExtractionRun.objects.filter(pk=run.pk, status=ExtractionRun.Status.RUNNING,
+                                        attempts=run.attempts, started_at=run.started_at)
+
+
+def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> bool:
     with transaction.atomic():
-        run = ExtractionRun.objects.select_for_update().get(id=run.id)
-        if run.status != ExtractionRun.Status.RUNNING:
-            return  # reconciler gave up on this attempt meanwhile
+        run = _current_attempt(run).select_for_update().first()
+        if run is None:
+            return False
+        if run.version.kind == Kind.XLSX:
+            approved = workbook_review.authorised_groups(run)
+            if result.details.get("included_hidden", []) != approved:
+                raise pdf.StepFailed("workbook_review", "Review the workbook settings again.")
+            if run.details.get("workbook_review"):
+                WorkbookReview.objects.filter(run=run).delete()
         display = None
         for derived, blob in committed:
             rendition = Rendition.objects.create(
@@ -197,6 +240,7 @@ def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> None
                 text=s.text,
                 search_text=pdf.normalize_for_search(s.text),
                 block_key=s.key,
+                geometry=s.geometry,
                 block_type=s.type,
                 heading_path=s.heading_path,
                 line_start=s.line_start,
@@ -213,14 +257,21 @@ def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> None
         # Keep the user's OCR request on the run alongside what the handler reports.
         forced = {"force_ocr": True} if (run.details or {}).get("force_ocr") else {}
         run.details = {**(result.details or {}), **forced}
+        if result.pipeline:
+            run.profile = result.pipeline
         run.finished_at = timezone.now()
         empty = [p.page for p in result.pages if not p.text.strip()]
         warning = result.details.get("warning") if isinstance(result.details, dict) else None
+        # A successful selection can intentionally exclude every populated cell.
+        # Publish it as current so search and the reader cannot fall back to hidden text.
+        filtered_workbook = run.version.kind == Kind.XLSX and any(
+            run.details.get(key) for key in ("hidden_rows", "hidden_columns", "hidden_sheets")
+        )
         if result.pages and empty:
             run.status = ExtractionRun.Status.NEEDS_REVIEW
             run.failed_step = "text"
             run.error = f"No text found on page(s) {', '.join(map(str, empty[:20]))}"
-        elif not result.pages and not any(s.text.strip() for s in result.sections):
+        elif not filtered_workbook and not result.pages and not any(s.text.strip() for s in result.sections):
             run.status = ExtractionRun.Status.NEEDS_REVIEW
             run.failed_step = "text"
             run.error = "No readable text was found in this file"
@@ -231,6 +282,7 @@ def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> None
         else:
             run.status = ExtractionRun.Status.READY
         run.save()
+        return True
 
 
 # ------------------------------------------------------------------ email / mailbox
@@ -295,23 +347,43 @@ def _run_mail(run: ExtractionRun) -> str:
         if outcome.errors:
             status, step = ExtractionRun.Status.NEEDS_REVIEW, "mailbox"
             error = f"{len(outcome.errors)} message(s) in the archive could not be imported"
-    ExtractionRun.objects.filter(id=run.id, status=ExtractionRun.Status.RUNNING).update(
+    _current_attempt(run).update(
         status=status, failed_step=step, error=(error or "")[:300], details=details, finished_at=timezone.now(),
     )
     return status
 
 
-def _fail(run: ExtractionRun, step: str, message: str, needs_review: bool = False) -> None:
-    ExtractionRun.objects.filter(id=run.id, status=ExtractionRun.Status.RUNNING).update(
-        status=ExtractionRun.Status.NEEDS_REVIEW if needs_review else ExtractionRun.Status.FAILED,
-        failed_step=step,
-        error=message[:300],
-        finished_at=timezone.now(),
-    )
+def _carry_passages(version: DocumentVersion) -> None:
+    """A replaced file's text is ready: move the earlier version's passages onto it (``citations.carry``)."""
+    from caseorg_core.citations import carry
+
+    try:
+        carry.forward(version)
+    except Exception:  # noqa: BLE001 - the text is ready either way; passages stay where they were
+        log.exception("Carrying passages onto %s failed", version)
+
+
+@transaction.atomic
+def _fail(run: ExtractionRun, step: str, message: str, needs_review: bool = False) -> bool:
+    current = _current_attempt(run).select_for_update().first()
+    if current is None:
+        return False
+    current.status = ExtractionRun.Status.NEEDS_REVIEW if needs_review else ExtractionRun.Status.FAILED
+    current.failed_step = step
+    current.error = message[:300]
+    current.finished_at = timezone.now()
+    if current.details.get("workbook_review"):
+        WorkbookReview.objects.filter(run=current).delete()
+    # Save the terminal status so consumers waiting for this reading wake after commit, even on failure.
+    current.save(update_fields=["status", "failed_step", "error", "finished_at"])
+    return True
 
 
 def reconcile() -> dict:
+    from .pdf_review import expire
+
     now = timezone.now()
+    expire(now)
     counts = {"requeued": 0, "recovered": 0, "abandoned": 0, "temp_removed": 0}
 
     for run in ExtractionRun.objects.filter(
@@ -324,13 +396,10 @@ def reconcile() -> dict:
         status=ExtractionRun.Status.RUNNING, started_at__lt=now - STALE_RUNNING
     ):
         if run.attempts < MAX_ATTEMPTS:
-            ExtractionRun.objects.filter(id=run.id, status=ExtractionRun.Status.RUNNING).update(
-                status=ExtractionRun.Status.PENDING
-            )
-            _enqueue(run.id)
-            counts["recovered"] += 1
-        else:
-            _fail(run, "worker", f"Stopped {run.attempts} times while processing; use Retry")
+            if _current_attempt(run).update(status=ExtractionRun.Status.PENDING):
+                _enqueue(run.id)
+                counts["recovered"] += 1
+        elif _fail(run, "worker", f"Stopped {run.attempts} times while processing; use Retry"):
             counts["abandoned"] += 1
 
     cutoff = time.time() - STALE_TEMP.total_seconds()

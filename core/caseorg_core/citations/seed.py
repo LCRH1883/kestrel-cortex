@@ -1,6 +1,7 @@
 """Synthetic anchors: the EV-0042 page 5 passage used in the demo walkthrough."""
 
 from django.db import transaction
+from django.db.models import Q
 
 from caseorg_core.documents.models import DocumentVersion, EvidenceItem
 from caseorg_core.extraction import jobs
@@ -58,11 +59,14 @@ def seed(user) -> list[str]:
 
 @transaction.atomic
 def remove_synthetic() -> int:
-    """Delete every anchor on a synthetic item and source comments in synthetic proceedings."""
-    from .models import SourceComment
+    """Delete every anchor on a synthetic item, and source comments and passage tags in synthetic proceedings."""
+    from .models import AnchorTag, SourceComment
 
     n_comments, _ = SourceComment.objects.filter(proceeding__is_synthetic=True).delete()
     synthetic_items = EvidenceItem.objects.filter(is_synthetic=True)
+    n_comments += AnchorTag.objects.filter(
+        Q(proceeding__is_synthetic=True) | Q(anchor__version__evidence_item__in=synthetic_items)
+    ).delete()[0]
     anchors = Anchor.objects.filter(version__evidence_item__in=synthetic_items)
     count = anchors.count()
     anchors.delete()

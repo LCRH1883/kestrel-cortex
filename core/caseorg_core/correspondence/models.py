@@ -54,6 +54,10 @@ class Correspondence(models.Model):
     )
     direction = models.CharField(max_length=10, choices=Direction.choices, blank=True)
     custodian = models.CharField(max_length=200, blank=True, help_text="Whose mailbox or file this copy came from")
+    in_evidence = models.BooleanField(
+        default=False,
+        help_text="Whether this email has been tagged/moved into Evidence (separate from Correspondence).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -218,15 +222,20 @@ class SourceMessageOccurrence(models.Model):
 class MailAccount(models.Model):
     """Read-only mail account connection metadata.
 
-    Never stores raw passwords or OAuth tokens: `secret_env_var` names the
-    environment variable that holds the app password or OAuth bearer token.
-    Gmail accounts are accessed read-only via IMAP with an app password.
+    IMAP passwords and legacy Graph tokens are referenced by environment variable.
+    Graph client secrets and tokens are encrypted and stay on this server.
     """
 
     class Kind(models.TextChoices):
         IMAP = "imap", "IMAP (including Gmail)"
         MICROSOFT_GRAPH = "microsoft_graph", "Microsoft Graph (read-only)"
 
+    class TagMatchMode(models.TextChoices):
+        ANY = "any", "Match any tag"
+        ALL = "all", "Match all tags"
+
+    # Retained for callers of the older case-specific import endpoints.
+    proceeding = models.ForeignKey("cases.Proceeding", on_delete=models.SET_NULL, null=True, blank=True)
     name = models.CharField(max_length=200)
     kind = models.CharField(max_length=20, choices=Kind.choices)
     host = models.CharField(max_length=255, blank=True, help_text="e.g. imap.gmail.com or graph.microsoft.com")
@@ -234,12 +243,47 @@ class MailAccount(models.Model):
     use_tls = models.BooleanField(default=True)
     username = models.CharField(max_length=320, blank=True, help_text="Email address or account login")
     secret_env_var = models.CharField(
-        max_length=120,
-        help_text="Environment variable name holding app password or OAuth bearer token",
+        max_length=120, blank=True,
+        help_text="Environment variable name holding app password or legacy Graph bearer token",
     )
+    graph_tokens = models.TextField(blank=True)
+    graph_client_secret = models.TextField(blank=True)
+    graph_identity = models.CharField(max_length=120, blank=True)
+    auto_sync = models.BooleanField(default=False)
     tenant_id = models.CharField(max_length=120, blank=True, help_text="Microsoft Entra tenant ID (Graph)")
     client_id = models.CharField(max_length=120, blank=True, help_text="Microsoft Entra app client ID (Graph)")
     default_folder = models.CharField(max_length=200, default="INBOX")
+    shared_mailbox = models.CharField(
+        max_length=320,
+        blank=True,
+        default="",
+        help_text="Shared mailbox email/UPN (Microsoft Graph) or shared folder prefix (IMAP)",
+    )
+    allowed_folders = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Selected folder names/IDs. Graph requires an explicit selection.",
+    )
+    folder_paths = models.JSONField(default=dict, blank=True, help_text="Last known Outlook paths by archive folder key.")
+    sent_folders = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Selected folders holding mail the mailbox owner sent (e.g. Sent Items). Their mail is recorded as sent.",
+    )
+    required_tags = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Optional list of required mail tags (Graph categories or IMAP keywords/labels)",
+    )
+    tag_match_mode = models.CharField(
+        max_length=10,
+        choices=TagMatchMode.choices,
+        default=TagMatchMode.ANY,
+    )
+    auto_apply_tags = models.BooleanField(
+        default=True,
+        help_text="Apply matched mail tags as item tags upon import",
+    )
     custodian = models.CharField(max_length=200, blank=True)
     enabled = models.BooleanField(default=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
@@ -261,6 +305,7 @@ class MailSyncState(models.Model):
     uidvalidity = models.BigIntegerField(null=True, blank=True, help_text="IMAP folder UIDVALIDITY")
     last_uid = models.BigIntegerField(default=0)
     delta_link = models.TextField(blank=True, help_text="Microsoft Graph delta/pagination link")
+    graph_since = models.DateField(null=True, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True)
 
@@ -269,3 +314,90 @@ class MailSyncState(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["account", "folder"], name="uniq_mail_sync_account_folder"),
         ]
+
+
+class MailSyncRun(models.Model):
+    """Latest user-requested Outlook sync. Folder cursors and the archive outlive each run."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Syncing"
+        COMPLETE = "complete", "Complete"
+        FAILED = "failed", "Failed"
+
+    account = models.OneToOneField(MailAccount, on_delete=models.CASCADE, related_name="manual_sync_run")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RUNNING)
+    folders = models.JSONField(default=list)
+    mailbox = models.CharField(max_length=320, blank=True)
+    since = models.DateField(null=True, blank=True)
+    folder_index = models.PositiveIntegerField(default=0)
+    step = models.PositiveIntegerField(default=0)
+    imported_count = models.PositiveIntegerField(default=0)
+    skipped_count = models.PositiveIntegerField(default=0)
+    filtered_out_count = models.PositiveIntegerField(default=0)
+    errors = models.JSONField(default=list)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class MailArchivedMessage(models.Model):
+    """Durable archive-only ledger of messages already fetched from a MailAccount.
+
+    Intentionally holds no foreign key to EvidenceItem or Acquisition: if an
+    imported email is later deleted or removed in the app, this tombstone stays
+    so the connector never refetches it from the mail server (and never deletes
+    anything on the server).
+    """
+
+    account = models.ForeignKey(MailAccount, on_delete=models.CASCADE, related_name="archived_messages")
+    folder = models.CharField(max_length=200)
+    uidvalidity = models.BigIntegerField(null=True, blank=True)
+    remote_id = models.CharField(max_length=500)
+    request_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    message_id_header = models.CharField(max_length=1000, blank=True, default="", db_index=True)
+    evidence_label = models.CharField(max_length=40, blank=True, default="")
+    archived_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-archived_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account", "folder", "remote_id"],
+                name="uniq_mail_archived_account_folder_remote",
+            ),
+        ]
+
+
+class InboxColumnPreferences(models.Model):
+    """Private inbox layout on this installation."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    widths = models.JSONField(default=dict, blank=True)
+
+
+class CorrespondenceReceiptSettings(models.Model):
+    """Deemed receipt / service cutoff rule (e.g. after 4:00 PM or on a weekend -> next weekday)."""
+
+    enabled = models.BooleanField(default=True)
+    cutoff_time = models.CharField(
+        max_length=5,
+        default="16:00",
+        help_text="24-hour HH:MM local cutoff time; messages at or after this time count as received the next weekday",
+    )
+    timezone = models.CharField(
+        max_length=64,
+        default="America/Vancouver",
+        help_text="IANA timezone name used to evaluate the cutoff (e.g. America/Vancouver, America/Toronto)",
+    )
+    roll_weekends = models.BooleanField(
+        default=True,
+        help_text="When true, messages received on Saturday or Sunday count as received on Monday",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "correspondence receipt settings"
+        verbose_name_plural = "correspondence receipt settings"
+
+    @classmethod
+    def current(cls) -> "CorrespondenceReceiptSettings":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

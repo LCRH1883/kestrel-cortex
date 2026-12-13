@@ -66,9 +66,17 @@ def next_local_id(existing: list[str], prefix: str, *, proceeding: Proceeding | 
             highest = max(highest, int(m.group(1)))
     if proceeding is None:
         return f"{prefix}{highest + 1}"
-    from caseorg_core.sync.labels import analysis_series, next_number
+    from caseorg_core.sync.labels import NoLabelBlock, analysis_series, next_number, next_provisional_label
 
-    return f"{prefix}{next_number(analysis_series(proceeding, prefix), floor=highest + 1, reuse=True)}"
+    series = analysis_series(proceeding, prefix)
+    try:
+        return f"{prefix}{next_number(series, floor=highest + 1, reuse=True)}"
+    except NoLabelBlock:
+        taken = set(existing)
+        while True:
+            candidate = next_provisional_label(prefix, series, tag_len=4)
+            if candidate not in taken:
+                return candidate
 
 
 def party_payload(pp: ProceedingParty | None) -> dict | None:

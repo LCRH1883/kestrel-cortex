@@ -16,6 +16,8 @@ Modes
            with ts_rank and excerpted with ts_headline; substring fallback for
            Korean/CJK queries or when full-text finds nothing.
 - auto:    exact first, then literal if the query is quoted, else text.
+- fuzzy:   exact references and optional indexed similar-spelling search.
+- semantic/hybrid: opt-in local meaning search, alone or combined with ordinary search.
 
 Operators (search.operators): ``kind:``, ``case:``, ``claim:``, ``incident:``, ``event:``,
 ``has:gap`` and ``review:proposed|reviewed`` are parsed out of ``q`` before any mode runs. The rest of the query is
@@ -29,10 +31,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from django.db.models import BooleanField, FloatField, Prefetch, Q, TextField
+from django.db.models import BooleanField, Case, F, FloatField, JSONField, Prefetch, Q, TextField, When
 from django.db.models.expressions import RawSQL
 
+from caseorg_core.ai.services.local_embeddings import LocalEmbeddingError
 from caseorg_core.cases.models import ClaimIssue, PleadingParagraph, Proceeding
+from caseorg_core.citations.services import current_run_ids
+from caseorg_core.citations.spreadsheets import cell_ranges, range_label
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import DocumentVersion, EvidenceItem
 from caseorg_core.drafts import policy as draft_policy
@@ -40,11 +45,13 @@ from caseorg_core.drafts import services as draft_services
 from caseorg_core.drafts.models import WorkingDocument, WorkingRevision
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.platform import document_intelligence as rollout
 
-from . import operators as query_operators
+from . import advanced, operators as query_operators
 from . import providers as provider_registry
+from . import semantic
 
-MODES = ("auto", "exact", "literal", "text")
+MODES = ("auto", "exact", "literal", "text", *advanced.MODES)
 KINDS = (
     "evidence_passage", "evidence_item", "binder_location", "claim", "pleading_paragraph", "draft", "proceeding",
 )
@@ -58,6 +65,7 @@ HEADLINE_OPTS = (
 
 CJK = re.compile(r"[ᄀ-ᇿ぀-ヿ㄰-㆏㐀-䶿一-鿿가-힯豈-﫿]")
 QUOTES = "\"'“”‘’「」『』"
+QUOTED_TOKENS = re.compile(r"""(?:["“「『]|(?<!\w)['‘])(?=\S)""")
 DASH_CLASS = "[-‐‑‒–—―−﹘﹣－]"
 ORIGIN_LABELS = {"ocr": "OCR text", "embedded": "", "mixed": "Embedded + OCR text", "transcription": "Transcription"}
 
@@ -97,16 +105,20 @@ def literal_pattern(phrase: str) -> re.Pattern | None:
     return re.compile(r"\s+".join(parts), re.IGNORECASE)
 
 
-def token_spans(text: str, tokens: list[str]) -> list[tuple[int, int]]:
+def token_spans(text: str, tokens: list[str], *, source_offsets=False) -> list[tuple[int, int]]:
     spans = []
     low = text.casefold()
+    # Sheet offsets must still address the original cells after a length-changing
+    # fold such as ß -> ss. Most rows need no extra index.
+    positions = ([i for i, ch in enumerate(text) for _ in ch.casefold()]
+                 if source_offsets and len(low) != len(text) else None)
     for t in tokens:
         t = t.casefold()
         if not t:
             continue
         start = 0
         while (i := low.find(t, start)) >= 0:
-            spans.append((i, i + len(t)))
+            spans.append((positions[i], positions[i + len(t) - 1] + 1) if positions else (i, i + len(t)))
             start = i + len(t)
     spans.sort()
     merged: list[tuple[int, int]] = []
@@ -213,17 +225,13 @@ class Scope:
     def build(cls, proceeding: Proceeding) -> "Scope":
         sc = cls(proceeding)
         sc.items = {i.id: i for i in scope.visible_items(proceeding)}
-        qs = DocumentVersion.objects.none()
-        for item in sc.items.values():
-            qs = qs | scope.visible_versions(proceeding, item)
-        sc.versions = {v.id: v for v in qs.select_related("evidence_item")} if sc.items else {}
+        if sc.items:
+            # Check each version's item and blob in one scoped query. Intersect the two reads
+            # so a newly granted item cannot enter this request without an item record.
+            versions = scope.all_visible_versions(proceeding).select_related("evidence_item")
+            sc.versions = {v.id: v for v in versions if v.evidence_item_id in sc.items}
         vids = list(sc.versions)
-        sc.run_ids = list(
-            ExtractionRun.objects.filter(version_id__in=vids, status=ExtractionRun.Status.READY)
-            .order_by("version_id", "-generation")
-            .distinct("version_id")
-            .values_list("id", flat=True)
-        )
+        sc.run_ids = list(current_run_ids(vids).values())
         latest = dict(
             ExtractionRun.objects.filter(version_id__in=vids)
             .order_by("version_id", "-generation")
@@ -299,6 +307,8 @@ def passage_result(sc: Scope, block: SourceBlock, match: list[str], snippet: dic
     code = sc.proceeding.code
     page = block.page if block.page is not None else block.page_hint
     locator = {"kind": "pdf_page", "page": page, "block_id": block.id, "run_id": block.run_id}
+    if block.block_type == "sheet_row":
+        locator.update(kind="sheet_row", block_key=block.block_key)
     if span:
         locator.update(start=span[0], end=span[1])
     out = {
@@ -319,6 +329,16 @@ def passage_result(sc: Scope, block: SourceBlock, match: list[str], snippet: dic
                 else reader_url(code, item.label, version.number, page)),
         **snippet,
     }
+    if block.block_type == "sheet_row":
+        # Offsets refer to the stored source, never to the shortened excerpt.
+        ranges = cell_ranges(block, *span) if span else []
+        if ranges:
+            locator["ranges"] = ranges
+            locator["label"] = range_label(block, ranges)
+            out["url"] += "&cell=" + ranges[0].split(":")[0]
+        else:
+            locator["label"] = " · ".join(block.heading_path)
+        out["url"] += f"&row={block.pk}"
     if span:
         out["quote"] = block.text[span[0]:span[1]]
     return out
@@ -399,10 +419,12 @@ def exact(sc: Scope, q: str, kinds: set[str]) -> tuple[list[dict], dict | None]:
                 results.append(paragraph_result(p, para, ["exact_label"], {"excerpt": para.text, "highlights": []}))
 
     # This proceeding's own court file number.
-    if "proceeding" in kinds and _label_key(text) == _label_key(p.court_file_number):
+    # A case with no court file number yet has nothing to match here.
+    if "proceeding" in kinds and p.court_file_number and _label_key(text) == _label_key(p.court_file_number):
         results.append({
-            "kind": "proceeding", "key": f"proceeding:{p.id}", "title": p.title, "label": p.court_file_number,
-            "excerpt": f"{p.code} · {p.court} · {p.court_file_number}", "highlights": [],
+            "kind": "proceeding", "key": f"proceeding:{p.id}", "title": p.title or p.display_label,
+            "label": p.court_file_number,
+            "excerpt": " · ".join(x for x in (p.code, p.court, p.court_file_number) if x), "highlights": [],
             "match": ["exact_label"], "url": f"/c/{p.code}",
         })
     return results, resolver
@@ -549,7 +571,17 @@ def case_records(p: Proceeding, mode: str, q: str, kinds: set[str]) -> list[dict
 
 
 def _blocks(sc: Scope):
-    return SourceBlock.objects.filter(run_id__in=sc.run_ids).select_related("run").defer("words", "geometry")
+    # Fetch cell offsets in the same query without loading page geometry for PDF hits.
+    return (SourceBlock.objects.filter(run_id__in=sc.run_ids).select_related("run").defer("words", "geometry")
+            .annotate(sheet_geometry=Case(When(block_type="sheet_row", then=F("geometry")), output_field=JSONField())))
+
+
+def _sheet_keyword_match(block, terms):
+    """Find a verified first hit in original code points, even if case folding expands a character."""
+    if block.block_type != "sheet_row":
+        return None
+    matches = (re.search(rf"(?<!\w){re.escape(term)}(?!\w)", block.text, re.IGNORECASE) for term in terms if term)
+    return min((m.span() for m in matches if m), default=None)
 
 
 def passages_literal(sc: Scope, q: str) -> list[dict]:
@@ -589,7 +621,14 @@ def passages_text(sc: Scope, q: str) -> list[dict]:
                     )
                 )
             }
-            return [passage_result(sc, heads[i], ["keyword"], parse_headline(heads[i].headline)) for i in hits]
+            out = []
+            for i in hits:
+                block = heads[i]
+                snippet = parse_headline(block.headline)
+                terms = (snippet["excerpt"][a:b] for a, b in snippet["highlights"])
+                out.append(passage_result(sc, block, ["keyword"], snippet,
+                                          span=_sheet_keyword_match(block, terms)))
+            return out
     # Korean/CJK (no word segmentation in 'simple'), or nothing found: substring match on every token.
     tokens = [t for t in nq.split() if t]
     qs = _blocks(sc)
@@ -597,8 +636,10 @@ def passages_text(sc: Scope, q: str) -> list[dict]:
         qs = qs.filter(search_text__contains=t)
     out = []
     for block in qs.order_by("run_id", "order")[:CANDIDATE_CAP]:
-        spans = token_spans(block.text, tokens)
-        out.append(passage_result(sc, block, ["substring"], excerpt_around(block.text, spans)))
+        sheet = block.block_type == "sheet_row"
+        spans = token_spans(block.text, tokens, source_offsets=sheet)
+        out.append(passage_result(sc, block, ["substring"], excerpt_around(block.text, spans),
+                                  span=spans[0] if sheet and spans else None))
     return out
 
 
@@ -715,7 +756,7 @@ def search(
     original = (q or "").strip()[:500]
     mode = mode if mode in MODES else "auto"
     registered = provider_registry.providers()
-    all_kinds = set(KINDS) | set(registered)
+    all_kinds = set(KINDS) | set(registered) | {"person"}
     wanted = {k for k in (kinds or all_kinds) if k in all_kinds} or all_kinds
     limit = max(1, min(int(limit), 100))
     offset = max(0, int(offset))
@@ -728,6 +769,7 @@ def search(
     results: list[dict] = []
     resolver = None
     effective: list[str] = []
+    meaning_index = None
     selection = query_operators.select(user, proceeding, sc, parsed) if parsed.has_filters else None
     allowed = selection.keys if selection is not None else None
     notices = list(selection.notices) if selection is not None else []
@@ -736,30 +778,71 @@ def search(
         notices.append("The kind: filter names only kinds this search is not looking in.")
 
     if q:
-        if mode in ("auto", "exact"):
+        optional = mode in advanced.MODES
+        base_mode = "auto" if optional else mode
+        exact_hits = []
+        if base_mode in ("auto", "exact"):
             exact_hits, resolver = exact(sc, q, wanted)
-            results += exact_hits
             effective.append("exact")
-        if mode == "literal" or (mode == "auto" and is_quoted(q)):
-            effective.append("literal")
-            if "evidence_passage" in wanted:
-                results += passages_literal(sc, q)
-            if "draft" in wanted:
-                results += drafts_search(proceeding, q, "literal", include_notes, user)
-            results += case_records(proceeding, "literal", q, wanted)
-            if "evidence_item" in wanted:
-                results += items_text(sc, q, "literal")
-        elif mode in ("auto", "text"):
-            effective.append("text")
-            if "evidence_passage" in wanted:
-                results += passages_text(sc, q)
-            if "draft" in wanted:
-                results += drafts_search(proceeding, q, "text", include_notes, user)
-            results += case_records(proceeding, "text", q, wanted)
-            if "evidence_item" in wanted:
-                results += items_text(sc, q, "text")
-        provider_hits, provider_errors = _provider_results(user, proceeding, q, mode, wanted, registered)
-        results += provider_hits
+        extra = advanced.Result()
+        if optional and (allowed is None or allowed):
+            ordinary = "References, numbers and quoted phrases use ordinary search."
+            if not rollout.enabled(advanced.FEATURES[mode]):
+                extra.notice = "This search mode is disabled on this installation. Showing ordinary search."
+            elif exact_hits or resolver or QUOTED_TOKENS.search(q) or any(ch.isnumeric() for ch in q):
+                extra.notice = ordinary
+            elif ":" in q:
+                extra.notice = "Search operators not recognised here use ordinary search."
+            elif mode == "fuzzy":
+                extra = advanced.fuzzy(sc, q, wanted, allowed)
+            else:
+                ids = advanced.selected_ids(allowed, "block:")
+                if "evidence_passage" not in wanted or ids == set():
+                    extra.notice = "Meaning search searches source passages. Showing ordinary search."
+                else:
+                    vector = None
+                    try:
+                        vector = semantic.query_vector(user, proceeding, q, ids)
+                    except LocalEmbeddingError as exc:
+                        extra.notice = f"{exc} Showing ordinary search."
+                    # Do not reuse permissions or resolver metadata from before the model call.
+                    sc = Scope.build(proceeding)
+                    if parsed.has_filters:
+                        selection = query_operators.select(user, proceeding, sc, parsed)
+                        allowed, notices = selection.keys, list(selection.notices)
+                    exact_hits, resolver = exact(sc, q, wanted)
+                    if exact_hits or resolver:
+                        extra.notice = ordinary
+                    elif not extra.notice:
+                        extra = advanced.meaning(user, sc, vector, allowed)
+            if extra.notice:
+                notices.append(extra.notice)
+            meaning_index = extra.index
+        results += exact_hits
+        provider_errors = []
+        lexical = []
+        if not extra.mode or mode == "hybrid":
+            text_mode = ("literal" if base_mode == "literal" or (base_mode == "auto" and is_quoted(q))
+                         else "text" if base_mode in ("auto", "text") else None)
+            if text_mode:
+                effective.append(text_mode)
+                if "evidence_passage" in wanted:
+                    lexical += (passages_literal if text_mode == "literal" else passages_text)(sc, q)
+                if "draft" in wanted:
+                    lexical += drafts_search(proceeding, q, text_mode, include_notes, user)
+                lexical += case_records(proceeding, text_mode, q, wanted)
+                if "evidence_item" in wanted:
+                    lexical += items_text(sc, q, text_mode)
+            provider_hits, provider_errors = _provider_results(user, proceeding, q, base_mode, wanted, registered)
+            lexical += provider_hits
+        if extra.mode:
+            effective.append(extra.mode)
+        if mode == "hybrid" and extra.mode:
+            if allowed is not None:
+                lexical = [r for r in lexical if query_operators.result_key(r) in allowed]
+            results += advanced.combine(lexical, extra.hits)
+        else:
+            results += lexical + extra.hits
     else:
         provider_errors = []
         if allowed:
@@ -812,6 +895,7 @@ def search(
         "has_more": offset + limit < len(unique),
         "capped": any(n >= CANDIDATE_CAP for n in counts.values()),
         "coverage": sc.coverage,
+        **({"meaning_index": meaning_index} if meaning_index is not None else {}),
         "provider_errors": provider_errors,
     }
 

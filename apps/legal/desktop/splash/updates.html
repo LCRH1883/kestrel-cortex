@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'">
+  <title>Cortex Case Updates</title>
+  <link rel="stylesheet" href="updates.css">
+  <script src="updates.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div id="symbol" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path id="glyph" d="M12 4v15m-6-6 6 6 6-6"/></svg>
+      </div>
+      <div role="status" aria-live="polite">
+        <h1 id="title">Checking for updates…</h1>
+        <div id="message">Checking this Mac and your TrueNAS server.</div>
+      </div>
+    </header>
+    <section aria-label="Versions">
+      <div class="row">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+        <strong>This Mac</strong><span id="sync"></span><b id="desktop">—</b>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h1m-1 9h1"/></svg>
+        <strong>TrueNAS</strong><span id="health"></span><b id="server">—</b>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24"><path d="m3 12 10 9 8-8L12 3H3z"/><circle cx="8" cy="8" r="1"/></svg>
+        <strong>Latest release</strong><span id="ci"></span><b id="target">—</b>
+      </div>
+    </section>
+    <div class="actions">
+      <button id="check">Check for Updates</button>
+      <button class="primary" id="update" disabled>Update Everything</button>
+    </div>
+    <p>Updates back up both databases and verify the signed Mac app before installation.</p>
+    <footer>
+      <button id="backup">Create Backup</button>
+      <button id="restart">Restart Server</button>
+      <button id="logs">View History</button>
+    </footer>
+  </main>
+  <dialog id="confirm" aria-labelledby="question">
+    <h2 id="question"></h2>
+    <p id="explain"></p>
+    <div class="actions"><button id="cancel" autofocus>Cancel</button><button class="primary" id="continue">Continue</button></div>
+  </dialog>
+  <dialog id="history" aria-labelledby="log-heading">
+    <h2 id="log-heading">Update history</h2>
+    <pre id="lines" tabindex="0"></pre>
+    <div class="actions"><button id="done" autofocus>Done</button></div>
+  </dialog>
+</body>
+</html>

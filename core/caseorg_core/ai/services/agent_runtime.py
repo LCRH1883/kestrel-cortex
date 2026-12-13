@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -11,16 +12,19 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from django.conf import settings
 from django.utils import timezone
 
 from caseorg_core.ai.models import AgentRuntimeConfig
+
+from .agent_data_dir import configured_agent_dir, data_dir_problem, move_legacy_agent_data
+from .agent_launch import AgentLaunchRefused, build_spec, enforcement_summary
 
 CLEANUP_SCHEDULE_NAME = "ai-agent-storage-cleanup"
 CLEANUP_SCHEDULE_FUNC = "caseorg_core.ai.services.agent_runtime.run_scheduled_cleanup"
 ACTIVE_MARKER = ".active"
 STALE_ACTIVE_SECONDS = 24 * 3600
 _SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -96,9 +100,24 @@ class AgentRuntimeError(Exception):
 
 
 def agent_data_root() -> Path:
-    configured = getattr(settings, "AGENT_DATA_DIR", None)
-    root = Path(configured) if configured else (Path(settings.VAULT_DIR) / "_agents")
-    root.mkdir(parents=True, exist_ok=True)
+    """The agents' own folder (never in the vault). Moves an old ``VAULT_DIR/_agents`` here the first time."""
+    root = configured_agent_dir()
+    if not data_dir_problem(root):
+        try:
+            move_legacy_agent_data(root)
+            root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            logger.warning("AI agent data folder %s is not usable: %s", root, exc)
+    return root
+
+
+def require_safe_data_dir() -> Path:
+    problem = data_dir_problem()
+    if problem:
+        raise AgentLaunchRefused(problem)
+    root = agent_data_root()
+    if not (root.is_dir() and os.access(root, os.W_OK)):
+        raise AgentLaunchRefused(f"AI agent data folder {root} cannot be written to. Agents will not start.")
     return root
 
 
@@ -113,7 +132,7 @@ def agent_home_dir(agent_id: str) -> Path:
 def create_run_scratch(run_id: str) -> Path:
     if not _SAFE_RUN_ID.match(run_id):
         raise AgentRuntimeError("Invalid run identifier.")
-    scratch_root = (agent_data_root() / "scratch").resolve()
+    scratch_root = (require_safe_data_dir() / "scratch").resolve()
     scratch_root.mkdir(parents=True, exist_ok=True)
     run_dir = (scratch_root / run_id).resolve()
     if run_dir.parent != scratch_root:
@@ -123,16 +142,40 @@ def create_run_scratch(run_id: str) -> Path:
     return run_dir
 
 
-def cleanup_run_scratch(run_id: str) -> int:
+def _active_run_ids(root: Path) -> set[str]:
+    scratch_dir = root / "scratch"
+    if not scratch_dir.is_dir():
+        return set()
+    return {p.name for p in scratch_dir.iterdir() if p.is_dir() and _is_active_scratch(p)}
+
+
+def cleanup_run_scratch(run_id: str, *, agent_id: str | None = None, persist_session: bool = False) -> int:
+    """Remove one run's scratch, per-run temp (including Gemini settings), and per-run caches."""
     if not _SAFE_RUN_ID.match(run_id):
         return 0
-    scratch_root = (agent_data_root() / "scratch").resolve()
-    run_dir = (scratch_root / run_id).resolve()
-    if run_dir.parent != scratch_root or not run_dir.exists():
-        return 0
-    freed = _path_size_bytes(run_dir)
-    shutil.rmtree(run_dir, ignore_errors=True)
+    root = agent_data_root()
+    freed = 0
+    candidates = [
+        ((root / "scratch").resolve(), (root / "scratch" / run_id).resolve()),
+        ((root / "tmp").resolve(), (root / "tmp" / run_id).resolve()),
+        ((root / "tmp").resolve(), (root / "tmp" / f"gemini-system-settings-{run_id}.json").resolve()),
+        ((root / "cache" / "runs").resolve(), (root / "cache" / "runs" / run_id).resolve()),
+    ]
+    for expected_parent, target in candidates:
+        if target.parent != expected_parent or (not target.exists() and not target.is_symlink()):
+            continue
+        b, _c = _remove_path(target)
+        freed += b
+    if agent_id == "gemini" and not persist_session and not _active_run_ids(root):
+        gemini_tmp = root / "gemini" / "home" / ".gemini" / "tmp"
+        b, _c = _remove_path(gemini_tmp)
+        freed += b
     return freed
+
+
+def prepare_run_scratch(run_id: str) -> Path:
+    """Create the isolated scratch directory for one run (alias of create_run_scratch)."""
+    return create_run_scratch(run_id)
 
 
 def build_cli_launch_spec(
@@ -144,76 +187,60 @@ def build_cli_launch_spec(
     allow_web_search: bool = False,
     persist_session: bool | None = None,
     cfg: AgentRuntimeConfig | None = None,
+    mcp_url: str | None = None,
+    mcp_token_env_var: str = "CASEORG_MCP_TOKEN",
+    model_id: str | None = None,
+    reasoning_effort: str | None = None,
+    fast_mode: bool = False,
+    max_turns: int | None = None,
+    prompt: str | None = None,
 ) -> dict[str, Any]:
-    """Build a scrubbed env and confined CLI flags for a single agent run.
+    """Build a scrubbed env, confined CLI flags and (on Linux) a Landlock wrapper for one agent run.
 
-    Requested capabilities are clamped against ``AgentRuntimeConfig`` so a caller
-    cannot bypass the operator's Settings policy.
+    Requested capabilities are clamped against ``AgentRuntimeConfig`` so a caller cannot bypass the operator's
+    Settings policy. Raises ``AgentLaunchRefused`` when the confinement cannot be enforced (see ``agent_launch``).
+    Run the agent as ``spec["wrapper"] + [cli_binary] + spec["flags"]``.
     """
     if agent_id not in CLI_SPECS:
         raise AgentRuntimeError(f"Unknown agent CLI: {agent_id}")
+    if not _SAFE_RUN_ID.match(run_id):
+        raise AgentRuntimeError("Invalid run identifier.")
     policy = cfg or AgentRuntimeConfig.load()
-    eff_file_tools = bool(allow_file_tools and policy.allow_scratch_file_tools)
-    eff_web_search = bool(allow_web_search and policy.allow_web_search)
-    eff_persist = policy.persist_cli_sessions if persist_session is None else bool(persist_session and policy.persist_cli_sessions)
-
-    root = agent_data_root()
-    home = agent_home_dir(agent_id)
-    tmp_dir = root / "tmp"
-    cache_root = root / "cache"
-    npm_cache = cache_root / "npm"
-    xdg_cache = cache_root / "xdg"
-    for d in (tmp_dir, npm_cache, xdg_cache):
-        d.mkdir(parents=True, exist_ok=True)
-
-    # Scrubbed environment: never inherit Django/DB secrets, VAULT_DIR or BACKUP_DIR.
-    env: dict[str, str] = {
-        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-        "LANG": os.environ.get("LANG", "C.UTF-8"),
-        "HOME": str(home),
-        "TMPDIR": str(tmp_dir),
-        "XDG_CACHE_HOME": str(xdg_cache),
-        "NPM_CONFIG_CACHE": str(npm_cache),
-        "CORTEX_AGENT_RUN_ID": run_id,
+    root = require_safe_data_dir()
+    run_tmp = (root / "tmp" / run_id).resolve()
+    run_cache = (root / "cache" / "runs" / run_id).resolve()
+    agent_dirs = {
+        "home": agent_home_dir(agent_id),
+        "versions": root / agent_id / "versions",
+        "tmp": run_tmp,
+        "npm_cache": root / "cache" / "npm",
+        "xdg_cache": run_cache,
     }
+    for key in ("versions", "tmp", "npm_cache", "xdg_cache"):
+        agent_dirs[key].mkdir(parents=True, exist_ok=True)
+    for sub in ("state", "data", "pip", "uv", "pycache", "node"):
+        (run_cache / sub).mkdir(parents=True, exist_ok=True)
+    return build_spec(
+        agent_id,
+        run_id,
+        scratch_dir=Path(scratch_dir),
+        agent_dirs=agent_dirs,
+        policy=policy,
+        allow_file_tools=allow_file_tools,
+        allow_web_search=allow_web_search,
+        persist_session=persist_session,
+        mcp_url=mcp_url,
+        mcp_token_env_var=mcp_token_env_var,
+        model_id=model_id,
+        reasoning_effort=reasoning_effort,
+        fast_mode=fast_mode,
+        max_turns=max_turns,
+        prompt=prompt,
+    )
 
-    flags: list[str] = []
-    if agent_id == "claude":
-        env["CLAUDE_CONFIG_DIR"] = str(home)
-        if not eff_persist:
-            env["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] = "1"
-            flags.append("--no-session-persistence")
-        allowed: list[str] = []
-        if eff_file_tools:
-            allowed.extend(["Read", "Edit", "Write"])
-        if eff_web_search:
-            allowed.append("WebSearch")
-        flags.extend(["--tools", ",".join(allowed)])
-        flags.extend(["--disallowedTools", "Bash,WebFetch"])
-    elif agent_id == "codex":
-        env["CODEX_HOME"] = str(home)
-        if not eff_persist:
-            flags.append("--ephemeral")
-        sandbox_mode = "workspace-write" if eff_file_tools else "read-only"
-        flags.extend(["--sandbox", sandbox_mode, "--cd", str(scratch_dir), "--ask-for-approval", "never"])
-        if eff_web_search:
-            flags.append("--search")
-    elif agent_id == "gemini":
-        env["GEMINI_SANDBOX"] = "true"
-        flags.append("--sandbox")
 
-    return {
-        "agent_id": agent_id,
-        "cwd": str(scratch_dir),
-        "env": env,
-        "flags": flags,
-        "effective_capabilities": {
-            "mcp_only": not (eff_file_tools or eff_web_search),
-            "scratch_file_tools": eff_file_tools,
-            "web_search": eff_web_search,
-            "persist_session": eff_persist,
-        },
-    }
+def agent_enforcement(cfg: AgentRuntimeConfig | None = None) -> dict[str, dict[str, Any]]:
+    return enforcement_summary(cfg or AgentRuntimeConfig.load(), list(CLI_SPECS))
 
 
 def _path_size_bytes(path: Path) -> int:
@@ -385,6 +412,7 @@ def inspect_agent_storage(cfg: AgentRuntimeConfig | None = None) -> dict[str, An
 
     return {
         "root_dir": str(root),
+        "data_dir_problem": data_dir_problem(root),
         "free_gb": free_gb,
         "total_bytes": total_bytes,
         "prunable_bytes": prunable_bytes,
@@ -408,25 +436,37 @@ def inspect_agent_storage(cfg: AgentRuntimeConfig | None = None) -> dict[str, An
 
 
 def _collect_prunable_entries(root: Path) -> list[tuple[float, Path, str]]:
-    """Return (mtime, path, kind) for every safe-to-clean entry, never protected auth/config."""
+    """Return (mtime, path, kind) for every safe-to-clean entry, never protected auth/config or active runs."""
     entries: list[tuple[float, Path, str]] = []
+    active_ids = _active_run_ids(root)
 
     scratch_dir = root / "scratch"
     if scratch_dir.is_dir():
         for child in scratch_dir.iterdir():
-            if child.is_dir() and _is_active_scratch(child):
+            if child.name in active_ids:
                 continue
             entries.append((_path_mtime(child), child, "scratch"))
 
     tmp_dir = root / "tmp"
     if tmp_dir.is_dir():
         for child in tmp_dir.iterdir():
+            if child.name in active_ids:
+                continue
             entries.append((_path_mtime(child), child, "tmp"))
 
     cache_dir = root / "cache"
     if cache_dir.is_dir():
         for child in cache_dir.iterdir():
-            entries.append((_path_mtime(child), child, "cache"))
+            if child.name == "runs" and child.is_dir():
+                for run_cache in child.iterdir():
+                    if run_cache.name in active_ids:
+                        continue
+                    entries.append((_path_mtime(run_cache), run_cache, "cache"))
+            elif child.name == "npm" and child.is_dir():
+                for npm_item in child.iterdir():
+                    entries.append((_path_mtime(npm_item), npm_item, "cache"))
+            else:
+                entries.append((_path_mtime(child), child, "cache"))
 
     for agent_id, spec in CLI_SPECS.items():
         home = root / agent_id / "home"
@@ -445,7 +485,7 @@ def _collect_prunable_entries(root: Path) -> list[tuple[float, Path, str]]:
 
 
 def cleanup_agent_storage(scope: str, *, cfg: AgentRuntimeConfig | None = None) -> dict[str, Any]:
-    """Run selective or policy-driven cleanup without touching protected auth/config files."""
+    """Run selective or policy-driven cleanup without touching protected auth/config files or active runs."""
     if scope not in CLEANUP_SCOPES:
         raise AgentRuntimeError(f"Unsupported cleanup scope: {scope}")
     policy = cfg or AgentRuntimeConfig.load()
@@ -454,15 +494,35 @@ def cleanup_agent_storage(scope: str, *, cfg: AgentRuntimeConfig | None = None) 
     removed = 0
 
     if scope == "scratch_and_caches":
-        for folder in (root / "scratch", root / "tmp", root / "cache"):
+        active_ids = _active_run_ids(root)
+        for folder in (root / "scratch", root / "tmp"):
             if not folder.is_dir():
                 continue
             for child in list(folder.iterdir()):
-                if folder.name == "scratch" and child.is_dir() and _is_active_scratch(child):
+                if child.name in active_ids:
                     continue
                 b, c = _remove_path(child)
                 freed += b
                 removed += c
+        cache_dir = root / "cache"
+        if cache_dir.is_dir():
+            for child in list(cache_dir.iterdir()):
+                if child.name == "runs" and child.is_dir():
+                    for run_cache in list(child.iterdir()):
+                        if run_cache.name in active_ids:
+                            continue
+                        b, c = _remove_path(run_cache)
+                        freed += b
+                        removed += c
+                elif child.name == "npm" and child.is_dir():
+                    for npm_item in list(child.iterdir()):
+                        b, c = _remove_path(npm_item)
+                        freed += b
+                        removed += c
+                else:
+                    b, c = _remove_path(child)
+                    freed += b
+                    removed += c
         summary = f"Cleaned scratch and package caches ({removed} items)."
 
     elif scope == "transcripts":

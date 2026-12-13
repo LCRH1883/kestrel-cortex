@@ -32,15 +32,19 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from caseorg_core.cases.models import Proceeding
+from django.db.models import F, Q
 
-from ..models import SourceOriginGroup, SourceOriginMember
+from caseorg_core.cases.models import Proceeding
+from caseorg_core.documents import scope
+
+from ..models import GraphSuggestion, SourceOriginGroup, SourceOriginMember
 
 REVIEWED = SourceOriginGroup.ReviewStatus.REVIEWED
 PROPOSED = SourceOriginGroup.ReviewStatus.PROPOSED
 INDEPENDENT = SourceOriginGroup.ReviewStatus.INDEPENDENT
 MAX_CANDIDATES = 500
 REASON_ORDER = {"identical_bytes": 0, "repeated_attachment": 1, "quoted_message": 2}
+RULE_PREFIX = "rule:origin_candidates:"
 _CACHE_ATTR = "_origin_index"
 
 
@@ -128,11 +132,21 @@ class OriginIndex:
             self._candidates = self._build_candidates()
         return self._candidates
 
-    def _build_candidates(self) -> list[dict]:
-        from caseorg_core.documents.models import EvidenceItem, FamilyLink
+    def has_rule_candidate(self, key: str, refs: list[str]) -> bool:
+        """Stored rule proposals carry item refs; verify the current relationship behind them."""
+        expected = set(refs)
+        return any(
+            c["key"] == key and {f"item:{i['label']}" for i in c["items"]} == expected
+            for c in self.candidates()
+        )
 
-        visible = self.sc.item_ids
+    def _build_candidates(self) -> list[dict]:
+        from caseorg_core.correspondence.models import ConversationLink
+        from caseorg_core.correspondence.services.visibility import child_links
+        from caseorg_core.documents.models import EvidenceItem
+
         pairs = self.sc.pairs
+        versions = scope.all_visible_versions(self.proceeding)
         raw: list[tuple[str, str, list[int], dict]] = []  # (reason, key, item ids in order, extra)
 
         by_blob: dict[int, set[int]] = defaultdict(set)
@@ -143,45 +157,45 @@ class OriginIndex:
                 raw.append(("identical_bytes", f"bytes:{blob_id}", sorted(items), {}))
 
         links = (
-            FamilyLink.objects.filter(child_item_id__in=visible)
-            .select_related("parent_version")
+            child_links(self.proceeding).filter(parent_version__in=versions)
+            .filter(Q(child_acquisition__isnull=True) | Q(
+                child_acquisition__in=scope.visible_acquisitions(self.proceeding),
+                child_acquisition__evidence_item_id=F("child_item_id"),
+                child_acquisition__blob_id=F("child_version__blob_id"),
+            ))
+            .values_list("child_item_id", "parent_version__evidence_item_id")
             .order_by("child_item_id", "id")
         )
         parents: dict[int, set[int]] = defaultdict(set)
-        for link in links:
-            pv = link.parent_version
-            if (pv.evidence_item_id, pv.blob_id) in pairs and pv.evidence_item_id != link.child_item_id:
-                parents[link.child_item_id].add(pv.evidence_item_id)
+        for child, parent in links.iterator():
+            if child != parent:
+                parents[child].add(parent)
         for child, ps in parents.items():
             if len(ps) >= 2:
                 raw.append(("repeated_attachment", f"family:{child}", [child, *sorted(ps)], {"child": child}))
 
-        try:
-            from caseorg_core.correspondence.models import ConversationLink
-        except ImportError:
-            ConversationLink = None
-        if ConversationLink is not None:
-            qs = (
-                ConversationLink.objects.filter(
-                    type__in=[ConversationLink.Type.REPLY, ConversationLink.Type.FORWARD],
-                    target__isnull=False,
-                    source__correspondence__evidence_item_id__in=visible,
-                    target__correspondence__evidence_item_id__in=visible,
-                )
-                .exclude(basis=ConversationLink.Basis.HEURISTIC, confirmed=False)
-                .values_list("source__correspondence__evidence_item_id", "target__correspondence__evidence_item_id",
-                              "type")
-                .order_by("id")
+        qs = (
+            ConversationLink.objects.filter(
+                type__in=[ConversationLink.Type.REPLY, ConversationLink.Type.FORWARD],
+                source__native_version__in=versions,
+                target__native_version__in=versions,
+                source__native_version__evidence_item_id=F("source__correspondence__evidence_item_id"),
+                target__native_version__evidence_item_id=F("target__correspondence__evidence_item_id"),
             )
-            seen = set()
-            for src, tgt, kind in qs:
-                if src == tgt:
-                    continue
-                key = (min(src, tgt), max(src, tgt))
-                if key in seen:
-                    continue
-                seen.add(key)
-                raw.append(("quoted_message", f"quote:{key[0]}-{key[1]}", [src, tgt], {"kind": kind}))
+            .exclude(basis=ConversationLink.Basis.HEURISTIC, confirmed=False)
+            .values_list("source__native_version__evidence_item_id", "target__native_version__evidence_item_id",
+                         "type")
+            .order_by("id")
+        )
+        seen = set()
+        for src, tgt, kind in qs.iterator():
+            if src == tgt:
+                continue
+            key = (min(src, tgt), max(src, tgt))
+            if key in seen:
+                continue
+            seen.add(key)
+            raw.append(("quoted_message", f"quote:{key[0]}-{key[1]}", [src, tgt], {"kind": kind}))
 
         raw.sort(key=lambda r: (REASON_ORDER[r[0]], r[1]))
         if len(raw) > MAX_CANDIDATES:
@@ -205,7 +219,7 @@ class OriginIndex:
                            "Review whether those messages share an origin before counting them separately.")
             else:
                 verb = "is a reply to" if extra.get("kind") == "reply" else "forwards"
-                message = (f"{refs[0].label} {verb} {refs[1].label} (recorded in the message headers); it may "
+                message = (f"{refs[0].label} {verb} {refs[1].label} (recorded message link); it may "
                            "quote it. Review whether they share an origin before counting them as independent.")
             out.append({
                 "key": key,
@@ -246,6 +260,13 @@ def forget(proceeding: Proceeding) -> None:
 def candidates(proceeding: Proceeding) -> list[dict]:
     """``OriginCandidate`` rows for the proceeding (visible items only), stable keys, deterministic order."""
     return OriginIndex.for_request(proceeding).candidates()
+
+
+def rule_candidate_key(suggestion: GraphSuggestion) -> str | None:
+    if (suggestion.kind != GraphSuggestion.Kind.COMMON_ORIGIN or suggestion.origin != GraphSuggestion.Origin.RULE
+            or suggestion.rule != "origin_candidates"):
+        return None
+    return suggestion.idempotency_key.removeprefix(RULE_PREFIX)
 
 
 def _row(obj) -> tuple[int, int, str | None]:

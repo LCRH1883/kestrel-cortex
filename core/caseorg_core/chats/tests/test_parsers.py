@@ -462,3 +462,89 @@ def test_zip_corrupt_deflate_stream_is_a_chat_file_error(tmp_path):
     path.write_bytes(bytes(raw))
     with pytest.raises(sources.ChatFileError):
         sources.open_chat_file(path)
+
+
+# ------------------------------------------------------------------ KakaoTalk
+
+
+def test_kakao_day_lines_give_the_date():
+    result = run(S.KAKAO_EN, "kakao-en")
+    got = [(m.sender, m.local.isoformat(), m.body, m.kind) for m in result.messages]
+    assert got == [
+        ("Alex Doe", "2024-10-09T09:41:00", "Are you there?", "text"),
+        ("Sam/Lee 🙂", "2024-10-09T09:42:00", "Yes\nsecond line", "text"),
+        ("Alex Doe", "2024-10-10T00:05:00", "Photo", "media_missing"),
+        ("Sam/Lee 🙂", "2024-10-10T13:15:00", "[not] a [sender] line", "text"),
+    ]
+    assert result.meta == {"title": "Chat with Alex Doe", "exported_on": "2025-03-02 03:45:54"}
+    assert result.unrecognised == 0 and not result.warnings
+    # The blank line before a day line is not part of the message above it.
+    assert result.messages[1].line_end == 7 and result.messages[1].sent_raw == "9:42 AM"
+    assert result.date_decision.order == "ymd"
+
+
+def test_kakao_korean():
+    result = run(S.KAKAO_KO, "kakao-ko")
+    assert [(m.sender, m.local.isoformat()) for m in result.messages] == [
+        ("알렉스", "2024-10-09T09:41:00"), ("샘", "2024-10-09T13:15:00")]
+    assert result.meta["title"] == "알렉스 님과 카카오톡 대화"
+
+
+def test_kakao_message_before_any_day_line_has_no_time():
+    result = run("[Alex] [9:41 AM] hi\n", "kakao-en")
+    assert result.messages[0].tz_status == "unparsed"
+    assert any(w["code"] == "unparsed_time" for w in result.warnings)
+
+
+@pytest.mark.parametrize("text,key", [(S.KAKAO_EN, "kakao-en"), (S.KAKAO_KO, "kakao-ko")])
+def test_kakao_sniffed_and_spans_round_trip(text, key):
+    assert parse.sniff(text.encode())[0] == key
+    raw = text.encode()
+    for m in run(raw, key).messages:
+        span = raw[m.byte_start:m.byte_end]
+        assert span.decode() == _expected_span(raw, m.line_start, m.line_end)
+
+
+# ------------------------------------------------------------------ Teams (Purview HTML transcripts)
+
+
+def test_teams_transcript_times_ids_and_bodies():
+    raw = S.TEAMS_TRANSCRIPT.encode()
+    result = run(raw, "teams-purview", timezone="America/Vancouver")
+    got = [(m.sender, m.direction, m.sent_at.isoformat(), m.precision, m.sent_raw, m.body) for m in result.messages]
+    assert got == [
+        ("Alex Doe", "received", "2024-10-13T10:05:12.345000+00:00", "second", "10/13/2024 10:05 AM",
+         "Budget is approved\nsee attached [image: chart.png]"),
+        ("Sam Lee", "sent", "2024-10-13T10:06:40+00:00", "second", "10/13/2024 10:06 AM", "Thanks & noted"),
+        ("Alex Doe", "received", "2024-10-13T11:46:00+00:00", "second", "10/13/2024 11:50 AM", "edited later"),
+    ]
+    # Times are UTC whatever the chat's timezone setting; the visible time is checked against Teams' record.
+    assert result.messages[0].local.isoformat() == "2024-10-13T10:05:12"
+    assert [w["code"] for w in result.warnings] == ["teams_time_mismatch"] and result.warnings[0]["count"] == 1
+    assert (result.messages[1].external_id, result.messages[1].reply_to) == ("1728814000000", "1728813912345")
+    assert result.messages[0].reply_to == ""  # its parent is itself: a root post
+    assert result.meta == {"title": "Chat with Alex Doe"}
+
+
+def test_teams_byte_ranges_cover_each_message_div():
+    raw = S.TEAMS_TRANSCRIPT.encode()
+    msgs = run(raw, "teams-purview").messages
+    for m in msgs:
+        span = raw[m.byte_start:m.byte_end]
+        assert span.startswith(b'<div class="message message--chat') and span.endswith(b"</div>")
+        assert hashlib.sha256(span).hexdigest() == m.raw_sha256
+        assert span.count(b"message__author") == 1
+    assert msgs[1].line_start == msgs[0].line_end + 1
+
+
+def test_teams_without_json_uses_the_visible_utc_time_and_never_fetches():
+    html = S.TEAMS_TRANSCRIPT.replace("CreatedDateTime", "NotTheTime")
+    html = html.replace("<!DOCTYPE html>", '<!DOCTYPE html SYSTEM "http://example.invalid/x.dtd">')
+    (m, *_rest) = run(html, "teams-purview").messages
+    assert m.sent_at.isoformat() == "2024-10-13T10:05:00+00:00" and m.precision == "minute"
+
+
+def test_teams_sniffed_and_other_html_is_not():
+    assert parse.sniff(S.TEAMS_TRANSCRIPT.encode())[0] == "teams-purview"
+    with pytest.raises(parse.NotRecognised):
+        parse.sniff(b"<html><body><p>Meeting notes</p></body></html>")

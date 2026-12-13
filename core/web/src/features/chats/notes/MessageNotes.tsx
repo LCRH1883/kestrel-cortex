@@ -1,38 +1,68 @@
-import { CheckCircleOutlined, CommentOutlined, DeleteOutlined, EditOutlined, PaperClipOutlined, RedoOutlined } from "@ant-design/icons";
+import { CalendarOutlined, CheckCircleOutlined, CloseOutlined, CommentOutlined, TagOutlined, DeleteOutlined, EditOutlined, PaperClipOutlined, RedoOutlined } from "@ant-design/icons";
 import { Alert, Button, Input, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { chronologyEventUrl } from "@caseorg/ui/links/urls";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { COMMENT_CATEGORIES, type CommentCategory } from "@caseorg/viewers/pdf/PdfReader";
 import { targetHref, targetTitle } from "@caseorg/viewers/pdf/types";
-import { useNoteActions, type ChatNoteComment, type ChatNotes, type NoteChat } from "./api";
+import { useNoteActions, useRemoveTag, type ChatNoteComment, type ChatNotes, type NoteChat } from "./api";
 import { rangeLabel } from "./NoteDialogs";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 const CATEGORY: Record<string, string> = Object.fromEntries(COMMENT_CATEGORIES.map((c) => [c.value, c.label]));
 
-/** Right panel: notes on anchors covering this message (edit, resolve, delete) and its evidence uses. */
+/** Right panel: notes on anchors covering this message (edit, resolve, delete), its tags, evidence uses and events. */
 export function MessageNotes({
   chat,
   notes,
   seq,
   onAddNote,
+  onAddTag,
   onAddEvidence,
+  onAddEvent,
 }: {
   chat: NoteChat;
   notes: ChatNotes;
   seq: number;
   onAddNote: () => void;
+  onAddTag: () => void;
   onAddEvidence: () => void;
+  onAddEvent: () => void;
 }) {
   const covering = notes.annotations.filter((a) => a.from_seq <= seq && seq <= a.to_seq);
   const anchors = new Map(covering.map((a) => [a.anchor_id, a]));
   const items = covering.flatMap((a) => a.comments.map((c) => ({ a, c })));
   const uses = notes.uses.filter((u) => anchors.has(u.anchor_id));
+  // One row per event, even when several anchors over this message cite it.
+  const events = [...new Map(covering.flatMap((a) => (a.events ?? []).map((e) => [e.id, { a, e }] as const))).values()];
+  const tags = covering.flatMap((a) => (a.tags ?? []).map((t) => ({ a, t })));
+  const removeTag = useRemoveTag(chat);
   return (
-    <PanelSection title="Notes and evidence" count={items.length + uses.length}>
+    <PanelSection title="Notes and evidence" count={items.length + tags.length + uses.length + events.length}>
       {notes.error && <Alert type="error" showIcon title={notes.error.message} style={{ margin: "0 12px" }} />}
-      {!items.length && !uses.length && <p className="muted chat-side-pad">No notes or evidence links on this message.</p>}
+      {!items.length && !tags.length && !uses.length && !events.length && (
+        <p className="muted chat-side-pad">No notes, tags, evidence links or events on this message.</p>
+      )}
+      {tags.length > 0 && (
+        <ul className="chat-tags" aria-label="Tags on this message">
+          {tags.map(({ a, t }) => (
+            <li key={t.id} className="chat-tag">
+              <TagOutlined aria-hidden /> {t.name}
+              {a.from_seq !== a.to_seq && <span className="muted"> ({rangeLabel({ from: a.from_seq, to: a.to_seq })})</span>}
+              <Button
+                size="small"
+                type="text"
+                icon={<CloseOutlined />}
+                aria-label={`Remove tag ${t.name}`}
+                loading={removeTag.isPending && removeTag.variables === t.id}
+                onClick={() => removeTag.mutate(t.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {removeTag.isError && <Alert type="error" showIcon title={removeTag.error.message} style={{ margin: "0 12px" }} />}
       <ul className="chat-notes" aria-label="Notes on this message">
         {items.map(({ a, c }) => (
           <NoteItem key={c.id} chat={chat} c={c} where={a.from_seq === a.to_seq ? null : rangeLabel({ from: a.from_seq, to: a.to_seq })} />
@@ -56,12 +86,31 @@ export function MessageNotes({
           })}
         </ul>
       )}
+      {events.length > 0 && (
+        <ul className="chat-notes" aria-label="Events made from this message">
+          {events.map(({ a, e }) => (
+            <li key={e.id} className="chat-note">
+              <div className="chat-note-head">
+                <CalendarOutlined aria-hidden /> <b>Event</b> <span className="num">{e.date_label}</span>
+                {a.from_seq !== a.to_seq && <span className="muted">({rangeLabel({ from: a.from_seq, to: a.to_seq })})</span>}
+              </div>
+              <RefLink to={chronologyEventUrl(chat.code, e.id)}>{e.description}</RefLink>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="chat-notes-add">
         <Button size="small" icon={<CommentOutlined />} onClick={onAddNote}>
           Add note…
         </Button>
+        <Button size="small" icon={<TagOutlined />} onClick={onAddTag}>
+          Add tag…
+        </Button>
         <Button size="small" icon={<PaperClipOutlined />} onClick={onAddEvidence}>
-          Add as evidence…
+          Link to claim or proposition…
+        </Button>
+        <Button size="small" icon={<CalendarOutlined />} onClick={onAddEvent}>
+          Make an event…
         </Button>
       </div>
     </PanelSection>

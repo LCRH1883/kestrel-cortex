@@ -37,6 +37,21 @@
 
 /* ------------------------------------------------------------ left */
 
+.chat-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 4px;
+}
+
+.chat-source-actions .ant-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+}
+
 .chat-sources {
   outline: none;
 }
@@ -54,6 +69,18 @@
 
 .chat-sources .lr-secondary {
   white-space: normal;
+}
+
+/* A saved group ("same conversation") is a heading over its chats; "Other chats" closes the groups. */
+.chat-group-head {
+  padding: 8px 14px 2px;
+  font-size: 12px;
+  line-height: 16px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.chat-group-name {
+  font-weight: 600;
 }
 
 .chat-find {
@@ -97,6 +124,7 @@
 }
 
 .chat-scroll {
+  container: chat-messages / inline-size;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -156,6 +184,25 @@
   border-radius: 6px;
   cursor: pointer;
   outline: none;
+}
+
+/* The message column shrinks when either inspector opens, even on a wide screen. */
+@container chat-messages (max-width: 560px) {
+  .chat-msg {
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 3px;
+    padding-block: 7px;
+  }
+
+  .chat-msg .chat-time {
+    max-width: 100px;
+  }
+
+  .chat-msg .chat-body {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
 }
 
 .chat-msg:hover {
@@ -239,7 +286,7 @@
 .chat-file {
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 260px;
+  max-width: min(100%, 260px);
 }
 
 .chat-tip > div + div {
@@ -394,4 +441,29 @@
   align-items: baseline;
   font-size: 12px;
   line-height: 16px;
+}
+
+.chat-reply {
+  display: block;
+}
+
+/* Integrity checks of one chat (Source tab): a list of flags, each a mark plus words. */
+
+.chat-integrity {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+/* The language of a message, as a word. */
+.chat-language {
+  font-style: italic;
+}
+
+.chat-language-counts {
+  margin: 0;
+  padding-left: 18px;
 }

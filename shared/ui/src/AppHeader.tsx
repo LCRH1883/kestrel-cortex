@@ -1,4 +1,4 @@
-import { DownOutlined, EditOutlined, LogoutOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
+import { DownOutlined, LogoutOutlined, ProfileOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Dropdown, Input, Select, Space, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
@@ -6,9 +6,13 @@ import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { INBOX, useImportDrawer } from "@caseorg/core-web/features/evidence/ImportDrawer";
 import { MailImportModal } from "@caseorg/core-web/features/correspondence/MailImportModal";
 import { ChatImportModal } from "@caseorg/core-web/features/chats/import/ChatImportModal";
+import { useFileDropTarget } from "@caseorg/core-web/features/evidence/fileDropTarget";
+import { pillLabel, statusLabel, statusTone, toneColor } from "@caseorg/core-web/features/settings/sync";
+import { useSyncStatus } from "@caseorg/core-web/features/settings/syncApi";
 import { chatUrl } from "./links/urls";
 import { api, type Proceeding } from "@caseorg/api-client/api";
-import { ProceedingModal } from "./ProceedingModal";
+import { proceedingLine, proceedingName } from "./cases/proceedingName";
+import { StartCaseModal } from "./cases/StartCaseModal";
 import { HistoryNav } from "./shell/HistoryNav";
 
 const LAST_PROCEEDING = "caseorg:lastProceeding";
@@ -35,7 +39,10 @@ export function useActiveCode(): string | undefined {
   return match?.params.code ?? rememberedProceeding() ?? undefined;
 }
 
-export function AppHeader({ username }: { username: string }) {
+export function AppHeader({ username, proceedingDestination }: {
+  username: string;
+  proceedingDestination: (next: string, pathname: string, search: string) => string;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -45,10 +52,27 @@ export function AppHeader({ username }: { username: string }) {
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const active = proceedings.data?.find((p) => p.code === code);
   const [query, setQuery] = useState("");
-  const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
+  const [startOpen, setStartOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [dropped, setDropped] = useState<File[]>([]);
+  // The Chats and Correspondence screens take dropped files into their own import.
+  const onChats = /^\/c\/[^/]+\/chats(\/|$)/.test(location.pathname);
+  const onGeneralMail = /^\/correspondence(\/|$)/.test(location.pathname);
+  const onMail = onGeneralMail || /^\/c\/[^/]+\/(correspondence|letters)(\/|$)/.test(location.pathname);
+  // The general correspondence inbox belongs to no case: imports from there go to it.
+  const mailCode = onGeneralMail ? "" : (active?.code ?? "");
+  useFileDropTarget(
+    onChats
+      ? { title: "Import chats", detail: "WhatsApp, SMS or KakaoTalk exports, or Teams transcripts.",
+          onFiles: (f) => { setDropped(f); setChatOpen(true); } }
+      : onMail
+        ? { title: "Import into Correspondence", detail: "Emails and letters. Correspondence is not evidence.",
+            onFiles: (f) => { setDropped(f); setMailOpen(true); } }
+        : null,
+  );
   const searchRef = useRef<HTMLInputElement>(null);
+  const syncPeer = useSyncStatus().data?.peer ?? null;
   const onSearchPage = /^\/c\/[^/]+\/search/.test(location.pathname);
   const urlQuery = onSearchPage ? new URLSearchParams(location.search).get("q") ?? "" : null;
 
@@ -80,19 +104,8 @@ export function AppHeader({ username }: { username: string }) {
     await queryClient.invalidateQueries({ queryKey: ["session"] });
   }
 
-  // Switching proceeding keeps you on the same kind of screen; on search it keeps the query and mode.
   function switchProceeding(next: string) {
-    const section = location.pathname.match(
-      /^\/c\/[^/]+\/(evidence|drafts|binders|tasks|search|ai|correspondence|chronology|authorities|legislation|analysis(?:\/[a-z-]+)?)/,
-    )?.[1];
-    if (section === "search") {
-      const params = new URLSearchParams(location.search);
-      params.delete("page"); // result pages differ between proceedings
-      const qs = params.toString();
-      navigate(`/c/${next}/search${qs ? `?${qs}` : ""}`);
-      return;
-    }
-    navigate(section ? `/c/${next}/${section}` : `/c/${next}`);
+    navigate(proceedingDestination(next, location.pathname, location.search));
   }
 
   function submitSearch() {
@@ -113,34 +126,31 @@ export function AppHeader({ username }: { username: string }) {
       <HistoryNav />
       <Select
         aria-label="Active proceeding"
-        style={{ width: 340, minWidth: 180 }}
+        style={{ flex: "0 1 320px", minWidth: 140 }}
         popupMatchSelectWidth={false}
         loading={proceedings.isPending}
         value={active?.code}
-        placeholder="Choose a proceeding"
+        placeholder="Choose a case"
         onChange={switchProceeding}
+        showSearch
+        optionFilterProp="label"
         options={(proceedings.data ?? []).map((p) => ({
           value: p.code,
-          label: `${p.code} · ${p.title} · ${p.court_file_number}`,
+          label: proceedingLine(p),
         }))}
       />
       <Space size={2}>
-        <Tooltip title="New proceeding">
-          <Button
-            size="small"
-            icon={<PlusOutlined />}
-            aria-label="New proceeding"
-            onClick={() => setModalMode("create")}
-          />
+        <Tooltip title="Start case">
+          <Button size="small" icon={<PlusOutlined />} aria-label="Start case" onClick={() => setStartOpen(true)} />
         </Tooltip>
         {active && (
-          <Tooltip title="Edit proceeding">
+          <Tooltip title="Case page: details, parties and people">
             <Button
               size="small"
               type="text"
-              icon={<EditOutlined />}
-              aria-label="Edit proceeding"
-              onClick={() => setModalMode("edit")}
+              icon={<ProfileOutlined />}
+              aria-label="Case page"
+              onClick={() => navigate(`/c/${active.code}/case`)}
             />
           </Tooltip>
         )}
@@ -156,17 +166,27 @@ export function AppHeader({ username }: { username: string }) {
         ref={(el) => {
           searchRef.current = el?.input ?? null;
         }}
-        aria-label={`Quick search ${active?.code ?? ""}`.trim()}
+        aria-label={`Quick search ${active ? proceedingName(active) : ""}`.trim()}
         prefix={<SearchOutlined />}
         suffix={<Typography.Text type="secondary" style={{ fontSize: 11 }}>⌘K</Typography.Text>}
-        placeholder={`Search ${active?.code ?? ""}: text, labels, binder locations`}
-        style={{ flex: "1 1 200px", maxWidth: 480 }}
+        placeholder={`Search ${active ? proceedingName(active) : ""}: text, labels, binder locations`}
+        style={{ flex: "1 1 140px", minWidth: 100, maxWidth: 480 }}
         value={query}
         disabled={!active}
         onChange={(e) => setQuery(e.target.value)}
         onPressEnter={submitSearch}
       />
       <Space size={4} style={{ marginLeft: "auto" }}>
+        {/* Only on a computer connected to a server; nothing changes on a standalone copy. */}
+        {syncPeer && (
+          <Tooltip title={`${statusLabel(syncPeer.status)}. Open sync settings.`}>
+            <Link to="/settings/sync" aria-label={`Sync: ${statusLabel(syncPeer.status)}`}>
+              <Tag color={toneColor(statusTone(syncPeer.status))} style={{ margin: 0, cursor: "pointer" }}>
+                {pillLabel(syncPeer.status)}
+              </Tag>
+            </Link>
+          </Tooltip>
+        )}
         {/* The one place to import: files go to a proceeding or the Inbox, mail and chats to the open proceeding. */}
         <Dropdown
           trigger={["click"]}
@@ -175,13 +195,13 @@ export function AppHeader({ username }: { username: string }) {
               { key: "files", label: "Files and documents…" },
               {
                 key: "mail",
-                label: active ? `Mail into ${active.code}…` : "Mail (open a proceeding first)",
-                disabled: !active,
+                label: mailCode && active ? `Emails and letters into ${proceedingName(active)}…` : "Emails and letters…",
               },
-              { key: "chats", label: "Chat export (WhatsApp, SMS)…" },
+              { key: "chats", label: "Chat export (WhatsApp, SMS, KakaoTalk, Teams)…" },
             ],
             onClick: ({ key }) => {
-              if (key === "files") openImport(location.pathname.startsWith("/inbox") ? INBOX : active?.code);
+              if (key === "files")
+                openImport(location.pathname.startsWith("/inbox") || onGeneralMail ? INBOX : active?.code);
               if (key === "mail") setMailOpen(true);
               if (key === "chats") setChatOpen(true);
             },
@@ -198,18 +218,28 @@ export function AppHeader({ username }: { username: string }) {
           <Button type="text" icon={<LogoutOutlined />} aria-label="Sign out" onClick={signOut} />
         </Tooltip>
       </Space>
-      {active && <MailImportModal code={active.code} open={mailOpen} onClose={() => setMailOpen(false)} />}
+      {(
+        <MailImportModal
+          code={mailCode}
+          open={mailOpen}
+          droppedFiles={dropped}
+          onClose={() => {
+            setMailOpen(false);
+            setDropped([]);
+          }}
+        />
+      )}
       <ChatImportModal
         open={chatOpen}
-        onClose={() => setChatOpen(false)}
+        droppedFiles={dropped}
+        onClose={() => {
+          setChatOpen(false);
+          setDropped([]);
+        }}
         proceeding={location.pathname.startsWith("/inbox") ? undefined : active?.code}
         onImported={(label, proceeding) => navigate(chatUrl(proceeding, label))}
       />
-      <ProceedingModal
-        open={modalMode !== null}
-        proceeding={modalMode === "edit" ? active : null}
-        onClose={() => setModalMode(null)}
-      />
+      <StartCaseModal open={startOpen} onClose={() => setStartOpen(false)} />
     </header>
   );
 }

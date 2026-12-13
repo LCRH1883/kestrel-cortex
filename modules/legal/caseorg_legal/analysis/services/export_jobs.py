@@ -17,6 +17,7 @@ import time
 from django.db import transaction
 from django.utils import timezone
 
+from caseorg_core import audit
 from caseorg_core.cases.models import Proceeding
 
 from ..models import GraphSnapshot, GraphSnapshotFile
@@ -129,10 +130,18 @@ def clean_request(proceeding: Proceeding, user, raw) -> tuple[dict, object]:
 def _next_export_id(proceeding: Proceeding, existing: list[str]) -> str:
     """EX ids are printed on files that leave the app, so a deleted export's id is never handed out again
     (unlike other analysis ids, which reuse a freed highest number on the hub)."""
-    from caseorg_core.sync.labels import analysis_series, next_number
+    from caseorg_core.sync.labels import NoLabelBlock, analysis_series, next_number, next_provisional_label
 
     highest = max((int(v[2:]) for v in existing if v.startswith("EX") and v[2:].isdigit()), default=0)
-    return f"EX{next_number(analysis_series(proceeding, 'EX'), floor=highest + 1, reuse=False)}"
+    series = analysis_series(proceeding, "EX")
+    try:
+        return f"EX{next_number(series, floor=highest + 1, reuse=False)}"
+    except NoLabelBlock:
+        taken = set(existing)
+        while True:
+            candidate = next_provisional_label("EX", series, tag_len=4)
+            if candidate not in taken:
+                return candidate
 
 
 def create(proceeding: Proceeding, user, raw) -> GraphSnapshot:
@@ -192,6 +201,9 @@ def manifest_for(files: list[tuple[str, str, bytes]]) -> dict:
     }
 
 
+AUDIT_EXPORT_READY = "export.analysis_frozen"  # plain words registered in analysis/apps.py
+
+
 def freeze(snapshot_id: int) -> None:
     """Build, render and store one queued snapshot. Ready snapshots are never touched again."""
     claimed = GraphSnapshot.objects.filter(
@@ -227,6 +239,9 @@ def freeze(snapshot_id: int) -> None:
             locked.status = GraphSnapshot.Status.READY
             locked.error = ""
             locked.save()
+            audit.record(locked.created_by, AUDIT_EXPORT_READY, target=("analysis export", locked.id, locked.local_id),
+                         proceeding=locked.proceeding,
+                         detail={"kind": locked.kind, "files": names, "manifest_sha256": locked.manifest_sha256})
     except AnalysisError as exc:
         _fail(snapshot_id, str(exc))
     except Exception:  # noqa: BLE001 - the user sees a plain message; details stay in the log

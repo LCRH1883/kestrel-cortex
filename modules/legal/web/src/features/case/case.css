@@ -1,0 +1,190 @@
+/* Case page: overview, court details, parties. Uses the shell's sections and rows, no cards. */
+.case-centre {
+  overflow: auto;
+  height: 100%;
+}
+.case-body {
+  max-width: 760px;
+  padding: 16px 20px 32px;
+}
+.case-title {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  margin: 0;
+}
+.case-sub {
+  color: var(--c-text-2);
+  margin: 2px 0 16px;
+}
+.case-h {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--c-text-2);
+  margin: 20px 0 6px;
+}
+.case-starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+}
+.case-start {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.case-start + .case-start {
+  border-left: 1px solid var(--c-line);
+}
+.case-start:hover {
+  background: var(--c-hover);
+}
+.case-start:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+.case-start-title {
+  font-weight: 600;
+  color: var(--c-accent);
+}
+.case-start-text {
+  color: var(--c-text-2);
+  font-size: 13px;
+  margin-top: 2px;
+}
+.case-missing {
+  color: var(--c-text-3);
+}
+.case-form {
+  max-width: 560px;
+}
+.case-similar {
+  border-top: 1px solid var(--c-line);
+  padding-top: 8px;
+}
+.case-similar ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.case-similar li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+.case-detail {
+  padding: 4px 14px 16px;
+}
+.case-refs {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.case-plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.case-plain-list li {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Our pleading (Overview): the draft, its gaps, and filed pleadings. */
+.case-pleading {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.case-gaps {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.case-gaps li {
+  padding: 1px 0;
+}
+/* "Answer" gaps open the answers dialog: a button laid out like the link lines around it. */
+.case-gaps .case-gap-action {
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  text-align: left;
+}
+
+/* Suggestions from a pleading: one line per suggestion, its step on the right. */
+.case-suggest-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.case-suggest-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.case-suggest-action {
+  flex: none;
+}
+
+/* Answering a served pleading: paragraph text, then its answer. */
+.case-answers-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.case-answer-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.case-answer-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.case-answer-id {
+  flex: none;
+  width: 32px;
+  color: var(--c-text-2);
+}
+.case-answers-bulk {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  background: var(--c-paper);
+  border-top: 1px solid var(--c-line);
+}
+
+/* All cases */
+.case-all-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.case-all-list {
+  border-top: 1px solid var(--c-line);
+}
+.case-all-tag {
+  font-size: 12px;
+  color: var(--c-text-2);
+}

@@ -195,6 +195,7 @@ def test_settings_change_makes_new_generation(client, android):
     label = android["label"]
     source = source_for(label)
     first_run = source.current_run
+    original = client.get(chat_base(label)).json()
     old_first = ChatMessage.objects.get(run=first_run, seq=2).sent_at
 
     resp = client.patch(f"{chat_base(label)}/settings", {"timezone": "Asia/Seoul", "date_order": "ymd"}, format="json")
@@ -202,6 +203,8 @@ def test_settings_change_makes_new_generation(client, android):
     assert resp.json()["pending"] is True
     source.refresh_from_db()
     assert source.status == ChatSource.Status.PENDING and source.current_run_id == first_run.id
+    pending = client.get("/api/proceedings/C1/chats/timeline", {"sources": label}).json()
+    assert pending["columns"][0]["timezone"] == VAN
 
     run = process(source)
     assert run.generation == 2 and run.status == ExtractionRun.Status.READY
@@ -211,11 +214,15 @@ def test_settings_change_makes_new_generation(client, android):
 
     detail = client.get(chat_base(label)).json()
     assert detail["parse"]["generation"] == 2 and detail["timezone"] == "Asia/Seoul"
+    historical = client.get(chat_base(label), {"gen": 1}).json()
+    assert historical["coverage_start"] == original["coverage_start"] != detail["coverage_start"]
+    assert historical["parse"]["stats"]["lines"] == original["stats"]["lines"]
     new = client.get(f"{chat_base(label)}/messages", {"limit": 2}).json()
     old = client.get(f"{chat_base(label)}/messages", {"limit": 2, "gen": 1}).json()
     assert new["generation"] == 2 and old["generation"] == 1
     assert ChatMessage.objects.filter(run=first_run).count() == 8
     assert old["messages"][1]["sent_at"] != new["messages"][1]["sent_at"]
+    assert client.get(f"{chat_base(label)}/changes").json()["counts"]["changed"] > 0
     assert old_first.isoformat().replace("+00:00", "Z") == old["messages"][1]["sent_at"]
     assert client.get(f"{chat_base(label)}/messages", {"gen": 9}).status_code == 404
 
@@ -443,7 +450,8 @@ def test_import_folder_does_not_follow_links(client, import_root, tmp_path):
     os.symlink(tmp_path / "secret.txt", import_root / "link.txt")
     os.symlink(tmp_path, import_root / "linkdir")
     entries = {e["name"]: e for e in client.get("/api/chats/import-folder").json()["entries"]}
-    assert entries["link.txt"] == {"name": "link.txt", "dir": False, "link": True, "size": None, "chat": False}
+    assert entries["link.txt"] == {"name": "link.txt", "dir": False, "link": True, "size": None, "chat": False,
+                                   "purview": False}
     assert entries["linkdir"]["dir"] is False and entries["linkdir"]["link"] is True
     assert entries["outside-folder.txt"]["size"] == 1 and entries["outside-folder.txt"]["link"] is False
 
@@ -556,3 +564,40 @@ def test_parse_names_the_chat_only_while_the_title_is_the_file_name(client):
                    title="Thread with Alex")
     process(source_for(typed["label"]))
     assert source_for(typed["label"]).title == "Thread with Alex"
+
+
+def test_kakao_export_imports_and_reads(client):
+    result = upload(client, S.KAKAO_EN, name="KakaoTalk_Chat_Alex.txt", timezone="Asia/Seoul")
+    source = source_for(result["label"])
+    assert result["preview"]["profile_key"] == "kakao-en"
+    assert process(source).status == ExtractionRun.Status.READY
+    source.refresh_from_db()
+    assert source.platform == "kakao" and source.message_count == 4
+    assert source.title == "KakaoTalk (English) · Chat with Alex Doe"
+    first = client.get(f"{chat_base(result['label'])}/messages").json()["messages"][0]
+    assert first["sent_at"] == "2024-10-09T00:41:00Z" and first["sent_raw"] == "9:41 AM"
+
+
+def test_teams_transcript_imports_in_utc(client):
+    result = upload(client, S.TEAMS_TRANSCRIPT, name="Chat with Alex Doe.html")
+    source = source_for(result["label"])
+    assert source.version.blob.media_type == "text/html"
+    assert process(source).status == ExtractionRun.Status.READY
+    source.refresh_from_db()
+    assert source.platform == "teams" and source.message_count == 3
+    assert "tz_unconfirmed" not in [w["code"] for w in source.warnings]
+    assert (source.timezone, source.timezone_confirmed) == ("UTC", True)
+    msgs = client.get(f"{chat_base(result['label'])}/messages").json()["messages"]
+    assert [m["reply_to_seq"] for m in msgs] == [None, 1, None]
+    assert client.post("/api/chats/profiles", {"source": "teams-purview"}, format="json").status_code == 400
+
+
+def test_sms_export_remains_evidence_outside_correspondence(client):
+    result = upload(client, S.SMS_EXPORTER, name="sms.txt")
+    label = result["label"]
+    process(source_for(label))
+    assert label.startswith("EV-")
+    assert label in {row["label"] for row in client.get("/api/proceedings/C1/evidence").json()}
+    mailbox = "/api/proceedings/C1/correspondence"
+    assert client.get(mailbox).json()["results"] == []
+    assert client.get(f"{mailbox}/{label}").status_code == 404

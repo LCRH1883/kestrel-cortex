@@ -8,12 +8,13 @@ PleadingParagraph links. Only families of the claim's own proceeding are read.
 from caseorg_core.cases.models import ClaimIssue
 
 from .models import ParagraphClaimLink
+from .visibility import visible_family_versions
 
 
 def claim_register_paragraphs(claim: ClaimIssue, skip_pleading_paragraph_ids: set[int] | None = None) -> list[dict]:
     skip = skip_pleading_paragraph_ids or set()
     links = (
-        ParagraphClaimLink.objects.filter(claim=claim, paragraph__family_version__family__proceeding=claim.proceeding_id)
+        ParagraphClaimLink.objects.filter(claim=claim, paragraph__family_version__in=visible_family_versions(claim.proceeding))
         .select_related(
             "paragraph__family_version__family__doc_type",
             "paragraph__family_version__document_version__evidence_item",

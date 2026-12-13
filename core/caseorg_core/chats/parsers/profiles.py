@@ -96,7 +96,53 @@ SMS_EXPORTER = {
     "date_hint": "mdy",
 }
 
-BUILT_IN = {p["key"]: p for p in (WHATSAPP_ANDROID, WHATSAPP_IOS, WHATSAPP_IOS_NO_COMMA, SMS_EXPORTER)}
+# KakaoTalk ``.txt``: a title line, "Saved Date : …", then day-separator lines that carry the date and
+# "[sender] [time] text" messages with the time only. The Korean app writes the same with Korean words.
+KAKAO_EN = {
+    "key": "kakao-en",
+    "label": "KakaoTalk (English)",
+    "platform": "kakao",
+    "layout": "lines",
+    "title_line": True,
+    "preamble": [{"match": r"^Saved Date ?: ?(?P<exported_on>.+)$"}],
+    "day_line": "{rule} {weekday}, {month} {day}, {year} {rule}",
+    "start": "[{sender}] [{time}] {body}",
+    "sender_sep": ": ",
+    "system": [],
+    "markers": [
+        {"match": r"^(?:Photo|Video|Voice Note|Emoticons?)$", "kind": "media_missing"},
+        {"match": r"^(?:This message has been deleted\.?|Deleted message)$", "kind": "deleted"},
+    ],
+    "strip_leading": "\ufeff",
+    "date_hint": "ymd",
+}
+
+KAKAO_KO = {
+    **copy.deepcopy(KAKAO_EN),
+    "key": "kakao-ko",
+    "label": "KakaoTalk (Korean)",
+    "preamble": [{"match": r"^(?:저장한 날짜|Saved Date) ?: ?(?P<exported_on>.+)$"}],
+    "day_line": "{rule} {year}년 {month}월 {day}일 {weekday} {rule}",
+    "markers": [
+        {"match": r"^(?:사진|동영상|음성메시지|이모티콘)$", "kind": "media_missing"},
+        {"match": r"^삭제된 메시지입니다\.?$", "kind": "deleted"},
+    ],
+}
+
+# Teams chat transcripts from a Purview eDiscovery export (parsers/teams.py). The rules are in code for now;
+# HTML profiles become editable with the export-folder import.
+TEAMS_PURVIEW = {
+    "key": "teams-purview",
+    "label": "Microsoft Teams (Purview transcript)",
+    "platform": "teams",
+    "layout": "teams_html",
+    "utc_times": True,
+    "markers": [],
+    "date_hint": "mdy",
+}
+
+BUILT_IN = {p["key"]: p for p in (WHATSAPP_ANDROID, WHATSAPP_IOS, WHATSAPP_IOS_NO_COMMA, SMS_EXPORTER, KAKAO_EN,
+                                  KAKAO_KO, TEAMS_PURVIEW)}
 
 
 def get(key: str) -> dict:

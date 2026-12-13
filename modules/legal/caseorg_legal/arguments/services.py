@@ -3,6 +3,8 @@
 from collections import defaultdict
 
 from django.db import IntegrityError, transaction
+from django.db.models import F, Q
+from django.shortcuts import get_object_or_404
 
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.citations.models import Anchor
@@ -18,33 +20,26 @@ class UseError(Exception):
         self.status = status
 
 
-
 def _locator_label(anchor) -> str:
     """Human locator ("PDF p. 5", "lines 3–4 (§ Site visit)") for any source kind."""
     from caseorg_core.citations.services import anchor_locator, locator_label
 
     return locator_label(anchor.version, anchor, anchor_locator(anchor))
 
-def _visible_version_ids(proceeding: Proceeding, items) -> set[int]:
-    ids: set[int] = set()
-    for item in items:
-        ids.update(scope.visible_versions(proceeding, item).values_list("id", flat=True))
-    return ids
-
 
 def visible_uses(proceeding: Proceeding, **filters) -> list[EvidenceUse]:
     """Uses in this proceeding whose copy and passage are still permitted here."""
-    qs = (
+    return list(
         EvidenceUse.objects.filter(proceeding=proceeding, **filters)
-        .filter(acquisition__in=scope.visible_acquisitions(proceeding))
+        .filter(
+            acquisition__in=scope.visible_acquisitions(proceeding),
+            acquisition__evidence_item_id=F("evidence_item_id"),
+            anchor__version__evidence_item_id=F("evidence_item_id"),
+            anchor__version__blob_id=F("acquisition__blob_id"),
+        )
         .select_related("claim", "proposition", "evidence_item", "anchor__version__evidence_item", "author")
         .order_by("created_at", "id")
     )
-    uses = list(qs)
-    items = {u.evidence_item_id: u.evidence_item for u in uses}.values()
-    allowed_items = set(scope.visible_items(proceeding).filter(id__in=[i.id for i in items]).values_list("id", flat=True))
-    versions = _visible_version_ids(proceeding, [i for i in items if i.id in allowed_items])
-    return [u for u in uses if u.evidence_item_id in allowed_items and u.anchor.version_id in versions]
 
 
 def counts_by_claim(proceeding: Proceeding) -> dict[int, dict[str, int]]:
@@ -68,8 +63,14 @@ def create_use(
         raise UseError("That proposition belongs to another proceeding.", 404)
     version = anchor.version
     item = version.evidence_item
-    # Raises 404 if the item or this exact version is not permitted here.
-    scope.version_or_404(proceeding, item.label, version.number)
+    # Two tabs can select the same passage under distinct anchor IDs. Serialize writes for
+    # this permitted version so both cannot pass the location check at the same time.
+    get_object_or_404(scope.visible_versions(proceeding, item).select_for_update(no_key=True), pk=version.pk)
+    if item.area:
+        # Only evidence supports or contradicts a claim. Correspondence and court documents stay what they are;
+        # converting one makes a separate evidence copy that can be marked and linked.
+        raise UseError(f"{item.label} is not evidence. Convert it to evidence first (that makes a separate copy), "
+                       "then link a passage of the copy.", 400)
 
     copies = scope.visible_acquisitions(proceeding).filter(evidence_item=item, blob_id=version.blob_id)
     if acquisition_id is not None:
@@ -82,6 +83,19 @@ def create_use(
         acquisition = copies.order_by("created_at", "id").first()
         if acquisition is None:
             raise UseError("No copy of this source version is permitted in this proceeding.", 400)
+
+    if anchor.segments and anchor.kind in (Anchor.Kind.TEXT, Anchor.Kind.REGION):
+        # The server resolves segments against the pinned blocks. The same words at a
+        # different offset, or another description of a region, are distinct passages.
+        existing = EvidenceUse.objects.filter(
+            proceeding=proceeding, acquisition__in=copies, anchor__version=version,
+            anchor__kind=anchor.kind, anchor__segments=anchor.segments, anchor__description=anchor.description,
+        )
+        targets = Q(claim=claim) if claim is not None else Q()
+        if proposition is not None:
+            targets |= Q(proposition=proposition)
+        if existing.filter(targets).exists():
+            raise UseError("This passage is already linked to that target.", 409)
 
     try:
         with transaction.atomic():

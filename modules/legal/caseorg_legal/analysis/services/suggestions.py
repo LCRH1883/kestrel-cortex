@@ -40,6 +40,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import dataclass, field
+from functools import cached_property
 from urllib.parse import quote as urlquote
 
 from django.db import IntegrityError, transaction
@@ -69,6 +70,7 @@ from ..models import (
     SuggestionReview,
 )
 from .common import AnalysisError, bump, check_revision, next_local_id
+from .origins import OriginIndex, rule_candidate_key
 
 NOT_FOUND = "No such record in this proceeding."
 PREFIX = "SG"
@@ -909,7 +911,8 @@ def _citations_in(s: GraphSuggestion) -> list[dict]:
 
 
 def propose(proceeding: Proceeding, user, candidate, *, origin: str, rule: str = "", provider_name: str = "",
-            model_id: str = "", run_id: str = "", destination: str = policy.UI) -> tuple[GraphSuggestion, bool]:
+            model_id: str = "", run_id: str = "", destination: str = policy.UI,
+            fact: dict | None = None) -> tuple[GraphSuggestion, bool]:
     """Validate, resolve and store one candidate. Returns ``(suggestion, created)``.
 
     Same ``idempotency_key`` in the proceeding -> ``(existing, False)``, nothing re-validated or changed.
@@ -926,13 +929,14 @@ def propose(proceeding: Proceeding, user, candidate, *, origin: str, rule: str =
         if existing is not None:
             return existing, False
     v = validate(proceeding, user, candidate, destination=destination)
+    payload = {**v.payload, "fact": fact} if fact is not None else v.payload
     try:
         with transaction.atomic():
             taken = list(GraphSuggestion.objects.select_for_update().filter(proceeding=proceeding)
                          .values_list("local_id", flat=True))
             s = GraphSuggestion.objects.create(
                 proceeding=proceeding, local_id=next_local_id(taken, PREFIX, proceeding=proceeding), kind=v.kind,
-                payload=v.payload, rationale=v.rationale, unresolved_questions=v.unresolved_questions,
+                payload=payload, rationale=v.rationale, unresolved_questions=v.unresolved_questions,
                 status=Status.PROPOSED, citations_ok=v.citations_ok, problems=v.problems, origin=origin,
                 rule=(rule or "")[:60], provider_name=(provider_name or "")[:120], model_id=(model_id or "")[:200],
                 run_id=(run_id or "")[:160], destination=destination, idempotency_key=v.idempotency_key,
@@ -982,6 +986,10 @@ class ReadContext:
         self.proceeding = proceeding
         self.r = Resolver(proceeding, user, policy.UI)
 
+    @cached_property
+    def origins(self) -> OriginIndex:
+        return OriginIndex(self.proceeding, self.r.sc)
+
     def citation_visible(self, c: SuggestionCitation) -> bool:
         return c.resolved and c.anchor is not None and self.r.sc.anchor_visible(c.anchor)
 
@@ -996,7 +1004,9 @@ class ReadContext:
         if res is None:
             sg = self._placeholder(ref)
             if sg is not None:
-                return (f"{sg.local_id} · {_sg_words(sg)} (suggestion, {sg.get_status_display().lower()})",
+                words = ("source passage unavailable" if (sg.payload or {}).get("fact")
+                         and fact_payload(sg, self) is None else _sg_words(sg))
+                return (f"{sg.local_id} · {words} (suggestion, {sg.get_status_display().lower()})",
                         f"/c/{urlquote(self.proceeding.code, safe='')}/analysis/suggestions?status=all"
                         f"&sel={urlquote(sg.local_id, safe='')}")
             return "a record not available here", ""
@@ -1172,8 +1182,27 @@ def _problems_now(s: GraphSuggestion, ctx: ReadContext) -> list[dict]:
     return problems
 
 
+def _comparison_unavailable(s, ctx):
+    if s.kind != Kind.INCONSISTENCY:
+        return False
+    payload = s.payload or {}
+    refs = (payload.get("a"), payload.get("b"))
+    return not all(refs) or refs[0] == refs[1] or not ctx.all_visible(refs)
+
+
+def _unavailable_title(s, ctx):
+    if _comparison_unavailable(s, ctx):
+        return "Comparison (sources unavailable)"
+    key = rule_candidate_key(s)
+    if key is not None and not ctx.origins.has_rule_candidate(key, (s.payload or {}).get("items", [])):
+        return "Possible common origin (sources unavailable)"
+    return None
+
+
 def summary_payload(s: GraphSuggestion, ctx: ReadContext) -> dict:
-    title, _ = describe(s, ctx)
+    fact_unavailable = (s.payload or {}).get("fact") and fact_payload(s, ctx) is None
+    unavailable = _unavailable_title(s, ctx)
+    title = unavailable or ("Source fact (passage unavailable)" if fact_unavailable else describe(s, ctx)[0])
     return {
         "id": s.id,
         "local_id": s.local_id,
@@ -1182,8 +1211,8 @@ def summary_payload(s: GraphSuggestion, ctx: ReadContext) -> dict:
         "status": s.status,
         "status_label": s.get_status_display(),
         "title": title,
-        "citations_ok": _citations_ok_now(s, ctx),
-        "problem_count": len(_problems_now(s, ctx)),
+        "citations_ok": not unavailable and _citations_ok_now(s, ctx),
+        "problem_count": 1 if unavailable else len(_problems_now(s, ctx)),
         "origin": s.origin,
         "origin_label": _origin_label(s),
         "created_at": s.created_at.isoformat(),
@@ -1204,6 +1233,23 @@ def citation_payload(c: SuggestionCitation, ctx: ReadContext) -> dict:
     out.update({"resolved": True, "problem": "", "anchor_id": a.id, "item_label": a.version.evidence_item.label,
                 "version": a.version.number, "page_start": a.page_start, "page_end": a.page_end,
                 "quote": a.quote or a.description, "reader_href": reader_href(ctx.proceeding.code, a)})
+    return out
+
+
+def fact_payload(s: GraphSuggestion, ctx: ReadContext, *, include_message_date=False) -> dict | None:
+    fact = (s.payload or {}).get("fact")
+    if not fact:
+        return None
+    citations = list(s.citations.all())
+    if len(citations) != 1 or not ctx.citation_visible(citations[0]):
+        return None
+    anchor = citations[0].anchor
+    out = {"kind": fact["kind"], "stance": fact["stance"],
+           "fields": {key: anchor.quote[start:end] for key, (start, end) in fact["fields"].items()}}
+    if include_message_date:
+        from .fact_sources import message_date
+
+        out["message_date"] = message_date(anchor)
     return out
 
 
@@ -1254,22 +1300,26 @@ def inference_references(s: GraphSuggestion, ctx: ReadContext) -> list[dict]:
 
 
 def detail_payload(s: GraphSuggestion, ctx: ReadContext) -> dict:
-    title, preview = describe(s, ctx)
     out = summary_payload(s, ctx)
+    fact = fact_payload(s, ctx, include_message_date=True)
+    unavailable = _unavailable_title(s, ctx)
+    hide = unavailable or (bool((s.payload or {}).get("fact")) and fact is None)
     out.update({
-        "title": title,
-        "payload": s.payload,
-        "preview": preview,
-        "rationale": s.rationale,
-        "unresolved_questions": s.unresolved_questions or [],
-        "problems": _problems_now(s, ctx),
-        "citations": [citation_payload(c, ctx) for c in s.citations.all()],
+        "payload": {} if hide else {k: v for k, v in s.payload.items() if k != "fact"},
+        "fact": fact,
+        "preview": [] if hide else describe(s, ctx)[1],
+        "rationale": "" if hide else s.rationale,
+        "unresolved_questions": [] if hide else s.unresolved_questions or [],
+        "problems": ([{"code": "reference_changed", "message": "The sources are no longer available together."}]
+                     if unavailable else _problems_now(s, ctx)),
+        "citations": [] if unavailable else [citation_payload(c, ctx) for c in s.citations.all()],
         "provenance": {"origin": s.origin, "rule": s.rule, "provider_name": s.provider_name, "model_id": s.model_id,
-                       "run_id": s.run_id, "destination": s.destination, "idempotency_key": s.idempotency_key},
+                       "run_id": s.run_id, "destination": s.destination,
+                       "idempotency_key": "" if unavailable else s.idempotency_key},
         "edited": s.edited,
-        "accepted": _accepted_payload(s, ctx),
-        "reviews": [review_row(r) for r in s.reviews.all()],
-        "editable_fields": (EDITABLE.get(s.kind, []) + ["rationale"]) if s.status in OPEN else [],
+        "accepted": None if hide else _accepted_payload(s, ctx),
+        "reviews": [] if hide else [review_row(r) for r in s.reviews.all()],
+        "editable_fields": (EDITABLE.get(s.kind, []) + ["rationale"]) if not hide and s.status in OPEN else [],
         "references": inference_references(s, ctx),
     })
     return out
@@ -1312,6 +1362,7 @@ def list_suggestions(proceeding: Proceeding, user, *, status: str | None = "prop
 def _merged_candidate(s: GraphSuggestion, *, payload_patch: dict | None = None, rationale=None,
                       citations=None, questions=None) -> dict:
     payload = dict(s.payload or {})
+    payload.pop("fact", None)
     if payload_patch:
         for k, v in payload_patch.items():
             if v is None:
@@ -1329,7 +1380,7 @@ def _merged_candidate(s: GraphSuggestion, *, payload_patch: dict | None = None, 
 
 def _changes(s: GraphSuggestion, v: Validated) -> dict:
     out = {}
-    old = s.payload or {}
+    old = {key: val for key, val in (s.payload or {}).items() if key != "fact"}
     for k in sorted(set(old) | set(v.payload)):
         if old.get(k) != v.payload.get(k):
             out[k] = [old.get(k), v.payload.get(k)]
@@ -1345,7 +1396,8 @@ def _changes(s: GraphSuggestion, v: Validated) -> dict:
 
 
 def _apply(s: GraphSuggestion, v: Validated, *, rewrite_citations: bool) -> None:
-    s.payload = v.payload
+    fact = (s.payload or {}).get("fact")
+    s.payload = {**v.payload, "fact": fact} if fact is not None else v.payload
     s.rationale = v.rationale
     s.unresolved_questions = v.unresolved_questions
     s.problems = v.problems
@@ -1368,6 +1420,8 @@ def update(proceeding: Proceeding, user, local_id: str, data: dict) -> GraphSugg
         if s.status not in OPEN:
             raise AnalysisError(f"This suggestion was {s.get_status_display().lower()} and can no longer be edited."
                                 + (" Reopen it first." if s.status == Status.REJECTED else ""), 409, "read_only")
+        if (s.payload or {}).get("fact") and data.get("citations") is not None:
+            raise AnalysisError("A fact proposal's source cannot be replaced.", 400, "fact_source_pinned")
         v = validate(proceeding, user, _merged_candidate(
             s, payload_patch=data.get("payload"), rationale=data.get("rationale"), citations=data.get("citations"),
             questions=data.get("unresolved_questions")), destination=policy.UI)
@@ -1489,6 +1543,8 @@ def review(proceeding: Proceeding, user, local_id: str, data: dict) -> GraphSugg
         from_status = s.status
         changes: dict = {}
         if action == "accept":
+            if (s.payload or {}).get("fact") and fact_payload(s, ReadContext(proceeding, user)) is None:
+                raise AnalysisError("The original fact passage is no longer available.", 409, "fact_source_pinned")
             edits = dict(edits or {})
             editable = set(EDITABLE.get(s.kind, [])) | {"rationale"}
             bad = sorted(set(edits) - editable)

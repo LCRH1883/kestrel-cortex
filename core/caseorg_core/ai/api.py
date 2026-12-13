@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -12,11 +13,14 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_core import audit
+from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.review import policy
 
 from .models import AiProfile, AiQuestion, McpToken
 from .services import embeddings as embedding_service
+from .services import model_catalog
 from .services import providers as provider_service
 from .services import scope as ai_scope
 from .services import snippets as snippet_service
@@ -31,6 +35,12 @@ class AiProfileIn(serializers.Serializer):
     destination = serializers.ChoiceField(choices=AiProfile.Destination.choices, required=False)
     base_url = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     model_id = serializers.CharField(max_length=200)
+    reasoning_effort = serializers.ChoiceField(
+        choices=[("", "Default")] + [(e, e) for e in model_catalog.REASONING_EFFORTS],
+        required=False,
+        allow_blank=True,
+        default="",
+    )
     embedding_base_url = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     embedding_model_id = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     api_key_env = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
@@ -47,9 +57,26 @@ class AiProfileIn(serializers.Serializer):
         return val
 
 
+class ReindexIn(serializers.Serializer):
+    profile_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if set(self.initial_data) - {"profile_id"}:
+            raise serializers.ValidationError("Only profile_id is supported.")
+        return attrs
+
+
 class QuestionIn(serializers.Serializer):
     question = serializers.CharField(max_length=4000)
     profile_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    model_id = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    reasoning_effort = serializers.ChoiceField(
+        choices=[("", "Default")] + [(e, e) for e in model_catalog.REASONING_EFFORTS],
+        required=False,
+        allow_blank=True,
+        default="",
+    )
+    fast_mode = serializers.BooleanField(required=False, default=False)
 
 
 class ProposeSnippetIn(serializers.Serializer):
@@ -86,6 +113,7 @@ def _profile_payload(p: AiProfile) -> dict:
             env_name = "OPENAI_API_KEY"
         elif p.kind == AiProfile.Kind.ANTHROPIC:
             env_name = "ANTHROPIC_API_KEY"
+    catalog = model_catalog.PROVIDER_MODEL_CATALOG.get(p.kind, {})
     return {
         "id": p.id,
         "name": p.name,
@@ -93,6 +121,13 @@ def _profile_payload(p: AiProfile) -> dict:
         "destination": p.destination,
         "base_url": p.base_url,
         "model_id": p.model_id,
+        "reasoning_effort": p.reasoning_effort,
+        "models": list(catalog.get("models", ())),
+        "supports_reasoning": bool(catalog.get("supports_reasoning", False)),
+        "reasoning_efforts": list(catalog.get("reasoning_efforts", ())),
+        "supports_fast": bool(catalog.get("supports_fast", False)),
+        "fast_models": list(catalog.get("fast_models", ())),
+        "fast_label": str(catalog.get("fast_label", "")),
         "embedding_base_url": p.embedding_base_url,
         "embedding_model_id": p.embedding_model_id,
         "api_key_env": p.api_key_env,
@@ -100,10 +135,30 @@ def _profile_payload(p: AiProfile) -> dict:
         "enabled": p.enabled,
         "supports_tools": p.supports_tools,
         "supports_embeddings": p.supports_embeddings,
+        "can_reindex": embedding_service.local_embedding_profile(p),
         "timeout_s": p.timeout_s,
         "is_default": p.is_default,
         "created_at": p.created_at.isoformat(),
     }
+
+
+def can_manage_ai_settings(user) -> bool:
+    """Permission hook for managing AI providers and MCP tokens.
+
+    Allows any authenticated user in single-user mode (<= 1 active user) or
+    staff/superuser accounts, keeping a single gate ready for multi-user mode.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_staff", False) or getattr(user, "is_superuser", False):
+        return True
+    return get_user_model().objects.filter(is_active=True).count() <= 1
+
+
+def _require_ai_settings_permission(request: Request) -> Response | None:
+    if not can_manage_ai_settings(request.user):
+        return Response({"detail": "Staff permission is required to manage AI settings."}, status=403)
+    return None
 
 
 def _question_payload(q: AiQuestion, *, user, proceeding: Proceeding) -> dict:
@@ -114,12 +169,17 @@ def _question_payload(q: AiQuestion, *, user, proceeding: Proceeding) -> dict:
         "proceeding": proceeding.code,
         "profile_id": q.profile_id,
         "profile_name": q.profile.name if q.profile_id else None,
+        "model_id": q.model_id or (q.profile.model_id if q.profile_id else ""),
+        "reasoning_effort": q.reasoning_effort or (q.profile.reasoning_effort if q.profile_id else ""),
+        "fast_mode": bool(q.fast_mode),
         "destination": q.profile.destination if q.profile_id else None,
         "question": q.question,
         "answer": q.answer,
         "citations": citations,
         "status": q.status,
         "error_detail": q.error_detail,
+        "started_at": q.started_at.isoformat() if q.started_at else None,
+        "finished_at": q.finished_at.isoformat() if q.finished_at else None,
         "created_at": q.created_at.isoformat(),
     }
 
@@ -135,6 +195,7 @@ def _token_payload(t: McpToken) -> dict:
         "active": active,
         "revoked_at": t.revoked_at.isoformat() if t.revoked_at else None,
         "expires_at": t.expires_at.isoformat() if t.expires_at else None,
+        "last_used_at": t.last_used_at.isoformat() if t.last_used_at else None,
         "created_by": t.created_by.username,
         "created_at": t.created_at.isoformat(),
     }
@@ -148,6 +209,10 @@ def profiles(request: Request) -> Response:
     if request.method == "GET":
         return Response([_profile_payload(p) for p in AiProfile.objects.all()])
 
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
+
     form = AiProfileIn(data=request.data)
     form.is_valid(raise_exception=True)
     data = dict(form.validated_data)
@@ -158,13 +223,19 @@ def profiles(request: Request) -> Response:
             profile = AiProfile.objects.create(**data)
     except IntegrityError:
         return Response({"detail": f"An AI profile named {data['name']!r} already exists."}, status=409)
+    _audit_settings(request, "profile_added", profile, data)
     return Response(_profile_payload(profile), status=201)
 
 
 @api_view(["PATCH", "DELETE"])
 def profile_detail(request: Request, profile_id: int) -> Response:
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
+
     profile = get_object_or_404(AiProfile, id=profile_id)
     if request.method == "DELETE":
+        _audit_settings(request, "profile_deleted", profile, {})
         profile.delete()
         return Response({"deleted": profile_id})
 
@@ -180,11 +251,22 @@ def profile_detail(request: Request, profile_id: int) -> Response:
             profile.save()
     except IntegrityError:
         return Response({"detail": "An AI profile with that name already exists."}, status=409)
+    _audit_settings(request, "profile_changed", profile, data)
     return Response(_profile_payload(profile))
+
+
+def _audit_settings(request: Request, change: str, profile: AiProfile, data: dict) -> None:
+    # Which settings changed, never their values: a profile holds keys and addresses.
+    audit.record(request.user, actions.SETTINGS_AI, target=("ai profile", profile.id, profile.name),
+                 detail={"change": change, "fields": sorted(data), "destination": profile.destination,
+                         "provider": profile.kind})
 
 
 @api_view(["POST"])
 def profile_probe(request: Request, profile_id: int) -> Response:
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
     profile = get_object_or_404(AiProfile, id=profile_id)
     return Response(provider_service.probe_profile(profile))
 
@@ -204,13 +286,24 @@ def questions(request: Request, code: str) -> Response:
     profile = None
     if form.validated_data.get("profile_id"):
         profile = get_object_or_404(AiProfile, id=form.validated_data["profile_id"])
-    q = provider_service.ask_question(
+    q = provider_service.enqueue_question(
         request.user,
         proceeding,
         form.validated_data["question"],
         profile=profile,
+        model_id=form.validated_data.get("model_id", ""),
+        reasoning_effort=form.validated_data.get("reasoning_effort", ""),
+        fast_mode=bool(form.validated_data.get("fast_mode", False)),
     )
-    return Response(_question_payload(q, user=request.user, proceeding=proceeding), status=201)
+    http_status = 202 if q.status == AiQuestion.Status.QUEUED else 201
+    return Response(_question_payload(q, user=request.user, proceeding=proceeding), status=http_status)
+
+
+@api_view(["GET"])
+def question_detail(request: Request, code: str, question_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    q = get_object_or_404(AiQuestion.objects.select_related("profile"), id=question_id, proceeding=proceeding)
+    return Response(_question_payload(q, user=request.user, proceeding=proceeding))
 
 
 # ------------------------------------------------------------------ snippets
@@ -300,13 +393,18 @@ def review_snippet(request: Request, code: str, snippet_id: int) -> Response:
 @api_view(["POST"])
 def reindex_embeddings(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
+    form = ReindexIn(data=request.data)
+    form.is_valid(raise_exception=True)
     profile = None
-    profile_id = request.data.get("profile_id") if isinstance(request.data, dict) else None
-    if profile_id:
+    profile_id = form.validated_data.get("profile_id")
+    if profile_id is not None:
         profile = get_object_or_404(AiProfile, id=profile_id)
-    summary = embedding_service.reindex_proceeding_embeddings(
-        request.user, proceeding, profile=profile, destination=policy.LOCAL_AI
-    )
+    try:
+        summary = embedding_service.reindex_proceeding_embeddings(
+            request.user, proceeding, profile=profile, destination=policy.LOCAL_AI
+        )
+    except embedding_service.InvalidEmbeddingProfile as exc:
+        return Response({"detail": str(exc)}, status=400)
     return Response(summary)
 
 
@@ -315,6 +413,9 @@ def reindex_embeddings(request: Request, code: str) -> Response:
 
 @api_view(["GET", "POST"])
 def mcp_tokens(request: Request) -> Response:
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
     if request.method == "GET":
         qs = McpToken.objects.select_related("proceeding", "created_by").all()
         return Response([_token_payload(t) for t in qs])
@@ -333,6 +434,8 @@ def mcp_tokens(request: Request) -> Response:
         proceeding=proceeding,
         expires_at=data.get("expires_at"),
     )
+    audit.record(request.user, actions.SETTINGS_AI, target=("access token", token.id, token.name),
+                 proceeding=proceeding, detail={"change": "token_created", "destination": token.destination})
     payload = _token_payload(token)
     payload["token"] = raw  # Shown once on creation
     return Response(payload, status=201)
@@ -340,8 +443,13 @@ def mcp_tokens(request: Request) -> Response:
 
 @api_view(["POST"])
 def revoke_mcp_token(request: Request, token_id: int) -> Response:
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
     token = get_object_or_404(McpToken.objects.select_related("proceeding", "created_by"), id=token_id)
     if token.revoked_at is None:
         token.revoked_at = timezone.now()
         token.save(update_fields=["revoked_at"])
+        audit.record(request.user, actions.SETTINGS_AI, target=("access token", token.id, token.name),
+                     proceeding=token.proceeding, detail={"change": "token_revoked"})
     return Response(_token_payload(token))

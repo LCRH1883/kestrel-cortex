@@ -5,6 +5,7 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from caseorg_legal.arguments.legal_fixtures import world  # noqa: F401 - pytest fixture
+from caseorg_core.cases.models import PartyGroup, PartyGroupMember, Proceeding, ProceedingParty
 from caseorg_core.documents.models import UseGrant
 
 from . import services
@@ -172,6 +173,25 @@ def test_person_timeline_filters_by_party(world):
     assert [e["dated"] for e in only] == [False]
 
 
+def test_person_timeline_filters_by_group_and_multiple_people(world):
+    client = world["client"]
+    case = Proceeding.objects.get(code="C1")
+    data = chron(client, case.code)
+    morgan = next(p for p in data["parties"] if p["name"] == "Casey Morgan")
+    other_person = next(p for p in data["parties"] if p["id"] != morgan["id"])
+    member = ProceedingParty.objects.filter(proceeding=case, party_id=morgan["id"]).first()
+    if member is None:
+        member = ProceedingParty.objects.create(proceeding=case, party_id=morgan["id"], role="defendant")
+    group = PartyGroup.objects.create(proceeding=case, name="Named parties")
+    PartyGroupMember.objects.create(group=group, party=member)
+    morgan_events = chron(client, case.code, f"?party={morgan['id']}")["events"]
+    other_events = chron(client, case.code, f"?party={other_person['id']}")["events"]
+    assert chron(client, case.code, f"?party_group={group.id}")["events"] == morgan_events
+    matching = chron(client, case.code, f"?party_group={group.id}&party={other_person['id']}")["events"]
+    assert {e["id"] for e in matching} == {e["id"] for e in morgan_events + other_events}
+    assert chron(client, "C2", f"?party_group={group.id}")["events"] == []
+
+
 # ------------------------------------------------------------------ scope negatives
 
 
@@ -247,6 +267,24 @@ def test_cannot_cite_or_relate_what_the_proceeding_cannot_see(world):
                        {"relation": "original", "use_id": use.id}, format="json")
     assert resp.status_code == 404
     assert client.post(f"/api/proceedings/C2/events/{shared.id}/claims", {"claim": "A45"}, format="json").status_code == 404
+
+
+def test_new_event_from_a_passage_saves_its_source_in_one_step(world):
+    client = world["client"]
+    anchor = ev0043_anchor()
+    body = {"description": "Site meeting about the stop-work notice", "precision": "day", "date_start": "2024-05-03",
+            "time": "14:05", "timezone": "America/Vancouver",
+            "source": {"anchor_id": anchor.id, "source_text": "WhatsApp chat, message 12", "wording": "See you at 2."}}
+    resp = client.post("/api/proceedings/C1/events", body, format="json")
+    assert resp.status_code == 201, resp.content
+    (acc,) = resp.json()["accounts"]
+    assert acc["relation"] == "original" and acc["source_text"] == "WhatsApp chat, message 12"
+    assert acc["source"]["anchor_id"] == anchor.id and acc["date_label"] == resp.json()["date_label"]
+    assert acc["source"]["where"].startswith("PDF p.")
+    # A passage the case can't see: no event is left behind without its source.
+    before = Event.objects.count()
+    resp = client.post("/api/proceedings/C2/events", {**body, "description": "Should not be saved"}, format="json")
+    assert resp.status_code == 404 and Event.objects.count() == before
 
 
 def test_add_account_with_use_and_delete(world):

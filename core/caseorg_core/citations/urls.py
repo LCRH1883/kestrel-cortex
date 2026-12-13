@@ -2,11 +2,13 @@
 
 from django.urls import path
 
-from . import api
+from . import api, api_tags
 
 urlpatterns = [
     path("proceedings/<slug:code>/anchors", api.anchors),
     path("proceedings/<slug:code>/anchors/<int:anchor_id>", api.anchor_detail),
+    path("proceedings/<slug:code>/anchors/<int:anchor_id>/tags", api_tags.anchor_tags),
+    path("proceedings/<slug:code>/anchor-tags/<int:tag_id>", api_tags.anchor_tag_detail),
     path(
         "proceedings/<slug:code>/evidence/<str:label>/versions/<int:number>/comments",
         api.version_comments,

@@ -44,6 +44,12 @@ def _would_cycle(source: EmailMessage, target: EmailMessage) -> bool:
     return target.pk == source.pk or source.pk in _ancestors(target.pk)
 
 
+def _same_area(msg: EmailMessage):
+    return EmailMessage.objects.filter(
+        correspondence__evidence_item__area=msg.correspondence.evidence_item.area,
+    )
+
+
 def link_message(msg: EmailMessage) -> None:
     subject = msg.correspondence.subject
     parent_ref = msg.in_reply_to or (msg.references[-1] if msg.references else "")
@@ -51,7 +57,7 @@ def link_message(msg: EmailMessage) -> None:
 
     if parent_ref and parent_ref != msg.message_id and not msg.links_out.filter(basis=L.Basis.HEADER,
                                                                                  type=link_type).exists():
-        candidates = list(EmailMessage.objects.filter(message_id=parent_ref).exclude(pk=msg.pk))
+        candidates = list(_same_area(msg).filter(message_id=parent_ref).exclude(pk=msg.pk))
         if not candidates:
             L.objects.create(source=msg, target_reference=parent_ref, type=link_type, basis=L.Basis.HEADER,
                              note="Parent message is not in the collection")
@@ -77,7 +83,9 @@ def link_message(msg: EmailMessage) -> None:
 def _resolve_waiting(msg: EmailMessage) -> None:
     """Links elsewhere that point at this message's id: fill placeholders, add duplicate-id candidates."""
     waiting = L.objects.filter(target_reference=msg.message_id, basis=L.Basis.HEADER,
-                               type__in=PARENT_TYPES).exclude(source=msg).select_related("source")
+                               type__in=PARENT_TYPES,
+                               source__correspondence__evidence_item__area=msg.correspondence.evidence_item.area
+                               ).exclude(source=msg).select_related("source")
     for link in waiting:
         if link.target_id == msg.pk:
             continue
@@ -96,7 +104,7 @@ def _resolve_waiting(msg: EmailMessage) -> None:
 
 
 def _same_id_candidates(msg: EmailMessage) -> None:
-    for other in EmailMessage.objects.filter(message_id=msg.message_id).exclude(pk=msg.pk):
+    for other in _same_area(msg).filter(message_id=msg.message_id).exclude(pk=msg.pk):
         if L.objects.filter(Q(source=msg, target=other) | Q(source=other, target=msg), type=L.Type.RELATED).exists():
             continue
         same = other.native_version.blob_id == msg.native_version.blob_id
@@ -115,7 +123,7 @@ def assign_conversation(msg: EmailMessage) -> Conversation:
         query |= Q(in_reply_to=msg.message_id) | Q(references__contains=[msg.message_id])
     for ref in ([msg.in_reply_to] if msg.in_reply_to else []) + msg.references[:50]:
         query |= Q(references__contains=[ref]) | Q(in_reply_to=ref)
-    related = EmailMessage.objects.filter(query).exclude(pk=msg.pk).exclude(conversation__isnull=True)
+    related = _same_area(msg).filter(query).exclude(pk=msg.pk).exclude(conversation__isnull=True)
     conv_ids = sorted(set(related.values_list("conversation_id", flat=True)))
     if msg.conversation_id:
         conv_ids = sorted(set(conv_ids) | {msg.conversation_id})
@@ -125,8 +133,8 @@ def assign_conversation(msg: EmailMessage) -> Conversation:
         conv = Conversation.objects.get(pk=conv_ids[0])
         others = conv_ids[1:]
         if others:
-            EmailMessage.objects.filter(conversation_id__in=others).update(conversation=conv)
-            Conversation.objects.filter(pk__in=others).delete()
+            _same_area(msg).filter(conversation_id__in=others).update(conversation=conv)
+            Conversation.objects.filter(pk__in=others, messages__isnull=True).delete()
     if msg.conversation_id != conv.pk:
         msg.conversation = conv
         msg.save(update_fields=["conversation"])
@@ -142,7 +150,7 @@ def _propose_by_subject(msg: EmailMessage) -> None:
         return
     mine = set(msg.correspondence.participants.values_list("address", flat=True)) - {""}
     candidates = (
-        EmailMessage.objects.filter(correspondence__subject__icontains=base[:100])
+        _same_area(msg).filter(correspondence__subject__icontains=base[:100])
         .exclude(pk=msg.pk)
         .select_related("correspondence")
     )

@@ -27,6 +27,9 @@ def start(request: Request, code: str, local_id: str) -> Response:
         options = memo.clean_options(
             include_opposing=data.get("include_opposing", True), length=data.get("length") or "standard",
             instructions=data.get("instructions") or "",
+            model_id=data.get("model_id") or "",
+            reasoning_effort=data.get("reasoning_effort") or "",
+            fast_mode=bool(data.get("fast_mode", False)),
         )
         run = memo.start_run(proceeding, claim, request.user, profile_id=data.get("profile_id"), options=options)
     except memo.MemoError as exc:

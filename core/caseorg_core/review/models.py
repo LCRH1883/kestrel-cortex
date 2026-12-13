@@ -221,6 +221,37 @@ class Restriction(models.Model):
         ]
 
 
+class RestrictionChange(models.Model):
+    """Append-only log of a restriction being created or lifted. Never edited or deleted.
+
+    The Restriction row keeps its current state (active, lifted_at, lifted_by, lift_reason) for fast
+    policy checks; this log keeps every state transition for history and safety-class sync.
+    """
+
+    class Action(models.TextChoices):
+        CREATED = "created", "Created"
+        LIFTED = "lifted", "Lifted"
+
+    restriction = models.ForeignKey(Restriction, on_delete=models.PROTECT, related_name="changes")
+    action = models.CharField(max_length=10, choices=Action.choices)
+    reason = models.TextField(blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    changed_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["restriction", "changed_at", "id"]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("RestrictionChange rows are append-only; a new change is a new row")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("RestrictionChange rows are append-only; a new change is a new row")
+
+
 class Tag(models.Model):
     """Descriptive label (many per item). Not a privilege or relevance decision."""
 

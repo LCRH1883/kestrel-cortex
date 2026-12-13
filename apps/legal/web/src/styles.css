@@ -17,7 +17,6 @@ body {
   font-optical-sizing: auto;
 }
 
-/* Quoted pleading and source text: paper surface, generous leading. */
 /* Quoted pleading and source text: Source Serif 4 16/26 on a paper surface, no box. */
 .quote {
   background: var(--c-paper);
@@ -40,34 +39,6 @@ body {
 /* Page, paragraph and leaf numbers line up. */
 .num {
   font-variant-numeric: tabular-nums;
-}
-
-.claim-row {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-left: 3px solid transparent;
-  padding: 8px 12px;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-
-.claim-row:hover {
-  background: var(--c-hover);
-}
-
-.claim-row[aria-current="true"] {
-  background: var(--c-selected);
-  border-left-color: var(--c-accent);
-  font-weight: 600;
-}
-
-.claim-row:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: -2px;
 }
 
 .pane {

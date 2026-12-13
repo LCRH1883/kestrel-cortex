@@ -2,6 +2,7 @@ import { ScanOutlined } from "@ant-design/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Popconfirm, Tooltip } from "antd";
 import { api, type RunSummary } from "@caseorg/api-client/api";
+import { useReadOnly } from "./readOnly";
 
 interface Props {
   code: string;
@@ -16,6 +17,7 @@ interface Props {
  * replacing the text used for search and selection; the stored original is never changed.
  */
 export function OcrButton({ code, label, version, run }: Props) {
+  const readOnly = useReadOnly();
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
   const ocr = useMutation({
@@ -32,6 +34,7 @@ export function OcrButton({ code, label, version, run }: Props) {
   });
 
   const busy = run?.status === "pending" || run?.status === "running";
+  if (readOnly) return null;
   if (busy) {
     return (
       <Button size="small" type="text" icon={<ScanOutlined />} loading disabled>

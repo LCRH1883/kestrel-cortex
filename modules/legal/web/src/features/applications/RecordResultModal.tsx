@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Modal, Select } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { ProceedingParty } from "@caseorg/api-client/api";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import { recordDetermination } from "./api";
 import { hearingDate } from "./hearingTime";
 import {
@@ -78,11 +79,6 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
     setNextTermKey(1);
     setError(null);
   }, [open]);
-
-  const partyOptions = parties.map((p) => ({
-    value: p.id,
-    label: `${p.name}${p.role_label ? ` (${p.role_label})` : ""}`,
-  }));
 
   const hearingOptions = application.hearings.map((h, idx) => ({
     value: h.id,
@@ -250,7 +246,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
             </label>
             <Input
               id="res-judge"
-              placeholder="e.g. Associate Judge Smith"
+              placeholder="Judge’s name and title"
               value={judicialOfficer}
               onChange={(e) => setJudicialOfficer(e.target.value)}
             />
@@ -262,7 +258,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
             </label>
             <Input
               id="res-costs"
-              placeholder="e.g. Costs in the cause, or Scale B payable forthwith"
+              placeholder="Costs as ordered"
               value={costsTreatment}
               onChange={(e) => setCostsTreatment(e.target.value)}
             />
@@ -349,13 +345,13 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
                   </div>
                   <div className="apps-field">
                     <label className="apps-field-label">Bound party</label>
-                    <Select
+                    <PartySelect
                       size="small"
-                      allowClear
+                      label="Bound party"
                       placeholder="Optional…"
-                      value={t.party_bound_id ?? undefined}
-                      onChange={(v) => updateTerm(t.key, { party_bound_id: v ?? null })}
-                      options={partyOptions}
+                      parties={parties}
+                      value={t.party_bound_id}
+                      onChange={(v) => updateTerm(t.key, { party_bound_id: v })}
                     />
                   </div>
                   <div className="apps-field">
@@ -398,7 +394,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
                     <label className="apps-field-label">Trigger event</label>
                     <Input
                       size="small"
-                      placeholder="e.g. Within 14 days of entry"
+                      placeholder="Deadline as stated"
                       value={t.trigger_event}
                       onChange={(e) => updateTerm(t.key, { trigger_event: e.target.value })}
                     />

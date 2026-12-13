@@ -45,6 +45,8 @@ from caseorg_legal.arguments.models import EvidenceUse
 from caseorg_core.cases.models import ClaimIssue, Proceeding, ProceedingParty
 from caseorg_core.documents import scope
 
+from .document_models import TransactionDecision
+from .mention_models import MentionDecision
 from .models import (
     ElementProposition,
     FactualProposition,
@@ -224,12 +226,14 @@ def remove_synthetic() -> int:
     from caseorg_core.chronology.models import RelationSource
 
     synthetic = models.Q(proceeding__is_synthetic=True)
+    # Real-case decisions must still protect synthetic anchors and block the purge.
+    count = sum(model.objects.filter(synthetic).delete()[0] for model in (MentionDecision, TransactionDecision))
     # Suggestions, citations (PROTECT on anchors), reviews, search terms and runs first (remove_suggestions).
     # Then the key-event and origin rows: key-event reviews (PROTECT on the proceeding), origin groups and their
     # members (PROTECT on evidence items) and analysis gap tasks. The EV-0093..EV-0097 items,
     # their emails, anchors and uses go with correspondence, documents, citations and the uses
     # below; their events and relations with chronology.seed.remove_synthetic.
-    count = remove_suggestions()
+    count += remove_suggestions()
     # Patterns (members cascade; a member's cited anchor is PROTECT), then members of any pattern that
     # point at synthetic evidence.
     from .models import GraphSnapshot, PatternHypothesis, PatternMember

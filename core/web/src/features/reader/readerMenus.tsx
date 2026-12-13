@@ -8,14 +8,46 @@ import {
   ExportOutlined,
   FileTextOutlined,
   LinkOutlined,
+  PlusOutlined,
   ReadOutlined,
   RedoOutlined,
 } from "@ant-design/icons";
+import { useQueryClient } from "@tanstack/react-query";
+import { App } from "antd";
+import { useNavigate } from "react-router-dom";
+import { refreshPassageLinks } from "@caseorg/viewers/pdf/passageLinks";
 import type { ReactNode } from "react";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import type { SourceComment } from "@caseorg/viewers/pdf/PdfReader";
-import { readerHref, targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
+import { deleteUse, readerHref, targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { absolute, copyText, openInNewTab } from "../evidence/evidenceMenus";
+
+/** The same passage actions in Evidence and every reader tab. */
+export function usePassageMenu(code: string, from?: string) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { message, modal } = App.useApp();
+  function remove(use: EvidenceUse) {
+    if (!use.can_delete || from) return;
+    const targets = [use.claim, use.proposition?.local_id].filter(Boolean).join(" and ");
+    modal.confirm({
+      title: `Unlink this passage from ${targets}?`,
+      content: `The passage stays in ${use.label} v${use.version}. Other links stay in place.`,
+      okText: "Unlink",
+      onOk: async () => {
+        try {
+          await deleteUse(code, use.id);
+          message.success(`Passage unlinked from ${targets}`);
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : "Could not remove the link.");
+        }
+        await refreshPassageLinks(qc, code, use);
+      },
+    });
+  }
+  return (group: EvidenceUse[], onOpen?: () => void) =>
+    evidenceUseItems(code, group, { navigate, message, onOpen, from, remove });
+}
 
 type Notify = Parameters<typeof copyText>[0];
 
@@ -24,13 +56,14 @@ type Notify = Parameters<typeof copyText>[0];
  * open what it is linked to, copy its quote or link. `onOpen` opens the passage in place when
  * the list sits inside the reader; otherwise the reader is navigated to.
  */
-export function evidenceUseItems(
+function evidenceUseItems(
   code: string,
   group: EvidenceUse[],
-  a: { navigate: (to: string) => void; message: Notify; onOpen?: () => void },
+  a: { navigate: (to: string) => void; message: Notify; onOpen?: () => void; from?: string; remove: (use: EvidenceUse) => void },
 ): ContextMenuItem[] {
   const u = group[0];
-  const passage = readerHref(code, u.label, u.version, u.page_start, u.anchor_id);
+  const passage = readerHref(code, u.label, u.version, u.page_start, u.anchor_id)
+    + (a.from ? `&from=${encodeURIComponent(a.from)}` : "");
   const items: ContextMenuItem[] = [
     {
       key: "open",
@@ -61,6 +94,18 @@ export function evidenceUseItems(
     icon: <LinkOutlined />,
     onSelect: () => copyText(a.message, absolute(passage), "Link"),
   });
+  const removable = a.from ? [] : group.filter((use) => use.can_delete);
+  if (removable.length) {
+    items.push({ type: "divider" });
+    for (const use of removable) {
+      items.push({
+        key: `unlink-${use.id}`,
+        label: `Unlink passage from ${use.target}…`,
+        icon: <DeleteOutlined />,
+        onSelect: () => a.remove(use),
+      });
+    }
+  }
   return items;
 }
 
@@ -127,6 +172,11 @@ export function selectionMenuItems(root: HTMLElement | null, message: Notify): C
     const onSelect = press(names);
     if (onSelect) items.push({ key, label, icon, onSelect });
   };
+  // The app's own action for a selection (for example "Add as pleading paragraph") comes first.
+  const own = Array.from(root.querySelectorAll<HTMLButtonElement>("button[data-selection-action]:not([disabled])")).find(
+    (b) => b.getClientRects().length > 0,
+  );
+  if (own?.textContent?.trim()) items.push({ key: "own", label: own.textContent.trim(), icon: <PlusOutlined />, onSelect: () => own.click() });
   add("comment", "Comment…", <CommentOutlined />, ["Comment on passage"]);
   add("link", "Link to claim…", <LinkOutlined />, ["Link to claim"]);
   add("note", "Extract to note", <FileTextOutlined />, ["Extract to note"]);

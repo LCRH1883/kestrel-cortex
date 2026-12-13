@@ -5,8 +5,8 @@
 #   POSTGRES_APP_USER=caseorg_app
 #   POSTGRES_APP_PASSWORD=<strong-random-password>
 #
-# Start, and after every update (deploy/update.sh does this):
-#   docker compose -f compose.prod.yaml up -d --build
+# Start, and after every update (scripts/update.sh does this):
+#   docker compose --env-file .env -f apps/legal/server/compose.prod.yaml up -d --build
 #
 # `migrate` is a one-shot job that runs `python manage.py upgrade` with the DB owner credentials
 # from .env. It upgrades the database only when the new version needs it, behind an automatic
@@ -15,14 +15,14 @@
 # `worker` (which wait for it to complete successfully) never run new code on an old schema.
 #
 # Check without changing anything:
-#   docker compose -f compose.prod.yaml run --rm migrate python manage.py upgrade --check
+#   docker compose --env-file .env -f apps/legal/server/compose.prod.yaml run --rm migrate python manage.py upgrade --check
 # Verify hardening at any time:
-#   docker compose -f compose.prod.yaml exec app python manage.py setup_db_hardening --check
+#   docker compose --env-file .env -f apps/legal/server/compose.prod.yaml exec app python manage.py setup_db_hardening --check
 name: caseorg-legal
 
 x-server-prod: &server-prod
   image: ghcr.io/lcrh1883/caseorg-legal-server:latest
-  build:
+  build: &server-build
     context: ../../..
     dockerfile: build/legal/Dockerfile
     args:
@@ -35,14 +35,25 @@ x-server-prod: &server-prod
     POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
     VAULT_DIR: /vault
     BACKUP_DIR: /backups
+    BACKUP_EXPORT_SOCKET: /run/case-backup/export.sock
+    SPEECH_MODELS_DIR: /models  # speech models downloaded on request; outside the vault
+    AGENT_DATA_DIR: /agent-data  # AI agents' homes, caches and scratch; never inside the vault
+    AGENT_MCP_URL: http://app:8000/mcp  # external HTTP MCP endpoint reached by sandboxed CLI runs
+    # `web` publishes strictly on 127.0.0.1 and proxies over the Docker bridge; set 0 if exposing web externally.
+    CASEORG_SETUP_ALLOW_REMOTE: ${CASEORG_SETUP_ALLOW_REMOTE:-1}
   volumes:
     - vault:/vault
+    - speech_models:/models
+    - agent_data:/agent-data
     - ${BACKUP_HOST_DIR:-../../../backups}:/backups
+    - backup_socket:/run/case-backup:ro
   depends_on:
     db:
       condition: service_healthy
     migrate:
       condition: service_completed_successfully
+    backup-export:
+      condition: service_healthy
 
 services:
   db:
@@ -81,6 +92,30 @@ services:
         condition: service_healthy
     command: ["python", "manage.py", "upgrade"]
 
+  # Only a fixed database dump is available over a private Unix socket.
+  # No published ports, application secrets, evidence or backup folder.
+  backup-export:
+    image: ghcr.io/lcrh1883/caseorg-legal-server:latest
+    build: *server-build
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      BACKUP_EXPORT_SOCKET: /run/case-backup/export.sock
+    volumes:
+      - backup_socket:/run/case-backup
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "-m", "caseorg_core.platform.backup_export"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /run/case-backup/export.sock"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   app:
     <<: *server-prod
     restart: unless-stopped
@@ -110,6 +145,8 @@ services:
         condition: service_completed_successfully
       app:
         condition: service_healthy
+      backup-export:
+        condition: service_healthy
 
   web:
     image: ghcr.io/lcrh1883/caseorg-legal-web:latest
@@ -124,5 +161,8 @@ services:
         condition: service_healthy
 
 volumes:
+  backup_socket:
   pgdata:
   vault:
+  speech_models:
+  agent_data:

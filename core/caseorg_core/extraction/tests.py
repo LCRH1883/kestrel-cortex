@@ -15,6 +15,7 @@ from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations.models import Anchor
 from caseorg_core.documents.intake import import_file
 from caseorg_core.documents.models import DocumentVersion, UseGrant
+from caseorg_core.platform.fonts import font_path
 
 from . import fixtures, jobs
 from .models import ExtractionRun, Rendition, SourceBlock
@@ -61,6 +62,33 @@ def base(version: DocumentVersion) -> str:
 def anchor(client, version, code="C1", **body):
     return client.post(f"/api/proceedings/{code}/anchors",
                        {"label": version.evidence_item.label, "version": version.number, **body}, format="json")
+
+
+def test_pdf_region_keeps_displayed_copy_across_ocr_runs(user, client):
+    original = fixtures.statement_pdf()
+    version = ingest(user, original, "region.pdf")
+    first = version.extraction_runs.get()
+    first.status, first.page_count = ExtractionRun.Status.READY, 1
+    first.save(update_fields=["status", "page_count"])
+    selection = {"page": 1, "rect": [0.1, 0.2, 0.4, 0.3], "description": "Stamp"}
+    original_pin = anchor(client, version, **selection).json()["id"]
+
+    alternate = fixtures.statement_pdf(ruled=False)
+    other = ingest(user, alternate, "reading.pdf")
+    rendition = Rendition.objects.create(
+        source_version=version, blob=other.blob, kind=Rendition.Kind.OCR_PDF, pipeline_version="fixture",
+    )
+    second = ExtractionRun.objects.create(
+        version=version, generation=2, profile="fixture", status=ExtractionRun.Status.READY, page_count=1,
+        rendition=rendition,
+    )
+    for pin, expected_run, data in [(original_pin, first, original), (None, second, alternate)]:
+        params = {"anchor": pin} if pin else {}
+        text = client.get(f"{base(version)}/text", params).json()
+        assert text["historical"] == bool(pin)
+        assert text["run"]["id"] == expected_run.pk
+        response = client.get(f"{base(version)}/file", {**params, "copy": "reading"})
+        assert b"".join(response.streaming_content) == data
 
 
 # ------------------------------------------------------------------ DOCX
@@ -365,6 +393,31 @@ def test_alpha_jpeg_and_dpi_variants_prepare(tmp_path):
     assert facts["dpi"] == 300 and not facts["dpi_assumed"]
 
 
+def test_pdf_page_text_groups_slightly_skewed_margin_number_with_line():
+    from . import pdf
+
+    class _FakePage:
+        width = 612.0
+        height = 792.0
+        cropbox = (0.0, 0.0, 612.0, 792.0)
+        mediabox = (0.0, 0.0, 612.0, 792.0)
+        rotation = 0
+
+        def extract_words(self, **_kwargs):
+            return [
+                {"text": "1.", "x0": 72.0, "x1": 84.0, "top": 100.0, "bottom": 112.0},
+                {"text": "The", "x0": 144.0, "x1": 168.0, "top": 102.5, "bottom": 114.5},
+                {"text": "Plaintiff", "x0": 172.0, "x1": 220.0, "top": 104.0, "bottom": 116.0},
+                {"text": "2.", "x0": 72.0, "x1": 84.0, "top": 128.0, "bottom": 140.0},
+                {"text": "The", "x0": 144.0, "x1": 168.0, "top": 130.0, "bottom": 142.0},
+                {"text": "Defendant", "x0": 172.0, "x1": 230.0, "top": 131.5, "bottom": 143.5},
+            ]
+
+    extracted = pdf.page_text(_FakePage(), 1, "ocr")
+    assert extracted.text == "1. The Plaintiff\n2. The Defendant"
+    assert len(extracted.words) == 6
+
+
 # ------------------------------------------------------------------ scope and states
 
 
@@ -475,7 +528,7 @@ def test_mixed_digital_scanned_korean_english_rotated_cropped_pdf(user, client, 
     # Page 2: scanned raster image with English + Korean (Hangul) text.
     img = Image.new("RGB", (1400, 600), "white")
     draw = ImageDraw.Draw(img)
-    ko_font = ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 64, index=1)
+    ko_font = ImageFont.truetype(str(font_path("NotoSansCJKkr-Bold")), 64)
     draw.text((80, 100), "CONTRACT SCHEDULE", fill="black", font=ko_font)
     draw.text((80, 260), "계약서 검토 확인", fill="black", font=ko_font)
     img_path = tmp_path / "scan.png"

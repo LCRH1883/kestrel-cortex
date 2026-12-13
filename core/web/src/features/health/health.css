@@ -31,13 +31,6 @@
   color: var(--c-text-2);
 }
 
-.hl-head .hl-head-extra {
-  margin-left: auto;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-}
-
 .hl-note {
   margin: 0;
   padding: 6px 16px;

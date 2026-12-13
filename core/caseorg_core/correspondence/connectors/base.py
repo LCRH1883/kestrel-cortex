@@ -18,6 +18,19 @@ class ConnectorError(Exception):
 
 
 @dataclass
+class MailFolder:
+    id: str
+    name: str
+    path: str
+    shared: bool = False
+    total_count: int | None = None
+    special: str = ""  # "sent" when the server flags it as the sent mail folder (IMAP \\Sent)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
 class MessagePreview:
     remote_id: str
     uid: int | None
@@ -29,6 +42,7 @@ class MessagePreview:
     size: int | None = None
     has_attachments: bool = False
     message_id_header: str = ""
+    tags: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -38,6 +52,32 @@ class MessagePreview:
 class FetchedMessage:
     preview: MessagePreview
     raw_rfc822: bytes
+
+
+def normalize_tags(tags: list[str] | tuple[str, ...] | None) -> list[str]:
+    """Strip, deduplicate (case-insensitively), and preserve order for tag lists."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for raw in tags or []:
+        clean = str(raw or "").strip()
+        if not clean:
+            continue
+        key = clean.casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(clean)
+    return out
+
+
+def matches_tags(message_tags: list[str], required_tags: list[str], mode: str = "any") -> bool:
+    """Return True if message_tags satisfy required_tags under 'any' or 'all' (case-insensitive)."""
+    req = [t.casefold() for t in normalize_tags(required_tags)]
+    if not req:
+        return True
+    have = {t.casefold() for t in normalize_tags(message_tags)}
+    if mode == "all":
+        return all(t in have for t in req)
+    return any(t in have for t in req)
 
 
 def resolve_secret(account) -> str:

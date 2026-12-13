@@ -1,11 +1,14 @@
 import { DoubleLeftOutlined, DoubleRightOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntApp, Button, Radio, Segmented, Select, Skeleton, Tooltip } from "antd";
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type ClaimRow, type Proceeding } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
+import { groupsApi, groupsQueryKey, readPartyFilters, writePartyFilters } from "@caseorg/ui/parties/api";
+import { EMPTY_PARTY_SELECTION, PartySelectionSelect } from "@caseorg/ui/parties/PartySelections";
+import { ColumnResizeHandle } from "@caseorg/ui/shell/ColumnResizeHandle";
 import { PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import "./chronology.css";
@@ -34,9 +37,10 @@ export function ChronologyPage() {
 function Chronology({ code }: { code: string }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const mode = (params.get("view") as Mode) || (params.get("claim") ? "claim" : params.get("party") ? "person" : "case");
+  const mode = (params.get("view") as Mode) || (params.get("claim") ? "claim" : params.has("party") || params.has("party_group") ? "person" : "case");
   const claim = mode === "claim" ? params.get("claim") ?? undefined : undefined;
-  const party = mode === "person" ? Number(params.get("party")) || undefined : undefined;
+  const partyFilter = mode === "person" ? readPartyFilters(params) : EMPTY_PARTY_SELECTION;
+  const hasPartyFilter = partyFilter.party_ids.length > 0 || partyFilter.group_ids.length > 0;
   const compare = (params.get("compare") ?? "").split(",").filter(Boolean);
   const compareMode: CompareMode = params.get("mode") === "strict" ? "strict" : "all";
   const selectedId = Number(params.get("event")) || undefined;
@@ -103,47 +107,6 @@ function Chronology({ code }: { code: string }) {
     });
   }
 
-  function startColResize(which: "date" | "meta", ev: ReactPointerEvent<HTMLDivElement>) {
-    ev.preventDefault();
-    const startX = ev.clientX;
-    const startW = which === "date" ? cols.dateWidth : cols.metaWidth;
-    const min = which === "date" ? DATE_MIN : META_MIN;
-    const max = which === "date" ? DATE_MAX : META_MAX;
-    const dir = which === "date" ? 1 : -1;
-    const onMove = (e: PointerEvent) => {
-      const nextW = Math.max(min, Math.min(max, Math.round(startW + (e.clientX - startX) * dir)));
-      updateCols(which === "date" ? { dateWidth: nextW, dateCollapsed: false } : { metaWidth: nextW, metaCollapsed: false });
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  }
-
-  function onResizerKey(which: "date" | "meta", e: KeyboardEvent<HTMLDivElement>) {
-    const step = e.shiftKey ? 48 : 16;
-    const min = which === "date" ? DATE_MIN : META_MIN;
-    const max = which === "date" ? DATE_MAX : META_MAX;
-    const cur = which === "date" ? cols.dateWidth : cols.metaWidth;
-    const dir = which === "date" ? 1 : -1;
-    let next: number | null = null;
-    if (e.key === "ArrowRight") next = cur + step * dir;
-    else if (e.key === "ArrowLeft") next = cur - step * dir;
-    else if (e.key === "Home") next = min;
-    else if (e.key === "End") next = max;
-    else if (e.key === "Enter") {
-      e.preventDefault();
-      updateCols(which === "date" ? { dateWidth: DATE_DEFAULT } : { metaWidth: META_DEFAULT });
-      return;
-    }
-    if (next !== null) {
-      e.preventDefault();
-      const clamped = Math.max(min, Math.min(max, next));
-      updateCols(which === "date" ? { dateWidth: clamped } : { metaWidth: clamped });
-    }
-  }
   // Bumped by actions that need the right panel (New event, Add account) so it opens.
   const [revealCount, setRevealCount] = useState(0);
   const qc = useQueryClient();
@@ -173,7 +136,7 @@ function Chronology({ code }: { code: string }) {
     queryKey: ["claims", code],
     queryFn: () => api<ClaimRow[]>(`proceedings/${code}/claims`),
   });
-  const url = timelineUrl(code, { claim, party, compare, compareMode });
+  const url = timelineUrl(code, { claim, parties: partyFilter, compare, compareMode });
   const timeline = useQuery({
     queryKey: ["chronology", code, url],
     queryFn: () => api<Timeline>(url),
@@ -185,6 +148,12 @@ function Chronology({ code }: { code: string }) {
     queryFn: () => api<Timeline>(timelineUrl(code)),
     enabled: mode === "person",
   });
+  const partyGroups = useQuery({ queryKey: groupsQueryKey(code), queryFn: () => groupsApi.list(code), enabled: mode === "person" });
+  const casePeople = (caseView.data?.party_options ?? []).map((person) => ({
+    ...person, role: person.role_code, role_label: person.role,
+  }));
+  const knownPeople = new Set(casePeople.map((person) => person.id));
+  const otherPeople = (caseView.data?.parties ?? []).filter((person) => !knownPeople.has(person.id));
 
   const multiCase = compare.length > 0;
   const all = useMemo(() => timeline.data?.events ?? [], [timeline.data]);
@@ -343,7 +312,7 @@ function Chronology({ code }: { code: string }) {
   const centre =
     mode === "claim" && !claim ? (
       <p className="u5-hint" style={{ padding: "12px 16px" }}>Choose an allegation on the left to see its timeline.</p>
-    ) : mode === "person" && !party ? (
+    ) : mode === "person" && !hasPartyFilter ? (
       <p className="u5-hint" style={{ padding: "12px 16px" }}>
         Choose a person or party on the left to see the events they took part in or gave an account of.
       </p>
@@ -381,38 +350,21 @@ function Chronology({ code }: { code: string }) {
                   </Tooltip>
                 </div>
                 {!cols.dateCollapsed && (
-                  <div
-                    role="separator"
-                    tabIndex={0}
-                    aria-orientation="vertical"
-                    aria-label="Resize Date column"
-                    aria-valuemin={DATE_MIN}
-                    aria-valuemax={DATE_MAX}
-                    aria-valuenow={cols.dateWidth}
-                    title="Drag to resize Date column (double-click to reset)"
+                  <ColumnResizeHandle
+                    label="Date" width={cols.dateWidth} min={DATE_MIN} max={DATE_MAX} defaultWidth={DATE_DEFAULT}
                     className="chr-col-resizer chr-col-resizer--right"
-                    onPointerDown={(ev) => startColResize("date", ev)}
-                    onDoubleClick={() => updateCols({ dateWidth: DATE_DEFAULT })}
-                    onKeyDown={(ev) => onResizerKey("date", ev)}
+                    onResize={(width) => updateCols({ dateWidth: width })}
                   />
                 )}
               </th>
               <th scope="col">Event</th>
               <th scope="col" className={`chr-th-meta${cols.metaCollapsed ? " is-collapsed" : ""}`}>
                 {!cols.metaCollapsed && (
-                  <div
-                    role="separator"
-                    tabIndex={0}
-                    aria-orientation="vertical"
-                    aria-label="Resize Details column"
-                    aria-valuemin={META_MIN}
-                    aria-valuemax={META_MAX}
-                    aria-valuenow={cols.metaWidth}
-                    title="Drag to resize Details column (double-click to reset)"
+                  <ColumnResizeHandle
+                    label="Details" width={cols.metaWidth} min={META_MIN} max={META_MAX} defaultWidth={META_DEFAULT}
+                    side="left"
                     className="chr-col-resizer chr-col-resizer--left"
-                    onPointerDown={(ev) => startColResize("meta", ev)}
-                    onDoubleClick={() => updateCols({ metaWidth: META_DEFAULT })}
-                    onKeyDown={(ev) => onResizerKey("meta", ev)}
+                    onResize={(width) => updateCols({ metaWidth: width })}
                   />
                 )}
                 <div className="chr-th-inner chr-th-inner--right">
@@ -462,7 +414,7 @@ function Chronology({ code }: { code: string }) {
           block
           aria-label="Timeline view"
           value={mode}
-          onChange={(v) => update({ view: v as string, claim: undefined, party: undefined, event: undefined })}
+          onChange={(v) => update({ view: v as string, claim: undefined, party: undefined, party_group: undefined, event: undefined })}
           options={[
             { value: "case", label: "Case" },
             { value: "claim", label: "Claim" },
@@ -481,12 +433,18 @@ function Chronology({ code }: { code: string }) {
           />
         )}
         {mode === "person" && (
-          <Select
-            aria-label="Person"
-            placeholder="Choose a person or party"
-            value={party}
-            onChange={(v) => update({ party: String(v) })}
-            options={(caseView.data?.parties ?? []).map((p) => ({ value: p.id, label: p.name }))}
+          <PartySelectionSelect
+            label="Filter by people or groups"
+            placeholder="Choose people or groups"
+            parties={[...casePeople, ...otherPeople]}
+            groups={partyGroups.data ?? []}
+            includeRemoved
+            value={partyFilter}
+            onChange={(value) => {
+              const next = writePartyFilters(params, value);
+              next.delete("event");
+              setParams(next);
+            }}
           />
         )}
       </PanelSection>

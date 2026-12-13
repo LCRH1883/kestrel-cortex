@@ -1,4 +1,4 @@
-import { Tooltip } from "antd";
+import { Select, Tooltip } from "antd";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatUrl } from "@caseorg/ui/links/urls";
 import { PlatformMark, plural } from "../format";
@@ -36,7 +36,18 @@ export function shortZone(zone: string) {
 }
 
 /** Column headers above the grid, one per chat, after the time gutter. */
-export function ColumnHeaders({ code, columns, zone }: { code: string; columns: TimelineColumn[]; zone: string }) {
+export function ColumnHeaders({
+  code,
+  columns,
+  zone,
+  onLayer,
+}: {
+  code: string;
+  columns: TimelineColumn[];
+  zone: string;
+  /** Choose the translation layer shown under a chat's messages (null = none). */
+  onLayer?: (label: string, layer: number | null) => void;
+}) {
   return (
     <div className="ctl-grid ctl-head-row">
       <Tooltip title={`Times in this column are in ${zone}`} placement="bottomLeft">
@@ -48,7 +59,7 @@ export function ColumnHeaders({ code, columns, zone }: { code: string; columns: 
       {columns.map((c) => (
         <div key={c.col} className="ctl-colhead" role="columnheader">
           <div className="ctl-colhead-title">
-            <RefLink className="ctl-colhead-id" to={chatUrl(code, c.label, { v: c.version })} title="Open in single chat">
+            <RefLink className="ctl-colhead-id" to={chatUrl(code, c.label, { v: c.version, gen: c.generation ?? undefined })} title="Open in single chat">
               <span className="id">{c.label}</span>
             </RefLink>
             <span className="ctl-colhead-name" title={c.title}>
@@ -83,8 +94,30 @@ export function ColumnHeaders({ code, columns, zone }: { code: string; columns: 
               </span>
             )}
           </div>
+          {onLayer && (c.translation_layers?.length || c.translation) ? (
+            <div className="ctl-colhead-layer">
+              <Select
+                size="small"
+                variant="borderless"
+                popupMatchSelectWidth={false}
+                aria-label={`Translation shown under the messages of ${c.title || c.label}`}
+                value={c.translation?.id ?? 0}
+                onChange={(id) => onLayer(c.label, id || null)}
+                options={[
+                  { value: 0, label: "No translation" },
+                  ...layerOptions(c).map((x) => ({ value: x.id, label: `Translation · ${x.target_language} · ${x.method_label}` })),
+                ]}
+              />
+            </div>
+          ) : null}
         </div>
       ))}
     </div>
   );
+}
+
+/** The layers a column offers, with the one shown first added when it is no longer offered (put away). */
+function layerOptions(c: TimelineColumn) {
+  const offered = c.translation_layers ?? [];
+  return c.translation && !offered.some((x) => x.id === c.translation!.id) ? [c.translation, ...offered] : offered;
 }

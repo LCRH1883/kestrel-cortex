@@ -1,7 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Checkbox, Input, Modal, Select } from "antd";
 import { useEffect, useState } from "react";
 import type { ProceedingParty } from "@caseorg/api-client/api";
+import { groupsApi, groupsQueryKey, type PartySelection } from "@caseorg/ui/parties/api";
+import { PartyPicker } from "@caseorg/ui/parties/PartyPicker";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import { createApplication } from "./api";
 import { ROUTE_OPTIONS, type ApplicationDetail, type ApplicationRoute } from "./types";
 
@@ -21,7 +24,7 @@ export function StartApplicationModal({ code, open, onClose, parties, onCreated 
   const [route, setRoute] = useState<ApplicationRoute>("rule_8_1");
   const [ruleProfileDate, setRuleProfileDate] = useState(DEFAULT_RULE_PROFILE_DATE);
   const [applicantId, setApplicantId] = useState<number | null>(null);
-  const [respondentIds, setRespondentIds] = useState<number[]>([]);
+  const [respondents, setRespondents] = useState<PartySelection>({ party_ids: [], group_ids: [] });
   const [broughtByOtherSide, setBroughtByOtherSide] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,16 +36,13 @@ export function StartApplicationModal({ code, open, onClose, parties, onCreated 
     setRoute("rule_8_1");
     setRuleProfileDate(DEFAULT_RULE_PROFILE_DATE);
     setApplicantId(null);
-    setRespondentIds([]);
+    setRespondents({ party_ids: [], group_ids: [] });
     setBroughtByOtherSide(false);
     setNotes("");
     setError(null);
   }, [open]);
 
-  const partyOptions = parties.map((p) => ({
-    value: p.id,
-    label: `${p.name}${p.role_label ? ` (${p.role_label})` : ""}`,
-  }));
+  const groups = useQuery({ queryKey: groupsQueryKey(code), queryFn: () => groupsApi.list(code), enabled: open });
 
   async function handleSubmit() {
     if (!title.trim()) {
@@ -57,7 +57,8 @@ export function StartApplicationModal({ code, open, onClose, parties, onCreated 
         route,
         rule_profile_date: ruleProfileDate.trim() || null,
         applicant_id: applicantId,
-        respondent_ids: respondentIds,
+        respondent_ids: respondents.party_ids,
+        respondent_group_ids: respondents.group_ids,
         brought_by_other_side: broughtByOtherSide,
         notes: notes.trim() || undefined,
       });
@@ -91,7 +92,7 @@ export function StartApplicationModal({ code, open, onClose, parties, onCreated 
           </label>
           <Input
             id="app-start-title"
-            placeholder="e.g. Application for document production"
+            placeholder="Application title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             autoFocus
@@ -124,29 +125,22 @@ export function StartApplicationModal({ code, open, onClose, parties, onCreated 
           </div>
         </div>
 
-        <div className="apps-form-grid">
-          <div className="apps-field">
-            <label className="apps-field-label">Applicant</label>
-            <Select
-              allowClear
-              placeholder="Select applicant…"
-              value={applicantId ?? undefined}
-              onChange={(v) => setApplicantId(v ?? null)}
-              options={partyOptions}
-            />
-          </div>
+        <div className="apps-field">
+          <label className="apps-field-label" htmlFor="app-start-applicant">
+            Applicant
+          </label>
+          <PartySelect id="app-start-applicant" parties={parties} value={applicantId} onChange={setApplicantId} placeholder="Choose the applicant" />
+        </div>
 
-          <div className="apps-field">
-            <label className="apps-field-label">Respondents</label>
-            <Select
-              mode="multiple"
-              allowClear
-              placeholder="Select respondents…"
-              value={respondentIds}
-              onChange={(vals) => setRespondentIds(vals)}
-              options={partyOptions}
-            />
-          </div>
+        <div className="apps-field">
+          <span className="apps-field-label">Against (respondents)</span>
+          <PartyPicker
+            label="Against"
+            groups={groups.data ?? []}
+            parties={parties}
+            value={respondents}
+            onChange={setRespondents}
+          />
         </div>
 
         <Checkbox

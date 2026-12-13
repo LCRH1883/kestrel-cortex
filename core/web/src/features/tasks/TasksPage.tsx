@@ -546,154 +546,151 @@ function TaskEditor({
 
   return (
     <div className="task-editor">
-      <div className="task-editor-section">
-        <label className="task-field">
-          <span className="task-field-label">Title</span>
-          <Input
-            size="small"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={commitTextFields}
-            onPressEnter={commitTextFields}
-            maxLength={300}
-          />
-        </label>
-      </div>
+      <label className="task-field task-editor-title">
+        <span className="task-field-label">Title</span>
+        <Input.TextArea
+          autoSize
+          value={title}
+          onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+          onBlur={commitTextFields}
+          onPressEnter={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            commitTextFields();
+          }}
+          maxLength={300}
+        />
+      </label>
 
       <PanelSection title="Properties">
-        <div className="task-editor-props">
-          <PropertyList labelWidth={84}>
-            <Prop label="Status">
-              <Select
-                size="small"
-                aria-label="Status"
-                value={task.status}
-                onChange={changeStatus}
-                options={isGap || task.status === "not_pursued" ? GAP_STATUS_OPTIONS : STATUS_OPTIONS}
-                style={{ width: "100%" }}
+        <PropertyList labelWidth={84}>
+          <Prop label="Status">
+            <Select
+              aria-label="Status"
+              value={task.status}
+              onChange={changeStatus}
+              options={isGap || task.status === "not_pursued" ? GAP_STATUS_OPTIONS : STATUS_OPTIONS}
+              style={{ width: "100%" }}
+            />
+          </Prop>
+          {task.gap_type_label && <Prop label="Analysis gap">{task.gap_type_label}</Prop>}
+          <Prop label="Priority">
+            <Select
+              aria-label="Priority"
+              value={task.priority}
+              onChange={(priority) => onSave({ priority })}
+              options={PRIORITY_OPTIONS}
+              style={{ width: "100%" }}
+            />
+          </Prop>
+          <Prop label="Due date">
+            <div className="task-due-editor">
+              <input
+                type="date"
+                className="task-date-input"
+                aria-label="Due date"
+                value={dueDate}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setDueDate(next);
+                  onSave({ due_date: next || null });
+                }}
               />
-            </Prop>
-            {task.gap_type_label && <Prop label="Analysis gap">{task.gap_type_label}</Prop>}
-            <Prop label="Priority">
-              <Select
-                size="small"
-                value={task.priority}
-                onChange={(priority) => onSave({ priority })}
-                options={PRIORITY_OPTIONS}
-                style={{ width: "100%" }}
-              />
-            </Prop>
-            <Prop label="Due date">
-              <div className="task-due-editor">
-                <input
-                  type="date"
-                  className="task-date-input"
-                  value={dueDate}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setDueDate(next);
-                    onSave({ due_date: next || null });
-                  }}
-                />
-                {task.is_overdue && <OverdueMark className="task-overdue-pill" />}
-              </div>
-            </Prop>
-            <Prop label="Assignee">
-              <Input
-                size="small"
-                value={assignee}
-                onChange={(e) => setAssignee(e.target.value)}
-                onBlur={commitTextFields}
-                onPressEnter={commitTextFields}
-                placeholder="Unassigned"
-                maxLength={120}
-              />
-            </Prop>
-          </PropertyList>
-        </div>
+              {task.is_overdue && <OverdueMark className="task-overdue-pill" />}
+            </div>
+          </Prop>
+          <Prop label="Assignee">
+            <Input
+              aria-label="Assignee"
+              value={assignee}
+              onChange={(e) => setAssignee(e.target.value)}
+              onBlur={commitTextFields}
+              onPressEnter={commitTextFields}
+              placeholder="Unassigned"
+              maxLength={120}
+            />
+          </Prop>
+        </PropertyList>
       </PanelSection>
 
       {(showRationale || askRationale) && (
         <PanelSection title="Rationale">
-          <div className="task-editor-section">
-            <label className="task-field">
-              <span className="task-field-label" id={`task-rationale-${task.id}`}>
-                {askRationale
-                  ? "Why is this not pursued? A rationale is required."
-                  : "Why it is deferred or not pursued (optional while open)"}
-              </span>
-              <Input.TextArea
-                rows={3}
-                aria-labelledby={`task-rationale-${task.id}`}
-                value={rationale}
-                onChange={(e) => setRationale(e.target.value)}
-                onBlur={askRationale ? undefined : commitRationale}
-                placeholder="e.g. Covered by the witness statement; not worth a further search."
-              />
-            </label>
-            {askRationale && (
-              <div className="task-rationale-actions">
-                <Button
-                  size="small"
-                  type="primary"
-                  disabled={!rationale.trim()}
-                  loading={saving}
-                  onClick={() => {
-                    setAskRationale(false);
-                    onSave({ status: "not_pursued", rationale: rationale.trim() });
-                  }}
-                >
-                  Mark not pursued
-                </Button>
-                <Button size="small" onClick={() => setAskRationale(false)}>
-                  Cancel
-                </Button>
-              </div>
-            )}
-          </div>
+          <label className="task-field">
+            <span className="task-field-label" id={`task-rationale-${task.id}`}>
+              {askRationale
+                ? "Why is this not pursued? A rationale is required."
+                : "Why it is deferred or not pursued (optional while open)"}
+            </span>
+            <Input.TextArea
+              rows={3}
+              aria-labelledby={`task-rationale-${task.id}`}
+              value={rationale}
+              onChange={(e) => setRationale(e.target.value)}
+              onBlur={askRationale ? undefined : commitRationale}
+              placeholder="Reason for ending the search"
+            />
+          </label>
+          {askRationale && (
+            <div className="task-rationale-actions">
+              <Button
+                type="primary"
+                disabled={!rationale.trim()}
+                loading={saving}
+                onClick={() => {
+                  setAskRationale(false);
+                  onSave({ status: "not_pursued", rationale: rationale.trim() });
+                }}
+              >
+                Mark not pursued
+              </Button>
+              <Button onClick={() => setAskRationale(false)}>
+                Cancel
+              </Button>
+            </div>
+          )}
         </PanelSection>
       )}
 
-      {(task.source_url || task.source_label) && (
+      {!!task.review_sources?.length && <PanelSection title="Review sources">
+        {task.review_sources.map((source) => <RefLink key={source.url} to={source.url} className="task-source-link-row">
+          <LinkOutlined aria-hidden /> {source.label}
+        </RefLink>)}
+      </PanelSection>}
+      {(task.source_url || (!task.review_sources?.length && task.source_label)) && (
         <PanelSection title="Linked source">
-          <div className="task-editor-source">
-            {sourceUrl(task) ? (
-              <RefLink to={sourceUrl(task)!} className="task-source-link-row" title={`Open ${task.source_label || "the source"}`}>
-                <LinkOutlined aria-hidden />
-                <span className="task-source-link-label">{task.source_label || task.source_url}</span>
-                {task.source_kind && <span className="task-source-kind">{task.source_kind}</span>}
-              </RefLink>
-            ) : (
-              <SourceChip task={task} />
-            )}
-          </div>
+          {sourceUrl(task) ? (
+            <RefLink to={sourceUrl(task)!} className="task-source-link-row" title={`Open ${task.source_label || "the source"}`}>
+              <LinkOutlined aria-hidden />
+              <span className="task-source-link-label">{task.source_label || task.source_url}</span>
+              {task.source_kind && <span className="task-source-kind">{task.source_kind}</span>}
+            </RefLink>
+          ) : (
+            <SourceChip task={task} />
+          )}
         </PanelSection>
       )}
 
       <PanelSection title="Description">
-        <div className="task-editor-section">
-          <Input.TextArea
-            rows={6}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={commitTextFields}
-            placeholder="Add notes, instructions, or context…"
-          />
-        </div>
+        <Input.TextArea
+          rows={6}
+          aria-label="Description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          onBlur={commitTextFields}
+          placeholder="Add notes, instructions, or context…"
+        />
       </PanelSection>
 
       <PanelSection title="Details" defaultOpen={false}>
-        <div className="task-editor-props">
-          <PropertyList labelWidth={84}>
-            <Prop label="Created by">{task.created_by}</Prop>
-            <Prop label="Created">{formatDate(task.created_at)}</Prop>
-            {task.completed_at && <Prop label="Completed">{formatDate(task.completed_at)}</Prop>}
-          </PropertyList>
-        </div>
+        <PropertyList labelWidth={84}>
+          <Prop label="Created by">{task.created_by}</Prop>
+          <Prop label="Created">{formatDate(task.created_at)}</Prop>
+          {task.completed_at && <Prop label="Completed">{formatDate(task.completed_at)}</Prop>}
+        </PropertyList>
       </PanelSection>
 
       <div className="task-editor-footer">
-        <Button size="small" type="primary" disabled={!isDirty} loading={saving} onClick={commitTextFields}>
+        <Button type="primary" disabled={!isDirty} loading={saving} onClick={commitTextFields}>
           Save
         </Button>
         <Popconfirm
@@ -702,7 +699,7 @@ function TaskEditor({
           okButtonProps={{ danger: true }}
           onConfirm={onDelete}
         >
-          <Button size="small" danger type="text" icon={<DeleteOutlined />} loading={deleting}>
+          <Button danger type="text" icon={<DeleteOutlined />} loading={deleting}>
             Delete
           </Button>
         </Popconfirm>

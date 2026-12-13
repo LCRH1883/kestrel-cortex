@@ -12,18 +12,26 @@ function when(s: string | null) {
   return formatDateTime(s, { fallback: "—" });
 }
 
-/** Processing Centre: text extraction/OCR jobs for every file, with failures and retry. */
-export function ProcessingTable() {
+/** Processing Centre: text extraction/OCR jobs, scoped to the active Inbox scope. */
+export function ProcessingTable({
+  scope = "all",
+  proceeding,
+}: {
+  scope?: "case" | "unassigned" | "all";
+  proceeding?: string;
+}) {
   const queryClient = useQueryClient();
   const { message } = App.useApp();
   const [status, setStatus] = useState<JobStatus[]>([]);
   const [all, setAll] = useState(false);
 
   const params = new URLSearchParams();
+  if (scope === "case" && proceeding) params.set("proceeding", proceeding);
+  else if (scope === "unassigned") params.set("no_case", "1");
   if (status.length) params.set("status", status.join(","));
   if (all) params.set("all", "1");
   const jobs = useQuery({
-    queryKey: ["processing-jobs", status, all],
+    queryKey: ["processing-jobs", scope, proceeding ?? "", status, all],
     queryFn: () => api<ProcessingJob[]>(`processing-jobs?${params}`),
     refetchInterval: (q) => (q.state.data?.some((j) => ["queued", "running"].includes(j.status)) ? 3000 : false),
   });

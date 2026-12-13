@@ -27,7 +27,8 @@ function join(listing: FolderListing, name: string): string {
 
 /**
  * Browse the server's import folder and pick one chat file (.txt / .zip) or a whole unzipped export folder
- * (the chat .txt plus its media). Folders open on click; chat files select on click.
+ * (the chat .txt plus its media). Folders open on click; chat files select on click. A folder the server
+ * recognises as a Purview eDiscovery export offers "Import Purview export", which selects it whole.
  */
 export function FolderPicker({
   value,
@@ -56,6 +57,8 @@ export function FolderPicker({
   const hasText = data.entries.some((e) => !e.dir && e.name.toLowerCase().endsWith(".txt"));
   const folderName = data.relative ? data.relative.split(/[\\/]/).filter(Boolean).pop() ?? data.path : "Import folder";
   const currentPicked = value?.dir && value.path === data.path;
+  const pickPurview = (path: string, name: string) =>
+    onChange(value?.purview && value.path === path ? null : { path, name, dir: true, purview: true });
 
   return (
     <div className="chat-imp-folder">
@@ -94,19 +97,35 @@ export function FolderPicker({
           const full = join(data, e.name);
           const selected = !!value && !value.dir && value.path === full;
           if (e.dir) {
+            const purviewPicked = !!value?.purview && value.path === full;
             return (
-              <li key={e.name}>
+              <li key={e.name} className={e.purview ? "chat-imp-entry-row" : undefined}>
                 <button
                   type="button"
-                  className="chat-imp-entry"
+                  className={`chat-imp-entry${purviewPicked ? " is-selected" : ""}`}
                   disabled={disabled}
                   onClick={() => setPath(full)}
                   title="Open folder"
                 >
                   <FolderOutlined aria-hidden />
                   <span className="chat-imp-entry-name">{e.name}</span>
-                  <span className="chat-imp-entry-meta">folder</span>
+                  <span className="chat-imp-entry-meta">
+                    {purviewPicked ? "selected · " : ""}
+                    {e.purview ? "Purview export folder" : "folder"}
+                  </span>
                 </button>
+                {e.purview && (
+                  <Button
+                    size="small"
+                    type={purviewPicked ? "primary" : "default"}
+                    aria-pressed={purviewPicked}
+                    aria-label={`Import Purview export ${e.name}`}
+                    disabled={disabled}
+                    onClick={() => pickPurview(full, e.name)}
+                  >
+                    {purviewPicked ? "Purview export selected" : "Import Purview export"}
+                  </Button>
+                )}
               </li>
             );
           }
@@ -118,7 +137,7 @@ export function FolderPicker({
                 disabled={disabled || !e.chat}
                 aria-pressed={selected}
                 onClick={() => onChange(selected ? null : { path: full, name: e.name, dir: false })}
-                title={e.chat ? "Import this file" : "Not a chat export (.txt or .zip)"}
+                title={e.chat ? "Import this file" : "Not a chat export (.txt, .html or .zip)"}
               >
                 {e.chat ? <FileTextOutlined aria-hidden /> : <FileOutlined aria-hidden />}
                 <span className="chat-imp-entry-name">{e.name}</span>
@@ -131,25 +150,42 @@ export function FolderPicker({
           );
         })}
       </ul>
+      {data.purview && (
+        <div className="chat-imp-folder-foot">
+          <Button
+            size="small"
+            type={currentPicked && value?.purview ? "primary" : "default"}
+            aria-pressed={!!(currentPicked && value?.purview)}
+            disabled={disabled}
+            onClick={() => pickPurview(data.path, folderName)}
+          >
+            {currentPicked && value?.purview ? "Purview export selected" : "Import Purview export"}
+          </Button>
+          <span className="chat-imp-hint">
+            This folder is a Purview eDiscovery export. Every Teams transcript in it becomes its own chat; other HTML
+            files are kept as ordinary evidence, and items Purview could not retrieve are listed.
+          </span>
+        </div>
+      )}
       <div className="chat-imp-folder-foot">
         <Button
           size="small"
-          type={currentPicked ? "primary" : "default"}
+          type={currentPicked && !value?.purview ? "primary" : "default"}
           disabled={disabled || !hasText || !data.relative}
-          onClick={() => onChange(currentPicked ? null : { path: data.path, name: folderName, dir: true })}
+          onClick={() => onChange(currentPicked && !value?.purview ? null : { path: data.path, name: folderName, dir: true })}
         >
-          {currentPicked ? "Whole folder selected" : "Use this whole folder"}
+          {currentPicked && !value?.purview ? "Whole folder selected" : "Use this whole folder"}
         </Button>
         <span className="chat-imp-hint">
           {data.relative && hasText
             ? "Imports the chat .txt and stores every other file in this folder as an attachment. Subfolders are skipped."
-            : "Open an export folder (with the chat .txt inside) to import it whole, or pick a single .txt or .zip."}
+            : "Open an export folder (with the chat .txt inside) to import it whole, or pick a single .txt, .html or .zip."}
         </span>
       </div>
       {value && (
         <div className="chat-imp-picked">
           Selected: <span className="chat-imp-path">{value.path}</span>
-          {value.dir ? " (whole folder)" : ""}
+          {value.purview ? " (Purview export)" : value.dir ? " (whole folder)" : ""}
         </div>
       )}
     </div>

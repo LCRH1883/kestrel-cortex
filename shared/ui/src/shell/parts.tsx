@@ -1,9 +1,9 @@
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
-import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 
 /**
  * Building blocks that replace cards: sections with a
- * small uppercase header and a divider, label/value property rows, and
+ * collapsible header and a divider, label/value property rows, and
  * selectable list rows with an accent bar.
  */
 
@@ -45,10 +45,10 @@ export function PanelSection({
   );
 }
 
-/** Two-column label/value grid. Use <Prop> rows inside. */
+/** Label/value pairs stack in narrow inspectors. Use <Prop> rows inside. */
 export function PropertyList({ children, labelWidth = 104 }: { children: ReactNode; labelWidth?: number }) {
   return (
-    <dl className="props" style={{ gridTemplateColumns: `${labelWidth}px minmax(0, 1fr)` }}>
+    <dl className="props" style={{ "--prop-label-width": `${labelWidth}px` } as CSSProperties}>
       {children}
     </dl>
   );

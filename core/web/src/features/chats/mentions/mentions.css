@@ -1,0 +1,104 @@
+/* People named in messages: rows, not cards; a state is a word with a mark, never colour alone. */
+
+.chat-mentions {
+  display: grid;
+  gap: 12px;
+}
+
+.chat-mentions-bar,
+.chat-mentions-person > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.chat-mentions-person > header .chat-prof-h {
+  margin: 0;
+}
+
+.chat-mentions-rows {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.chat-mentions-rows > li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.chat-mentions-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chat-mentions-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-mentions-text mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline 2px var(--c-accent);
+  text-underline-offset: 2px;
+}
+
+.chat-mentions-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chat-mentions-act .ant-btn-link {
+  padding: 0 4px;
+  height: auto;
+}
+
+.chat-mentions-state {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+.chat-mentions-state.is-candidate::before {
+  content: "○ ";
+}
+
+.chat-mentions-state.is-confirmed::before {
+  content: "✓ ";
+}
+
+.chat-mentions-state.is-rejected::before {
+  content: "✕ ";
+}
+
+.chat-mentions-ai {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.chat-mentions-ai > .chat-prof-h {
+  margin: 0;
+}
+
+.chat-mentions-new {
+  display: grid;
+  gap: 4px;
+}
+
+.chat-mentions-new p {
+  margin: 0;
+}

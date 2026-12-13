@@ -1,10 +1,11 @@
+import { byPassage } from "@caseorg/viewers/pdf/linkTargets";
 import { SearchOutlined } from "@ant-design/icons";
 import { useQueries } from "@tanstack/react-query";
 import { Input, Skeleton } from "antd";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { ContextMenu, type ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
-import { pageText, targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
+import { pageTextQuery, targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { LIST_ROW_SELECTOR, ListRow } from "@caseorg/ui/shell/parts";
 import type { SectionBlock } from "@caseorg/viewers/source/types";
 import { DirectionDot } from "../evidence/StatusDot";
@@ -117,7 +118,7 @@ export function PagesList({
           meta={ocrPages.includes(p) ? "OCR text" : undefined}
           trailing={
             perPage.get(p) ? (
-              <span className="num muted" title={`${perPage.get(p)} linked passage(s)`}>
+              <span className="num muted" title={`${perPage.get(p)} passage link(s)`}>
                 {perPage.get(p)} linked
               </span>
             ) : undefined
@@ -148,12 +149,8 @@ export function PassagesList({
   /** Right-click menu of one passage (all its uses). */
   menu?: (group: EvidenceUse[]) => ContextMenuItem[];
 }) {
-  // One row per passage (anchor), listing the allegations it is linked to.
-  const passages = useMemo(() => {
-    const m = new Map<number, EvidenceUse[]>();
-    for (const u of uses) m.set(u.anchor_id, [...(m.get(u.anchor_id) ?? []), u]);
-    return [...m.values()].sort((a, b) => (a[0].page_start ?? 0) - (b[0].page_start ?? 0) || a[0].anchor_id - b[0].anchor_id);
-  }, [uses]);
+  const passages = useMemo(() => byPassage(uses).sort((a, b) =>
+    (a[0].page_start ?? 0) - (b[0].page_start ?? 0) || a[0].anchor_id - b[0].anchor_id), [uses]);
   if (loading) return <Skeleton active style={{ padding: 12 }} />;
   if (!passages.length) return <div className="empty-line">{empty}</div>;
   return (
@@ -164,7 +161,7 @@ export function PassagesList({
           <LinkedTitleRow
             key={u.anchor_id}
             role="listitem"
-            selected={anchor === u.anchor_id}
+            selected={group.some((g) => g.anchor_id === anchor)}
             lead={group.map((g) => (
               <DirectionDot key={g.id} direction={g.direction} label={g.direction_label} />
             ))}
@@ -230,6 +227,8 @@ export function FindInPages({
   code,
   label,
   version,
+  anchor,
+  reading,
   count,
   page,
   onPage,
@@ -237,6 +236,8 @@ export function FindInPages({
   code: string;
   label: string;
   version: number;
+  anchor?: number;
+  reading?: number;
   count: number;
   page: number;
   onPage: (p: number) => void;
@@ -246,8 +247,7 @@ export function FindInPages({
   const pages = Math.min(count, MAX_FIND_PAGES);
   const texts = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
-      queryKey: ["pageText", code, label, version, i + 1],
-      queryFn: () => pageText(code, label, version, i + 1),
+      ...pageTextQuery(code, label, version, i + 1, anchor, reading),
       enabled: needle.length >= 2,
       staleTime: 5 * 60_000,
     })),

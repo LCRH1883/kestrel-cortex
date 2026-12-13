@@ -2,14 +2,13 @@
 
 import re
 import shutil
-import subprocess
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -19,6 +18,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_core import audit
+from caseorg_core.audit import actions
+
+from .tool_health import tool_checks
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -26,8 +30,8 @@ from rest_framework.response import Response
 def session(request: Request) -> Response:
     user = request.user
     if user and user.is_authenticated:
-        return Response({"authenticated": True, "username": user.get_username()})
-    return Response({"authenticated": False})
+        return Response({"authenticated": True, "username": user.get_username(), "needs_setup": False})
+    return Response({"authenticated": False, "needs_setup": not get_user_model().objects.exists()})
 
 
 @api_view(["POST"])
@@ -79,17 +83,6 @@ def meta(request: Request) -> Response:
     )
 
 
-def _tool_version(cmd: list[str]) -> str | None:
-    if not shutil.which(cmd[0]):
-        return None
-    try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    text = (out.stdout or out.stderr).strip().splitlines()
-    return text[0] if text else "installed"
-
-
 @api_view(["GET"])
 def health(request: Request) -> Response:
     """Detailed status for the health screen. Requires sign-in."""
@@ -105,11 +98,20 @@ def health(request: Request) -> Response:
             row = cur.fetchone()
             checks["pgvector"] = {
                 "ok": row is not None,
+                "optional": True,
                 "detail": (f"{row[0]} available" + (", installed" if row[1] else ", not enabled"))
-                if row else "not available",
+                if row else "not available (optional)",
             }
     except Exception as exc:  # noqa: BLE001 - reported, not raised
         checks["database"] = {"ok": False, "detail": type(exc).__name__}
+
+    from caseorg_core.search.trigrams import capability
+
+    try:
+        trgm = capability()
+        checks["pg_trgm"] = {"ok": trgm.ready, "optional": True, "detail": trgm.detail}
+    except DatabaseError:
+        checks["pg_trgm"] = {"ok": False, "optional": True, "detail": "Could not check pg_trgm"}
 
     from caseorg_core.platform.rls import rls_status
 
@@ -147,10 +149,15 @@ def health(request: Request) -> Response:
 
     clusters = Stat.get_all()
     pending = OrmQ.objects.count()
+    worker_hint = (
+        "No worker is running. Restart the desktop application to restore background jobs."
+        if getattr(settings, "CASEORG_MODE", "server") == "desktop"
+        else "No worker is running. Start it with: docker compose up worker"
+    )
     checks["worker"] = {
         "ok": bool(clusters),
         "detail": f"{len(clusters)} cluster(s) running, {pending} queued task(s)"
-        if clusters else "No worker is running. Start it with: docker compose up worker",
+        if clusters else worker_hint,
     }
     recent = Success.objects.filter(stopped__gte=timezone.now() - timedelta(hours=1)).count()
     checks["worker"]["recent_successes"] = recent
@@ -166,22 +173,15 @@ def health(request: Request) -> Response:
     except OSError as exc:
         checks["vault"] = {"ok": False, "detail": f"{vault}: {exc.strerror}"}
 
-    tess = _tool_version(["tesseract", "--version"])
-    langs = _tool_version(["tesseract", "--list-langs"])
-    lang_list = []
-    if langs and shutil.which("tesseract"):
-        out = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=20)
-        lang_list = [l for l in out.stdout.splitlines()[1:] if l]
-    checks["ocr"] = {
-        "ok": bool(tess) and {"eng", "kor"} <= set(lang_list),
-        "detail": f"{tess or 'tesseract missing'}; languages: {', '.join(lang_list) or 'none'}",
+    from caseorg_core.ai.services.agent_data_dir import configured_agent_dir, data_dir_problem
+
+    agent_problem = data_dir_problem()
+    checks["agent_data"] = {
+        "ok": agent_problem is None,
+        "detail": agent_problem or f"AI agent data folder {configured_agent_dir()} is outside the vault and backups",
     }
-    ocrmypdf = _tool_version(["ocrmypdf", "--version"])
-    checks["ocrmypdf"] = {"ok": bool(ocrmypdf), "detail": ocrmypdf or "missing"}
-    soffice = _tool_version(["soffice", "--version"])
-    checks["libreoffice"] = {"ok": bool(soffice), "detail": soffice or "missing"}
-    pandoc = _tool_version(["pandoc", "--version"])
-    checks["pandoc"] = {"ok": bool(pandoc), "detail": pandoc or "missing"}
+
+    checks.update(tool_checks())
 
     checks["ai"] = {"ok": True, "detail": "Not configured (optional)"}
 
@@ -210,7 +210,8 @@ def health(request: Request) -> Response:
         if proceeding is not None:
             coverage["proceeding"] = documents_api.coverage_gaps(proceeding)
 
-    return Response({"ok": all(c["ok"] for c in checks.values()), "checks": checks, "coverage": coverage})
+    healthy = all(c["ok"] or c.get("optional") for c in checks.values())
+    return Response({"ok": healthy, "checks": checks, "coverage": coverage})
 
 
 @api_view(["GET"])
@@ -277,8 +278,11 @@ def account_change_username_view(request: Request) -> Response:
         return Response({"detail": "That username is already in use."}, status=400)
 
     if new_username != user.get_username():
+        old_username = user.get_username()
         user.username = new_username
         user.save(update_fields=["username"])
+        audit.record(user, actions.ACCOUNT_USERNAME, target=("user", user.pk, new_username),
+                     detail={"from": old_username, "to": new_username})
 
     return Response({"username": user.get_username()})
 
@@ -311,6 +315,7 @@ def account_change_password_view(request: Request) -> Response:
     user.set_password(new_password)
     user.save(update_fields=["password"])
     update_session_auth_hash(request, user)
+    audit.record(user, actions.ACCOUNT_PASSWORD, target=("user", user.pk, user.get_username()))
     return Response({"ok": True, "username": user.get_username()})
 
 
@@ -343,12 +348,12 @@ def backups_schedule_view(request: Request) -> Response:
         try:
             count = int(data["retention_count"])
         except (TypeError, ValueError):
-            return Response({"detail": "retention_count must be an integer between 1 and 90."}, status=400)
-        if not 1 <= count <= 90:
-            return Response({"detail": "retention_count must be between 1 and 90."}, status=400)
+            return Response({"detail": "retention_count must be an integer between 1 and 365."}, status=400)
+        if not 1 <= count <= 365:
+            return Response({"detail": "retention_count must be between 1 and 365."}, status=400)
         cfg.retention_count = count
-    if "include_vault" in data:
-        cfg.include_vault = bool(data["include_vault"])
+    # Backups always include evidence and files (vault + connected drives).
+    cfg.include_vault = True
     if "backup_dir" in data:
         raw_dir = str(data["backup_dir"] or "").strip()
         if raw_dir:
@@ -359,6 +364,9 @@ def backups_schedule_view(request: Request) -> Response:
         cfg.backup_dir = raw_dir
 
     cfg.save()
+    audit.record(request.user, actions.SETTINGS_BACKUPS, target=("setting", "backups", "Backups"),
+                 detail={"enabled": cfg.enabled, "frequency": cfg.frequency, "retention_count": cfg.retention_count,
+                         "custom_folder": bool(cfg.backup_dir)})
     backups.sync_django_q_schedule(cfg)
     backups.prune_old_backups(cfg.retention_count)
     return Response(backups.backups_overview())
@@ -366,16 +374,14 @@ def backups_schedule_view(request: Request) -> Response:
 
 @api_view(["POST"])
 def backups_run_view(request: Request) -> Response:
-    """Create a manual backup snapshot right now."""
+    """Create a manual backup snapshot right now (always includes evidence and files)."""
     from caseorg_core.platform import backups
-    from caseorg_core.platform.models import BackupRecord, BackupSchedule
+    from caseorg_core.platform.models import BackupRecord
 
-    cfg = BackupSchedule.load()
-    include_vault = bool(request.data.get("include_vault", cfg.include_vault))
     try:
         record = backups.create_backup(
             trigger=BackupRecord.Trigger.MANUAL,
-            include_vault=include_vault,
+            include_vault=True,
             user=request.user,
         )
     except backups.BackupError as exc:
@@ -396,6 +402,7 @@ def backups_download_view(request: Request, backup_id: int) -> FileResponse | Re
     path = backups.resolve_archive_path(rec)
     if path is None:
         return Response({"detail": "Backup archive file is no longer on disk."}, status=404)
+    audit.record(request.user, actions.BACKUP_DOWNLOADED, target=("backup", rec.id, rec.filename))
     return FileResponse(
         path.open("rb"),
         as_attachment=True,
@@ -406,12 +413,31 @@ def backups_download_view(request: Request, backup_id: int) -> FileResponse | Re
 
 @api_view(["DELETE"])
 def backups_delete_view(request: Request, backup_id: int) -> Response:
-    """Delete a stored backup archive and its record."""
+    """Delete a stored backup archive and its record.
+
+    Refuses with HTTP 409 (code ``sole_drive_backup``) when this backup is the only
+    remaining verified backup covering files on an evidence drive, unless ``?force=1``
+    (or ``{"force": true}``) is passed.
+    """
     from caseorg_core.platform import backups
     from caseorg_core.platform.models import BackupRecord
 
     rec = get_object_or_404(BackupRecord, pk=backup_id)
-    backups.delete_backup(rec)
+    raw_force = request.query_params.get("force", "")
+    body_force = isinstance(request.data, dict) and bool(request.data.get("force"))
+    force = str(raw_force).lower() in ("1", "true", "yes") or body_force
+    try:
+        backups.delete_backup(rec, force=force, user=request.user)
+    except backups.BackupProtectedError as exc:
+        return Response(
+            {
+                "detail": str(exc),
+                "code": "sole_drive_backup",
+                "uncovered_count": exc.uncovered_count,
+                "drives": exc.drives,
+            },
+            status=409,
+        )
     return Response(backups.backups_overview())
 
 
@@ -426,7 +452,7 @@ def updates_status_view(request: Request) -> Response:
         schema = {
             "fingerprint": state["fingerprint"],
             "status": state["status"],
-            "pending_count": len(state.get("pending") or []),
+            "pending_count": len(state.get("unapplied") or []),
             "unknown_count": len(state.get("unknown") or []),
         }
     except Exception:  # noqa: BLE001
@@ -458,3 +484,37 @@ def updates_status_view(request: Request) -> Response:
 
 
 
+
+
+@api_view(["GET"])
+def diagnostics_view(request: Request) -> Response:
+    """Settings → Diagnostics (staff): recent errors from the local error log, and what the desktop app restarted."""
+    from rest_framework.exceptions import PermissionDenied
+
+    from . import resilience
+
+    if not request.user.is_staff:
+        raise PermissionDenied("Only staff can see diagnostics.")
+    restarts = []
+    data_dir = getattr(settings, "DATA_DIR", None)
+    if data_dir:
+        from pathlib import Path
+
+        desktop_log = Path(data_dir) / "logs" / "desktop.log"
+        try:
+            lines = desktop_log.read_text(encoding="utf-8", errors="replace").splitlines()[-4000:]
+        except OSError:
+            lines = []
+        for line in reversed(lines):
+            if "[watchdog]" in line:
+                at, _, text = line.partition("] ")
+                restarts.append({"at": at.lstrip("["), "text": text.replace("[watchdog] ", "", 1)})
+                if len(restarts) >= 50:
+                    break
+    try:
+        with connection.cursor() as cur:
+            cur.execute("SELECT 1")
+        database_ok = True
+    except Exception:  # noqa: BLE001
+        database_ok = False
+    return Response({"database_ok": database_ok, "errors": resilience.recent(50), "restarts": restarts})

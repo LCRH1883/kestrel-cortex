@@ -53,7 +53,7 @@ def test_chat_anchor_becomes_evidence_and_filters_by_anchor(client, chat):
     use = resp.json()
     assert use["anchor_id"] == a["id"] and use["label"] == chat and use["page_start"] is None
     assert [s["block_key"] for s in use["segments"]] == ["m2", "m3", "m4"]
-    assert use["locator_label"].startswith("lines")
+    assert use["locator_label"] == "messages 2–4"
 
     listed = client.get("/api/proceedings/C1/evidence-uses", {"anchors": f"{a['id']},{b['id']}"}).json()
     assert [u["id"] for u in listed] == [use["id"]]

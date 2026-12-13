@@ -27,7 +27,9 @@ from django.db.models import Prefetch
 
 from caseorg_legal.arguments.services import visible_uses
 from caseorg_legal.arguments.sources import SourceScope
-from caseorg_core.cases.models import ClaimIssue, Party, Proceeding
+from caseorg_core.cases import case_people
+from caseorg_core.cases.models import ClaimIssue, Party, PartyGroup, Proceeding
+from caseorg_core.cases.parties import NOT_A_PARTY_ROLES, group_members
 from caseorg_core.extraction.pdf import normalize_for_search
 
 from .models import (
@@ -40,7 +42,6 @@ from .models import (
     EventRole,
     Precision,
     RangeMeaning,
-    format_range,
     normalize_date,
 )
 
@@ -141,6 +142,12 @@ def event_or_404(proceeding: Proceeding, event_id: int) -> Event:
 # ------------------------------------------------------------------ payloads
 
 
+def _where(anchor) -> str:
+    from caseorg_core.citations.services import anchor_locator, locator_label
+
+    return locator_label(anchor.version, anchor, anchor_locator(anchor))
+
+
 def _source_payload(account_or_rel, primary: View) -> dict | None:
     use = getattr(account_or_rel, "evidence_use", None)
     anchor = use.anchor if use is not None else account_or_rel.anchor
@@ -152,6 +159,8 @@ def _source_payload(account_or_rel, primary: View) -> dict | None:
         "version": anchor.version.number,
         "page_start": anchor.page_start,
         "page_end": anchor.page_end,
+        # Where the passage is, for people: "PDF p. 5", "messages 3–5", "lines 3–4 (§ Notes)".
+        "where": _where(anchor),
         "quote": anchor.quote or anchor.description,
     }
     # The use's interpretation belongs to its own proceeding.
@@ -280,6 +289,7 @@ def sort_key(e: dict):
 def timeline(
     proceeding: Proceeding, *, compare: list[Proceeding] | None = None, claim: ClaimIssue | None = None,
     party_id: int | None = None, kind: str | None = None, mode: str = "all",
+    party_ids: list[int] | None = None, group_ids: list[int] | None = None,
 ) -> dict:
     """mode "all": everything each compared case may see, badged by case.
     mode "strict": only what this proceeding may see; other cases only add badges."""
@@ -292,12 +302,19 @@ def timeline(
         qs = qs.filter(claim_links__claim=claim)
     if kind:
         qs = qs.filter(kind=kind)
+    people = set(party_ids or ())
+    if party_id is not None:
+        people.add(party_id)
+    if group_ids:
+        groups = PartyGroup.objects.filter(proceeding=proceeding, id__in=group_ids)
+        people.update(member.party_id for group in groups for member in group_members(group))
+    filter_by_person = bool(people or group_ids)
     events = []
     for event in qs:
         payload = event_payload(event, views, primary, strict=strict)
         if payload is None:
             continue
-        if party_id is not None and not _involves(payload, party_id):
+        if filter_by_person and not _involves(payload, people):
             continue
         if claim is not None:
             link = next((cl for cl in event.claim_links.all() if cl.claim_id == claim.id), None)
@@ -314,17 +331,35 @@ def timeline(
         "claim": claim.local_id if claim else None,
         "events": events,
         "parties": _parties(events),
-        # Choices for new accounts and roles: this proceeding's parties and witnesses.
-        "party_options": [
-            {"id": pp.party_id, "name": pp.party.name, "role": pp.get_role_display()}
-            for pp in proceeding.parties.select_related("party").order_by("party__name", "role")
-        ],
+        # Choices for new accounts and roles: this proceeding's parties, witnesses and other people.
+        "party_options": _party_options(proceeding),
     }
 
 
-def _involves(payload: dict, party_id: int) -> bool:
-    return any(r["party"]["id"] == party_id for r in payload["roles"]) or any(
-        a["party"] and a["party"]["id"] == party_id for a in payload["accounts"]
+def _party_options(proceeding: Proceeding) -> list[dict]:
+    """One row per person (accounts and roles name the person, not the role). Someone with several roles is
+    listed once, under the role that comes first in the title; "role" stays the readable label."""
+    rows: dict[int, dict] = {}
+    # "removed" sorts last, so a person's current role is seen first.
+    parties = proceeding.parties.select_related("party").exclude(role__in=NOT_A_PARTY_ROLES)
+    for pp in parties.order_by("status", "role", "order", "party__name"):
+        if pp.party_id in rows:
+            continue
+        rows[pp.party_id] = {
+            "id": pp.party_id, "name": pp.party.name, "short_name": pp.party.short_name,
+            "role": pp.get_role_display(), "role_code": pp.role, "status": pp.status,
+        }
+    # Witnesses and the case's other people, as the product module records them.
+    others = {k: v for k, v in case_people.members(proceeding).items() if k not in rows}
+    for party in Party.objects.filter(id__in=others):
+        rows[party.id] = {"id": party.id, "name": party.name, "short_name": party.short_name,
+                          "role": others[party.id], "role_code": "", "status": ""}
+    return sorted(rows.values(), key=lambda r: r["name"].lower())
+
+
+def _involves(payload: dict, party_ids: set[int]) -> bool:
+    return any(r["party"]["id"] in party_ids for r in payload["roles"]) or any(
+        a["party"] and a["party"]["id"] in party_ids for a in payload["accounts"]
     )
 
 
@@ -390,7 +425,10 @@ def _dates(data: dict, prefix: str = "") -> dict:
 def create_event(
     *, proceeding: Proceeding, user, description: str, kind: str = Event.Kind.CORE, dates: dict,
     claim: ClaimIssue | None = None, claim_role: str = ClaimEvent.Role.CORE, is_synthetic: bool = False,
+    source: dict | None = None,
 ) -> Event:
+    """``source`` ({anchor_id, source_text?, wording?}): the passage the event is taken from, saved in the same
+    transaction as its first account, so an event never exists without the source it was made from."""
     if not description.strip():
         raise ChronologyError("Describe the event.")
     event = Event.objects.create(
@@ -399,6 +437,8 @@ def create_event(
     EventLink.objects.create(event=event, proceeding=proceeding)
     if claim is not None:
         link_claim(event=event, proceeding=proceeding, claim=claim, role=claim_role)
+    if source:
+        add_account(event=event, proceeding=proceeding, user=user, data=source)
     return event
 
 

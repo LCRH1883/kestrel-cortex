@@ -11,7 +11,7 @@ import re
 import uuid
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Max, Min, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -26,11 +26,14 @@ from caseorg_core.documents.detect import UnsupportedFile
 from caseorg_core.documents.intake import ImportMeta
 from caseorg_core.documents.models import Acquisition, DocumentVersion, FamilyLink
 from caseorg_core.documents.vault import UploadTooLarge
+from caseorg_core.sync.labels import NoLabelBlock
 from caseorg_core.extraction.models import ExtractionRun, Rendition
 
 from .models import ChatMessage, ChatParticipant, ChatSource, DateOrder
-from .parsers import dates, engine, profiles
-from .services import imports, parse
+from .parsers import dates, engine
+from .parsers import spec as specs
+from .services import dedup, imports, languages, media_links, parse, people, visible
+from .services import profiles as user_profiles
 from .services.sources import ChatFileError
 
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -63,9 +66,19 @@ class ChatSettingsForm(serializers.Serializer):
         return value
 
     def validate_profile_key(self, value):
-        if value and value not in profiles.BUILT_IN:
+        if value and not user_profiles.exists(value):
             raise serializers.ValidationError("Unknown format profile")
         return value
+
+
+class SettingsPatch(ChatSettingsForm):
+    reread = serializers.BooleanField(required=False, default=False, help_text="Re-read even if nothing changed "
+                                      "(e.g. after saving a new version of the format profile in use)")
+
+
+class PreviewForm(ChatSettingsForm):
+    spec = serializers.JSONField(required=False)
+    full = serializers.BooleanField(required=False, default=False)
 
 
 class ChatImportForm(ChatSettingsForm):
@@ -123,11 +136,6 @@ def _import_payload(out: imports.ChatImport) -> dict:
 # ------------------------------------------------------------------ imports
 
 
-@api_view(["GET"])
-def chat_profiles(request: Request) -> Response:
-    return Response({"profiles": profiles.summary(), "import_folders": bool(imports.import_roots())})
-
-
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def import_chat_files(request: Request) -> Response:
@@ -155,7 +163,7 @@ def import_chat_files(request: Request) -> Response:
                                         proceeding=proceeding, request_id=rid, meta=_meta(data),
                                         chat=_chat_settings(data))
             results.append({"filename": upload.name, "request_id": rid, **_import_payload(out)})
-        except (UnsupportedFile, UploadTooLarge) as exc:
+        except (UnsupportedFile, UploadTooLarge, NoLabelBlock) as exc:
             results.append({"filename": upload.name, "request_id": rid, "status": "error", "errors": [str(exc)]})
     return Response({"proceeding": proceeding.code if proceeding else None, "results": results})
 
@@ -180,6 +188,8 @@ def import_chat_path(request: Request) -> Response:
         return Response({"detail": str(exc)}, status=400)
     except (UnsupportedFile, UploadTooLarge) as exc:
         return Response({"detail": str(exc)}, status=400)
+    except NoLabelBlock as exc:
+        return Response({"detail": str(exc)}, status=409)
     return Response({"proceeding": proceeding.code if proceeding else None, "request_id": rid,
                      **_import_payload(out)})
 
@@ -195,11 +205,7 @@ def import_folder(request: Request) -> Response:
 # ------------------------------------------------------------------ scoped reads
 
 
-def _visible_chat_versions(proceeding: Proceeding):
-    visible = scope.visible_acquisitions(proceeding).filter(
-        evidence_item=OuterRef("evidence_item"), blob=OuterRef("blob"),
-    )
-    return DocumentVersion.objects.filter(kind=DocumentVersion.Kind.CHAT).filter(Exists(visible))
+_visible_chat_versions = visible.chat_versions
 
 
 def _source_for_version(version: DocumentVersion | None) -> ChatSource:
@@ -218,21 +224,26 @@ def latest_source(proceeding: Proceeding, label: str) -> ChatSource:
     return _source_for_version(version)
 
 
+def _positive_id(raw: str, what: str) -> int:
+    """Reject invalid pinned readings instead of silently switching the request to the current one."""
+    if len(raw) > 18 or not raw.isascii() or not raw.isdecimal() or int(raw) < 1:
+        raise Http404(f"No such {what}")
+    return int(raw)
+
+
 def _source(code: str, label: str, request: Request) -> tuple[Proceeding, ChatSource]:
     proceeding = get_object_or_404(Proceeding, code=code)
     v = request.query_params.get("v")
     if v:
-        if not v.isdigit():
-            raise Http404("No such version")
-        return proceeding, _source_for_version(scope.version_or_404(proceeding, label, int(v)))
+        return proceeding, _source_for_version(scope.version_or_404(proceeding, label, _positive_id(v, "version")))
     return proceeding, latest_source(proceeding, label)
 
 
 def _run(source: ChatSource, request: Request) -> ExtractionRun | None:
     gen = request.query_params.get("gen")
-    if gen and gen.isdigit():
+    if gen:
         run = source.version.extraction_runs.filter(
-            generation=int(gen), status__in=(ExtractionRun.Status.READY, ExtractionRun.Status.NEEDS_REVIEW),
+            generation=_positive_id(gen, "parse"), status__in=(ExtractionRun.Status.READY, ExtractionRun.Status.NEEDS_REVIEW),
         ).first()
         if run is None:
             raise Http404("No such parse")
@@ -268,15 +279,20 @@ def _detail(proceeding: Proceeding, source: ChatSource, run: ExtractionRun | Non
     participants = []
     if run is not None:
         participants = [
-            {"name": p.name, "phone": p.phone, "is_self": p.is_self, "message_count": p.message_count,
-             "first_at": p.first_at, "last_at": p.last_at}
+            {"name": p.name, "phone": p.phone, "handle": p.handle, "is_self": p.is_self,
+             "message_count": p.message_count, "first_at": p.first_at, "last_at": p.last_at}
             for p in ChatParticipant.objects.filter(run=run)
         ]
     working = Rendition.objects.filter(produced_by=run, kind=Rendition.Kind.CHAT_JSONL).select_related("blob").first() \
         if run else None
     settings_used = getattr(run, "chat_settings", None) if run else None
+    summary = _summary(source)
+    historical = run is not None and run.id != source.current_run_id
+    if historical:
+        summary.update(ChatMessage.objects.filter(run=run).aggregate(
+            message_count=Count("id"), coverage_start=Min("sent_at"), coverage_end=Max("sent_at")))
     return {
-        **_summary(source),
+        **summary,
         "item_title": version.evidence_item.title,
         "profile_key": source.profile_key, "date_order": source.date_order, "self_name": source.self_name,
         "member_name": source.member_name, "warnings": source.warnings, "stats": source.stats,
@@ -286,19 +302,23 @@ def _detail(proceeding: Proceeding, source: ChatSource, run: ExtractionRun | Non
         "working_copy": {"sha256": working.blob.sha256, "size": working.blob.size} if working else None,
         "parse": None if run is None else {
             "id": run.id, "generation": run.generation, "status": run.status, "error": run.error,
-            "finished_at": run.finished_at, "current": run.id == source.current_run_id,
+            "finished_at": run.finished_at, "current": not historical,
+            "stats": {k: v for k, v in (run.details or {}).items() if k in ("lines", "unrecognised")},
             "settings": None if settings_used is None else {
                 "parser_version": settings_used.parser_version, "profile_key": settings_used.profile_key,
-                "timezone": settings_used.timezone, "date_order": settings_used.date_order,
+                "timezone": settings_used.reading_timezone, "date_order": settings_used.date_order,
                 "self_name": settings_used.self_name, "member_name": settings_used.member_name,
                 "encoding": settings_used.encoding, "spec_sha256": settings_used.spec_sha256,
+                "profile_version": settings_used.profile_version.number if settings_used.profile_version_id else None,
             },
         },
         "parses": runs,
         "pending": any(r["status"] in (ExtractionRun.Status.PENDING, ExtractionRun.Status.RUNNING) for r in runs),
         "participants": participants,
-        "attachments_linked": FamilyLink.objects.filter(parent_version=version).count(),
-        "profiles": profiles.summary(),
+        "also_in": dedup.also_in(proceeding, source, run),
+        "attachments_linked": FamilyLink.objects.filter(
+            parent_version=version, child_version__in=scope.all_visible_versions(proceeding)).count(),
+        "profiles": user_profiles.catalog(),
     }
 
 
@@ -308,13 +328,16 @@ def chat_detail(request: Request, code: str, label: str) -> Response:
     return Response(_detail(proceeding, source, _run(source, request)))
 
 
-def _message(m: ChatMessage) -> dict:
+def _message(m: ChatMessage, names: people.Names | None = None, langs: dict | None = None) -> dict:
     return {
+        "languages": (langs or {}).get(m.seq, []),
         "seq": m.seq, "block_id": m.block_id, "sent_at": m.sent_at, "sent_local": m.sent_local or None,
         "sent_raw": m.sent_raw, "precision": m.precision, "tz_status": m.tz_status, "sender": m.sender,
+        "name": people.shown(names or {}, m.sender, m.phone),
         "phone": m.phone, "direction": m.direction, "kind": m.kind, "body": m.body_text, "edited": m.edited,
         "media": m.media_refs, "lines": [m.line_start, m.line_end], "bytes": [m.byte_start, m.byte_end],
-        "raw_sha256": m.raw_sha256,
+        "raw_sha256": m.raw_sha256, "reply_to_seq": m.reply_to_seq,
+        "media_note": media_links.note_for(m.kind, m.body_text),
     }
 
 
@@ -327,8 +350,9 @@ def _int(value, default=None):
 
 @api_view(["GET"])
 def chat_messages(request: Request, code: str, label: str) -> Response:
-    """Keyset pages by seq: ?after=<seq> | ?before=<seq> | ?around=<seq>, &limit, &q, &sender, &kind."""
-    _, source = _source(code, label, request)
+    """Keyset pages by seq: ?after=<seq> | ?before=<seq> | ?around=<seq>, &limit, &q, &sender, &kind, &language
+    (a code such as ko, ``mul`` for mixed, ``unknown``: what the language detector said, services/languages)."""
+    proceeding, source = _source(code, label, request)
     run = _run(source, request)
     if run is None:
         return Response({"messages": [], "total": 0, "has_before": False, "has_after": False, "generation": None})
@@ -342,6 +366,11 @@ def chat_messages(request: Request, code: str, label: str) -> Response:
         qs = qs.filter(sender=qp["sender"])
     if qp.get("kind"):
         qs = qs.filter(kind__in=qp["kind"].split(","))
+    if qp.get("language"):
+        language = languages.filter_code(qp["language"])
+        if language is None:
+            return Response({"detail": "Give the language as a code such as en or ko, mul or unknown."}, status=400)
+        qs = qs.filter(seq__in=languages.seqs_in(run.id, language))
     total = qs.count()
     after, before, around = _int(qp.get("after")), _int(qp.get("before")), _int(qp.get("around"))
     if around is not None:
@@ -355,11 +384,12 @@ def chat_messages(request: Request, code: str, label: str) -> Response:
         rows = list(qs.filter(seq__gt=after or 0).order_by("seq")[:limit])
     first = rows[0].seq if rows else None
     last = rows[-1].seq if rows else None
+    names = people.names_for([source.id], visible.source_ids(proceeding), proceeding=proceeding)[source.id]
     return Response({
         "generation": run.generation, "total": total,
         "has_before": bool(rows) and qs.filter(seq__lt=first).exists(),
         "has_after": bool(rows) and qs.filter(seq__gt=last).exists(),
-        "messages": [_message(m) for m in rows],
+        "messages": [_message(m, names, languages.by_seq(run.id, [m.seq for m in rows])) for m in rows],
     })
 
 
@@ -371,7 +401,11 @@ def chat_original(request: Request, code: str, label: str) -> Response:
     end = _int(request.query_params.get("to"), start + 49)
     end = max(start, min(end, start + ORIGINAL_MAX_LINES - 1))
     try:
-        chat = parse.load(source)
+        run = _run(source, request)
+        reading = getattr(run, "chat_settings", None)
+        if run and not reading:
+            raise ChatFileError("Original lines are unavailable because this reading has no saved settings.")
+        chat = parse.load(source, reading)
     except ChatFileError as exc:
         return Response({"detail": str(exc)}, status=400)
     lines, facts = engine.split_lines(chat.data)
@@ -386,7 +420,7 @@ def chat_original(request: Request, code: str, label: str) -> Response:
 @parser_classes([JSONParser])
 def chat_settings(request: Request, code: str, label: str) -> Response:
     proceeding, source = _source(code, label, request)
-    form = ChatSettingsForm(data=request.data)
+    form = SettingsPatch(data=request.data)
     form.is_valid(raise_exception=True)
     data = form.validated_data
     with transaction.atomic():
@@ -406,8 +440,8 @@ def chat_settings(request: Request, code: str, label: str) -> Response:
             changed.add("warnings")
         if changed:
             source.save(update_fields=[*sorted(changed), "updated_at"])
-            if REPARSE_FIELDS & changed:
-                imports.reparse(source)
+        if REPARSE_FIELDS & changed or data["reread"]:
+            imports.reparse(source)
     source.refresh_from_db()
     return Response(_detail(proceeding, source, source.current_run))
 
@@ -415,10 +449,15 @@ def chat_settings(request: Request, code: str, label: str) -> Response:
 @api_view(["POST"])
 @parser_classes([JSONParser])
 def chat_preview(request: Request, code: str, label: str) -> Response:
+    """Settings as for PATCH settings; ``spec`` previews rules being edited; ``full`` reads a small file whole."""
     _, source = _source(code, label, request)
-    form = ChatSettingsForm(data=request.data)
+    form = PreviewForm(data=request.data)
     form.is_valid(raise_exception=True)
+    data = dict(form.validated_data)
+    spec, full = data.pop("spec", None), data.pop("full", False)
     try:
-        return Response(parse.preview(source, dict(form.validated_data)))
-    except (ChatFileError, parse.NotRecognised, dates.BadTimestamp) as exc:
-        return Response({"detail": str(exc)}, status=400)
+        return Response(parse.preview(source, data, spec=spec, full=full))
+    except specs.SpecError as exc:
+        return Response({"detail": "Some rules need fixing.", "errors": exc.errors}, status=400)
+    except (ChatFileError, parse.NotRecognised, dates.BadTimestamp, KeyError) as exc:
+        return Response({"detail": str(exc).strip("'\"")}, status=400)

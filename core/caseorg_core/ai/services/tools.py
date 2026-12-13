@@ -18,11 +18,13 @@ structured outputs, and never exposes arbitrary filesystem paths or raw SQL.
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
 from caseorg_legal.arguments import services as argument_services
 from caseorg_legal.authorities import services as authority_services
 from caseorg_legal.binders import services as binder_services
+from caseorg_core.cases.groups import claim_side_texts
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.citations.services import current_run
 from caseorg_core.documents import scope as doc_scope
@@ -32,8 +34,8 @@ from caseorg_legal.research import ai_tools as research_ai_tools
 from caseorg_core.review import policy
 
 from caseorg_core.ai.services import embeddings as embedding_service
+from caseorg_core.ai.services import proposals as proposal_service
 from caseorg_core.ai.services import scope as ai_scope
-from caseorg_core.ai.services import snippets as snippet_service
 
 MAX_PASSAGE_CHARS = 4000
 MAX_LIST_ITEMS = 25
@@ -110,11 +112,141 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
-        "name": "propose_snippet",
-        "description": "Durably save a candidate snippet backed by authoritative source anchor IDs.",
+        "name": "propose_claim",
+        "description": (
+            "Propose a new claim/issue for human review. Creates a pending proposal only; no case record is changed until accepted."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
+                "title": {"type": "string", "maxLength": 300, "description": "Short claim/issue title"},
+                "local_id": {"type": "string", "maxLength": 20, "description": "Optional proceeding-local ID (auto-generated if omitted)"},
+                "summary": {"type": "string", "description": "Optional summary or notes"},
+                "claim_type": {"type": "string", "description": "Optional claim type label"},
+                "rationale": {"type": "string", "description": "Why the agent is proposing this"},
+                "citations": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["title"],
+        },
+    },
+    {
+        "name": "propose_position",
+        "description": (
+            "Propose a party position on an existing claim for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "claim_local_id": {"type": "string", "description": "Existing claim local ID (e.g. A12)"},
+                "party_name": {"type": "string", "description": "Party display name in this proceeding"},
+                "party_id": {"type": "integer", "description": "Optional ProceedingParty ID"},
+                "stance": {
+                    "type": "string",
+                    "enum": ["alleges", "admits", "denies", "partly", "no_knowledge", "not_answered"],
+                },
+                "text": {"type": "string", "description": "Summary of the party's position"},
+                "rationale": {"type": "string"},
+                "citations": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["claim_local_id", "party_name", "stance", "text"],
+        },
+    },
+    {
+        "name": "propose_argument",
+        "description": (
+            "Propose an argument on an existing claim for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "claim_local_id": {"type": "string", "description": "Existing claim local ID"},
+                "title": {"type": "string", "maxLength": 300},
+                "body": {"type": "string", "description": "Reasoning text"},
+                "side": {"type": "string", "enum": ["ours", "opposing", "neutral"], "default": "ours"},
+                "rationale": {"type": "string"},
+                "citations": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["claim_local_id", "title"],
+        },
+    },
+    {
+        "name": "propose_evidence_use",
+        "description": (
+            "Propose linking a permitted source anchor to an existing claim for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "claim_local_id": {"type": "string", "description": "Existing claim local ID"},
+                "anchor_id": {"type": "integer", "description": "Permitted source anchor ID"},
+                "role": {"type": "string", "enum": ["supports", "contradicts", "context"], "default": "supports"},
+                "note": {"type": "string", "description": "Explanation of how the passage bears on the claim"},
+                "rationale": {"type": "string"},
+                "citations": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["claim_local_id", "anchor_id"],
+        },
+    },
+    {
+        "name": "propose_comment",
+        "description": (
+            "Propose a source comment on a permitted anchor for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "anchor_id": {"type": "integer", "description": "Permitted source anchor ID"},
+                "body": {"type": "string", "description": "Comment text"},
+                "title": {"type": "string", "maxLength": 300, "description": "Optional short title"},
+                "category": {"type": "string", "enum": ["note", "question", "issue", "followup"], "default": "note"},
+                "rationale": {"type": "string"},
+                "citations": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["anchor_id", "body"],
+        },
+    },
+    {
+        "name": "propose_tag",
+        "description": (
+            "Propose applying a descriptive tag to a permitted evidence item for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "label": {"type": "string", "description": "Evidence label (e.g. EV-0001)"},
+                "tag_name": {"type": "string", "maxLength": 60, "description": "Tag name"},
+                "rationale": {"type": "string"},
+            },
+            "required": ["label", "tag_name"],
+        },
+    },
+    {
+        "name": "propose_draft",
+        "description": (
+            "Propose a new working note or draft document (Markdown) for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "maxLength": 300},
+                "content": {"type": "string", "description": "Markdown body"},
+                "kind": {"type": "string", "enum": ["note", "draft"], "default": "note"},
+                "rationale": {"type": "string"},
+                "citations": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["title", "content"],
+        },
+    },
+    {
+        "name": "propose_snippet",
+        "description": (
+            "Propose a durable AI snippet backed by authoritative source anchor IDs for human review. Creates a pending proposal only."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "maxLength": 300, "description": "Short snippet title"},
+                "body": {"type": "string", "description": "Summary, inference, translation or label"},
                 "anchor_ids": {
                     "type": "array",
                     "items": {"type": "integer"},
@@ -125,12 +257,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "enum": ["quote", "summary", "inference", "translation", "timeline_point"],
                     "default": "quote",
                 },
-                "explanation": {"type": "string", "description": "Summary, inference, translation or label"},
                 "topic_tags": {"type": "array", "items": {"type": "string"}},
                 "claim_local_id": {"type": "string"},
-                "idempotency_key": {"type": "string"},
+                "rationale": {"type": "string"},
+                "citations": {"type": "array", "items": {"type": "object"}},
             },
-            "required": ["anchor_ids"],
+            "required": ["title", "body", "anchor_ids"],
         },
     },
     {
@@ -286,18 +418,22 @@ def _clamp(val: Any, lo: int, hi: int, default: int) -> int:
     return max(lo, min(hi, n))
 
 
-def _tool_search_case(args: dict, *, user, proceeding: Proceeding, destination: str, **_) -> dict[str, Any]:
+def _tool_search_case(
+    args: dict, *, user, proceeding: Proceeding, destination: str, privilege_override=None, **_
+) -> dict[str, Any]:
     query = str(args.get("query") or "").strip()
     limit = _clamp(args.get("limit"), 1, 20, 8)
     if not query:
         return {"results": [], "count": 0}
     passages = embedding_service.hybrid_retrieve(
-        user, proceeding, query, destination=destination, limit=limit
+        user, proceeding, query, destination=destination, limit=limit, privilege_override=privilege_override
     )
     return {"results": passages, "count": len(passages)}
 
 
-def _tool_open_passage(args: dict, *, user, proceeding: Proceeding, destination: str, **_) -> dict[str, Any]:
+def _tool_open_passage(
+    args: dict, *, user, proceeding: Proceeding, destination: str, privilege_override=None, **_
+) -> dict[str, Any]:
     label = str(args.get("label") or "").strip()
     ver_num = _clamp(args.get("version"), 1, 9999, 1)
     page = _clamp(args.get("page"), 1, 100000, 1)
@@ -312,7 +448,9 @@ def _tool_open_passage(args: dict, *, user, proceeding: Proceeding, destination:
     if version is None:
         return {"error": "Document version not found or not permitted in this scope."}
 
-    decision = ai_scope.decide_version(user, version, proceeding, destination=destination)
+    decision = ai_scope.decide_version(
+        user, version, proceeding, destination=destination, privilege_override=privilege_override
+    )
     if not decision.allowed:
         return {"error": f"Access denied for destination {destination} ({decision.reason_code})."}
 
@@ -324,6 +462,8 @@ def _tool_open_passage(args: dict, *, user, proceeding: Proceeding, destination:
     if block is None:
         return {"error": f"Page {page} not found."}
 
+    if block.id in policy.blocked_blocks(version, run, destination):
+        return {"error": f"Access denied for destination {destination} ({policy.MESSAGE_MARKED})."}
     text = block.text or ""
     truncated = len(text) > limit_chars
     return {
@@ -338,7 +478,9 @@ def _tool_open_passage(args: dict, *, user, proceeding: Proceeding, destination:
     }
 
 
-def _tool_get_claim_brief(args: dict, *, user, proceeding: Proceeding, destination: str, **_) -> dict[str, Any]:
+def _tool_get_claim_brief(
+    args: dict, *, user, proceeding: Proceeding, destination: str, privilege_override=None, **_
+) -> dict[str, Any]:
     claim_local_id = str(args.get("claim_local_id") or "").strip()
     if not claim_local_id:
         return {"error": "claim_local_id is required"}
@@ -355,7 +497,9 @@ def _tool_get_claim_brief(args: dict, *, user, proceeding: Proceeding, destinati
     uses = argument_services.visible_uses(proceeding, claim=claim)
     permitted_uses = []
     for u in uses:
-        if not ai_scope.is_version_allowed(user, u.anchor.version, proceeding, destination=destination):
+        if not ai_scope.is_anchor_allowed(
+            user, u.anchor, proceeding, destination=destination, privilege_override=privilege_override
+        ):
             continue
         permitted_uses.append({
             "use_id": u.id,
@@ -373,7 +517,8 @@ def _tool_get_claim_brief(args: dict, *, user, proceeding: Proceeding, destinati
         "local_id": claim.local_id,
         "title": claim.title,
         "status": claim.status,
-        "advanced_by": claim.advanced_by.party.display_name,
+        "advanced_by": claim.advanced_by.party.display_name if claim.advanced_by_id else "",
+        **claim_side_texts(claim),
         "positions": [
             {
                 "party": p.party.party.display_name,
@@ -386,7 +531,9 @@ def _tool_get_claim_brief(args: dict, *, user, proceeding: Proceeding, destinati
     }
 
 
-def _tool_list_evidence_uses(args: dict, *, user, proceeding: Proceeding, destination: str, **_) -> dict[str, Any]:
+def _tool_list_evidence_uses(
+    args: dict, *, user, proceeding: Proceeding, destination: str, privilege_override=None, **_
+) -> dict[str, Any]:
     claim_local_id = str(args.get("claim_local_id") or "").strip()
     limit = _clamp(args.get("limit"), 1, MAX_LIST_ITEMS, 20)
     filters: dict[str, Any] = {}
@@ -399,7 +546,9 @@ def _tool_list_evidence_uses(args: dict, *, user, proceeding: Proceeding, destin
     uses = argument_services.visible_uses(proceeding, **filters)
     out = []
     for u in uses:
-        if not ai_scope.is_version_allowed(user, u.anchor.version, proceeding, destination=destination):
+        if not ai_scope.is_anchor_allowed(
+            user, u.anchor, proceeding, destination=destination, privilege_override=privilege_override
+        ):
             continue
         out.append({
             "use_id": u.id,
@@ -418,13 +567,17 @@ def _tool_list_evidence_uses(args: dict, *, user, proceeding: Proceeding, destin
     return {"uses": out, "count": len(out)}
 
 
-def _tool_resolve_binder_location(args: dict, *, user, proceeding: Proceeding, destination: str, **_) -> dict[str, Any]:
+def _tool_resolve_binder_location(
+    args: dict, *, user, proceeding: Proceeding, destination: str, privilege_override=None, **_
+) -> dict[str, Any]:
     query = str(args.get("query") or "").strip()
     if not query:
         return {"error": "query is required"}
     res = binder_services.resolve(proceeding, query)
     # Filter candidates/placements by destination policy
-    allowed_ver_ids = ai_scope.permitted_version_ids(user, proceeding, destination=destination)
+    allowed_ver_ids = ai_scope.permitted_version_ids(
+        user, proceeding, destination=destination, privilege_override=privilege_override
+    )
     allowed_labels = set(
         DocumentVersion.objects.filter(id__in=allowed_ver_ids).values_list("evidence_item__label", flat=True)
     )
@@ -442,7 +595,9 @@ def _tool_resolve_binder_location(args: dict, *, user, proceeding: Proceeding, d
     return filtered
 
 
-def _tool_list_authority_pinpoints(args: dict, *, user, proceeding: Proceeding, destination: str, **_) -> dict[str, Any]:
+def _tool_list_authority_pinpoints(
+    args: dict, *, user, proceeding: Proceeding, destination: str, privilege_override=None, **_
+) -> dict[str, Any]:
     query = str(args.get("query") or "").strip()
     limit = _clamp(args.get("limit"), 1, MAX_LIST_ITEMS, 15)
     rows = authority_services.list_authorities(proceeding, query, include_notes=False)[:limit]
@@ -464,7 +619,9 @@ def _tool_list_authority_pinpoints(args: dict, *, user, proceeding: Proceeding, 
                 ver = DocumentVersion.objects.filter(
                     evidence_item__label=src["label"], number=src.get("version", 1)
                 ).first()
-                if ver and ai_scope.is_version_allowed(user, ver, proceeding, destination=destination):
+                if ver and ai_scope.is_version_allowed(
+                    user, ver, proceeding, destination=destination, privilege_override=privilege_override
+                ):
                     pin_copy["quote"] = (src.get("quote") or pin.get("quote") or "")[:400]
             pins.append(pin_copy)
         out.append({
@@ -478,40 +635,140 @@ def _tool_list_authority_pinpoints(args: dict, *, user, proceeding: Proceeding, 
     return {"authorities": out, "count": len(out)}
 
 
-def _tool_propose_snippet(
-    args: dict,
+def _make_proposal_response(
     *,
+    kind: str,
+    title: str,
+    payload: dict[str, Any],
+    args: dict[str, Any],
     user,
     proceeding: Proceeding,
     destination: str,
-    run_id: str = "",
     provider_name: str = "",
     model_id: str = "",
+    privilege_override=None,
+    agent_run=None,
+    **_,
 ) -> dict[str, Any]:
-    anchor_ids = args.get("anchor_ids") or []
-    if not isinstance(anchor_ids, list):
-        return {"error": "anchor_ids must be a list of integers"}
     try:
-        snippet, created = snippet_service.propose_snippet(
+        proposal = proposal_service.create_proposal(
             user,
             proceeding,
-            anchor_ids=anchor_ids,
-            kind=str(args.get("kind") or "quote"),
-            explanation=str(args.get("explanation") or ""),
-            topic_tags=args.get("topic_tags") if isinstance(args.get("topic_tags"), list) else None,
-            claim_local_id=args.get("claim_local_id"),
-            idempotency_key=str(args.get("idempotency_key") or ""),
-            run_id=run_id,
+            kind=kind,
+            title=title,
+            payload=payload,
+            rationale=str(args.get("rationale") or ""),
+            citations=args.get("citations") if isinstance(args.get("citations"), list) else None,
+            run=agent_run,
             provider_name=provider_name,
             model_id=model_id,
             destination=destination,
+            privilege_override=privilege_override,
         )
-    except snippet_service.SnippetError as exc:
+    except proposal_service.ProposalError as exc:
         return {"error": str(exc), "status": exc.status}
     return {
-        "created": created,
-        "snippet": snippet_service.serialize_snippet(snippet, include_reviews=False),
+        "proposal_id": proposal.id,
+        "status": proposal.status,
+        "kind": proposal.kind,
+        "title": proposal.title,
+        "note": "Saved as a pending proposal for human review; no case record was changed yet.",
     }
+
+
+def _tool_propose_claim(args: dict, **ctx) -> dict[str, Any]:
+    title = str(args.get("title") or "").strip()
+    payload = {
+        "title": title,
+        "local_id": args.get("local_id") or "",
+        "summary": args.get("summary") or "",
+        "claim_type": args.get("claim_type") or "claim",
+    }
+    return _make_proposal_response(kind="claim", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_position(args: dict, **ctx) -> dict[str, Any]:
+    claim_id = str(args.get("claim_local_id") or "").strip()
+    party = str(args.get("party_name") or args.get("party_id") or "").strip()
+    stance = str(args.get("stance") or "").strip()
+    title = f"{party} {stance} {claim_id}".strip() or f"Position on {claim_id}"
+    payload = {
+        "claim_local_id": claim_id,
+        "party_name": args.get("party_name") or "",
+        "party_id": args.get("party_id"),
+        "stance": stance,
+        "text": args.get("text") or "",
+    }
+    return _make_proposal_response(kind="position", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_argument(args: dict, **ctx) -> dict[str, Any]:
+    title = str(args.get("title") or "").strip()
+    payload = {
+        "claim_local_id": args.get("claim_local_id") or "",
+        "title": title,
+        "body": args.get("body") or "",
+        "side": args.get("side") or "ours",
+        "status": args.get("status") or "draft",
+    }
+    return _make_proposal_response(kind="argument", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_evidence_use(args: dict, **ctx) -> dict[str, Any]:
+    claim_id = str(args.get("claim_local_id") or "").strip()
+    role = str(args.get("role") or "supports").strip()
+    anchor_id = args.get("anchor_id")
+    title = f"Anchor #{anchor_id} {role} {claim_id}".strip()
+    payload = {
+        "claim_local_id": claim_id,
+        "anchor_id": anchor_id,
+        "role": role,
+        "note": args.get("note") or "",
+    }
+    return _make_proposal_response(kind="evidence_use", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_comment(args: dict, **ctx) -> dict[str, Any]:
+    body = str(args.get("body") or "").strip()
+    title = str(args.get("title") or "").strip() or (body[:80] if body else f"Comment on anchor #{args.get('anchor_id')}")
+    payload = {
+        "anchor_id": args.get("anchor_id"),
+        "body": body,
+        "category": args.get("category") or "note",
+    }
+    return _make_proposal_response(kind="comment", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_tag(args: dict, **ctx) -> dict[str, Any]:
+    label = str(args.get("label") or "").strip()
+    tag_name = str(args.get("tag_name") or "").strip()
+    title = f"Tag {label} with {tag_name}".strip()
+    payload = {"label": label, "tag_name": tag_name}
+    return _make_proposal_response(kind="tag", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_draft(args: dict, **ctx) -> dict[str, Any]:
+    title = str(args.get("title") or "").strip()
+    payload = {
+        "title": title,
+        "content": args.get("content") or "",
+        "kind": args.get("kind") or "note",
+    }
+    return _make_proposal_response(kind="draft", title=title, payload=payload, args=args, **ctx)
+
+
+def _tool_propose_snippet(args: dict, **ctx) -> dict[str, Any]:
+    body = str(args.get("body") or args.get("explanation") or "").strip()
+    title = str(args.get("title") or "").strip() or (body[:80] if body else "")
+    payload = {
+        "title": title,
+        "body": body,
+        "anchor_ids": args.get("anchor_ids") or [],
+        "kind": args.get("kind") or "quote",
+        "topic_tags": args.get("topic_tags") if isinstance(args.get("topic_tags"), list) else [],
+        "claim_local_id": args.get("claim_local_id") or "",
+    }
+    return _make_proposal_response(kind="snippet", title=title, payload=payload, args=args, **ctx)
 
 
 def _research_tool(fn):
@@ -530,6 +787,13 @@ _DISPATCHERS = {
     "list_evidence_uses": _tool_list_evidence_uses,
     "resolve_binder_location": _tool_resolve_binder_location,
     "list_authority_pinpoints": _tool_list_authority_pinpoints,
+    "propose_claim": _tool_propose_claim,
+    "propose_position": _tool_propose_position,
+    "propose_argument": _tool_propose_argument,
+    "propose_evidence_use": _tool_propose_evidence_use,
+    "propose_comment": _tool_propose_comment,
+    "propose_tag": _tool_propose_tag,
+    "propose_draft": _tool_propose_draft,
     "propose_snippet": _tool_propose_snippet,
     "search_case_law": _research_tool(research_ai_tools.search),
     "read_case_law": _research_tool(research_ai_tools.read),
@@ -548,6 +812,13 @@ TOOL_DEFINITIONS.extend(analysis_ai_tools.TOOL_DEFINITIONS)
 _DISPATCHERS.update(analysis_ai_tools.DISPATCHERS)
 
 
+def _accepts_kwarg(handler, name: str) -> bool:
+    sig = inspect.signature(handler)
+    if name in sig.parameters:
+        return True
+    return any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
+
 def dispatch_tool(
     name: str,
     arguments: dict[str, Any] | None,
@@ -558,16 +829,22 @@ def dispatch_tool(
     run_id: str = "",
     provider_name: str = "",
     model_id: str = "",
+    privilege_override=None,
+    agent_run=None,
 ) -> dict[str, Any]:
     handler = _DISPATCHERS.get(name)
     if handler is None:
         return {"error": f"Unknown tool: {name!r}"}
-    return handler(
-        arguments or {},
-        user=user,
-        proceeding=proceeding,
-        destination=destination,
-        run_id=run_id,
-        provider_name=provider_name,
-        model_id=model_id,
-    )
+    kwargs: dict[str, Any] = {
+        "user": user,
+        "proceeding": proceeding,
+        "destination": destination,
+        "run_id": run_id,
+        "provider_name": provider_name,
+        "model_id": model_id,
+    }
+    if _accepts_kwarg(handler, "privilege_override"):
+        kwargs["privilege_override"] = privilege_override
+    if _accepts_kwarg(handler, "agent_run"):
+        kwargs["agent_run"] = agent_run
+    return handler(arguments or {}, **kwargs)

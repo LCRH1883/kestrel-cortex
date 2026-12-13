@@ -13,12 +13,13 @@ interface Props {
   code: string;
   draftId: number;
   format?: "markdown" | "docx";
+  canReopen: boolean;
   onReopen: (text: string, number: number) => void;
   onCopy: (number: number) => void;
 }
 
 /** Right panel "History" tab: revisions as rows, the chosen one previewed below with its actions. */
-export function RevisionHistory({ code, draftId, format = "markdown", onReopen, onCopy }: Props) {
+export function RevisionHistory({ code, draftId, format = "markdown", canReopen, onReopen, onCopy }: Props) {
   const word = format === "docx";
   const [selected, setSelected] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -101,7 +102,7 @@ export function RevisionHistory({ code, draftId, format = "markdown", onReopen, 
                 <Button
                   size="small"
                   type="primary"
-                  disabled={detail.data.read_only}
+                  disabled={detail.data.read_only || !canReopen}
                   onClick={() => onReopen(detail.data.content, selected)}
                 >
                   Reopen in editor
@@ -124,8 +125,9 @@ export function RevisionHistory({ code, draftId, format = "markdown", onReopen, 
                 )}
               </div>
               <p className="muted u4-p">
-                Reopening puts this {word ? "document" : "text"} in the editor; the next save becomes a new revision.
-                Nothing is overwritten.
+                {canReopen
+                  ? "Reopening loads this revision in the editor. The next save creates a new revision."
+                  : "Finish saving or resolving changes before reopening a revision."}
               </p>
               <div className="u4-rev-preview">
                 {word ? (

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Checkbox, Input, InputNumber, Modal, Popconfirm, Radio, Select, Space, Table, Tooltip, Typography } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { api, csrfHeader } from "@caseorg/api-client/api";
+import { api, apiUrl, csrfHeader } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
@@ -316,7 +316,7 @@ function ExportPackModal({
     setExporting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/proceedings/${code}/binder-editions/${edition.id}/export`, {
+      const res = await fetch(apiUrl(`proceedings/${code}/binder-editions/${edition.id}/export`), {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -794,7 +794,7 @@ export function AddLeavesForm({ code, editionId, onAdded }: { code: string; edit
         {kind === "source" && (
           <>
             <Field label="Evidence or case label" htmlFor="add-label" wide>
-              <Input id="add-label" size="small" className="mono" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="EV-0042" />
+              <Input id="add-label" size="small" className="mono" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Evidence label" />
             </Field>
             <Field label="Version" htmlFor="add-version">
               <InputNumber id="add-version" size="small" className="num" min={1} value={version} onChange={setVersion} placeholder="latest" style={{ width: "100%" }} />

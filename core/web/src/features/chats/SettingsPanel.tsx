@@ -1,9 +1,13 @@
-import { EyeOutlined, SaveOutlined } from "@ant-design/icons";
+import { ClockCircleOutlined, EditOutlined, EyeOutlined, RobotOutlined, SaveOutlined } from "@ant-design/icons";
 import { Alert, Button, Checkbox, Input, Select, Space, Spin } from "antd";
 import { useMemo, useState } from "react";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { usePreview, useSaveSettings, type ChatRef } from "./api";
 import { DATE_ORDER_OPTIONS, KindMarkers, localFull, plural } from "./format";
+import { AssistModal } from "./profiles/AssistModal";
+import { PeopleSection } from "./profiles/PeopleSection";
+import { ProfileEditor } from "./profiles/ProfileEditor";
+import { TimezoneHintModal } from "./profiles/TimezoneHintModal";
 import type { ChatDetail, ChatSettings, DateOrder } from "./types";
 
 function timeZones(): string[] {
@@ -37,6 +41,9 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
   const zones = useMemo(() => timeZones().map((z) => ({ value: z, label: z })), []);
   const save = useSaveSettings(chat);
   const preview = usePreview(chat);
+  const [editing, setEditing] = useState<string | false>(false);
+  const [asking, setAsking] = useState(false);
+  const [tzHint, setTzHint] = useState(false);
 
   // Only changed fields are sent: any parse setting in the request queues a re-parse.
   const changes = useMemo(() => {
@@ -53,7 +60,10 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
     if (form.self_name && !names.includes(form.self_name)) names.unshift(form.self_name);
     return [{ value: "", label: "Not set" }, ...Array.from(new Set(names)).map((n) => ({ value: n, label: n }))];
   }, [detail.participants, form.self_name]);
-  const profiles = [{ value: "", label: "Detect" }, ...detail.profiles.map((p) => ({ value: p.key, label: p.label }))];
+  const profiles = [
+    { value: "", label: "Detect" },
+    ...detail.profiles.map((p) => ({ value: p.key, label: p.built_in ? p.label : `${p.label} (your copy)` })),
+  ];
   const others = detail.stats?.other_text_members ?? [];
   const members = Array.from(new Set([detail.member_name, ...others].filter(Boolean)));
 
@@ -83,6 +93,9 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
           <Checkbox checked={form.timezone_confirmed} onChange={(e) => set({ timezone_confirmed: e.target.checked })}>
             Timezone confirmed
           </Checkbox>
+          <Button size="small" icon={<ClockCircleOutlined />} onClick={() => setTzHint(true)}>
+            Which timezone? Ask AI…
+          </Button>
           <p className="muted chat-small">
             Times in the export are the exporting phone's clock. Until you confirm the zone, times are marked
             “assumed”.
@@ -102,6 +115,15 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
 
           <label htmlFor="chat-profile">Format</label>
           <Select id="chat-profile" value={form.profile_key} options={profiles} onChange={(profile_key) => set({ profile_key })} />
+          <Space size={8} wrap>
+            <Button size="small" icon={<EditOutlined />} onClick={() => setEditing("")} disabled={dirty}>
+              See or change the format…
+            </Button>
+            <Button size="small" icon={<RobotOutlined />} onClick={() => setAsking(true)} disabled={dirty}>
+              Ask AI…
+            </Button>
+          </Space>
+          {dirty && <p className="muted chat-small">Save or undo your changes above before changing the format.</p>}
 
           {others.length > 0 && (
             <>
@@ -142,6 +164,32 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
         </div>
       </PanelSection>
       {(preview.data || preview.isError || preview.isPending) && <PreviewSection preview={preview} />}
+      <PeopleSection chat={chat} />
+      {editing !== false && (
+        <ProfileEditor chat={chat} detail={detail} initialKey={editing || undefined} onClose={() => setEditing(false)} />
+      )}
+      {tzHint && (
+        <TimezoneHintModal
+          chat={chat}
+          current={form.timezone}
+          onClose={() => setTzHint(false)}
+          onUse={(timezone) => {
+            set({ timezone });
+            setTzHint(false);
+          }}
+        />
+      )}
+      {asking && (
+        <AssistModal
+          chat={chat}
+          detail={detail}
+          onClose={() => setAsking(false)}
+          onEdit={(key) => {
+            setAsking(false);
+            setEditing(key);
+          }}
+        />
+      )}
     </>
   );
 }

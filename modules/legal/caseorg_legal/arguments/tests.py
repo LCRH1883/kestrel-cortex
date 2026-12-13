@@ -84,6 +84,30 @@ def test_duplicate_link_is_409(client, source):
     assert link(client, claim="A2", anchor_id=a, direction="contradicts").status_code == 409
 
 
+def test_reselecting_a_passage_does_not_duplicate_its_link(client, source):
+    first, again = anchor(client), anchor(client)
+    assert first != again
+    assert link(client, claim="A2", anchor_id=first, direction="supports").status_code == 201
+    assert link(client, claim="A2", anchor_id=again, direction="context").status_code == 409
+    assert link(client, claim="A3", anchor_id=again, direction="supports").status_code == 201
+    other = client.post("/api/proceedings/C1/anchors", {
+        "label": "EV-8001", "version": 1, "page": 1, "start": 0, "end": 10,
+    }, format="json").json()["id"]
+    assert link(client, claim="A2", anchor_id=other, direction="context").status_code == 201
+
+
+def test_region_links_distinguish_different_observations(client, source):
+    def link_region(description):
+        region = client.post("/api/proceedings/C1/anchors", {
+            "label": "EV-8001", "version": 1, "page": 1, "rect": [0, 0, 0.5, 0.5], "description": description,
+        }, format="json").json()
+        return link(client, claim="A2", anchor_id=region["id"], direction="context").status_code
+
+    assert link_region("Dated stamp") == 201
+    assert link_region("Dated stamp") == 409
+    assert link_region("Signature") == 201
+
+
 def test_same_anchor_used_in_another_permitted_proceeding(client, source):
     a = anchor(client)
     resp = link(client, "C2", claim="A8", anchor_id=a, direction="context")
@@ -152,3 +176,15 @@ def test_bad_direction_and_missing_anchor(client, source):
     a = anchor(client)
     assert link(client, claim="A2", anchor_id=a, direction="maybe").status_code == 400
     assert link(client, claim="A2", anchor_id=999999, direction="supports").status_code == 404
+
+
+@pytest.mark.parametrize("area", ["correspondence", "court_documents"])
+def test_only_evidence_supports_a_claim(client, source, area):
+    """A letter or a court document is not evidence: it is converted (a separate EV copy) before it is linked."""
+    from caseorg_core.documents.models import EvidenceItem
+
+    a = anchor(client)
+    EvidenceItem.objects.filter(pk=source[0].pk).update(area=area)
+    resp = link(client, claim="A2", anchor_id=a, direction="supports")
+    assert resp.status_code == 400 and "Convert it to evidence" in resp.json()["detail"]
+    assert EvidenceUse.objects.count() == 0

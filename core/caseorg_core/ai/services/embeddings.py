@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-import json
+import heapq
 import math
-import urllib.error
-import urllib.request
+from collections import Counter
 from typing import Any
 
 from caseorg_core.cases.models import Proceeding
@@ -19,7 +18,8 @@ from caseorg_core.review import policy
 from caseorg_core.ai.models import AiProfile, PassageEmbedding, Snippet
 from caseorg_core.ai.services import scope as ai_scope
 
-HASH_MODEL_ID = "local-hash-v1"
+from .local_embeddings import HASH_MODEL_ID, local_embedding_profile, remote_embed as _remote_embed
+
 DEFAULT_HASH_DIMS = 128
 
 
@@ -64,107 +64,135 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
     return dot / (na * nb)
 
 
-def _remote_embed(text: str, profile: AiProfile) -> tuple[list[float], str] | None:
-    """Call a configured local Ollama or OpenAI-compatible embedding endpoint."""
-    base = (profile.embedding_base_url or profile.base_url or "").rstrip("/")
-    model = (profile.embedding_model_id or "").strip()
-    if not base or not model or not profile.supports_embeddings:
-        return None
-    timeout = min(profile.timeout_s or 30, 30)
-
-    if profile.kind == AiProfile.Kind.LOCAL_OLLAMA:
-        url = f"{base}/api/embeddings"
-        payload = {"model": model, "prompt": text[:8000]}
-    else:
-        url = f"{base}/v1/embeddings" if not base.endswith("/v1") else f"{base}/embeddings"
-        payload = {"model": model, "input": text[:8000]}
-
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
-        return None
-
-    if "embedding" in body and isinstance(body["embedding"], list):
-        return [float(x) for x in body["embedding"]], model
-    data = body.get("data")
-    if isinstance(data, list) and data and isinstance(data[0].get("embedding"), list):
-        return [float(x) for x in data[0]["embedding"]], model
-    return None
-
-
 def embed_text(text: str, profile: AiProfile | None = None) -> tuple[list[float], str]:
     """Compute an embedding via ``profile`` when configured, falling back to local hash-embedding."""
-    if profile is not None and profile.supports_embeddings:
+    if profile is not None and local_embedding_profile(profile):
         res = _remote_embed(text, profile)
         if res is not None:
             return res
     return hash_embed(text), HASH_MODEL_ID
 
 
-def upsert_block_embedding(block: SourceBlock, profile: AiProfile | None = None) -> PassageEmbedding:
-    vec, model_id = embed_text(block.search_text or block.text, profile=profile)
+def _snippet_text(snippet: Snippet) -> str:
+    return " ".join(
+        part for part in [snippet.explanation, snippet.verbatim_text, " ".join(snippet.topic_tags or [])] if part
+    )
+
+
+def _upsert_offline(text, **target):
+    """Ordinary edits stay offline. Only a scoped reindex sends passages to a local model."""
+    vec = hash_embed(text)
     emb, _ = PassageEmbedding.objects.update_or_create(
-        block=block,
-        defaults={"model_id": model_id, "dimensions": len(vec), "vector": vec},
+        **target, defaults={"model_id": HASH_MODEL_ID, "dimensions": len(vec), "vector": vec},
     )
     return emb
 
 
-def upsert_snippet_embedding(snippet: Snippet, profile: AiProfile | None = None) -> PassageEmbedding:
-    combined = " ".join(
-        part
-        for part in [snippet.explanation, snippet.verbatim_text, " ".join(snippet.topic_tags or [])]
-        if part
-    )
-    vec, model_id = embed_text(combined, profile=profile)
-    emb, _ = PassageEmbedding.objects.update_or_create(
-        snippet=snippet,
-        defaults={"model_id": model_id, "dimensions": len(vec), "vector": vec},
-    )
-    return emb
+def upsert_block_embedding(block: SourceBlock) -> PassageEmbedding:
+    return _upsert_offline(block.search_text or block.text, block=block)
+
+
+def upsert_snippet_embedding(snippet: Snippet) -> PassageEmbedding:
+    return _upsert_offline(_snippet_text(snippet), snippet=snippet)
+
+
+class InvalidEmbeddingProfile(ValueError):
+    """The requested profile is unavailable, stale, or unsuitable for local input."""
+
+
+def _profile_current(profile):
+    return local_embedding_profile(profile) and AiProfile.objects.filter(
+        pk=profile.pk, enabled=True, supports_embeddings=True, destination=policy.LOCAL_AI,
+        kind=profile.kind, base_url=profile.base_url, embedding_base_url=profile.embedding_base_url,
+        embedding_model_id=profile.embedding_model_id,
+    ).exists()
+
+
+class _Indexer:
+    """Bound failures to one request per reindex and report the models actually used."""
+
+    def __init__(self, profile):
+        self.profile = profile
+        self.dimensions = None
+        self.counts = Counter()
+
+    def compute(self, text, **target):
+        if self.profile and not _profile_current(self.profile):
+            self.profile = None
+        vec, model_id = embed_text(text, profile=self.profile)
+        if model_id == HASH_MODEL_ID:
+            self.profile = None
+        elif self.dimensions is None:
+            self.dimensions = len(vec)
+        elif self.dimensions != len(vec):
+            self.profile = None
+            vec, model_id = hash_embed(text), HASH_MODEL_ID
+        return PassageEmbedding(**target, model_id=model_id, dimensions=len(vec), vector=vec)
+
+    def publish(self, embeddings, target):
+        PassageEmbedding.objects.bulk_create(
+            embeddings, update_conflicts=True, unique_fields=[target],
+            update_fields=["model_id", "dimensions", "vector", "updated_at"],
+        )
+        self.counts.update(emb.model_id for emb in embeddings)
 
 
 def reindex_proceeding_embeddings(
     user, proceeding: Proceeding, profile: AiProfile | None = None, destination: str = policy.LOCAL_AI
 ) -> dict[str, Any]:
-    """Recompute PassageEmbeddings for all permitted READY blocks and approved snippets in ``proceeding``."""
+    """Index current, permitted readings and approved snippets using only on-machine models."""
+    if destination != policy.LOCAL_AI or (profile is not None and not _profile_current(profile)):
+        raise InvalidEmbeddingProfile("Select an enabled local embedding model on this machine.")
     allowed_ver_ids = ai_scope.permitted_version_ids(user, proceeding, destination=destination)
     versions = DocumentVersion.objects.filter(id__in=allowed_ver_ids).select_related("evidence_item")
-
+    index = _Indexer(profile)
     blocks_indexed = 0
-    model_used = HASH_MODEL_ID
-    for version in versions:
+    for version in versions.iterator(chunk_size=100):
         run = current_run(version)
         if not run:
             continue
-        for block in run.blocks.all():
-            emb = upsert_block_embedding(block, profile=profile)
-            model_used = emb.model_id
-            blocks_indexed += 1
+        cursor = 0
+        # Scope each network call separately. Hash-only work can use short batches.
+        while ai_scope.is_version_allowed(user, version, proceeding, destination) and current_run(version) == run:
+            size = 1 if index.profile else 100
+            held = policy.blocked_blocks(version, run, destination)
+            batch = list(run.blocks.filter(pk__gt=cursor).exclude(pk__in=held)
+                         .only("pk", "text", "search_text").order_by("pk")[:size])
+            if not batch:
+                break
+            pending = [index.compute(block.search_text or block.text, block=block) for block in batch]
+            if (not ai_scope.is_version_allowed(user, version, proceeding, destination)
+                    or current_run(version) != run):
+                break
+            held = policy.blocked_blocks(version, run, destination)
+            ready = [emb for emb in pending if emb.block_id not in held]
+            index.publish(ready, "block")
+            blocks_indexed += len(ready)
+            if len(batch) < size:
+                break
+            cursor = batch[-1].pk
 
     snippets_indexed = 0
-    for snippet in (
-        Snippet.objects.filter(proceeding=proceeding, status=Snippet.Status.APPROVED)
-        .prefetch_related("snippet_anchors__anchor__version__evidence_item")
-    ):
+    approved = Snippet.objects.filter(proceeding=proceeding, status=Snippet.Status.APPROVED)
+    for snippet in approved.iterator(chunk_size=100):
         if not ai_scope.is_snippet_allowed(user, snippet, proceeding, destination=destination):
             continue
-        emb = upsert_snippet_embedding(snippet, profile=profile)
-        model_used = emb.model_id
+        if not approved.filter(pk=snippet.pk, revision=snippet.revision).exists():
+            continue
+        pending = index.compute(_snippet_text(snippet), snippet=snippet)
+        if (not approved.filter(pk=snippet.pk, revision=snippet.revision).exists()
+                or not ai_scope.is_snippet_allowed(user, snippet, proceeding, destination=destination)):
+            continue
+        index.publish([pending], "snippet")
         snippets_indexed += 1
 
     return {
         "proceeding": proceeding.code,
         "blocks_indexed": blocks_indexed,
         "snippets_indexed": snippets_indexed,
-        "model_id": model_used,
+        "model_id": "mixed" if len(index.counts) > 1 else next(iter(index.counts), HASH_MODEL_ID),
+        "model_counts": dict(index.counts),
+        "fallback_count": index.counts[HASH_MODEL_ID] if profile else 0,
     }
 
 
@@ -188,36 +216,49 @@ def hybrid_retrieve(
     destination: str = policy.LOCAL_AI,
     limit: int = 8,
     profile: AiProfile | None = None,
+    privilege_override=None,
 ) -> list[dict[str, Any]]:
     """Retrieve scoped passages (SourceBlocks + approved Snippets) combining keyword + vector similarity.
 
     Strictly filters through ``review.policy.decide(..., destination=destination)``
     before scoring or returning any text.
     """
+    if limit < 1:
+        return []
+    scored = _score_passages(user, proceeding, query, destination, profile, privilege_override)
+    # Keep only the requested hits while scanning a large case. Preserve the established tie order.
+    ranked = heapq.nsmallest(limit, scored, key=lambda hit: (-hit["score"], hit["passage_id"]))
+    return ai_scope.filter_ranked_passages(
+        user, proceeding, ranked, destination, privilege_override=privilege_override,
+    )
+
+
+def _score_passages(user, proceeding, query, destination, profile, privilege_override):
     normalized = normalize_for_search(query or "")
     tokens = [t for t in normalized.split() if t]
     if not tokens:
-        return []
+        return
 
     q_vec, q_model = embed_text(query, profile=profile)
     q_hash_vec = q_vec if q_model == HASH_MODEL_ID else hash_embed(query)
 
-    allowed_ver_ids = ai_scope.permitted_version_ids(user, proceeding, destination=destination)
+    allowed_ver_ids = ai_scope.permitted_version_ids(
+        user, proceeding, destination=destination, privilege_override=privilege_override
+    )
     versions = (
         DocumentVersion.objects.filter(id__in=allowed_ver_ids)
         .select_related("evidence_item")
         .order_by("id")
     )
 
-    candidates: list[dict[str, Any]] = []
-
     # 1. SourceBlocks from each permitted version's newest READY run
-    for version in versions:
+    for version in versions.iterator(chunk_size=100):
         run = current_run(version)
         if not run:
             continue
-        blocks = list(run.blocks.select_related("embedding").all())
-        for block in blocks:
+        held = policy.blocked_blocks(version, run, destination)
+        blocks = run.blocks.exclude(pk__in=held).select_related("embedding")
+        for block in blocks.iterator(chunk_size=100):
             kw = _keyword_score(normalized, tokens, block.search_text or block.text)
             emb = getattr(block, "embedding", None)
             if emb is not None and emb.vector:
@@ -239,7 +280,7 @@ def hybrid_retrieve(
             if vec_sim >= 0.15:
                 match_reasons.append("embedding")
             page = block.page or block.page_hint or 1
-            candidates.append({
+            yield {
                 "passage_id": f"block:{block.id}",
                 "kind": "evidence_passage",
                 "block_id": block.id,
@@ -255,7 +296,7 @@ def hybrid_retrieve(
                 "keyword_score": round(kw, 4),
                 "vector_score": round(vec_sim, 4),
                 "match": match_reasons,
-            })
+            }
 
     # 2. Approved Snippets in this proceeding (re-checked for destination policy)
     snippets = (
@@ -263,12 +304,12 @@ def hybrid_retrieve(
         .select_related("embedding", "source_version__evidence_item")
         .prefetch_related("snippet_anchors__anchor__version__evidence_item")
     )
-    for snippet in snippets:
-        if not ai_scope.is_snippet_allowed(user, snippet, proceeding, destination=destination):
+    for snippet in snippets.iterator(chunk_size=100):
+        if not ai_scope.is_snippet_allowed(
+            user, snippet, proceeding, destination=destination, privilege_override=privilege_override
+        ):
             continue
-        combined_text = " ".join(
-            p for p in [snippet.explanation, snippet.verbatim_text, " ".join(snippet.topic_tags or [])] if p
-        )
+        combined_text = _snippet_text(snippet)
         kw = _keyword_score(normalized, tokens, combined_text)
         emb = getattr(snippet, "embedding", None)
         if emb is not None and emb.vector:
@@ -294,7 +335,7 @@ def hybrid_retrieve(
             match_reasons.append("keyword")
         if vec_sim >= 0.15:
             match_reasons.append("embedding")
-        candidates.append({
+        yield {
             "passage_id": f"snippet:{snippet.id}",
             "kind": "approved_snippet",
             "block_id": None,
@@ -310,7 +351,4 @@ def hybrid_retrieve(
             "keyword_score": round(kw, 4),
             "vector_score": round(vec_sim, 4),
             "match": match_reasons,
-        })
-
-    candidates.sort(key=lambda c: (-c["score"], c["passage_id"]))
-    return candidates[:limit]
+        }

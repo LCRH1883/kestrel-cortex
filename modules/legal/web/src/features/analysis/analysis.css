@@ -132,6 +132,31 @@
   padding: 4px 12px 8px;
 }
 
+/* Match the inspector's inset once, including when the section already supplies it. */
+.ws-right :is(.an-pad, .an-form) {
+  padding-inline: var(--inspector-gutter);
+  overflow-wrap: anywhere;
+}
+.ws-right .ps-body:not(.flush):not(:has(> .lr:first-child)) > :is(.an-pad, .an-form) {
+  padding-inline: 0;
+}
+.ws-right .an-pad > * + .props {
+  margin-top: 12px;
+}
+.ws-right :is(.an-stack, .an-uses, .an-gaps, .an-paper) {
+  gap: 8px;
+}
+.ws-right :is(.an-actions, .pfi-row-actions, .tl-links) {
+  gap: 8px 12px;
+}
+.ws-right :is(.an-actions, .pfi-row-actions) > .cl-act {
+  height: auto;
+  min-height: 28px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 /* ---------------------------------------------------------------- relationship map */
 
 .mp-body {
@@ -465,4 +490,10 @@
 }
 .an-compare-pop {
   width: 300px;
+}
+
+/* Allow the active view and the tools to scroll together on a phone. */
+@media (max-width: 900px) {
+  .an-tabbar { overflow-x: auto; scrollbar-width: none; }
+  .an-tabbar-tabs, .an-tabbar-tools { flex: none; }
 }

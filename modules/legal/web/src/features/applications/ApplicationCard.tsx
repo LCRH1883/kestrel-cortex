@@ -12,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { api, type ProceedingParty } from "@caseorg/api-client/api";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import { documentsUrl, taskUrl } from "@caseorg/ui/links/urls";
 import {
   attachApplicationMaterial,
@@ -26,6 +27,7 @@ import { useMenuKit } from "../claims/menuKit";
 import { determinationMenu, materialMenu, requestMenu, termMenu } from "./applicationMenus";
 import { HearingTab } from "./HearingTab";
 import { RecordResultModal } from "./RecordResultModal";
+import { Respondents } from "./Respondents";
 import {
   APPLICATION_STATUS_OPTIONS,
   MATERIAL_ROLE_OPTIONS,
@@ -147,11 +149,6 @@ export function ApplicationCard({ code, application, parties }: Props) {
   const docOptions = (docsQuery.data?.items ?? []).map((d) => ({
     value: d.id,
     label: d.display_label || d.official_title || `Document #${d.id}`,
-  }));
-
-  const partyOptions = parties.map((p) => ({
-    value: p.id,
-    label: `${p.name}${p.role_label ? ` (${p.role_label})` : ""}`,
   }));
 
   async function refresh() {
@@ -457,12 +454,12 @@ export function ApplicationCard({ code, application, parties }: Props) {
                     <div className="apps-form-grid">
                       <div className="apps-field">
                         <label className="apps-field-label">Respondent</label>
-                        <Select
+                        <PartySelect
                           size="small"
-                          placeholder="Select party…"
-                          value={posRespondentId ?? undefined}
-                          onChange={(v) => setPosRespondentId(v)}
-                          options={partyOptions}
+                          label="Respondent"
+                          parties={parties}
+                          value={posRespondentId}
+                          onChange={setPosRespondentId}
                         />
                       </div>
                       <div className="apps-field">
@@ -478,7 +475,7 @@ export function ApplicationCard({ code, application, parties }: Props) {
                         <label className="apps-field-label">Passage ref (optional)</label>
                         <Input
                           size="small"
-                          placeholder="e.g. Response Part 2, para 4"
+                          placeholder="Pleading, part and paragraph"
                           value={posPassageRef}
                           onChange={(e) => setPosPassageRef(e.target.value)}
                         />
@@ -570,7 +567,7 @@ export function ApplicationCard({ code, application, parties }: Props) {
             <label className="apps-field-label">Notes (optional)</label>
             <Input
               size="small"
-              placeholder="e.g. Served Oct 5; to be filed in Application Record"
+              placeholder="Service and filing notes"
               value={matNotes}
               onChange={(e) => setMatNotes(e.target.value)}
             />
@@ -793,6 +790,7 @@ export function ApplicationCard({ code, application, parties }: Props) {
               <span className="apps-pill apps-pill-warn">Brought by other side</span>
             )}
             {applicantDisplay && <span>Applicant: {applicantDisplay}</span>}
+            <Respondents code={code} application={application} parties={parties} />
           </div>
           {application.notes && <div className="apps-block-text">{application.notes}</div>}
         </div>

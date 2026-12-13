@@ -17,7 +17,7 @@ import difflib
 import re
 
 from django.db import transaction
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.http import Http404
 from django.utils import timezone
 from django.utils.text import slugify
@@ -25,19 +25,24 @@ from django.utils.text import slugify
 from caseorg_core.cases.models import (
     ClaimIssue,
     ClaimParagraph,
-    PleadingParagraph,
     PleadingVersion,
     Position,
     Proceeding,
     ProceedingParty,
 )
+from caseorg_core.cases.parties import group_members
 from caseorg_core.citations.models import Anchor
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import Acquisition, DocumentVersion, EvidenceItem, FamilyLink
 from caseorg_legal.binders.models import BinderLeaf, CaseAlias
 
+from . import filers, paragraph_detect, paragraph_edit, paragraph_numbering, paragraph_pages
+from .kept_uses import is_on_record
+from .names import drafts_for, file_prefetches, files_for
+from .visibility import visible_family_versions, visible_paragraphs
 from .catalogue import CLASS_LABELS, DOCUMENT_CLASSES, SEED_DOCUMENT_TYPES
 from .models import (
+    DeletedPleading,
     DocumentClass,
     DocumentFamily,
     DocumentFamilyVersion,
@@ -222,11 +227,10 @@ def _visible_version_for_item(proceeding: Proceeding, label: str, version_num: i
 
 def _detect_parent_correspondence(proceeding: Proceeding, dv: DocumentVersion) -> EvidenceItem | None:
     """If this DocumentVersion was extracted from a correspondence email, return that parent email (if visible)."""
-    visible_ids = set(scope.visible_items(proceeding).values_list("id", flat=True))
     link = (
         FamilyLink.objects.filter(
             Q(child_version=dv) | Q(child_item_id=dv.evidence_item_id),
-            parent_version__evidence_item_id__in=visible_ids,
+            parent_version__in=scope.all_visible_versions(proceeding),
         )
         .select_related("parent_version__evidence_item")
         .order_by("created_at")
@@ -244,36 +248,32 @@ def sync_existing_pleadings(proceeding: Proceeding, actor) -> int:
     Preserves exact filed_on dates where recorded; marks undated items as
     date_kind=UNKNOWN and history_unknown=True without inventing court dates.
     """
-    ensure_catalogue()
+    linked = DocumentFamilyVersion.objects.filter(family__proceeding=proceeding)
+    pending = PleadingVersion.objects.filter(proceeding=proceeding).filter(
+        ~Exists(linked.filter(pleading_version_id=OuterRef("pk"))),
+        ~Exists(DeletedPleading.objects.filter(pleading_version_id=OuterRef("pk"))),
+    )
+    if not pending.exists():
+        return 0
+
+    # Register and timeline can open together. Recheck after locking so only one mirrors a chain.
+    Proceeding.objects.select_for_update().only("pk").get(pk=proceeding.pk)
     pleadings = list(
-        PleadingVersion.objects.filter(proceeding=proceeding)
-        .select_related("author__party", "supersedes")
+        pending.select_related("author__party", "superseded_by")
         .prefetch_related("paragraphs")
         .order_by("id")
     )
     if not pleadings:
         return 0
 
-    already_linked_pv_ids = set(
-        DocumentFamilyVersion.objects.filter(family__proceeding=proceeding, pleading_version__isnull=False).values_list(
-            "pleading_version_id", flat=True
-        )
-    )
+    ensure_catalogue()
     created_count = 0
-
-    # Walk chains from root (supersedes=None) so superseded/current versions land in one family.
     by_id = {pv.id: pv for pv in pleadings}
-    version_by_pv: dict[int, DocumentFamilyVersion] = {}
-    for dfv in DocumentFamilyVersion.objects.filter(family__proceeding=proceeding, pleading_version__isnull=False):
-        version_by_pv[dfv.pleading_version_id] = dfv
-
-    def root_of(pv: PleadingVersion) -> PleadingVersion:
-        cur = pv
-        seen = {cur.id}
-        while cur.supersedes_id and cur.supersedes_id in by_id and cur.supersedes_id not in seen:
-            cur = by_id[cur.supersedes_id]
-            seen.add(cur.id)
-        return cur
+    parents = {pv.supersedes_id for pv in pleadings if pv.supersedes_id} - by_id.keys()
+    version_by_pv = {
+        dfv.pleading_version_id: dfv
+        for dfv in linked.filter(pleading_version_id__in=parents).select_related("family")
+    }
 
     # Process parents before children
     ordered: list[PleadingVersion] = []
@@ -282,27 +282,23 @@ def sync_existing_pleadings(proceeding: Proceeding, actor) -> int:
     def visit(pv: PleadingVersion):
         if pv.id in visited:
             return
+        visited.add(pv.id)
         if pv.supersedes_id and pv.supersedes_id in by_id:
             visit(by_id[pv.supersedes_id])
-        visited.add(pv.id)
         ordered.append(pv)
 
     for pv in pleadings:
         visit(pv)
 
     for pv in ordered:
-        if pv.id in already_linked_pv_ids:
-            continue
-        root = root_of(pv)
-        type_code = PLEADING_DOC_TYPE_MAP.get(pv.doc_type, "nocc")
-        dt = DocumentType.objects.filter(code=type_code).first() or DocumentType.objects.filter(code="other_unclassified").first()
-
-        # Reuse family if root already mirrored
+        # A missing (including deliberately deleted) parent starts a new family at this version.
         parent_dfv = version_by_pv.get(pv.supersedes_id) if pv.supersedes_id else None
         if parent_dfv:
             family = parent_dfv.family
             next_num = (family.versions.order_by("-version_number").values_list("version_number", flat=True).first() or 0) + 1
         else:
+            type_code = PLEADING_DOC_TYPE_MAP.get(pv.doc_type, "nocc")
+            dt = DocumentType.objects.filter(code=type_code).first() or DocumentType.objects.get(code="other_unclassified")
             branch = DocumentFamily.Branch.MAIN
             if pv.doc_type in (PleadingVersion.DocType.COUNTERCLAIM, PleadingVersion.DocType.RESPONSE_TO_COUNTERCLAIM):
                 branch = DocumentFamily.Branch.COUNTERCLAIM
@@ -312,11 +308,11 @@ def sync_existing_pleadings(proceeding: Proceeding, actor) -> int:
                 proceeding=proceeding,
                 doc_type=dt,
                 home_class=dt.home_class,
-                display_label=root.title,
-                official_title=root.title,
+                display_label=pv.title,
+                official_title=pv.title,
                 party=pv.author,
                 branch=branch,
-                pleading_version=root,
+                pleading_version=pv,
                 is_paper_only=True,
                 created_by=actor,
             )
@@ -349,6 +345,7 @@ def sync_existing_pleadings(proceeding: Proceeding, actor) -> int:
             is_current=is_curr,
             history_unknown=pv.filed_on is None,
             summary=pv.title,
+            title=pv.title[:300],
             created_by=actor,
         )
         version_by_pv[pv.id] = dfv
@@ -435,6 +432,8 @@ def _serialize_version(
         "is_current": dfv.is_current,
         "history_unknown": dfv.history_unknown,
         "summary": dfv.summary,
+        "title": dfv.title,
+        "on_record": is_on_record(dfv),
         "evidence": ev_info,
         "source_correspondence": (
             {"label": corr.label, "title": corr.title} if corr else None
@@ -509,6 +508,9 @@ def list_register(
     shortcut: str = "",
     home_class: int | None = None,
     party_id: int | None = None,
+    party_group_id: int | None = None,
+    party_ids: tuple[int, ...] = (),
+    group_ids: tuple[int, ...] = (),
     q: str = "",
     show_history: bool = False,
     as_of: date | None = None,
@@ -516,13 +518,15 @@ def list_register(
     """Return chronological document register for a proceeding, enforcing scope on every linked file."""
     ensure_catalogue()
 
-    visible_item_ids = set(scope.visible_items(proceeding).values_list("id", flat=True))
-    visible_blob_ids = set(scope.visible_acquisitions(proceeding).values_list("blob_id", flat=True))
-    visible_dv_ids = set(
-        DocumentVersion.objects.filter(
-            evidence_item_id__in=visible_item_ids, blob_id__in=visible_blob_ids
-        ).values_list("id", flat=True)
-    )
+    matching_families = None
+    if party_id or party_group_id or party_ids or group_ids:
+        parties, groups = filers.filter_ids(proceeding, (*party_ids, party_id), (*group_ids, party_group_id))
+        matching_families = set(
+            DocumentFamily.objects.filter(filers.filter_query(parties, groups), proceeding=proceeding)
+            .values_list("id", flat=True)
+        )
+
+    visible_item_ids, visible_dv_ids = scope.visible_item_and_version_ids(proceeding)
 
     aliases_by_item: dict[int, list[str]] = {}
     for ca in CaseAlias.objects.filter(proceeding=proceeding):
@@ -539,8 +543,9 @@ def list_register(
 
     families = list(
         DocumentFamily.objects.filter(proceeding=proceeding)
-        .select_related("doc_type", "party__party", "related_family")
+        .select_related("doc_type", "party__party", "party_group", "related_family")
         .prefetch_related(
+            filers.prefetch(),
             Prefetch(
                 "versions",
                 queryset=DocumentFamilyVersion.objects.select_related(
@@ -550,6 +555,7 @@ def list_register(
                 .annotate(paragraph_count=Count("paragraphs", distinct=True))
                 .order_by("-version_number", "-id"),
             ),
+            *file_prefetches(proceeding),
             Prefetch(
                 "events",
                 queryset=ProceduralEvent.objects.select_related(
@@ -608,8 +614,9 @@ def list_register(
             continue
         if home_class is not None and fam.home_class != home_class:
             continue
-        if party_id is not None and fam.party_id != party_id:
+        if matching_families is not None and fam.id not in matching_families:
             continue
+        filing_parties, filing_groups = filers.selection(fam)
 
         form_num = fam.form_number_override or fam.doc_type.form_number
         ev_label = (
@@ -617,16 +624,18 @@ def list_register(
             if current_v and current_v.document_version_id in visible_dv_ids
             else ""
         )
-
         if term:
             haystack = " ".join(
                 [
                     fam.display_label,
                     fam.official_title,
+                    fam.short_name,
+                    *(fam.other_names or []),
                     fam.doc_type.name,
                     form_num,
                     f"form {form_num}" if form_num else "",
-                    fam.party.party.name if fam.party_id else "",
+                    *filers.labels(filing_parties, filing_groups),
+                    *(party.party.name for party in filing_parties),
                     ev_label,
                     # EV-labels of every visible version, so a file is findable after a
                     # later (e.g. paper-only) version becomes current.
@@ -634,6 +643,13 @@ def list_register(
                         v.document_version.evidence_item.label
                         for v in versions
                         if v.document_version_id in visible_dv_ids
+                    ),
+                    # …and by the numbers those files had before (EV- before they became CD-).
+                    *(
+                        alias.label
+                        for v in versions
+                        if v.document_version_id in visible_dv_ids
+                        for alias in v.document_version.evidence_item.label_aliases.all()
                     ),
                     *(fam.doc_type.aliases or []),
                 ]
@@ -655,7 +671,9 @@ def list_register(
         )
         serialized_versions = (
             [
-                _serialize_version(v, proceeding, visible_dv_ids, visible_item_ids, aliases_by_item, binder_counts_by_dv)
+                serialized_current if v == current_v else _serialize_version(
+                    v, proceeding, visible_dv_ids, visible_item_ids, aliases_by_item, binder_counts_by_dv
+                )
                 for v in versions
                 if _version_is_visible(v.document_version_id, visible_dv_ids)
             ]
@@ -668,6 +686,8 @@ def list_register(
                 "id": fam.id,
                 "display_label": fam.display_label,
                 "official_title": fam.official_title,
+                "short_name": fam.short_name,
+                "other_names": fam.other_names or [],
                 "home_class": fam.home_class,
                 "home_class_label": CLASS_LABELS.get(fam.home_class, ""),
                 "doc_type": {
@@ -679,6 +699,7 @@ def list_register(
                     "is_application": fam.doc_type.is_application,
                     "is_order": fam.doc_type.is_order,
                 },
+                "filers": filers.serialize(filing_parties, filing_groups),
                 "party": (
                     {
                         "id": fam.party_id,
@@ -689,6 +710,16 @@ def list_register(
                     if fam.party_id
                     else None
                 ),
+                "party_group": (
+                    {
+                        "id": fam.party_group_id,
+                        "name": fam.party_group.name,
+                        "kind": fam.party_group.kind,
+                    }
+                    if fam.party_group_id
+                    else None
+                ),
+                "filed_by": fam.filed_by,
                 "branch": fam.branch,
                 "branch_label": fam.get_branch_display(),
                 "related_family": (
@@ -708,6 +739,9 @@ def list_register(
                 "event_count": len(list(fam.events.all())),
                 "has_correspondence": has_corr,
                 "history": serialized_versions,
+                # The thread under the row: drafts and each version's other files.
+                "drafts": drafts_for(fam),
+                "version_files": files_for(versions),
             }
         )
 
@@ -739,8 +773,9 @@ def list_register(
 def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
     family = (
         DocumentFamily.objects.filter(proceeding=proceeding, id=family_id)
-        .select_related("doc_type", "party__party", "related_family")
+        .select_related("doc_type", "party__party", "party_group", "related_family")
         .prefetch_related(
+            filers.prefetch(),
             Prefetch(
                 "versions",
                 queryset=DocumentFamilyVersion.objects.select_related(
@@ -749,6 +784,7 @@ def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
                 .annotate(paragraph_count=Count("paragraphs", distinct=True))
                 .order_by("-version_number", "-id"),
             ),
+            *file_prefetches(proceeding),
             Prefetch(
                 "events",
                 queryset=ProceduralEvent.objects.select_related(
@@ -767,13 +803,7 @@ def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
     if family is None:
         raise Http404("Document not found in this proceeding.")
 
-    visible_item_ids = set(scope.visible_items(proceeding).values_list("id", flat=True))
-    visible_blob_ids = set(scope.visible_acquisitions(proceeding).values_list("blob_id", flat=True))
-    visible_dv_ids = set(
-        DocumentVersion.objects.filter(
-            evidence_item_id__in=visible_item_ids, blob_id__in=visible_blob_ids
-        ).values_list("id", flat=True)
-    )
+    visible_item_ids, visible_dv_ids = scope.visible_item_and_version_ids(proceeding)
 
     versions = list(family.versions.all())
     if versions and all(
@@ -809,6 +839,7 @@ def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
             "is_application": family.doc_type.is_application,
             "is_order": family.doc_type.is_order,
         },
+        "filers": filers.serialize(*filers.selection(family)),
         "party": (
             {
                 "id": family.party_id,
@@ -819,6 +850,16 @@ def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
             if family.party_id
             else None
         ),
+        "party_group": (
+            {
+                "id": family.party_group_id,
+                "name": family.party_group.name,
+                "kind": family.party_group.kind,
+            }
+            if family.party_group_id
+            else None
+        ),
+        "filed_by": family.filed_by,
         "branch": family.branch,
         "branch_label": family.get_branch_display(),
         "related_family": (
@@ -831,7 +872,11 @@ def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
             for c in family.related_children.all()
         ],
         "is_paper_only": family.is_paper_only,
+        "short_name": family.short_name,
+        "other_names": family.other_names or [],
         "notes": family.notes,
+        "drafts": drafts_for(family),
+        "version_files": files_for(versions),
         "versions": [
             _serialize_version(v, proceeding, visible_dv_ids, visible_item_ids, aliases_by_item, binder_counts_by_dv)
             for v in versions
@@ -841,6 +886,21 @@ def get_family_detail(proceeding: Proceeding, family_id: int) -> dict:
         "created_at": family.created_at.isoformat(),
         "updated_at": family.updated_at.isoformat(),
     }
+
+
+def filed_by_for(raw, parties=(), groups=()) -> str:
+    """'us' / 'other' as given, else from the filing party or group's side; '' when nothing says."""
+    if raw in (DocumentFamily.FiledBy.US, DocumentFamily.FiledBy.OTHER):
+        return raw
+    if raw not in (None, ""):
+        raise ValueError("Who filed it must be 'us' or 'other'.")
+    sides = {party.side for party in parties if party.side}
+    sides.update(member.side for group in groups for member in group_members(group) if member.side)
+    if sides == {ProceedingParty.Side.OURS}:
+        return DocumentFamily.FiledBy.US
+    if sides == {ProceedingParty.Side.OPPOSING}:
+        return DocumentFamily.FiledBy.OTHER
+    return DocumentFamily.FiledBy.NOT_STATED
 
 
 @transaction.atomic
@@ -862,11 +922,7 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
     if home_class not in CLASS_LABELS:
         raise ValueError("Invalid document class.")
 
-    party = None
-    if payload.get("party_id"):
-        party = ProceedingParty.objects.filter(proceeding=proceeding, id=payload["party_id"]).first()
-        if party is None:
-            raise ValueError("Selected party does not belong to this proceeding.")
+    filing_parties, filing_groups = filers.resolve(proceeding, payload)
 
     related_family = None
     if payload.get("related_family_id"):
@@ -892,6 +948,7 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
         corr_item = _detect_parent_correspondence(proceeding, dv)
 
     is_paper_only = bool(payload.get("is_paper_only", dv is None))
+    filed_by = filed_by_for(payload.get("filed_by"), filing_parties, filing_groups)
     branch = payload.get("branch") or DocumentFamily.Branch.MAIN
     if branch not in DocumentFamily.Branch.values:
         branch = DocumentFamily.Branch.MAIN
@@ -903,13 +960,16 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
         display_label=display_label,
         official_title=(payload.get("official_title") or "").strip(),
         form_number_override=(payload.get("form_number_override") or "").strip(),
-        party=party,
+        filed_by=filed_by,
         branch=branch,
         related_family=related_family,
         is_paper_only=is_paper_only,
         notes=(payload.get("notes") or "").strip(),
         created_by=actor,
     )
+    if filing_parties or filing_groups:
+        filers.write(family, filing_parties, filing_groups)
+    actor_label = filers.actor_label(filing_parties, filing_groups)
 
     meaningful_date = _parse_date(payload.get("meaningful_date"))
     date_kind = payload.get("date_kind") or (
@@ -941,8 +1001,14 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
         status=status,
         is_current=True,
         summary=(payload.get("summary") or "").strip(),
+        title=family.display_label,
         created_by=actor,
     )
+    if dfv.document_version_id:
+        from .separate import make_court_file
+
+        make_court_file(dfv.document_version.evidence_item)  # court documents are not evidence
+        dfv.refresh_from_db()
 
     # Create a matching procedural event when a documented court step date or correspondence delivery is provided.
     if meaningful_date and date_kind in (
@@ -959,8 +1025,8 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
             family=family,
             family_version=dfv,
             event_kind=date_kind,
-            actor=party,
-            actor_label=party.party.display_name if party else "",
+            actor=family.party,
+            actor_label=actor_label,
             event_date=meaningful_date,
             certainty=ProceduralEvent.Certainty.CONFIRMED,
             title=f"{dfv.get_date_kind_display()} {family.display_label}",
@@ -973,8 +1039,8 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
             family=family,
             family_version=dfv,
             event_kind=ProceduralEvent.Kind.RECEIVED,
-            actor=party,
-            actor_label=party.party.display_name if party else "",
+            actor=family.party,
+            actor_label=actor_label,
             event_date=meaningful_date,
             certainty=(
                 ProceduralEvent.Certainty.CONFIRMED if meaningful_date else ProceduralEvent.Certainty.UNKNOWN
@@ -985,6 +1051,17 @@ def create_family(proceeding: Proceeding, actor, payload: dict) -> DocumentFamil
         )
 
     return family
+
+
+def amended_title(title: str) -> str:
+    """The title of an amendment: "X" -> "Amended X" -> "Further Amended X" (kept from then on)."""
+    t = title.strip()
+    low = t.lower()
+    if low.startswith("further amended "):
+        return t
+    if low.startswith("amended "):
+        return f"Further {t}"
+    return f"Amended {t}" if t else t
 
 
 @transaction.atomic
@@ -1058,6 +1135,16 @@ def add_family_version(proceeding: Proceeding, family_id: int, actor, payload: d
             raise ValueError("Invalid version status.")
         status = requested_status
 
+    # The document is called by its current version's title. An amendment is retitled by default
+    # ("Notice of Civil Claim" -> "Amended Notice of Civil Claim"); the old title is kept as another name.
+    new_label = " ".join((payload.get("display_label") or "").split())[:300]
+    if not new_label and role == DocumentFamilyVersion.Role.AMENDED:
+        new_label = amended_title(family.display_label)[:300]
+    version_title = new_label or family.display_label
+    if make_current and role == DocumentFamilyVersion.Role.AMENDED and family.official_title:
+        family.official_title = amended_title(family.official_title)[:300]
+        family.save(update_fields=["official_title", "updated_at"])
+
     dfv = DocumentFamilyVersion.objects.create(
         family=family,
         version_number=next_num,
@@ -1071,8 +1158,18 @@ def add_family_version(proceeding: Proceeding, family_id: int, actor, payload: d
         status=status,
         is_current=bool(make_current),
         summary=(payload.get("summary") or "").strip(),
+        title=version_title,
         created_by=actor,
     )
+    if dfv.document_version_id:
+        from .separate import make_court_file
+
+        make_court_file(dfv.document_version.evidence_item)  # court documents are not evidence
+        dfv.refresh_from_db()
+    if make_current:
+        from .names import follow_current
+
+        follow_current(family)
 
     if meaningful_date or corr_item is not None:
         ev_kind = (
@@ -1095,7 +1192,7 @@ def add_family_version(proceeding: Proceeding, family_id: int, actor, payload: d
             family_version=dfv,
             event_kind=ev_kind,
             actor=family.party,
-            actor_label=family.party.party.display_name if family.party_id else "",
+            actor_label=filers.actor_label(*filers.selection(family)),
             event_date=meaningful_date,
             certainty=ProceduralEvent.Certainty.CONFIRMED if meaningful_date else ProceduralEvent.Certainty.UNKNOWN,
             title=f"{dfv.get_role_display()} (v{next_num}): {family.display_label}",
@@ -1105,6 +1202,33 @@ def add_family_version(proceeding: Proceeding, family_id: int, actor, payload: d
         )
 
     return dfv
+
+
+def write_recipients(proceeding: Proceeding, ev: ProceduralEvent, recipients: list, ev_date) -> None:
+    """Add the served recipients of an event (service on whom, how and when)."""
+    for rec in recipients:
+        r_party = None
+        if rec.get("party_id"):
+            r_party = ProceedingParty.objects.filter(proceeding=proceeding, id=rec["party_id"]).first()
+        r_name = (rec.get("recipient_name") or (r_party.party.display_name if r_party else "")).strip()
+        if not r_name:
+            continue
+        r_method = rec.get("method") or ProceduralRecipient.Method.EMAIL
+        if r_method not in ProceduralRecipient.Method.values:
+            r_method = ProceduralRecipient.Method.OTHER
+        r_proof = None
+        if (rec.get("proof_label") or "").strip():
+            r_proof, _ = _visible_version_for_item(proceeding, rec["proof_label"].strip())
+        ProceduralRecipient.objects.create(
+            event=ev,
+            party=r_party,
+            recipient_name=r_name,
+            method=r_method,
+            served_on=_parse_date(rec.get("served_on")) or ev_date,
+            proof_version=r_proof,
+            acknowledged=bool(rec.get("acknowledged", False)),
+            notes=(rec.get("notes") or "").strip(),
+        )
 
 
 @transaction.atomic
@@ -1176,29 +1300,7 @@ def record_procedural_event(proceeding: Proceeding, actor, payload: dict, family
         recorded_by=actor,
     )
 
-    for rec in payload.get("recipients") or []:
-        r_party = None
-        if rec.get("party_id"):
-            r_party = ProceedingParty.objects.filter(proceeding=proceeding, id=rec["party_id"]).first()
-        r_name = (rec.get("recipient_name") or (r_party.party.display_name if r_party else "")).strip()
-        if not r_name:
-            continue
-        r_method = rec.get("method") or ProceduralRecipient.Method.EMAIL
-        if r_method not in ProceduralRecipient.Method.values:
-            r_method = ProceduralRecipient.Method.OTHER
-        r_proof = None
-        if (rec.get("proof_label") or "").strip():
-            r_proof, _ = _visible_version_for_item(proceeding, rec["proof_label"].strip())
-        ProceduralRecipient.objects.create(
-            event=ev,
-            party=r_party,
-            recipient_name=r_name,
-            method=r_method,
-            served_on=_parse_date(rec.get("served_on")) or ev_date,
-            proof_version=r_proof,
-            acknowledged=bool(rec.get("acknowledged", False)),
-            notes=(rec.get("notes") or "").strip(),
-        )
+    write_recipients(proceeding, ev, payload.get("recipients") or [], ev_date)
 
     # If filing a document whose current version previously had an unknown date, update the version's meaningful date.
     if (
@@ -1221,17 +1323,13 @@ def court_timeline(
     event_kind: str = "",
     home_class: int | None = None,
     party_id: int | None = None,
+    party_ids: tuple[int, ...] = (),
+    group_ids: tuple[int, ...] = (),
     claim_local_id: str = "",
     order_desc: bool = False,
 ) -> dict:
     """Return the Court Process Timeline (filings, service, correspondence deliveries, hearings, orders)."""
-    visible_item_ids = set(scope.visible_items(proceeding).values_list("id", flat=True))
-    visible_blob_ids = set(scope.visible_acquisitions(proceeding).values_list("blob_id", flat=True))
-    visible_dv_ids = set(
-        DocumentVersion.objects.filter(
-            evidence_item_id__in=visible_item_ids, blob_id__in=visible_blob_ids
-        ).values_list("id", flat=True)
-    )
+    visible_item_ids, visible_dv_ids = scope.visible_item_and_version_ids(proceeding)
 
     qs = (
         ProceduralEvent.objects.filter(proceeding=proceeding)
@@ -1249,8 +1347,11 @@ def court_timeline(
         qs = qs.filter(event_kind=event_kind)
     if home_class is not None:
         qs = qs.filter(family__home_class=home_class)
-    if party_id is not None:
-        qs = qs.filter(Q(actor_id=party_id) | Q(family__party_id=party_id) | Q(recipients__party_id=party_id)).distinct()
+    if party_id or party_ids or group_ids:
+        parties, groups = filers.filter_ids(proceeding, (*party_ids, party_id), group_ids)
+        qs = qs.filter(
+            Q(actor_id__in=parties) | Q(recipients__party_id__in=parties) | filers.filter_query(parties, groups, "family__")
+        ).distinct()
     if claim_local_id:
         qs = qs.filter(claim__local_id=claim_local_id)
 
@@ -1286,7 +1387,7 @@ def court_timeline(
 
 def list_version_paragraphs(proceeding: Proceeding, family_id: int, version_id: int) -> dict:
     dfv = (
-        DocumentFamilyVersion.objects.filter(family__proceeding=proceeding, family_id=family_id, id=version_id)
+        visible_family_versions(proceeding).filter(family_id=family_id, id=version_id)
         .select_related("family__doc_type", "document_version__evidence_item")
         .prefetch_related(
             Prefetch(
@@ -1295,7 +1396,10 @@ def list_version_paragraphs(proceeding: Proceeding, family_id: int, version_id: 
                     Prefetch("claim_links", queryset=ParagraphClaimLink.objects.select_related("claim")),
                     Prefetch(
                         "response_matches",
-                        queryset=ResponseMatch.objects.select_related(
+                        queryset=ResponseMatch.objects.filter(
+                            Q(responding_paragraph__isnull=True)
+                            | Q(responding_paragraph__family_version__in=visible_family_versions(proceeding))
+                        ).select_related(
                             "responding_party__party",
                             "responding_paragraph__family_version__family",
                             "target_claim",
@@ -1315,11 +1419,18 @@ def list_version_paragraphs(proceeding: Proceeding, family_id: int, version_id: 
             {
                 "id": p.id,
                 "part": p.part,
+                "kind": p.kind,
+                "level": p.level,
                 "label": p.label,
+                "label_pinned": p.label_pinned,
+                "source_label": p.source_label,
                 "order": p.order,
                 "text": p.text,
                 "corrected_text": p.corrected_text,
                 "page": p.page,
+                "page_end": p.page_end,
+                "page_manual": p.page_manual,
+                "page_verified": bool(p.page_manual or p.page_spans),
                 "anchor_id": p.anchor_id,
                 "claims": [
                     {
@@ -1367,40 +1478,80 @@ def list_version_paragraphs(proceeding: Proceeding, family_id: int, version_id: 
             if dfv.document_version_id
             else None
         ),
+        "paragraph_styles": {
+            part: paragraph_numbering.style_for(dfv.paragraph_styles, part)
+            for part in dict.fromkeys(p["part"] for p in paragraphs)
+        },
         "paragraphs": paragraphs,
     }
 
 
-@transaction.atomic
-def create_paragraph(proceeding: Proceeding, family_id: int, version_id: int, actor, payload: dict) -> ParagraphAnchor:
-    dfv = DocumentFamilyVersion.objects.filter(
-        family__proceeding=proceeding, family_id=family_id, id=version_id
-    ).first()
-    if dfv is None:
-        raise Http404("Document version not found.")
+def create_paragraph(
+    proceeding: Proceeding, family_id: int, version_id: int, actor, payload: dict, *, dry_run: bool = False
+) -> list[dict]:
+    """Add a paragraph where it belongs in the document. Returns the label changes it caused.
 
-    label = (payload.get("label") or "").strip()
+    Placement: `after_id` (0 = at the start), else by PDF position (`page`, `offset`), else at the end.
+    A typed `label` is kept as given (pinned); without one the paragraph is numbered automatically.
+    `parse_label` reads a printed label ("9.", "(c)") off the start of the text.
+    """
     text = (payload.get("text") or "").strip()
-    if not label or not text:
-        raise ValueError("Paragraph label and text are required.")
-
-    part = (payload.get("part") or "").strip()
-    next_order = (dfv.paragraphs.order_by("-order").values_list("order", flat=True).first() or 0) + 1
-    anchor = None
+    if not text:
+        raise ValueError("Paragraph text is required.")
+    level = payload.get("level")
+    source_label = (payload.get("source_label") or "").strip()[:30]
+    if payload.get("parse_label"):
+        guessed, printed, rest = paragraph_numbering.guess_level_and_label(text, None)
+        if printed and rest:
+            text, source_label = rest, printed
+            level = guessed if level is None else level
+    page = _int_or_none(payload.get("page"))
+    offset = _int_or_none(payload.get("offset"))
+    fields = {
+        "text": text,
+        "label": (payload.get("label") or "").strip(),
+        "source_label": source_label,
+        "corrected_text": (payload.get("corrected_text") or "").strip(),
+        "level": max(0, min(int(level or 0), paragraph_numbering.MAX_LEVEL)),
+        "page": page,
+        "source_offset": offset,
+    }
+    if payload.get("part") is not None and str(payload.get("part")).strip():
+        fields["part"] = str(payload["part"]).strip()[:80]
     if payload.get("anchor_id"):
-        anchor = Anchor.objects.filter(id=payload["anchor_id"]).first()
+        fields["anchor"] = Anchor.objects.filter(id=payload["anchor_id"]).first()
+    after_id = _int_or_none(payload.get("after_id"))
+    pages: list[tuple[int, str]] = []
+    if page and after_id is None:
+        try:  # to place it in PDF order, rows without an offset are looked up in the page text
+            pages = paragraph_detect.version_pages(proceeding, family_id, version_id)[1]
+        except ValueError:
+            pages = []
 
-    return ParagraphAnchor.objects.create(
-        family_version=dfv,
-        part=part,
-        label=label,
-        order=int(payload.get("order") or next_order),
-        text=text,
-        corrected_text=(payload.get("corrected_text") or "").strip(),
-        anchor=anchor,
-        page=payload.get("page") or None,
-        created_by=actor,
-    )
+    def change(edit):
+        if after_id == 0:
+            new = edit.insert(fields, at_start=True)
+        elif after_id:
+            new = edit.insert(fields, after=edit.get(after_id))
+        elif page:
+            paragraph_pages.fill_offsets(edit.paras, pages)
+            new = edit.insert(fields, position=(page, offset))
+        else:
+            new = edit.insert(fields)
+        prev = edit.paras[edit.index(new) - 1] if edit.index(new) > 0 else None
+        if new.level and (prev is None or prev.part != new.part):
+            new.level = 0
+        elif prev is not None and new.level > prev.level + 1:
+            new.level = prev.level + 1
+
+    return paragraph_edit.run(proceeding, family_id, version_id, actor, change, dry_run=dry_run)
+
+
+def _int_or_none(value) -> int | None:
+    try:
+        return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _next_claim_local_id(proceeding: Proceeding) -> str:
@@ -1420,7 +1571,7 @@ def link_paragraphs_to_claim(proceeding: Proceeding, actor, payload: dict) -> di
     if not para_ids:
         raise ValueError("Select at least one paragraph.")
     paragraphs = list(
-        ParagraphAnchor.objects.filter(id__in=para_ids, family_version__family__proceeding=proceeding).select_related(
+        visible_paragraphs(proceeding).filter(id__in=para_ids).select_related(
             "family_version__family__party"
         )
     )
@@ -1480,7 +1631,7 @@ def match_response_to_paragraphs(proceeding: Proceeding, actor, payload: dict) -
     if not para_ids:
         raise ValueError("Select at least one source paragraph.")
     source_paras = list(
-        ParagraphAnchor.objects.filter(id__in=para_ids, family_version__family__proceeding=proceeding).prefetch_related(
+        visible_paragraphs(proceeding).filter(id__in=para_ids).prefetch_related(
             "claim_links__claim"
         )
     )
@@ -1501,9 +1652,9 @@ def match_response_to_paragraphs(proceeding: Proceeding, actor, payload: dict) -
 
     resp_para = None
     if payload.get("responding_paragraph_id"):
-        resp_para = ParagraphAnchor.objects.filter(
-            id=payload["responding_paragraph_id"], family_version__family__proceeding=proceeding
-        ).first()
+        resp_para = visible_paragraphs(proceeding).filter(id=payload["responding_paragraph_id"]).first()
+        if resp_para is None:
+            raise ValueError("Responding paragraph not found in this proceeding.")
 
     # Map register stances to legacy ClaimIssue Position stances when syncing claims.
     legacy_stance_map = {
@@ -2013,13 +2164,7 @@ def serialize_comparison(
     to_version: DocumentFamilyVersion,
     mappings: list[ParagraphMapping],
 ) -> dict:
-    visible_item_ids = set(scope.visible_items(proceeding).values_list("id", flat=True))
-    visible_blob_ids = set(scope.visible_acquisitions(proceeding).values_list("blob_id", flat=True))
-    visible_dv_ids = set(
-        DocumentVersion.objects.filter(
-            evidence_item_id__in=visible_item_ids, blob_id__in=visible_blob_ids
-        ).values_list("id", flat=True)
-    )
+    visible_item_ids, visible_dv_ids = scope.visible_item_and_version_ids(proceeding)
     aliases_by_item: dict[int, list[str]] = {}
     for ca in CaseAlias.objects.filter(proceeding=proceeding):
         aliases_by_item.setdefault(ca.evidence_item_id, []).append(ca.label)
@@ -2469,7 +2614,7 @@ def suggest_version_matches(
         .prefetch_related(
             Prefetch(
                 "versions",
-                queryset=DocumentFamilyVersion.objects.prefetch_related(
+                queryset=visible_family_versions(proceeding).prefetch_related(
                     Prefetch("paragraphs", queryset=ParagraphAnchor.objects.order_by("order", "id"))
                 ).order_by("-is_current", "-version_number"),
             )

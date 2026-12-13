@@ -35,15 +35,18 @@ def authenticate_token(raw_token: str):
     """Validate an MCP bearer token against McpToken (revocation & expiry checked live)."""
     from django.utils import timezone
     from caseorg_core.ai.models import McpToken
+    from caseorg_core.platform.rls import rls_context
 
     if not raw_token or not raw_token.strip():
         raise McpAuthError("Missing MCP token.")
     digest = McpToken.hash_token(raw_token.strip())
-    token = (
-        McpToken.objects.select_related("proceeding", "created_by")
-        .filter(token_sha256=digest)
-        .first()
-    )
+    # ai_mcptoken is RLS-protected; actor_id is unknown until the bearer token resolves.
+    with rls_context(bypass=True):
+        token = (
+            McpToken.objects.select_related("proceeding", "created_by", "privilege_override")
+            .filter(token_sha256=digest)
+            .first()
+        )
     if token is None:
         raise McpAuthError("Invalid MCP token.")
     if token.revoked_at is not None:
@@ -76,30 +79,89 @@ def _rpc_result(req_id: Any, result: dict[str, Any]) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
 
 
+def touch_token_last_used(token) -> None:
+    """Record token usage with a single atomic UPDATE (safe under concurrent requests)."""
+    from django.utils import timezone
+    from caseorg_core.ai.models import McpToken
+
+    McpToken.objects.filter(id=token.id).update(last_used_at=timezone.now())
+
+
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
+DEFAULT_PROTOCOL_VERSION = "2025-03-26"
+
+
 def handle_jsonrpc_message(
     msg: dict[str, Any],
     *,
-    raw_token: str,
+    raw_token: str = "",
     default_proceeding: str | None = None,
+    authenticated_token=None,
 ) -> dict[str, Any] | None:
     """Process one JSON-RPC 2.0 request dict and return a response dict (or None for notifications)."""
+    from caseorg_core.platform.rls import rls_context
+
+    has_id = "id" in msg and msg.get("id") is not None
     req_id = msg.get("id")
     method = msg.get("method")
     params = msg.get("params") or {}
 
-    if method == "notifications/initialized":
+    if not has_id and isinstance(method, str) and method.startswith("notifications/"):
+        if authenticated_token is not None:
+            with rls_context(
+                actor_id=authenticated_token.created_by_id,
+                destination=authenticated_token.destination,
+            ):
+                touch_token_last_used(authenticated_token)
         return None
 
-    try:
-        token = authenticate_token(raw_token)
-    except McpAuthError as exc:
-        return _rpc_error(req_id, -32001, str(exc))
+    if authenticated_token is not None:
+        token = authenticated_token
+    else:
+        try:
+            token = authenticate_token(raw_token)
+        except McpAuthError as exc:
+            return _rpc_error(req_id, -32001, str(exc))
+
+    with rls_context(actor_id=token.created_by_id, destination=token.destination):
+        return _dispatch_authenticated_jsonrpc(
+            token,
+            has_id=has_id,
+            req_id=req_id,
+            method=method,
+            params=params,
+            default_proceeding=default_proceeding,
+        )
+
+
+def _dispatch_authenticated_jsonrpc(
+    token,
+    *,
+    has_id: bool,
+    req_id: Any,
+    method: Any,
+    params: Any,
+    default_proceeding: str | None,
+) -> dict[str, Any] | None:
+    touch_token_last_used(token)
+
+    if not has_id:
+        return None
+
+    if method == "ping":
+        return _rpc_result(req_id, {})
 
     if method == "initialize":
+        requested_version = params.get("protocolVersion") if isinstance(params, dict) else None
+        protocol_version = (
+            requested_version
+            if isinstance(requested_version, str) and requested_version in SUPPORTED_PROTOCOL_VERSIONS
+            else DEFAULT_PROTOCOL_VERSION
+        )
         return _rpc_result(
             req_id,
             {
-                "protocolVersion": "2024-11-05",
+                "protocolVersion": protocol_version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "case-organizer-mcp", "version": "0.1.0"},
             },
@@ -108,7 +170,7 @@ def handle_jsonrpc_message(
     if method == "tools/list":
         from caseorg_core.ai.services.tools import TOOL_DEFINITIONS
 
-        # Add optional proceeding argument to tool schemas when token is not pinned to a single proceeding
+        # Add proceeding argument to tool schemas when token is not pinned to a single proceeding
         tools_out = []
         for t in TOOL_DEFINITIONS:
             t_copy = json.loads(json.dumps(t))
@@ -117,10 +179,16 @@ def handle_jsonrpc_message(
                     "type": "string",
                     "description": "Proceeding code (e.g. C1)",
                 }
+                if not default_proceeding:
+                    req_fields = list(t_copy["inputSchema"].get("required") or [])
+                    if "proceeding" not in req_fields:
+                        req_fields.append("proceeding")
+                    t_copy["inputSchema"]["required"] = req_fields
             tools_out.append(t_copy)
         return _rpc_result(req_id, {"tools": tools_out})
 
     if method == "tools/call":
+        from caseorg_core.ai.models import AgentRun
         from caseorg_core.ai.services.tools import dispatch_tool
 
         tool_name = params.get("name")
@@ -131,15 +199,23 @@ def handle_jsonrpc_message(
         except McpAuthError as exc:
             return _rpc_error(req_id, -32002, str(exc))
 
+        override = token.privilege_override
+        if override is not None and override.proceeding_id != proceeding.id:
+            override = None
+
+        agent_run = AgentRun.objects.filter(mcp_token=token).first()
+
         result = dispatch_tool(
             str(tool_name or ""),
             tool_args,
             user=token.created_by,
             proceeding=proceeding,
             destination=token.destination,
-            run_id=f"mcp:{token.id}",
-            provider_name=f"mcp:{token.name}",
-            model_id=token.destination,
+            run_id=agent_run.run_id if agent_run is not None else f"mcp:{token.id}",
+            provider_name=agent_run.agent_id if agent_run is not None else f"mcp:{token.name}",
+            model_id=(agent_run.model_id if agent_run is not None and agent_run.model_id else token.destination),
+            privilege_override=override,
+            agent_run=agent_run,
         )
         return _rpc_result(
             req_id,

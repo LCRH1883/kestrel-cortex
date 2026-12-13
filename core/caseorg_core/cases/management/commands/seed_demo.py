@@ -11,8 +11,8 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
-from django.db import transaction
-from django.db.models import ProtectedError
+from django.db import connection, transaction
+from django.db.models import ProtectedError, Q
 
 from caseorg_core.cases.models import (
     ClaimIssue,
@@ -22,6 +22,7 @@ from caseorg_core.cases.models import (
     PleadingVersion,
     Position,
     Proceeding,
+    ProceedingLink,
     ProceedingParty,
 )
 
@@ -113,9 +114,22 @@ SEEDERS = [
     "caseorg_legal.analysis.seed",
     "caseorg_legal.binders.seed",
     "caseorg_core.drafts.seed",
+    # Remove-only layers for records users add to demo cases. Removal runs this list backwards, so these go
+    # first: applications and relief (they hold parties and groups), pleading drafts (they hold a Word document
+    # and register entries), then register entries (they hold passages and document versions).
+    "caseorg_legal.register.seed",
+    "caseorg_legal.intake.seed",
+    "caseorg_legal.relief.seed",
+    "caseorg_legal.applications.seed",
     "caseorg_core.review.seed",
     "caseorg_core.correspondence.seed",
+    "caseorg_core.chats.seed",
 ]
+
+
+# People of the demo cases who are not parties (witnesses and others), seeded even with --no-files:
+# <module>.seed_people() -> list[str]. Their rows go with the demo case on reset.
+PEOPLE_SEEDERS = ["caseorg_legal.people.seed"]
 
 
 def _seeder(module: str):
@@ -143,12 +157,12 @@ def demo_data_status() -> dict:
     from caseorg_core.documents.models import EvidenceItem
 
     synthetic_procs = list(
-        Proceeding.objects.filter(is_synthetic=True)
+        Proceeding.all_objects.filter(is_synthetic=True)
         .order_by("code")
         .values("code", "title", "court_file_number")
     )
     synthetic_evidence_count = EvidenceItem.objects.filter(is_synthetic=True).count()
-    real_proceedings_count = Proceeding.objects.filter(is_synthetic=False).count()
+    real_proceedings_count = Proceeding.all_objects.filter(is_synthetic=False).count()
     real_evidence_count = EvidenceItem.objects.filter(is_synthetic=False).count()
     return {
         "has_demo_data": bool(synthetic_procs) or synthetic_evidence_count > 0,
@@ -191,25 +205,23 @@ class Command(BaseCommand):
             self._reset()
         user = self._user()
         for spec in PROCEEDINGS:
-            if Proceeding.objects.filter(code=spec["code"]).exists():
+            if Proceeding.all_objects.filter(code=spec["code"]).exists():
                 self.stdout.write(f"{spec['code']} already exists; skipping")
                 continue
             self._proceeding(spec)
-        # A witness who is not a party.
-        c3 = Proceeding.objects.get(code="C3")
-        ProceedingParty.objects.get_or_create(
-            proceeding=c3,
-            party=_party("Casey Morgan", Party.Kind.PERSON, "Morgan"),
-            role=ProceedingParty.Role.WITNESS,
-            defaults={"side": ProceedingParty.Side.NEUTRAL},
-        )
+        # Witnesses and other people who are not parties: the product module records them with the case's people.
+        for module in PEOPLE_SEEDERS:
+            seeder = _seeder(module)
+            if seeder and hasattr(seeder, "seed_people"):
+                for line in seeder.seed_people() or []:
+                    self.stdout.write(line)
         if not options.get("no_files"):
             for module in SEEDERS:
                 seeder = _seeder(module)
                 if seeder and hasattr(seeder, "seed"):
                     for line in seeder.seed(user) or []:
                         self.stdout.write(line)
-        for p in Proceeding.objects.filter(is_synthetic=True):
+        for p in Proceeding.all_objects.filter(is_synthetic=True):
             self.stdout.write(f"{p.code}: {p.claims.count()} claims, {p.pleadings.count()} pleading versions")
 
     def _user(self):
@@ -217,6 +229,9 @@ class Command(BaseCommand):
         password = os.environ.get("DEMO_PASSWORD")
         User = get_user_model()
         user, created = User.objects.get_or_create(username=username)
+        if not user.is_staff:  # the owner sees Settings → Activity log (staff only)
+            user.is_staff = True
+            user.save(update_fields=["is_staff"])
         if password:
             # Re-hashing an unchanged password would sign out every open session.
             if created or not user.check_password(password):
@@ -233,7 +248,7 @@ class Command(BaseCommand):
         return user
 
     def _reset(self) -> None:
-        synthetic = Proceeding.objects.filter(is_synthetic=True)
+        synthetic = Proceeding.all_objects.filter(is_synthetic=True)
         # Clean up AI, task, and legal-research rows referencing synthetic proceedings or
         # synthetic evidence first, because several hold PROTECT FKs to Proceeding/Anchor.
         self._cleanup_ai_synthetic(synthetic)
@@ -254,6 +269,8 @@ class Command(BaseCommand):
         for version in PleadingVersion.objects.filter(proceeding__in=synthetic).order_by("-id"):
             version.delete()
         ProceedingParty.objects.filter(proceeding__in=synthetic).delete()
+        # A link to a demo case goes with it; the other (real) case is untouched.
+        ProceedingLink.objects.filter(Q(first__in=synthetic) | Q(second__in=synthetic)).delete()
         count = synthetic.count()
         synthetic.delete()
         # Parties left without a role. One still named by a real record (an event
@@ -330,7 +347,16 @@ class Command(BaseCommand):
                 "acquisition__evidence_item__label", flat=True
             )
         )
-        grant_deleted, _ = grant_qs.delete()
+        grant_ids = list(grant_qs.values_list("id", flat=True))
+        grant_deleted = 0
+        if grant_ids:
+            with connection.cursor() as cursor:
+                cursor.execute("SET LOCAL caseorg.allow_synthetic_purge = 'on'")
+                try:
+                    cursor.execute("DELETE FROM documents_usegrantchange WHERE grant_id = ANY(%s)", [grant_ids])
+                finally:
+                    cursor.execute("SET LOCAL caseorg.allow_synthetic_purge = 'off'")
+            grant_deleted, _ = UseGrant.objects.filter(id__in=grant_ids).delete()
 
         orig_qs = Acquisition.objects.filter(origin_proceeding_id__in=synthetic_ids)
         detached_labels.update(

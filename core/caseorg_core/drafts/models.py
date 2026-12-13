@@ -42,6 +42,7 @@ class WorkingDocument(models.Model):
         CONVERTED = "converted", "Word copy of a Markdown note"
         CLEAN_COPY = "clean_copy", "Clean copy (changes accepted)"
         IMPORTED = "imported", "Imported Word file"
+        BUILT = "built", "Built from the case"
 
     class Privacy(models.TextChoices):
         PRIVATE = "private", "Private work product"

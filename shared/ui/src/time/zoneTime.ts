@@ -8,22 +8,25 @@
  * Until the rules load (or if they can't), the browser's own zone is used.
  */
 
+import { apiUrl } from "@caseorg/api-client/api";
+
 type Period = [startMs: number, offsetMinutes: number];
 
 let periods: Period[] | null = null;
 
 /** Fetch the server's zone rules. Resolves even on failure (the browser's zone is then used). */
 export async function loadZoneRules(timeoutMs = 2000): Promise<void> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    const res = await fetch("/api/time-zone", { credentials: "same-origin", signal: ctrl.signal });
-    clearTimeout(timer);
+    const res = await fetch(apiUrl("time-zone"), { credentials: "same-origin", signal: ctrl.signal });
     if (!res.ok) return;
     const body = (await res.json()) as { periods?: Period[] };
     if (Array.isArray(body.periods) && body.periods.length) periods = body.periods;
   } catch {
-    // Offline or not reachable: keep the browser's zone.
+    // Keep the browser's zone while offline.
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -101,9 +104,4 @@ export function formatDateTime(
   const p = zoneParts(input);
   if (!p) return opts.fallback ?? "";
   return `${p.y}-${pad(p.mo)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)}${opts.seconds ? `:${pad(p.s)}` : ""}`;
-}
-
-/** Today's date in the app's zone, "YYYY-MM-DD". */
-export function todayInZone(): string {
-  return formatDate(Date.now());
 }

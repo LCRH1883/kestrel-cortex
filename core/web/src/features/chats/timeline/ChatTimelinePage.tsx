@@ -9,6 +9,8 @@ import { useChatSources } from "../api";
 import { plural } from "../format";
 import { useDensity } from "./api";
 import { DensityStrip } from "./DensityStrip";
+import { ExcerptsSection, useTimeSlice } from "./excerpts";
+import { formatLayerChoice, layersParam, parseLayerChoice, withLayer } from "./layerChoice";
 import { ChatPicker, MAX_COLUMNS, OptionsSection } from "./LeftPanel";
 import { validZone, zonedToUtc } from "./rows";
 import { TimelineSide } from "./SidePanel";
@@ -24,8 +26,8 @@ const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "U
 
 /**
  * Several chats side by side in one scroll (shared rows, like a side-by-side diff). All state is
- * in the URL: /c/:code/chats/timeline?sources=&at=&msg=&group=&gap=&tz=&view=, so Back/Forward,
- * links and search hits work.
+ * in the URL: /c/:code/chats/timeline?sources=&at=&msg=&group=&gap=&tz=&view=&tl=, so Back/Forward,
+ * links and search hits work. ?tl= is the translation layer shown per chat (layerChoice.ts).
  */
 export function ChatTimelinePage() {
   const { code = "" } = useParams();
@@ -44,6 +46,9 @@ export function ChatTimelinePage() {
   const tzSetting = validZone(tzParam) ? tzParam : "";
   const zone = tzSetting || browserZone();
   const viewId = Number(params.get("view")) || undefined;
+  const tlParam = params.get("tl");
+  const layerChoice = useMemo(() => parseLayerChoice(tlParam, sources), [tlParam, sources]);
+  const layers = layersParam(layerChoice, sources);
 
   const setQuery = useCallback(
     (patch: Record<string, string | number | null | undefined>, replace = false) =>
@@ -76,16 +81,32 @@ export function ChatTimelinePage() {
 
   const list = useChatSources(code);
   const density = useDensity(code, sources, zone);
-  const [loaded, setLoaded] = useState<{ columns: TimelineColumn[]; message?: TimelineMessage }>({ columns: [] });
-  const onLoaded = useCallback((columns: TimelineColumn[], message?: TimelineMessage) => setLoaded({ columns, message }), []);
+  const gridKey = JSON.stringify([code, sources]);
+  const [loaded, setLoaded] = useState<{ key: string; columns: TimelineColumn[]; message?: TimelineMessage }>();
+  const onLoaded = useCallback((columns: TimelineColumn[], message?: TimelineMessage) =>
+    setLoaded({ key: gridKey, columns, message }), [gridKey]);
   const [topDay, setTopDay] = useState<string>();
-  const columns = loaded.columns;
-  const column = loaded.message ? columns[loaded.message.col] : undefined;
+  const current = loaded?.key === gridKey ? loaded : undefined;
+  const columns = current?.columns ?? [];
+  const selectedMessage = current?.message?.id === msg ? current?.message : undefined;
+  const column = selectedMessage ? columns[selectedMessage.col] : undefined;
 
   const onSelect = useCallback((m: TimelineMessage) => setQuery({ msg: m.id, at: null }, true), [setQuery]);
   const notes = useTimelineNotes({ code, sources, columns, tz: zone, selected: msg, onSelect });
+  const slice = useTimeSlice({ code, sources, columns, tz: zone, messagesRef: notes.messagesRef });
+  const extras = useMemo(
+    () => ({
+      ...notes.extras,
+      sliced: slice.sliced,
+      menu: (m: TimelineMessage) => [...notes.extras.menu(m), { type: "divider" as const }, ...slice.menu(m)],
+    }),
+    [notes.extras, slice.sliced, slice.menu],
+  );
   // Other columns: message ids ("<col>:<seq>") and the open view no longer apply.
-  const setSources = (labels: string[]) => setQuery({ sources: labels.join(","), msg: null, view: null });
+  const setSources = (labels: string[]) => {
+    slice.setSlice(null);
+    setQuery({ sources: labels.join(","), msg: null, view: null });
+  };
 
   const [date, setDate] = useState("");
   const dateMs = date ? zonedToUtc(date, zone) : null;
@@ -93,7 +114,10 @@ export function ChatTimelinePage() {
   const ends = columns.map((c) => c.coverage_end).filter(Boolean) as string[];
   const firstAt = starts.sort()[0];
   const lastAt = ends.sort()[ends.length - 1];
-  const gridKey = `${sources.join(",")}`;
+  const onLayer = useCallback(
+    (label: string, layer: number | null) => setQuery({ tl: formatLayerChoice(withLayer(layerChoice, label, layer), sources) }, true),
+    [setQuery, layerChoice, sources],
+  );
 
   return (
     <Workspace
@@ -121,18 +145,34 @@ export function ChatTimelinePage() {
             <ViewsSection
               code={code}
               current={viewId}
-              settings={{ columns: sources, grouping, gap_minutes: gapMinutes, display_tz: tzSetting }}
+              settings={{
+                columns: sources,
+                grouping,
+                gap_minutes: gapMinutes,
+                display_tz: tzSetting,
+                translations: layerChoice,
+              }}
               onOpen={(v) =>
                 setQuery({
                   sources: v.columns.join(","),
                   group: v.grouping,
                   gap: v.gap_minutes,
                   tz: v.display_tz,
+                  tl: formatLayerChoice(v.translations ?? {}, v.columns),
                   view: v.id,
                   msg: null,
                   at: null,
                 })
               }
+            />
+            <ExcerptsSection
+              code={code}
+              tz={zone}
+              layers={layerChoice}
+              onOpen={(e) => {
+                setQuery({ sources: e.parts.map((p) => p.label).join(","), at: e.start_at, msg: null, view: null });
+                slice.compareCurrent(e);
+              }}
             />
             {sources.length > 0 && (
               <SearchSection
@@ -153,7 +193,7 @@ export function ChatTimelinePage() {
         content: (
           <TimelineSide
             code={code}
-            message={loaded.message}
+            message={selectedMessage}
             column={column}
             tz={zone}
             selected={msg}
@@ -186,6 +226,7 @@ export function ChatTimelinePage() {
             Last
           </Button>
         </span>
+        {slice.keepButton}
         <RefLink to={chatsUrl(code)} title="One chat at a time">
           Single chat
         </RefLink>
@@ -195,6 +236,7 @@ export function ChatTimelinePage() {
       ) : (
         <>
           {notes.rangeBar}
+          {slice.bar}
           <div className="ctl-body">
             <TimelineGrid
               key={gridKey}
@@ -208,9 +250,12 @@ export function ChatTimelinePage() {
               onSelect={onSelect}
               onLoaded={onLoaded}
               onTopDay={setTopDay}
-              extras={notes.extras}
+              extras={extras}
               onExtend={notes.extend}
               messagesRef={notes.messagesRef}
+              layers={layers}
+              onLayer={onLayer}
+              onSlice={slice.setSlice}
             />
             <DensityStrip
               data={density.data}
@@ -223,6 +268,7 @@ export function ChatTimelinePage() {
             />
           </div>
           {notes.dialogs}
+          {slice.dialog}
         </>
       )}
     </Workspace>

@@ -15,7 +15,6 @@ import type {
   RequestResponsePositionItem,
   UpdateApplicationPayload,
   UpdateOrderTermPayload,
-  UpdateRequestPayload,
   UpsertPositionPayload,
 } from "./types";
 
@@ -42,17 +41,6 @@ export const updateApplication = (code: string, appId: number, body: UpdateAppli
 export const createApplicationRequest = (code: string, appId: number, body: CreateRequestPayload) =>
   api<ApplicationRequestItem>(`${base(code)}/${appId}/requests`, {
     method: "POST",
-    body: JSON.stringify(body),
-  });
-
-export const updateApplicationRequest = (
-  code: string,
-  appId: number,
-  reqId: number,
-  body: UpdateRequestPayload,
-) =>
-  api<ApplicationRequestItem>(`${base(code)}/${appId}/requests/${reqId}`, {
-    method: "PATCH",
     body: JSON.stringify(body),
   });
 

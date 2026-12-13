@@ -12,6 +12,9 @@ from rest_framework.response import Response
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
+from caseorg_core.documents.models import DocumentVersion
+from caseorg_core.extraction.models import SourceBlock
+from caseorg_core.review import policy
 
 from . import services
 from .models import Anchor, SourceComment
@@ -29,14 +32,13 @@ class SegmentIn(serializers.Serializer):
         return data
 
 
-class AnchorIn(serializers.Serializer):
+class InlineAnchorIn(serializers.Serializer):
     """One of: page+start+end, block+start+end, segments[], or page+rect (+description).
 
     `units` says how start/end count: "codepoint" (default, server convention)
     or "utf16" (a JS string index; converted on the server against the stored text)."""
 
-    label = serializers.CharField(max_length=30)
-    version = serializers.IntegerField(min_value=1)
+    run_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
     page = serializers.IntegerField(min_value=1, required=False)
     block = serializers.CharField(max_length=200, required=False)
     start = serializers.IntegerField(min_value=0, required=False)
@@ -53,6 +55,8 @@ class AnchorIn(serializers.Serializer):
             raise serializers.ValidationError("Send exactly one of: page/block+start+end, segments, or page+rect.")
         if "rect" in data and "page" not in data:
             raise serializers.ValidationError("page is required.")
+        if "rect" in data and "run_id" in data:
+            raise serializers.ValidationError("run_id applies only to text selections.")
         if "rect" in data and "block" in data:
             raise serializers.ValidationError("A region is on a page, not a section.")
         if has_range and ("page" in data) == ("block" in data):
@@ -60,6 +64,32 @@ class AnchorIn(serializers.Serializer):
         if has_range and ("start" not in data or "end" not in data):
             raise serializers.ValidationError("start and end are both required.")
         return data
+
+
+class AnchorIn(InlineAnchorIn):
+    label = serializers.CharField(max_length=30)
+    version = serializers.IntegerField(min_value=1)
+
+
+def _create_anchor(version, data, user) -> Anchor:
+    if "rect" in data:
+        return services.create_region_anchor(
+            version=version, page=data["page"], rect=data["rect"],
+            description=data.get("description", ""), user=user,
+        )
+    # Re-reading a CSV can change offsets while reusing the same row keys. Check
+    # and pass through the exact run, even if a newer one finishes during the save.
+    run = None
+    if "run_id" in data:
+        run = services.current_run(version)
+        if run is None or run.pk != data["run_id"]:
+            raise services.AnchorError("This reading has changed. Reload and select the passage again.", 409)
+    raw = data.get("segments") or [
+        {"page": data.get("page"), "block": data.get("block"), "start": data["start"], "end": data["end"]}
+    ]
+    return services.create_text_anchor(
+        version=version, segments=[services.Segment(**s) for s in raw], user=user, units=data["units"], run=run,
+    )
 
 
 def anchor_in_scope(proceeding: Proceeding, anchor_id: int) -> Anchor:
@@ -73,6 +103,11 @@ def anchor_in_scope(proceeding: Proceeding, anchor_id: int) -> Anchor:
     return anchor
 
 
+def _require_access(user, proceeding, version):
+    if not policy.decide(user, proceeding, version=version, destination=policy.UI).allowed:
+        raise Http404
+
+
 @api_view(["POST"])
 def anchors(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
@@ -80,20 +115,9 @@ def anchors(request: Request, code: str) -> Response:
     form.is_valid(raise_exception=True)
     data = form.validated_data
     version = scope.version_or_404(proceeding, data["label"], data["version"])
+    _require_access(request.user, proceeding, version)
     try:
-        if "rect" in data:
-            anchor = services.create_region_anchor(
-                version=version, page=data["page"], rect=data["rect"],
-                description=data.get("description", ""), user=request.user,
-            )
-        else:
-            raw = data.get("segments") or [
-                {"page": data.get("page"), "block": data.get("block"), "start": data["start"], "end": data["end"]}
-            ]
-            anchor = services.create_text_anchor(
-                version=version, segments=[services.Segment(**s) for s in raw], user=request.user,
-                units=data["units"],
-            )
+        anchor = _create_anchor(version, data, request.user)
     except services.AnchorError as exc:
         return Response({"detail": str(exc)}, status=exc.status)
     return Response(services.anchor_payload(anchor), status=201)
@@ -102,38 +126,12 @@ def anchors(request: Request, code: str) -> Response:
 @api_view(["GET"])
 def anchor_detail(request: Request, code: str, anchor_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
-    return Response(services.anchor_payload(anchor_in_scope(proceeding, anchor_id)))
+    anchor = anchor_in_scope(proceeding, anchor_id)
+    _require_access(request.user, proceeding, anchor.version)
+    return Response(services.anchor_payload(anchor))
 
 
 # ------------------------------------------------------------------ source comments
-
-
-class InlineAnchorIn(serializers.Serializer):
-    """Inline anchor coordinates when creating a comment without a pre-existing anchor_id."""
-
-    page = serializers.IntegerField(min_value=1, required=False)
-    block = serializers.CharField(max_length=200, required=False)
-    start = serializers.IntegerField(min_value=0, required=False)
-    end = serializers.IntegerField(min_value=0, required=False)
-    segments = SegmentIn(many=True, required=False)
-    rect = serializers.ListField(child=serializers.FloatField(), min_length=4, max_length=4, required=False)
-    description = serializers.CharField(required=False, allow_blank=True, max_length=2000)
-    units = serializers.ChoiceField(["codepoint", "utf16"], required=False, default="codepoint")
-
-    def validate(self, data):
-        has_range = "start" in data or "end" in data
-        modes = sum([bool(data.get("segments")), has_range, "rect" in data])
-        if modes != 1:
-            raise serializers.ValidationError("Send exactly one of: page/block+start+end, segments, or page+rect.")
-        if "rect" in data and "page" not in data:
-            raise serializers.ValidationError("page is required.")
-        if "rect" in data and "block" in data:
-            raise serializers.ValidationError("A region is on a page, not a section.")
-        if has_range and ("page" in data) == ("block" in data):
-            raise serializers.ValidationError("Send exactly one of page or block with start and end.")
-        if has_range and ("start" not in data or "end" not in data):
-            raise serializers.ValidationError("start and end are both required.")
-        return data
 
 
 class CommentCreateIn(serializers.Serializer):
@@ -175,7 +173,7 @@ class SaveAsNoteIn(serializers.Serializer):
     title = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
 
-def _comment_payload(comment: SourceComment, code: str) -> dict:
+def _comment_payload(comment: SourceComment, code: str, *, blocks=None) -> dict:
     anchor = comment.anchor
     version = anchor.version
     return {
@@ -198,6 +196,7 @@ def _comment_payload(comment: SourceComment, code: str) -> dict:
             "version": version.number,
             "page_start": anchor.page_start,
             "page_end": anchor.page_end,
+            "locator_label": services.spreadsheet_label(anchor, blocks=blocks),
             "quote": anchor.quote,
             "description": anchor.description,
             "origin": anchor.origin,
@@ -226,12 +225,17 @@ def _comment_in_scope(proceeding: Proceeding, comment_id: int) -> SourceComment:
 def version_comments(request: Request, code: str, label: str, number: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     version = scope.version_or_404(proceeding, label, number)
+    _require_access(request.user, proceeding, version)
 
     if request.method == "GET":
         qs = SourceComment.objects.filter(
             proceeding=proceeding, anchor__version=version
         ).select_related("anchor__version__evidence_item", "created_by")
-        return Response([_comment_payload(c, code) for c in qs])
+        blocks = None
+        if version.kind in (DocumentVersion.Kind.XLSX, DocumentVersion.Kind.CSV):
+            ids = {s["block_id"] for c in qs for s in c.anchor.segments if s.get("block_id")}
+            blocks = SourceBlock.objects.filter(run__version=version).defer("words").in_bulk(ids)
+        return Response([_comment_payload(c, code, blocks=blocks) for c in qs])
 
     form = CommentCreateIn(data=request.data)
     form.is_valid(raise_exception=True)
@@ -242,31 +246,8 @@ def version_comments(request: Request, code: str, label: str, number: int) -> Re
         if anchor.version_id != version.id:
             raise Http404("No such passage on this version")
     else:
-        a_data = data["anchor"]
         try:
-            if "rect" in a_data:
-                anchor = services.create_region_anchor(
-                    version=version,
-                    page=a_data["page"],
-                    rect=a_data["rect"],
-                    description=a_data.get("description", ""),
-                    user=request.user,
-                )
-            else:
-                raw = a_data.get("segments") or [
-                    {
-                        "page": a_data.get("page"),
-                        "block": a_data.get("block"),
-                        "start": a_data["start"],
-                        "end": a_data["end"],
-                    }
-                ]
-                anchor = services.create_text_anchor(
-                    version=version,
-                    segments=[services.Segment(**s) for s in raw],
-                    user=request.user,
-                    units=a_data["units"],
-                )
+            anchor = _create_anchor(version, data["anchor"], request.user)
         except services.AnchorError as exc:
             return Response({"detail": str(exc)}, status=exc.status)
 
@@ -288,6 +269,7 @@ def version_comments(request: Request, code: str, label: str, number: int) -> Re
 def comment_detail(request: Request, code: str, comment_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     comment = _comment_in_scope(proceeding, comment_id)
+    _require_access(request.user, proceeding, comment.anchor.version)
 
     if request.method == "DELETE":
         comment.delete()
@@ -315,6 +297,7 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
 
     proceeding = get_object_or_404(Proceeding, code=code)
     comment = _comment_in_scope(proceeding, comment_id)
+    _require_access(request.user, proceeding, comment.anchor.version)
     form = SaveAsNoteIn(data=request.data)
     form.is_valid(raise_exception=True)
     data = form.validated_data
@@ -322,7 +305,7 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
     anchor = comment.anchor
     version = anchor.version
     item = version.evidence_item
-    pages = draft_services.page_label(anchor.page_start, anchor.page_end)
+    pages = services.spreadsheet_label(anchor) or draft_services.page_label(anchor.page_start, anchor.page_end)
     heading = " · ".join(p for p in [item.label, item.title, pages] if p)
     quote_text = anchor.quote or anchor.description or "(no text)"
     quote_lines = [f"> {ln}" for ln in quote_text.splitlines() if ln.strip()] or ["> (no text)"]
@@ -348,7 +331,7 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
         "page_start": anchor.page_start,
         "page_end": anchor.page_end or anchor.page_start,
         "origin": anchor.origin,
-        "section_ref": heading,
+        "section_ref": heading[:300],
         "original_quote": anchor.quote,
     }
 
@@ -378,7 +361,7 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
         DocumentSourceLink.objects.create(revision=result.revision, position=next_pos, **link_spec)
         status_code = 200
     else:
-        title = (data.get("title") or "").strip()[:300] or f"Note from {item.label} {pages}".strip()
+        title = ((data.get("title") or "").strip() or f"Note from {item.label} {pages}".strip())[:300]
         content = f"# {title}\n\n{section_md}"
         doc = draft_services.create_document(
             proceeding=proceeding,

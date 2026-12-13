@@ -34,7 +34,8 @@ from datetime import datetime, timezone as dt_timezone
 from fpdf import FPDF
 from fpdf.fonts import FontFace
 
-from caseorg_legal.binders.export import DEJAVU_BOLD, DEJAVU_REG, STAMP_PRIVATE, STAMP_SHAREABLE, VERIFY_PACK_PY
+from caseorg_core.platform.fonts import font_path
+from caseorg_legal.binders.export import STAMP_PRIVATE, STAMP_SHAREABLE, VERIFY_PACK_PY
 
 from . import export_svg as svgmod
 from .export_svg import clean
@@ -232,11 +233,10 @@ class _ExportPDF(FPDF):
         self.set_margins(12, 16, 12)
         self.set_auto_page_break(auto=True, margin=16)
         self.alias_nb_pages()
-        self.unicode_font = DEJAVU_REG.exists() and DEJAVU_BOLD.exists()
-        if self.unicode_font:
-            self.add_font("Body", "", str(DEJAVU_REG))
-            self.add_font("Body", "B", str(DEJAVU_BOLD))
-        self.fn = "Body" if self.unicode_font else "Helvetica"
+        self.unicode_font = True
+        self.add_font("Body", "", str(font_path("DejaVuSans")))
+        self.add_font("Body", "B", str(font_path("DejaVuSans-Bold")))
+        self.fn = "Body"
 
     def t(self, text) -> str:
         s = clean(text)

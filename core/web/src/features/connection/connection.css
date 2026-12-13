@@ -1,0 +1,29 @@
+/* Reconnecting banner: above everything, at the top of the window. Words and the spinner, never colour alone. */
+.conn-banner {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border: 1px solid var(--ant-color-warning-border, #ffd666);
+  border-radius: 6px;
+  background: var(--ant-color-warning-bg, #fffbe6);
+  color: var(--ant-color-text, #222);
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.conn-banner-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+.conn-banner-note {
+  flex-basis: 100%;
+  font-size: 12px;
+}

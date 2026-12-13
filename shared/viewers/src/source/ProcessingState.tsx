@@ -32,6 +32,7 @@ export function ProcessingState({ code, label, version, run }: Props) {
       api(`proceedings/${code}/evidence/${encodeURIComponent(label)}/versions/${version}/retry`, { method: "POST" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["reader", code, label, version] });
+      qc.invalidateQueries({ queryKey: ["pageText", code, label, version] });
       qc.invalidateQueries({ queryKey: ["evidence", code, label] });
     },
   });

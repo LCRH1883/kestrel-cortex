@@ -1,0 +1,52 @@
+/* Chats that are one conversation: the dialog. Rows, not cards; a state is a mark plus words, never colour alone. */
+
+.chat-group-chats,
+.chat-group-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.chat-group-chats > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.chat-group-facts > li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chat-group-act {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.chat-group-act > label {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chat-group-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .chat-group-act {
+    grid-template-columns: 1fr;
+  }
+}

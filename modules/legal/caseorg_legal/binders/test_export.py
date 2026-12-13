@@ -13,7 +13,6 @@ import threading
 import urllib.error
 import urllib.request
 import zipfile
-from pathlib import Path
 
 import pdfplumber
 import pytest
@@ -23,7 +22,7 @@ from fpdf import FPDF
 from rest_framework.test import APIClient
 
 from caseorg_legal.binders import services
-from caseorg_legal.binders.models import Audience, Binder, BinderEdition, BinderLeaf, CaseAlias
+from caseorg_legal.binders.models import Audience, Binder, BinderLeaf, CaseAlias
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import vault
 from caseorg_core.documents.models import Acquisition, CaseEvidence, DocumentVersion, EvidenceItem, UseGrant

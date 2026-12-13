@@ -45,6 +45,19 @@ def date_parts(raw: str) -> tuple[int, int, int]:
     return tuple(int(p) for p in parts)  # type: ignore[return-value]
 
 
+def month_number(text: str) -> int:
+    """1-12 from "10", "Oct", "Oct." or "October" (English names; other languages write numbers)."""
+    from .patterns import MONTHS
+
+    text = (text or "").strip().rstrip(".").lower()
+    if text.isdigit():
+        return int(text)
+    for i, name in enumerate(MONTHS, start=1):
+        if name == text or name[:3] == text:
+            return i
+    raise BadTimestamp(f"Not a month: {text!r}")
+
+
 def _year(n: int, digits: int) -> int:
     return n + 2000 if digits <= 2 else n
 

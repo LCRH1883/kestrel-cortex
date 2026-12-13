@@ -31,6 +31,9 @@ def runs(request: Request, code: str) -> Response:
             run = suggestion_runs.start_run(
                 proceeding, request.user, profile_id=data.get("profile_id"), scope=data.get("scope"),
                 instructions=data.get("instructions") if isinstance(data.get("instructions"), str) else "",
+                model_id=data.get("model_id") if isinstance(data.get("model_id"), str) else "",
+                reasoning_effort=data.get("reasoning_effort") if isinstance(data.get("reasoning_effort"), str) else "",
+                fast_mode=bool(data.get("fast_mode", False)),
             )
     except AnalysisError as exc:
         return _error(exc)

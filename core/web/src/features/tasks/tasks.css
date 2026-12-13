@@ -296,21 +296,20 @@
 
 /* ---------------------------------------------------------------- right editor */
 
-.task-editor {
-  display: flex;
-  flex-direction: column;
+.task-editor .task-field {
+  gap: 8px;
 }
 
-.task-editor-section {
-  padding: 8px 12px;
+.task-editor-title {
+  padding: 12px var(--inspector-gutter) 16px;
+  border-bottom: 1px solid var(--c-line);
 }
 
-.task-editor-props {
-  padding: 4px 12px 8px;
-}
-
-.task-editor-source {
-  padding: 6px 12px 10px;
+.task-editor .task-source-chip {
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .task-source-link-row {
@@ -346,9 +345,7 @@
 .task-source-link-label {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
 }
 
@@ -360,8 +357,17 @@
 
 .task-due-editor {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.task-due-editor .task-date-input {
+  box-sizing: border-box;
+  flex: 1 1 152px;
+  min-width: 0;
+  height: 30px;
+  font-size: 13px;
 }
 
 .task-date-input {
@@ -391,9 +397,11 @@
 
 .task-editor-footer {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 16px var(--inspector-gutter);
   border-top: 1px solid var(--c-line);
 }
 
@@ -459,6 +467,7 @@
 
 .task-rationale-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 12px;
 }

@@ -12,6 +12,7 @@ import hashlib
 import posixpath
 import zipfile
 import zlib
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -64,6 +65,9 @@ def _from_zip(path: Path, member_name: str) -> ChatFile:
         if not texts:
             raise ChatFileError("No chat text file (.txt) was found in the zip")
         chosen = _choose(texts, member_name)
+        counts = Counter(i.filename for i in infos)
+        if counts[chosen.filename] > 1:
+            raise ChatFileError("The zip has multiple entries for this chat path. Choose a unique transcript.")
         if chosen.file_size > MAX_CHAT_BYTES:
             raise ChatFileError("The chat text file in the zip is too large to read")
         if chosen.compress_size and chosen.file_size / chosen.compress_size > MAX_RATIO:
@@ -79,7 +83,7 @@ def _from_zip(path: Path, member_name: str) -> ChatFile:
             raise ChatFileError("The chat text file in the zip is damaged") from exc
         if len(data) > MAX_CHAT_BYTES:
             raise ChatFileError("The chat text file in the zip is too large to read")
-        media = frozenset(posixpath.basename(i.filename) for i in infos if i is not chosen)
+        media = frozenset(posixpath.basename(i.filename) for i in infos if i is not chosen and counts[i.filename] == 1)
         others = sorted(i.filename for i in texts if i is not chosen)
         warnings = []
         if others:

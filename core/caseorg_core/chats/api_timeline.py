@@ -22,9 +22,12 @@ from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 
 from .api import _int, _source, _visible_chat_versions, latest_source
-from .models import ChatSource, ChatTimelineView, ClockCorrection
+from .models import ChatSource, ChatTimelineView, ClockCorrection, TranslationLayer
 from .parsers import dates
+from .services import dedup, people, transcript_search, visible
 from .services import timeline as tl
+from .services import timeline_transcripts
+from .services import timeline_translations as tt
 
 MAX_COLUMNS = 8
 LIMIT_DEFAULT, LIMIT_MAX = 300, 1000
@@ -70,11 +73,14 @@ def _resolve(code: str, request: Request) -> tuple[Proceeding, list[tl.Column]]:
 def _column_payload(proceeding: Proceeding, c: tl.Column) -> dict:
     s = c.source
     version = s.version
+    reading = getattr(s.current_run, "chat_settings", None)
+    zone = reading.reading_timezone if reading else s.timezone
+    confirmed = bool(reading and reading.profile_spec.get("utc_times")) or (zone == s.timezone and s.timezone_confirmed)
     return {
         "col": c.col, "label": version.evidence_item.label, "version": version.number, "title": s.title,
         "platform": s.platform, "platform_label": s.get_platform_display(), "status": s.status,
         "generation": s.current_run.generation if s.current_run_id else None,
-        "timezone": s.timezone, "timezone_confirmed": s.timezone_confirmed,
+        "timezone": zone, "timezone_confirmed": confirmed,
         "offset_seconds": s.clock_offset_seconds, **tl.column_stats(c),
         "flags": scope.flags_for(proceeding, version.evidence_item),
     }
@@ -122,14 +128,34 @@ def _page(columns: list[tl.Column], qp, limit: int) -> tl.Page:
 
 @api_view(["GET"])
 def chat_timeline(request: Request, code: str) -> Response:
-    """?sources=EV-1,EV-2&limit= and one of around=<ISO>, around_msg=<col>:<seq>, after=<cursor>, before=<cursor>."""
+    """?sources=EV-1,EV-2&limit= and one of around=<ISO>, around_msg=<col>:<seq>, after=<cursor>, before=<cursor>.
+
+    ``layers=12,,7`` (one translation layer id per column, empty = none) adds ``translation`` to each message of
+    those columns: the layer's text for it, beside the original. A layer that is not of that column's chat in this
+    proceeding is not found, and that column comes back without a translation (services/timeline_translations).
+    In such a column a message that sent a voice note also carries ``transcripts``: the checked transcript of each
+    file with that layer's translation of it, never as message text (services/timeline_transcripts)."""
     proceeding, columns = _resolve(code, request)
     qp = request.query_params
+    try:
+        layers = tt.chosen(proceeding, columns, tt.parse(qp.get("layers"), len(columns)))
+    except tt.BadLayers as exc:
+        raise BadRequest(str(exc)) from exc
+    offered = tt.offered(proceeding, columns)
     page = _page(columns, qp, _limit(qp.get("limit"), LIMIT_DEFAULT, LIMIT_MAX))
     rows = page.rows
+    names = people.names_for((c.source.id for c in columns), visible.source_ids(proceeding), proceeding=proceeding)
+    copies = dedup.mark(columns, rows)
+    translated = tt.for_rows(columns, layers, rows)
+    voice = timeline_transcripts.for_rows(columns, layers, rows)
     return Response({
-        "columns": [_column_payload(proceeding, c) for c in columns],
-        "messages": [tl.message_payload(k, m) for k, m in rows],
+        "columns": [{**_column_payload(proceeding, c),
+                     "translation": tt.layer_payload(layers[c.col]) if c.col in layers else None,
+                     "translation_layers": [tt.layer_payload(x) for x in offered[c.col]]} for c in columns],
+        "messages": [{**tl.message_payload(k, m, people.shown(names[columns[k[1]].source.id], m.sender, m.phone),
+                                           copies.get((k[1], k[2]))),
+                      "translation": translated.get((k[1], k[2])), "transcripts": voice.get((k[1], k[2]), [])}
+                     for k, m in rows],
         "before_cursor": tl.encode_cursor(rows[0][0]) if rows else None,
         "after_cursor": tl.encode_cursor(rows[-1][0]) if rows else None,
         "has_before": page.has_before, "has_after": page.has_after, "anchor": page.anchor,
@@ -155,13 +181,16 @@ def chat_density(request: Request, code: str) -> Response:
 
 @api_view(["GET"])
 def chat_timeline_search(request: Request, code: str) -> Response:
-    """?sources=&q=&limit=: matching timed messages across the columns, in stream order."""
-    _, columns = _resolve(code, request)
+    """?sources=&q=&limit=: matching timed messages across the columns, in stream order; and ``transcript_hits``,
+    the voice notes whose transcript contains the words (services/transcript_search)."""
+    proceeding, columns = _resolve(code, request)
     q = (request.query_params.get("q") or "").strip()
     if len(q) < 2:
         raise BadRequest("Search for at least 2 characters.")
-    hits, total = tl.search(columns, q, _limit(request.query_params.get("limit"), SEARCH_DEFAULT, SEARCH_MAX))
-    return Response({"hits": hits, "total": total})
+    hits, total = tl.search(columns, q, _limit(request.query_params.get("limit"), SEARCH_DEFAULT, SEARCH_MAX),
+                            visible.source_ids(proceeding), proceeding=proceeding)
+    # Words in the transcripts of those chats' voice notes: their own list, never among the message hits.
+    return Response({"hits": hits, "total": total, "transcript_hits": transcript_search.in_columns(proceeding, columns, q)})
 
 
 # ------------------------------------------------------------------ saved views
@@ -174,6 +203,29 @@ class ViewForm(serializers.Serializer):
     grouping = serializers.ChoiceField(choices=ChatTimelineView.Grouping.choices, required=False)
     gap_minutes = serializers.IntegerField(min_value=10, max_value=43200, required=False)
     display_tz = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    translations = serializers.DictField(child=serializers.IntegerField(min_value=1), required=False)
+
+    def validate(self, data):
+        """Each translation is of a chat among the columns, and a layer of that chat in this proceeding."""
+        if "translations" not in data:
+            return data
+        if len(data["translations"]) > MAX_COLUMNS:
+            raise serializers.ValidationError({"translations": "More translations than columns."})
+        view = self.context.get("view")
+        columns = data.get("columns", view.columns if view else [])
+        proceeding = self.context["proceeding"]
+        for label, layer_id in data["translations"].items():
+            if label not in columns:
+                raise serializers.ValidationError({"translations": f"{label} is not one of the columns."})
+            try:
+                source = latest_source(proceeding, label)
+            except Http404:
+                raise serializers.ValidationError({"translations": NOT_HERE}) from None
+            if not visible.layers(proceeding).filter(id=layer_id, source=source,
+                                                   status=TranslationLayer.Status.ACTIVE).exists():
+                raise serializers.ValidationError(
+                    {"translations": f"Translation {layer_id} is not a translation of {label} in this case."})
+        return data
 
     def validate_columns(self, value):
         if len(set(value)) != len(value):
@@ -198,15 +250,24 @@ def _visible_labels(proceeding: Proceeding, labels: list[str]) -> set[str]:
                .values_list("version__evidence_item__label", flat=True))
 
 
-def _view_payload(view: ChatTimelineView, visible: set[str]) -> dict:
+def _active_layers(proceeding: Proceeding, views: list[ChatTimelineView]) -> set[int]:
+    ids = {i for v in views for i in (v.translations or {}).values()}
+    return set(visible.layers(proceeding).filter(id__in=ids, status=TranslationLayer.Status.ACTIVE)
+               .values_list("id", flat=True)) if ids else set()
+
+
+def _view_payload(view: ChatTimelineView, visible: set[str], layers: set[int]) -> dict:
+    """Only the columns still visible here, and only translations of those columns whose layer is still in use (the
+    timeline itself checks again that each layer is of its column's chat)."""
     shown = [label for label in view.columns if label in visible]
+    chosen = {label: i for label, i in (view.translations or {}).items() if label in shown and i in layers}
     return {"id": view.id, "title": view.title, "columns": shown, "hidden_columns": len(view.columns) - len(shown),
             "grouping": view.grouping, "gap_minutes": view.gap_minutes, "display_tz": view.display_tz,
-            "created_at": view.created_at, "updated_at": view.updated_at}
+            "translations": chosen, "created_at": view.created_at, "updated_at": view.updated_at}
 
 
 def _one_view(proceeding: Proceeding, view: ChatTimelineView) -> dict:
-    return _view_payload(view, _visible_labels(proceeding, view.columns))
+    return _view_payload(view, _visible_labels(proceeding, view.columns), _active_layers(proceeding, [view]))
 
 
 @api_view(["GET", "POST"])
@@ -220,7 +281,8 @@ def timeline_views(request: Request, code: str) -> Response:
         return Response(_one_view(proceeding, view), status=201)
     views = list(ChatTimelineView.objects.filter(proceeding=proceeding))
     visible = _visible_labels(proceeding, sorted({label for v in views for label in v.columns}))
-    return Response({"views": [_view_payload(v, visible) for v in views]})
+    layers = _active_layers(proceeding, views)
+    return Response({"views": [_view_payload(v, visible, layers) for v in views]})
 
 
 @api_view(["GET", "PATCH", "DELETE"])
@@ -232,7 +294,7 @@ def timeline_view(request: Request, code: str, view_id: int) -> Response:
         view.delete()
         return Response(status=204)
     if request.method == "PATCH":
-        form = ViewForm(data=request.data, partial=True, context={"proceeding": proceeding})
+        form = ViewForm(data=request.data, partial=True, context={"proceeding": proceeding, "view": view})
         form.is_valid(raise_exception=True)
         for field, value in form.validated_data.items():
             setattr(view, field, value)

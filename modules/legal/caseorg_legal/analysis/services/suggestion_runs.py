@@ -25,6 +25,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
+from caseorg_core.ai.services import sent
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.chronology.services import visible_events
 
@@ -85,6 +86,7 @@ def run_payload(run: SuggestionRun) -> dict:
         "status": run.status,
         "profile": {"id": profile.id, "name": profile.name, "destination": run.destination} if profile else None,
         "scope": {"kind": run.scope.get("kind"), "id": run.scope.get("id")},
+        "has_more": run.status == SuggestionRun.Status.DONE and bool(run.scope.get("next")),
         "created_count": run.created_count,
         "error": run.error,
         "created_at": run.created_at.isoformat(),
@@ -149,9 +151,29 @@ def _scope(proceeding: Proceeding, scope) -> dict:
     return {"kind": kind, "id": local_id}
 
 
-def start_run(proceeding: Proceeding, user, *, profile_id=None, scope=None, instructions: str = "") -> SuggestionRun:
+def start_run(
+    proceeding: Proceeding,
+    user,
+    *,
+    profile_id=None,
+    scope=None,
+    instructions: str = "",
+    model_id: str = "",
+    reasoning_effort: str = "",
+    fast_mode: bool = False,
+) -> SuggestionRun:
+    from caseorg_core.ai.services import model_catalog
+
     profile = _profile(profile_id)
     clean_scope = _scope(proceeding, scope)
+    clean_model = (model_id or "").strip()[:200]
+    clean_effort = model_catalog.normalize_reasoning_effort(reasoning_effort)
+    if clean_model:
+        clean_scope["model_id"] = clean_model
+    if clean_effort:
+        clean_scope["reasoning_effort"] = clean_effort
+    if bool(fast_mode):
+        clean_scope["fast_mode"] = True
     instructions = (instructions or "").strip()
     if len(instructions) > MAX_INSTRUCTIONS:
         raise RunError(f"Keep the instructions under {MAX_INSTRUCTIONS} characters.", 400)
@@ -159,6 +181,8 @@ def start_run(proceeding: Proceeding, user, *, profile_id=None, scope=None, inst
         proceeding=proceeding, run_id=f"sg-{uuid.uuid4().hex[:12]}", profile=profile, destination=profile.destination,
         scope=clean_scope, instructions=instructions, created_by=user,
     )
+    sent.record(user, profile, "analysis_suggestions", proceeding=proceeding, run_id=run.run_id,
+                detail={"scope": clean_scope.get("kind")})
     run_id = run.run_id
     transaction.on_commit(lambda: enqueue(run_id))
     return run
@@ -254,29 +278,45 @@ def execute(run_id: str) -> None:
     from caseorg_core.ai.services import providers
     from caseorg_core.ai.services import tools as tool_service
 
+    from . import fact_runs
+
     run = SuggestionRun.objects.select_related("proceeding", "profile", "created_by").filter(run_id=run_id).first()
     if run is None or run.status != SuggestionRun.Status.QUEUED:
         return
-    _set(run, status=SuggestionRun.Status.RUNNING)
+    if not SuggestionRun.objects.filter(id=run.id, status=SuggestionRun.Status.QUEUED).update(
+        status=SuggestionRun.Status.RUNNING,
+    ):
+        return
     profile = run.profile
     try:
+        if run.scope.get("kind") == fact_runs.SCOPE:
+            scope = fact_runs.execute(run)
+            _set(run, status=SuggestionRun.Status.DONE, scope=scope, error="")
+            return
         if profile is None or not profile.enabled:
             raise providers.ProviderError("The AI profile for this run is no longer available.")
         if profile.destination != run.destination:
             raise providers.ProviderError("The AI profile's destination changed since the run was requested.")
         user, proceeding, destination = run.created_by, run.proceeding, run.destination
-        adapter = providers.adapter_for(profile)
+        effective_profile = providers.profile_with_overrides(
+            profile,
+            model_id=run.scope.get("model_id") if isinstance(run.scope, dict) else None,
+            reasoning_effort=run.scope.get("reasoning_effort") if isinstance(run.scope, dict) else None,
+            fast_mode=bool(run.scope.get("fast_mode")) if isinstance(run.scope, dict) else False,
+        )
+        adapter = providers.adapter_for(effective_profile)
         if hasattr(adapter, "_get_key"):
-            adapter._get_key(profile)  # missing hosted credentials fail before any data is assembled
+            adapter._get_key(effective_profile)  # missing hosted credentials fail before any data is assembled
         brief = tool_service.dispatch_tool(
             SCOPE_TOOL[run.scope["kind"]], _tool_args(run.scope), user=user, proceeding=proceeding,
-            destination=destination, run_id=run.run_id, provider_name=profile.name, model_id=profile.model_id,
+            destination=destination, run_id=run.run_id, provider_name=effective_profile.name,
+            model_id=effective_profile.model_id,
         )
         if "error" in brief:
             raise providers.ProviderError("The scope of this run is no longer available.")
         answer = adapter.answer(
-            profile, user=user, proceeding=proceeding, question=build_prompt(run, brief), passages=_passages(brief),
-            run_id=run.run_id, allowed_tools=run_tools(),
+            effective_profile, user=user, proceeding=proceeding, question=build_prompt(run, brief),
+            passages=_passages(brief), run_id=run.run_id, allowed_tools=run_tools(),
         )
         if _created(run) == 0:
             for candidate in _candidates_from_text(answer):
@@ -285,7 +325,7 @@ def execute(run_id: str) -> None:
                     run_id=run.run_id, provider_name=profile.name, model_id=profile.model_id,
                 )
         _set(run, status=SuggestionRun.Status.DONE, error="")
-    except providers.ProviderError as exc:
+    except (providers.ProviderError, AnalysisError) as exc:
         _set(run, status=SuggestionRun.Status.FAILED, error=str(exc)[:2000])
     except Exception:  # noqa: BLE001 - the run must end in a recorded state
         log.exception("Suggestion run %s failed", run_id)

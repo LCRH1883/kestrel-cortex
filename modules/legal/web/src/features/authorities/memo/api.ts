@@ -21,6 +21,9 @@ export interface MemoRun {
 
 export interface MemoOptions {
   profile_id?: number;
+  model_id?: string;
+  reasoning_effort?: string;
+  fast_mode?: boolean;
   include_opposing: boolean;
   length: MemoLength;
   instructions: string;

@@ -77,16 +77,6 @@ export interface Flag {
   label: string;
 }
 
-export const FLAG_COLOR: Record<string, string> = {
-  sealed: "magenta",
-  privilege_asserted: "red",
-  privilege_disputed: "volcano",
-  privilege_potential: "orange",
-  restricted: "purple",
-  family_hold: "gold",
-  not_shareable: "default",
-};
-
 export interface JobBrief {
   id: number;
   status: JobStatus;
@@ -98,6 +88,7 @@ export interface JobBrief {
 }
 
 export interface InboxRow {
+  area?: string;
   id: number;
   label: string;
   title: string;
@@ -110,6 +101,12 @@ export interface InboxRow {
   origin_proceeding: string | null;
   conditions: string;
   created_at: string;
+  sent_at?: string | null;
+  sender_name?: string | null;
+  sender_address?: string | null;
+  /** "outgoing" when you sent it (e.g. it came from a folder marked as sent mail). */
+  direction?: "incoming" | "outgoing" | "internal" | "";
+  has_attachments?: boolean;
   kind: string | null;
   version: number | null;
   size: number;
@@ -138,6 +135,8 @@ export interface InboxResponse {
   total: number;
   batches: BatchSummary[];
   status_counts: Record<IntakeStatus, number>;
+  /** Correspondence inbox only: in no case yet, in a case, everything (attachments are counted with their email). */
+  sort_counts?: { unsorted: number; sorted: number; all: number };
 }
 
 export interface AssignPreviewItem {
@@ -155,6 +154,7 @@ export interface AssignResponse {
   proceeding?: string;
   items: AssignPreviewItem[];
   count: number;
+  cases?: { proceeding: string; items: AssignPreviewItem[]; count: number }[];
 }
 
 export interface ProcessingJob {
@@ -270,8 +270,4 @@ export interface TagRow {
   name: string;
   color: string;
   description: string;
-}
-
-export function labelOf(list: { value: string; label: string }[], value: string) {
-  return list.find((x) => x.value === value)?.label ?? value;
 }

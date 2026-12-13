@@ -12,6 +12,8 @@ import { useEffect, useState } from "react";
 import { api } from "@caseorg/api-client/api";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { type AgentEnforcementDto, EnforcementLines } from "./AgentEnforcement";
+import { ManagedAgentsInstallBlock } from "./ManagedAgentsInstallBlock";
 
 export interface AgentRuntimeConfigDto {
   allow_scratch_file_tools: boolean;
@@ -37,6 +39,7 @@ export interface AgentStorageCategory {
 
 export interface AgentStorageDto {
   root_dir: string;
+  data_dir_problem?: string | null;
   free_gb: number | null;
   total_bytes: number;
   prunable_bytes: number;
@@ -74,6 +77,7 @@ export interface AgentRuntimeOverview {
   config: AgentRuntimeConfigDto;
   storage: AgentStorageDto;
   cli_specs: CliSpecDto[];
+  enforcement?: Record<string, AgentEnforcementDto>;
 }
 
 interface CleanupResponse {
@@ -204,6 +208,8 @@ export function AgentRuntimeCentre({
 
   return (
     <>
+      <ManagedAgentsInstallBlock />
+
       <div className="settings-block">
         <h2>Tool permissions</h2>
         <p className="settings-lead">
@@ -260,6 +266,13 @@ export function AgentRuntimeCentre({
           All managed CLI homes, package caches, and per-run scratch directories are isolated under{" "}
           <code>{storage.root_dir}</code>. Auth credentials and config files are protected and never auto-deleted.
         </p>
+
+        {storage.data_dir_problem && (
+          <div className="settings-status-line settings-status-warn" role="alert">
+            <WarningFilled />
+            <span>{storage.data_dir_problem}</span>
+          </div>
+        )}
 
         <div
           className={`settings-status-line ${
@@ -412,7 +425,13 @@ export function AgentRuntimeCentre({
   );
 }
 
-export function AgentRuntimeRight({ specs }: { specs: CliSpecDto[] }) {
+export function AgentRuntimeRight({
+  specs,
+  enforcement,
+}: {
+  specs: CliSpecDto[];
+  enforcement?: Record<string, AgentEnforcementDto>;
+}) {
   return (
     <>
       <PanelSection title="Protected vs. safe to clean">
@@ -431,6 +450,7 @@ export function AgentRuntimeRight({ specs }: { specs: CliSpecDto[] }) {
                 <strong>Cleaned:</strong> <code>{s.prunable_paths.join(", ")}</code>
               </div>
               <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{s.ephemeral_note}</div>
+              {enforcement?.[s.agent_id] && <EnforcementLines e={enforcement[s.agent_id]} />}
             </div>
           ))}
         </div>

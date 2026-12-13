@@ -1,7 +1,7 @@
 import { DownloadOutlined, FilePdfOutlined, FileWordOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Input, Result, Segmented, Space, Spin, Splitter, Tooltip, Typography } from "antd";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, App, Button, Input, Result, Segmented, Space, Spin, Splitter, Tooltip } from "antd";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "@caseorg/api-client/api";
 import { Toolbar } from "@caseorg/ui/shell/parts";
@@ -11,7 +11,6 @@ import {
   newKey,
   readLocal,
   writeLocal,
-  type ConflictBody,
   type CreateBlockLinkBody,
   type DraftDetail,
   type LocalCopy,
@@ -29,18 +28,9 @@ import { RichNoteEditor, type RichNoteEditorHandle } from "./RichNoteEditor";
 import { SourcesPanel } from "./SourcesPanel";
 import { AuthoritiesPanel } from "./toa/AuthoritiesPanel";
 import { WordEditor } from "./WordEditor";
-import { formatDate, formatDateTime, formatTime } from "@caseorg/ui/time/zoneTime";
-
-const AUTOSAVE_MS = 1500;
-const RETRY_MS = 5000;
-
-type SaveState =
-  | { kind: "clean"; rev: number; at: string }
-  | { kind: "dirty" }
-  | { kind: "saving" }
-  | { kind: "saved"; rev: number; at: string }
-  | { kind: "failed"; message: string }
-  | { kind: "conflict"; conflict: ConflictBody };
+import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { useDraftSaving } from "./useDraftSaving";
+import { SaveStatus } from "./SaveStatus";
 
 export function DraftEditor({ code, draftId }: { code: string; draftId: number }) {
   const draft = useQuery({
@@ -85,16 +75,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
   // Authoritative editing state lives in refs so timers and async saves never read stale values.
   const textRef = useRef(initial.content);
   const titleRef = useRef(initial.title);
-  const baseRef = useRef(initial.revision.number); // revision the editor text derives from
-  const ackText = useRef(initial.content); // last text the server acknowledged as head
-  const ackTitle = useRef(initial.title);
-  const inflight = useRef(false);
-  const pendingKey = useRef<{ text: string; title: string; key: string } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const lastAt = useRef(initial.revision.created_at); // when the acknowledged revision was saved
-  const stateRef = useRef<SaveState>({ kind: "clean", rev: initial.revision.number, at: initial.revision.created_at });
-
-  const [state, setStateRaw] = useState<SaveState>(stateRef.current);
+  const [owner] = useState(newKey);
   const [title, setTitle] = useState(initial.title);
   const [preview, setPreview] = useState(initial.content);
   const [links, setLinks] = useState<SourceLink[]>(initial.links);
@@ -103,7 +84,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
     const local = readLocal(code, id);
     if (!local) return null;
     if (local.text === initial.content && local.title === initial.title) {
-      clearLocal(code, id);
+      clearLocal(code, id, local.owner);
       return null;
     }
     return local;
@@ -149,76 +130,21 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
     [addBlockLink],
   );
 
-  const setState = useCallback((s: SaveState) => {
-    stateRef.current = s;
-    setStateRaw(s);
-  }, []);
-
-  const isDirty = () => textRef.current !== ackText.current || titleRef.current !== ackTitle.current;
-
-  const save = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (inflight.current || stateRef.current.kind === "conflict") return;
-    if (!isDirty()) return;
-    const text = textRef.current;
-    const ttl = titleRef.current;
-    // A retry of the same text reuses its key, so a save that did land is not duplicated.
-    const same = pendingKey.current && pendingKey.current.text === text && pendingKey.current.title === ttl;
-    const key = same ? pendingKey.current!.key : newKey();
-    pendingKey.current = { text, title: ttl, key };
-    inflight.current = true;
-    setState({ kind: "saving" });
-    try {
-      const outcome = await draftsApi.save(code, id, {
-        content: text,
-        parent_revision: baseRef.current,
-        idempotency_key: key,
-        title: ttl,
-      });
-      pendingKey.current = null;
-      if (outcome.kind === "conflict") {
-        setState({ kind: "conflict", conflict: outcome.conflict });
-        return;
-      }
-      const saved = outcome.draft;
-      baseRef.current = saved.revision.number;
-      ackText.current = text;
-      ackTitle.current = ttl;
-      lastAt.current = saved.revision.created_at;
-      setLinks(saved.links);
-      setState({ kind: "saved", rev: saved.revision.number, at: saved.revision.created_at });
-      queryClient.invalidateQueries({ queryKey: ["drafts", code] });
-      queryClient.invalidateQueries({ queryKey: ["draft-revisions", code, id] });
-      if (isDirty()) {
-        timer.current = window.setTimeout(save, AUTOSAVE_MS); // typed more while saving
-      } else {
-        clearLocal(code, id);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setState({ kind: "failed", message: msg });
-      // Network or server trouble: keep the text (it is also in local storage) and retry.
-      const status = err instanceof ApiError ? err.status : 0;
-      if (status === 0 || status >= 500) timer.current = window.setTimeout(save, RETRY_MS);
-    } finally {
-      inflight.current = false;
-    }
-  }, [code, id, queryClient, setState]);
+  const { state, saving, copyRevision, makeMineLatest } = useDraftSaving<string>(code, initial, {
+    current: () => ({ value: textRef.current, title: titleRef.current }),
+    capture: async (edit) => String(edit.value),
+    submit: (content, title, parent_revision, idempotency_key) =>
+      draftsApi.save(code, id, { content, title, parent_revision, idempotency_key }),
+    clear: () => clearLocal(code, id, owner),
+    onSaved: (draft) => setLinks(draft.links),
+  });
 
   const schedule = useCallback(() => {
-    if (!isDirty() && stateRef.current.kind !== "conflict") {
-      // Back to the acknowledged text (e.g. undo, or after loading the latest revision).
-      window.clearTimeout(timer.current);
-      clearLocal(code, id);
-      if (stateRef.current.kind === "dirty") setState({ kind: "clean", rev: baseRef.current, at: lastAt.current });
-      return;
+    saving.changed();
+    if (saving.busy()) {
+      writeLocal(code, id, { text: textRef.current, title: titleRef.current, base: saving.base, at: Date.now(), owner });
     }
-    writeLocal(code, id, { text: textRef.current, title: titleRef.current, base: baseRef.current, at: Date.now() });
-    if (stateRef.current.kind === "conflict") return;
-    if (stateRef.current.kind !== "saving" && stateRef.current.kind !== "failed") setState({ kind: "dirty" });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(save, AUTOSAVE_MS);
-  }, [code, id, save, setState]);
+  }, [code, id, owner, saving]);
 
   const onText = useCallback(
     (text: string) => {
@@ -240,30 +166,11 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
     }
   }, []);
 
-  // Warn before leaving with unacknowledged text, and save on tab hide.
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty()) e.preventDefault();
-    };
-    const onHide = () => {
-      if (document.visibilityState === "hidden" && isDirty()) void save();
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("visibilitychange", onHide);
-      window.clearTimeout(timer.current);
-      if (isDirty()) void save(); // switching notes: flush (local copy stays until acknowledged)
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [save]);
-
   // ---- recovery and conflicts
 
   function restoreLocal() {
     if (!recovery) return;
-    baseRef.current = recovery.base; // a stale base becomes a kept conflict branch, never an overwrite
+    saving.setBase(recovery.base); // a stale base becomes a kept conflict branch, never an overwrite
     titleRef.current = recovery.title;
     setTitle(recovery.title);
     setRecovery(null);
@@ -272,7 +179,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
   }
 
   function discardLocal() {
-    clearLocal(code, id);
+    clearLocal(code, id, recovery?.owner);
     setRecovery(null);
   }
 
@@ -286,49 +193,28 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
 
   /** Put a revision the server just acknowledged as head into the editor (load latest, table inserted). */
   function showServerDraft(latest: DraftDetail) {
-    baseRef.current = latest.revision.number;
-    ackText.current = latest.content;
-    ackTitle.current = latest.title;
-    lastAt.current = latest.revision.created_at;
+    if (!saving.active) return;
+    if (saving.busy() && !saving.unchangedConflict()) {
+      message.warning("Your latest edits are still open. Check the revision history for the server changes.");
+      return;
+    }
     titleRef.current = latest.title;
+    textRef.current = latest.content;
+    saving.reset(latest.revision);
     setTitle(latest.title);
     setLinks(latest.links);
-    clearLocal(code, id);
-    setState({ kind: "clean", rev: latest.revision.number, at: latest.revision.created_at });
     replaceText(latest.content);
-    window.clearTimeout(timer.current);
     queryClient.invalidateQueries({ queryKey: ["draft-revisions", code, id] });
-  }
-
-  async function keepMineAsCopy(revisionNumber: number) {
-    try {
-      const copy = await draftsApi.copyRevision(code, id, revisionNumber);
-      clearLocal(code, id);
-      ackText.current = textRef.current; // the text is safe on the server as that revision and the copy
-      ackTitle.current = titleRef.current;
-      queryClient.invalidateQueries({ queryKey: ["drafts", code] });
-      message.success(`Saved as a separate note: ${copy.title}`);
-      navigate(`/c/${code}/drafts/${copy.id}`);
-    } catch (err) {
-      message.error(`Could not create the copy: ${err instanceof Error ? err.message : err}`);
-    }
-  }
-
-  function makeMineLatest(head: number) {
-    baseRef.current = head;
-    setState({ kind: "dirty" });
-    pendingKey.current = null;
-    void save();
   }
 
   // ---- render
 
   async function wordCopy() {
     try {
-      const copy = await draftsApi.convertToWord(code, id, baseRef.current);
+      const copy = await draftsApi.convertToWord(code, id, saving.base);
       queryClient.invalidateQueries({ queryKey: ["drafts", code] });
       message.success(`Word copy created: ${copy.title}`);
-      navigate(`/c/${code}/drafts/${copy.id}`);
+      if (saving.canLeaveAfterCopy()) navigate(`/c/${code}/drafts/${copy.id}`);
     } catch (err) {
       message.error(`Could not create a Word copy: ${err instanceof Error ? err.message : err}`);
     }
@@ -369,7 +255,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
           aria-label="Note title"
           value={title}
           maxLength={300}
-          disabled={readOnly}
+          disabled={readOnly || !!recovery}
           variant="borderless"
           className="u4-title"
           onChange={(e) => {
@@ -380,7 +266,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
         />
         <SaveStatus state={state} />
         {state.kind === "failed" && (
-          <Button size="small" onClick={() => void save()}>
+          <Button size="small" onClick={() => void saving.save()}>
             Retry save
           </Button>
         )}
@@ -447,7 +333,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
           description={`Your text was kept on the server as revision ${state.conflict.saved_revision}; the current version is revision ${state.conflict.head_revision}. Nothing has been discarded. Choose how to continue:`}
           action={
             <Space orientation="vertical">
-              <Button size="small" type="primary" onClick={() => void keepMineAsCopy(state.conflict.saved_revision)}>
+              <Button size="small" type="primary" onClick={() => void copyRevision(state.conflict.saved_revision, "conflict")}>
                 Keep mine as a copy
               </Button>
               <Button size="small" onClick={() => void loadLatest()}>
@@ -461,7 +347,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
         />
       )}
 
-      <div className="draft-body">
+      <div className="draft-body" inert={!!recovery}>
         {mode === "rich" ? (
           <RichNoteEditor
             ref={richEditor}
@@ -498,7 +384,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
           <AuthoritiesPanel
             code={code}
             draftId={id}
-            revision={baseRef.current}
+            revision={saving.base}
             format={initial.format}
             insertBlocked={
               readOnly
@@ -522,18 +408,21 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
         <RevisionHistory
           code={code}
           draftId={id}
+          canReopen={saved && !readOnly && !recovery}
           onReopen={(text, n) => {
+            if (saving.busy()) return;
             replaceText(text);
+            schedule(); // Preview-only mode has no mounted editor to emit a change.
             message.info(`Revision ${n} is in the editor; it saves as a new revision.`);
           }}
-          onCopy={(n) => void keepMineAsCopy(n)}
+          onCopy={(n) => void copyRevision(n)}
         />
       </PanelSlot>
       <PanelSlot name="details">
         <DetailsPanel
           code={code}
           draft={initial}
-          revision={baseRef.current}
+          revision={saving.base}
           links={links}
           onChanged={onReload}
           actions={
@@ -549,7 +438,7 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
                 <Button
                   size="small"
                   icon={<DownloadOutlined />}
-                  href={draftsApi.downloadUrl(code, id, baseRef.current)}
+                  href={draftsApi.downloadUrl(code, id, saving.base)}
                   aria-label="Download the saved revision as Markdown"
                 >
                   Download .md
@@ -581,48 +470,4 @@ function LoadedEditor({ code, initial, onReload }: { code: string; initial: Draf
       />
     </div>
   );
-}
-
-function SaveStatus({ state }: { state: SaveState }) {
-  let text: string;
-  let type: "secondary" | "success" | "danger" | "warning" | undefined = "secondary";
-  switch (state.kind) {
-    case "clean":
-      text = `Saved (rev ${state.rev}, ${fmtTime(state.at)})`;
-      break;
-    case "saved":
-      text = `Saved (rev ${state.rev}, ${fmtTime(state.at)})`;
-      type = "success";
-      break;
-    case "dirty":
-      text = "Unsaved changes…";
-      break;
-    case "saving":
-      text = "Saving…";
-      break;
-    case "failed":
-      text = "Save failed — your text is kept";
-      type = "danger";
-      break;
-    case "conflict":
-      text = `Not saved as current — kept as rev ${state.conflict.saved_revision}`;
-      type = "warning";
-      break;
-  }
-  return (
-    <Typography.Text type={type} role="status" aria-live="polite" className="num" style={{ whiteSpace: "nowrap" }}>
-      {text}
-      {state.kind === "failed" && (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {" "}
-          ({state.message})
-        </Typography.Text>
-      )}
-    </Typography.Text>
-  );
-}
-
-function fmtTime(iso: string): string {
-  const sameDay = formatDate(iso) === formatDate(Date.now());
-  return sameDay ? formatTime(iso, { seconds: true }) : formatDateTime(iso, { seconds: true });
 }

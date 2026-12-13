@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Checkbox, Input, Modal, Select } from "antd";
 import { useEffect, useState } from "react";
 import { api, type ClaimRow, type ProceedingParty } from "@caseorg/api-client/api";
-import { listRegister, recordCourtTimelineEvent, recordRegisterEvent } from "./api";
-import type { RegisterFamilyDetail } from "./types";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
+import { PartyIdsSelect } from "@caseorg/ui/parties/PartySelections";
+import { listRegister, recordCourtTimelineEvent, recordRegisterEvent, updateRegisterEvent } from "./api";
+import type { ProceduralEventRow, RegisterFamilyDetail } from "./types";
 
 const EVENT_KINDS = [
   { value: "filed", label: "Filed at registry" },
@@ -48,9 +50,13 @@ interface Props {
   onClose: () => void;
   parties: ProceedingParty[];
   onSaved?: (updated?: RegisterFamilyDetail) => void;
+  /** An event of `family` to correct instead of recording a new one. */
+  editing?: ProceduralEventRow | null;
+  /** The version a new event starts on (e.g. "Record service" on the original). */
+  presetVersionId?: number | null;
 }
 
-export function RecordEventModal({ code, family, open, onClose, parties, onSaved }: Props) {
+export function RecordEventModal({ code, family, open, onClose, parties, onSaved, editing, presetVersionId }: Props) {
   const queryClient = useQueryClient();
   const [eventKind, setEventKind] = useState("served");
   const [versionId, setVersionId] = useState<number | null>(
@@ -72,8 +78,31 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
   // version and acting party belong to the document being recorded against.
   useEffect(() => {
     if (!open) return;
+    setDocFamilyId(null);
+    setError(null);
+    if (editing) {
+      setEventKind(editing.event_kind);
+      setVersionId(editing.family_version_id);
+      setActorId(editing.actor_id);
+      setEventDate(editing.event_date ?? "");
+      setCertainty(editing.certainty === "unknown" ? "confirmed" : editing.certainty);
+      setTitle(editing.title);
+      setCorrLabel(editing.source_correspondence?.label ?? "");
+      setNotes(editing.notes);
+      setRecipients(
+        editing.recipients.map((r) => ({
+          party_id: r.party_id,
+          recipient_name: r.recipient_name,
+          method: r.method,
+          served_on: r.served_on ?? "",
+          acknowledged: r.acknowledged,
+        })),
+      );
+      setClaimLocalId(editing.claim?.local_id ?? "");
+      return;
+    }
     setEventKind("served");
-    setVersionId(family?.versions.find((v) => v.is_current)?.id ?? family?.versions[0]?.id ?? null);
+    setVersionId(presetVersionId ?? family?.versions.find((v) => v.is_current)?.id ?? family?.versions[0]?.id ?? null);
     setActorId(family?.party?.id ?? null);
     setEventDate("");
     setCertainty("confirmed");
@@ -81,11 +110,9 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
     setCorrLabel("");
     setNotes("");
     setRecipients([]);
-    setDocFamilyId(null);
     setClaimLocalId("");
-    setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, family?.id]);
+  }, [open, family?.id, editing?.id, presetVersionId]);
 
   // From the court process timeline (no document in hand) the event can still be tied to a
   // register document; from either entry point it can be tied to a claim, which the timeline's
@@ -110,6 +137,21 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
     ]);
   }
 
+  function selectRecipients(ids: number[]) {
+    setRecipients((current) => {
+      const kept = current.filter((row) => row.party_id === null || ids.includes(row.party_id));
+      const existing = new Set(kept.map((row) => row.party_id));
+      const added = ids.filter((id) => !existing.has(id)).map((id) => ({
+        party_id: id,
+        recipient_name: parties.find((party) => party.id === id)?.name ?? "",
+        method: "email",
+        served_on: eventDate,
+        acknowledged: false,
+      }));
+      return [...kept, ...added];
+    });
+  }
+
   async function submit() {
     setError(null);
     setBusy(true);
@@ -131,7 +173,17 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
             }))
           : [],
       };
-      if (family) {
+      if (family && editing) {
+        const updated = await updateRegisterEvent(code, family.id, editing.id, {
+          ...payload,
+          title: title.trim(),
+          source_correspondence_label: corrLabel.trim(),
+          claim_local_id: undefined,
+        });
+        queryClient.invalidateQueries({ queryKey: ["register", code] });
+        queryClient.invalidateQueries({ queryKey: ["court-timeline", code] });
+        onSaved?.(updated);
+      } else if (family) {
         const updated = await recordRegisterEvent(code, family.id, payload);
         queryClient.invalidateQueries({ queryKey: ["register", code] });
         queryClient.invalidateQueries({ queryKey: ["court-timeline", code] });
@@ -162,8 +214,14 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
       onCancel={onClose}
       onOk={submit}
       confirmLoading={busy}
-      title={family ? `Record event — ${family.display_label}` : "Record court process event"}
-      okText="Record event"
+      title={
+        editing
+          ? `Edit event — ${family?.display_label ?? ""}`
+          : family
+            ? `Record event — ${family.display_label}`
+            : "Record court process event"
+      }
+      okText={editing ? "Save changes" : "Record event"}
       width={600}
       destroyOnHidden
     >
@@ -232,17 +290,11 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
         <div className="reg-form-row2">
           <div className="reg-field">
             <span className="reg-field-label">Acting party</span>
-            <Select
-              allowClear
-              value={actorId ?? undefined}
-              onChange={(v) => setActorId(v ?? null)}
-              placeholder="Select party"
-              options={parties.map((p) => ({ value: p.id, label: `${p.name} (${p.role_label})` }))}
-            />
+            <PartySelect label="Acting party" parties={parties} value={actorId} onChange={setActorId} />
           </div>
           <div className="reg-field">
             <span className="reg-field-label">Correspondence proof (EV-label)</span>
-            <Input value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="e.g. EV-0024" />
+            <Input value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
           </div>
         </div>
 
@@ -264,7 +316,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Served Amended NOCC on Defendants by email"
+            placeholder="Document served, recipients and method"
           />
         </div>
 
@@ -276,6 +328,13 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
                 Add recipient
               </Button>
             </div>
+            <PartyIdsSelect
+              label="Recipient parties"
+              placeholder="Choose recipients or a whole side"
+              parties={parties}
+              value={[...new Set(recipients.flatMap((row) => row.party_id === null ? [] : [row.party_id]))]}
+              onChange={selectRecipients}
+            />
             {recipients.map((rec, idx) => (
               <div
                 key={idx}
@@ -286,25 +345,25 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
                   alignItems: "center",
                 }}
               >
-                <Select
+                <PartySelect
                   size="small"
-                  allowClear
+                  label="Party served"
                   placeholder="Party"
-                  value={rec.party_id ?? undefined}
+                  parties={parties}
+                  value={rec.party_id}
                   onChange={(v) =>
                     setRecipients((list) =>
                       list.map((item, i) =>
                         i === idx
                           ? {
                               ...item,
-                              party_id: v ?? null,
+                              party_id: v,
                               recipient_name: parties.find((p) => p.id === v)?.name ?? item.recipient_name,
                             }
                           : item,
                       ),
                     )
                   }
-                  options={parties.map((p) => ({ value: p.id, label: p.name }))}
                 />
                 <Select
                   size="small"

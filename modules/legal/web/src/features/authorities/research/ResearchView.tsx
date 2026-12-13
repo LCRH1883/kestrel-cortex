@@ -370,7 +370,7 @@ function SearchForm({ initial, update }: { initial: SearchParams; update: Update
       <div className="rs-form-row">
         <Input
           aria-label="Search words"
-          placeholder={st === "name" ? "Party names, e.g. Bhasin v Hrynew" : "Words in the decision, e.g. duty of honest performance"}
+          placeholder={st === "name" ? "Party names" : "Words in the decision"}
           value={q}
           maxLength={500}
           onChange={(e) => setQ(e.target.value)}

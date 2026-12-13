@@ -21,6 +21,7 @@ from caseorg_core.documents.models import DocumentVersion
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 
 from .models import Anchor
+from .spreadsheets import pinned_ranges
 
 CONTEXT_CHARS = 64
 MAX_QUOTE_CHARS = 20_000
@@ -61,8 +62,14 @@ def utf16_to_codepoints(text: str, offset: int) -> int:
     raise AnchorError(f"Selection is outside the stored text (UTF-16 length {units}).")
 
 
-def codepoints_to_utf16(text: str, offset: int) -> int:
-    return len(text[:offset].encode("utf-16-le")) // 2
+def current_run_ids(version_ids) -> dict[int, int]:
+    """Newest ready reading per already permitted version, including when a retry is pending."""
+    return dict(
+        ExtractionRun.objects.filter(version_id__in=version_ids, status=ExtractionRun.Status.READY)
+        .order_by("version_id", "-generation")
+        .distinct("version_id")
+        .values_list("version_id", "pk")
+    )
 
 
 def current_run(version: DocumentVersion) -> ExtractionRun | None:
@@ -272,7 +279,7 @@ def create_region_anchor(
     )
 
 
-def verify_anchor(anchor: Anchor) -> dict:
+def verify_anchor(anchor: Anchor, *, blocks=None) -> dict:
     """Re-check a text anchor against the exact stored blocks it pinned.
 
     {"status": "resolved" | "unresolved" | "not_text", "reason": str}. Never
@@ -284,7 +291,8 @@ def verify_anchor(anchor: Anchor) -> dict:
     ids = [s.get("block_id") for s in segments]
     if not segments or None in ids:
         return {"status": "unresolved", "reason": "The passage has no stored text position."}
-    blocks = SourceBlock.objects.in_bulk(ids)
+    if blocks is None:
+        blocks = SourceBlock.objects.in_bulk(ids)
     parts = []
     for seg in segments:
         block = blocks.get(seg["block_id"])
@@ -306,14 +314,27 @@ def verify_anchor(anchor: Anchor) -> dict:
     return {"status": "resolved", "reason": ""}
 
 
+def _section_blocks(anchor: Anchor, *, spreadsheet: bool):
+    fields = ["id", "heading_path", "line_start", "line_end", "block_type", "page_hint"]
+    if spreadsheet:
+        fields += ["block_key", "run_id", "geometry", "text"]
+    ids = [s.get("block_id") for s in anchor.segments or []]
+    return SourceBlock.objects.filter(run_id=anchor.run_id, pk__in=ids).only(*fields).in_bulk()
+
+
+def spreadsheet_label(anchor: Anchor | None, *, blocks=None) -> str:
+    """A1 ranges from pinned cells, optionally using preloaded blocks for a bulk export."""
+    if not anchor or anchor.version.kind not in (DocumentVersion.Kind.XLSX, DocumentVersion.Kind.CSV):
+        return ""
+    if blocks is None:
+        blocks = _section_blocks(anchor, spreadsheet=True)
+    return ", ".join(location["label"] for location in pinned_ranges(anchor, blocks))
+
+
 def _section_locator(anchor: Anchor) -> dict:
     keys = [s.get("block_key") for s in anchor.segments or [] if s.get("block_key")]
-    blocks = {
-        b.id: b
-        for b in SourceBlock.objects.filter(id__in=[s.get("block_id") for s in anchor.segments or []]).only(
-            "id", "heading_path", "line_start", "line_end", "block_type", "page_hint"
-        )
-    }
+    spreadsheet = anchor.version.kind in (DocumentVersion.Kind.XLSX, DocumentVersion.Kind.CSV)
+    blocks = _section_blocks(anchor, spreadsheet=spreadsheet)
     first = blocks.get((anchor.segments or [{}])[0].get("block_id"))
     last = blocks.get((anchor.segments or [{}])[-1].get("block_id"))
     lines = None
@@ -327,12 +348,23 @@ def _section_locator(anchor: Anchor) -> dict:
         "heading_path": first.heading_path if first else [],
         "lines": lines,
         "page_hint": first.page_hint if first else None,
+        **({"sheet_ranges": pinned_ranges(anchor, blocks)} if spreadsheet else {}),
     }
+
+
+def chat_seqs(anchor: Anchor) -> tuple[int, int] | None:
+    """First and last message of an anchor over chat messages (block keys ``m<seq>``), or None."""
+    seqs = [int(k[1:]) for s in anchor.segments or [] if (k := s.get("block_key") or "")[:1] == "m" and k[1:].isdigit()]
+    return (min(seqs), max(seqs)) if seqs else None
 
 
 def locator_label(version: DocumentVersion, anchor: Anchor, locator: dict) -> str:
     kind = version.kind
+    if kind == DocumentVersion.Kind.CHAT and (span := chat_seqs(anchor)):
+        return f"message {span[0]}" if span[0] == span[1] else f"messages {span[0]}–{span[1]}"
     if locator["kind"] == "section":
+        if locator.get("sheet_ranges"):
+            return ", ".join(location["label"] for location in locator["sheet_ranges"])
         if locator.get("lines"):
             a, b = locator["lines"]
             where = f"line {a}" if a == b else f"lines {a}–{b}"

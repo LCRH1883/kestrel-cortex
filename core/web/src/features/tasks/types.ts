@@ -30,6 +30,7 @@ export interface Task {
   source_kind: TaskSourceKind;
   source_label: string;
   source_url: string;
+  review_sources?: { label: string; url: string }[];
   claim_local_id: string;
   evidence_label: string;
   anchor_id: number | null;

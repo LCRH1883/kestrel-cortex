@@ -95,9 +95,10 @@
 }
 
 .item-head {
-  padding: 10px 12px 8px;
+  padding: 16px var(--inspector-gutter, 12px);
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   border-bottom: 1px solid var(--c-line);
 }
 
@@ -116,12 +117,37 @@
   overflow-wrap: anywhere;
 }
 
-.item-actions {
+.item-head > :is(.ant-btn, a) {
+  justify-self: start;
+}
+
+.item-actions,
+.item-processing {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding-top: 4px;
+  gap: 8px;
+}
+
+.item-actions {
+  margin-bottom: 14px;
+}
+
+.ws-inspector .ev-hash {
+  margin-top: 12px;
+}
+
+.ws-inspector .form-rows {
+  gap: 12px;
+}
+
+.ws-inspector .form-rows > .row-end {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ws-inspector .history {
+  gap: 12px;
 }
 
 .note {
@@ -250,4 +276,104 @@
 /* A list row with a context menu: while its "⋯" button shows, keep the row's meta clear of it. */
 .cm-target:is(:hover, :focus-within, .is-open) > .lr .lr-line {
   padding-right: 24px;
+}
+
+/* In linked cases (read-only): one section per linked case. "Differs" is a word, not only a colour. */
+.linked-case {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.linked-differs {
+  border-left: 3px solid var(--c-warn);
+  padding: 2px 0 2px 8px;
+}
+.linked-differs ul,
+.linked-group ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+.linked-row {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--c-line);
+}
+.linked-quote {
+  margin-top: 2px;
+  font-style: italic;
+}
+.linked-sub {
+  color: var(--c-text-2);
+}
+
+/* Saved views: a row with its menu, and the note shown when the open view's filters were changed. */
+.ev-saved-row { display: flex; align-items: center; }
+.ev-saved-changed {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px;
+  padding: 0 8px 4px 24px; font-size: 12px; color: var(--c-text-2);
+}
+.ev-saved-changed .ant-btn-link { padding-inline: 4px; height: 20px; font-size: 12px; }
+
+/* Tags and relevance under a row's title: words first, a quiet marker second. */
+.ev-coding {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.ev-relevance {
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.ev-relevance::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--c-text-3);
+}
+
+.ev-relevance.is-relevant::before {
+  background: var(--c-ok);
+}
+
+.ev-relevance.is-potentially_relevant::before {
+  background: var(--c-warn);
+}
+
+.ev-tag {
+  white-space: nowrap;
+}
+
+.tb .ev-sort {
+  flex: none;
+  width: 178px;
+}
+
+.ev-coding-error {
+  margin: 6px 10px;
+}
+
+@media (max-width: 767px) {
+  .tb .ev-sort {
+    width: 150px;
+  }
+}
+
+.ev-bulk-last {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+/* Kept in the accessibility tree while empty (display:none would hide it), so the first outcome is announced. */
+.ev-bulk-last:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

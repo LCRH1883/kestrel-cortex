@@ -52,13 +52,13 @@ To stop, click **Turn off**. Saved authorities stay.
 
 If the decision is already saved, the button says **Add note** and adds your note to the existing authority.
 
-## The browser button ("Send to Case Organizer")
+## The browser button ("Send to Cortex Case")
 
 The browser button lets you send a passage from CanLII or a court website to the app while you read.
 
 **Install it once:**
 1. In **Arguments & law**, open **Browser button**.
-2. Drag **Send to Case Organizer** to your browser's bookmarks bar.
+2. Drag **Send to Cortex Case** to your browser's bookmarks bar.
 3. If dragging doesn't work, make a new bookmark and paste the code shown as its address.
 
 **Use it:**

@@ -27,9 +27,10 @@ from caseorg_core.documents.intake import ImportMeta, ImportResult, import_file
 from caseorg_core.documents.models import Acquisition, DocumentVersion, FamilyLink, UseGrant
 
 from ..models import ChatSource
+from . import purview_manifest
 from .sources import ZIP_MAGIC
 
-CHAT_SUFFIXES = {".txt", ".zip"}
+CHAT_SUFFIXES = {".txt", ".zip", ".html", ".htm"}
 PATH_IMPORT_MAX_BYTES = 64 * 1024 * 1024 * 1024
 
 
@@ -59,6 +60,8 @@ class ChatImport:
 def media_type_for(path_or_name: str, head: bytes) -> str:
     if head.startswith(ZIP_MAGIC):
         return "application/zip"
+    if str(path_or_name).lower().endswith((".html", ".htm")):
+        return "text/html"
     return "text/plain"
 
 
@@ -80,7 +83,7 @@ def import_stream(*, user, stream, filename: str, proceeding, request_id: str, m
     stream.seek(0)
     suffix = Path(filename).suffix.lower()
     if suffix not in CHAT_SUFFIXES and not head.startswith(ZIP_MAGIC):
-        raise UnsupportedFile("Chat exports are .txt files or .zip exports")
+        raise UnsupportedFile("Chat exports are .txt or .html files, or .zip exports")
     with transaction.atomic():
         result = import_file(
             user=user, stream=stream, filename=filename, proceeding=proceeding, request_id=request_id, meta=meta,
@@ -210,7 +213,9 @@ def import_companions(acquisition_id: int, folder: str, names: list[str]) -> dic
     root = resolve_import_path(folder)
     counts = {"imported": 0, "existing": 0, "failed": 0}
     for name in names:
-        if FamilyLink.objects.filter(parent_version=version, locator=name[:200]).exists():
+        digest = hashlib.sha256(name.encode()).hexdigest()
+        locator = name if len(name) <= 200 else f"{name[:150]}#{digest[:40]}"
+        if FamilyLink.objects.filter(parent_version=version, filename=name, locator__in=[locator, name[:200]]).exists():
             counts["existing"] += 1
             continue
         path = root / name
@@ -231,14 +236,18 @@ def import_companions(acquisition_id: int, folder: str, names: list[str]) -> dic
                               or 0) + 1
                 FamilyLink.objects.create(
                     parent_version=version, child_item=child.acquisition.evidence_item, child_version=child.version,
-                    child_acquisition=child.acquisition, role=FamilyLink.Role.ATTACHMENT, locator=name[:200],
+                    child_acquisition=child.acquisition, role=FamilyLink.Role.ATTACHMENT, locator=locator,
                     filename=name[:255], occurrence=occurrence,
                 )
             counts["imported"] += 1
         except Exception:  # noqa: BLE001 - one bad file must not stop the rest
             counts["failed"] += 1
+    with transaction.atomic():
+        source = ChatSource.objects.select_for_update().get(version=version)
+        source.stats = {**(source.stats or {}), "companions": {**counts, "queued": len(names)}}
+        source.save(update_fields=["stats"])
     if counts["imported"]:
-        reparse(ChatSource.objects.get(version=version))
+        reparse(source)
     return counts
 
 
@@ -272,9 +281,12 @@ def list_dir(raw: str) -> dict:
         is_dir, is_file, is_link = stat.S_ISDIR(st.st_mode), stat.S_ISREG(st.st_mode), stat.S_ISLNK(st.st_mode)
         entries.append({"name": p.name, "dir": is_dir, "link": is_link,
                         "size": st.st_size if is_file else None,
-                        "chat": is_file and p.suffix.lower() in CHAT_SUFFIXES})
+                        "chat": is_file and p.suffix.lower() in CHAT_SUFFIXES,
+                        # A whole Purview eDiscovery export: imported in one go by services/purview.py.
+                        "purview": is_dir and purview_manifest.is_export(p)})
     entries.sort(key=lambda e: (not e["dir"], e["name"].lower()))
     root = next(r for r in roots if path == r or r in path.parents)
     rel = os.path.relpath(path, root)
     return {"root": str(root), "path": str(path), "relative": "" if rel == "." else rel,
-            "parent": None if path == root else str(path.parent), "entries": entries[:2000]}
+            "parent": None if path == root else str(path.parent), "entries": entries[:2000],
+            "purview": purview_manifest.is_export(path)}

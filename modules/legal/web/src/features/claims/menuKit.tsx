@@ -9,6 +9,7 @@ export function useMenuKit() {
   const { message, modal } = AntApp.useApp();
   return useMemo(
     () => ({
+      message,
       copy: (text: string, what = "Text") => copyText(message, text, what),
       newTab: (path: string) => window.open(absolute(path), "_blank", "noopener"),
       /** The confirmation the screen's own Popconfirm asks, as a dialog (the menu has no anchor to pop from). */

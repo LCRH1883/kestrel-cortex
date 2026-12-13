@@ -38,7 +38,7 @@ export function TimelineSide({
     );
   const m = message;
   const at = Date.parse(m.at);
-  const ref = { code, label: column.label, v: column.version };
+  const ref = { code, label: column.label, v: column.version, gen: column.generation ?? undefined };
   return (
     <>
       <PanelSection title="Message">
@@ -81,7 +81,10 @@ export function TimelineSide({
               </span>
             </Prop>
           )}
-          <Prop label="Sender">{m.sender || <span className="muted">none</span>}</Prop>
+          <Prop label="Sender">
+            {m.name || m.sender || <span className="muted">none</span>}
+            {m.name && m.name !== m.sender && <div className="muted chat-small">Written in the export as “{m.sender}”</div>}
+          </Prop>
           <Prop label="Direction">{DIRECTION_LABEL[m.direction] ?? m.direction}</Prop>
           {(m.kind !== "text" || m.media.length > 0 || m.edited) && (
             <Prop label="Kind">
@@ -93,7 +96,7 @@ export function TimelineSide({
           </Prop>
         </PropertyList>
         <div className="ctl-side-links">
-          <RefLink to={chatUrl(code, column.label, { v: column.version, msg: m.seq })} title="This message in its own chat">
+          <RefLink to={chatUrl(code, column.label, { v: column.version, gen: column.generation ?? undefined, msg: m.seq })} title="This message in its own chat">
             Open in single chat
           </RefLink>
         </div>

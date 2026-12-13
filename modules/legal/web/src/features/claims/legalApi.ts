@@ -1,7 +1,7 @@
 // Calls and types for arguments, authorities and paper locations on the claim worksheet
 // (server/arguments, server/authorities, server/cases/api.py claim brief).
 
-import { ApiError, csrfHeader, type ClaimBrief } from "@caseorg/api-client/api";
+import type { ClaimBrief } from "@caseorg/api-client/api";
 import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
 import type { AuthorityUse } from "../authorities/types";
 import type { ChronEvent } from "@caseorg/core-web/features/chronology/types";
@@ -71,22 +71,7 @@ export type LegalBrief = Omit<ClaimBrief, "evidence_uses" | "arguments" | "autho
   events: ChronEvent[];
 };
 
-export async function apiDelete(path: string): Promise<void> {
-  const res = await fetch(`/api/${path}`, {
-    method: "DELETE",
-    credentials: "same-origin",
-    headers: { "X-CSRFToken": csrfHeader(), Accept: "application/json" },
-  });
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      detail = (await res.json()).detail ?? detail;
-    } catch {
-      /* no body */
-    }
-    throw new ApiError(res.status, detail);
-  }
-}
+export { apiDelete } from "@caseorg/api-client/api";
 
 export function paperLabel(p: PaperPlace): string {
   return `Ed. ${p.edition} · Vol. ${p.volume} · Tab ${p.tab} · leaf ${p.leaf}`;

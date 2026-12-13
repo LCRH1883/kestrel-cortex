@@ -4,16 +4,6 @@ import type { KeyEventMetrics, SourceCounts } from "../insights/types";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function coverageText(m: KeyEventMetrics) {
-  const c = m.issue_coverage;
-  const parts: string[] = [];
-  if (c.direct_claims.length) parts.push(c.direct_claims.join(", "));
-  if (c.direct_elements.length) parts.push(plural(c.direct_elements.length, "element"));
-  const main = parts.join(" · ") || "None recorded";
-  const indirect = c.indirect_claims.length ? `via incidents: ${c.indirect_claims.join(", ")}` : "";
-  return { main, indirect, claimLevel: claimLevelText(m) };
-}
-
 /** Allegation-level links (a proposition linked to an allegation with no element), in words; "" when none. */
 export function claimLevelText(m: KeyEventMetrics) {
   const level = m.issue_coverage.claim_level ?? [];

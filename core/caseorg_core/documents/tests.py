@@ -77,6 +77,68 @@ def test_retried_upload_with_same_request_id_creates_nothing_new(client, simple_
     assert EvidenceItem.objects.count() == 1
 
 
+def test_spreadsheet_switch_refuses_new_uploads_without_blocking_existing_readings(client, settings):
+    from caseorg_core.extraction.fixtures import statement_xlsx
+
+    csv = b"Date,Amount\n2025-01-12,10.25\n"
+    first = upload(client, csv, name="prior.csv", request_id="prior-import")
+    assert first.status_code == 201
+    run_pending_jobs()
+    label = first.json()["label"]
+    settings.CASEORG_DOCUMENT_INTELLIGENCE_DISABLED = {"spreadsheet-import"}
+
+    for data, name in ((csv + b"2025-01-13,12.25\n", "new.csv"), (statement_xlsx(), "new.xlsx")):
+        rejected = upload(client, data, name=name)
+        assert rejected.status_code == 400
+        assert "spreadsheet imports are disabled" in rejected.json()["detail"]
+        assert not Blob.objects.filter(sha256=hashlib.sha256(data).hexdigest()).exists()
+    replay = upload(client, csv, name="prior.csv", request_id="prior-import")
+    assert replay.status_code == 200 and replay.json()["label"] == label
+    reader = client.get(f"/api/proceedings/C1/evidence/{label}/versions/1/text")
+    assert reader.status_code == 200 and any("10.25" in block["text"] for block in reader.json()["blocks"])
+    assert upload(client, b"# Synthetic note\n", name="note.md").status_code == 201
+
+
+@pytest.mark.django_db(transaction=True)
+def test_checked_import_pauses_before_creating_a_second_item(client, simple_pdf):
+    rid = uuid.uuid4().hex
+    first = upload(client, simple_pdf, request_id=rid, check_duplicate=True)
+    replay = upload(client, simple_pdf, request_id=rid, check_duplicate=True)
+    assert first.status_code == 201 and replay.status_code == 200 and replay.json()["replayed"]
+
+    second_id = uuid.uuid4().hex
+    duplicate = upload(client, simple_pdf, name="renamed.pdf", request_id=second_id, check_duplicate=True)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "duplicate_evidence"
+    assert duplicate.json()["duplicate_of"] == [first.json()["label"]]
+    assert EvidenceItem.objects.count() == Acquisition.objects.count() == UseGrant.objects.count() == 1
+
+    # The reviewer can still record an independent acquisition with its own source.
+    confirmed = upload(client, simple_pdf, request_id=second_id, received_from="Another source")
+    assert confirmed.status_code == 201
+    assert confirmed.json()["label"] != first.json()["label"]
+    assert confirmed.json()["duplicate_of"] == [first.json()["label"]]
+    assert Blob.objects.count() == 1 and Acquisition.objects.count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_duplicate_check_requires_access_to_matching_version_in_same_area(client, simple_pdf):
+    first = upload(client, simple_pdf).json()
+    other = fixtures.text_pdf([["Another file"]])
+    upload(client, other, proceeding="C2", attach_to=first["label"])
+    # C1 sees the item but has no grant on the matching version.
+    response = upload(client, other, check_duplicate=True)
+    assert response.status_code == 201
+    assert response.json()["duplicate_of"] == [] and response.json()["duplicate_elsewhere"]
+
+    letter = upload(client, simple_pdf, placed_in="correspondence", check_duplicate=True)
+    assert letter.status_code == 201 and letter.json()["duplicate_of"] == []
+    inbox = upload(client, simple_pdf, proceeding="inbox", check_duplicate=True)
+    assert inbox.status_code == 201 and inbox.json()["duplicate_of"] == []
+    again = upload(client, simple_pdf, check_duplicate=True)
+    assert again.json()["duplicate_of"] == [first["label"]]
+
+
 @pytest.mark.django_db(transaction=True)
 def test_unsupported_and_fake_docx_are_rejected(client):
     assert upload(client, b"MZ\x90\x00binary", name="tool.exe").status_code == 400
@@ -219,7 +281,7 @@ def test_run_ocr_forces_ocr_on_every_page_as_new_generation(client, simple_pdf, 
 
     calls = []
 
-    def fake_ocr(src, dest, languages, extra=None):
+    def fake_ocr(src, dest, languages, extra=None, deskew=False):
         calls.append(extra)
         dest.write_bytes(src.read_bytes())
 
@@ -321,3 +383,59 @@ def test_seeded_ev0042_is_one_file_with_three_scoped_acquisitions(client):
     for label in ("EV-0042", "EV-0043", "EV-0901"):
         assert EvidenceItem.objects.filter(label=label, is_synthetic=True).count() == 1
     assert Acquisition.objects.filter(evidence_item__label="EV-0042").count() == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_import_uses_provisional_label_when_spoke_has_no_label_block(client, simple_pdf, isolated_vault):
+    from caseorg_core.sync.identity import current_replica
+    from caseorg_core.sync.models import LabelBlock, Replica
+
+    Replica.objects.filter(pk=1).update(role=Replica.Role.SPOKE)
+    LabelBlock.objects.all().delete()
+    tag = current_replica().uuid.hex[-6:].upper()
+
+    first = upload(client, simple_pdf)
+    assert first.status_code == 201, first.content
+    assert first.json()["label"] == f"EV-{tag}-0001"
+
+    second = upload(client, b"# Notes\n\nSecond file.\n", name="notes.md")
+    assert second.status_code == 201, second.content
+    assert second.json()["label"] == f"EV-{tag}-0002"
+
+    # Once a block arrives from the server, subsequent imports resume normal EV-NNNN labels.
+    LabelBlock.objects.create(series="evidence", start=500, end=549, next_value=500, replica=current_replica().uuid)
+    third = upload(client, b"# Notes\n\nThird file.\n", name="notes2.md")
+    assert third.status_code == 201, third.content
+    assert third.json()["label"] == "EV-0500"
+
+
+
+@pytest.mark.django_db(transaction=True)
+def test_replacing_with_any_existing_version_leaves_sources_and_current_version_alone(client, simple_pdf):
+    first = upload(client, simple_pdf).json()
+    target = {"attach_to": first["label"], "replace_file": True}
+    same = upload(client, simple_pdf, name="renamed.pdf", **target)
+    assert same.status_code == 200 and same.json()["unchanged"]
+    assert same.json()["acquisition_id"] == first["acquisition_id"]
+    second = upload(client, fixtures.text_pdf([["Revised invoice"]]), **target)
+    assert second.status_code == 201 and second.json()["version"]["number"] == 2
+    older = upload(client, simple_pdf, **target)
+    assert older.status_code == 200 and older.json()["unchanged"]
+    assert EvidenceItem.objects.get().versions.count() == Acquisition.objects.count() == UseGrant.objects.count() == 2
+    # Intentionally recording another source is still supported.
+    assert upload(client, simple_pdf, attach_to=first["label"]).status_code == 201
+    assert Acquisition.objects.count() == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_replacement_and_retries_require_visible_destination(client, simple_pdf):
+    request_id = uuid.uuid4().hex
+    first = upload(client, simple_pdf, request_id=request_id).json()
+    target = {"attach_to": first["label"], "replace_file": True}
+    assert upload(client, simple_pdf, proceeding="C2", **target).status_code == 404
+    assert upload(client, simple_pdf, proceeding="inbox", **target).status_code == 400
+    assert upload(client, simple_pdf, replace_file=True).status_code == 400
+    for code in ("C2", "inbox"):
+        replay = upload(client, simple_pdf, proceeding=code, request_id=request_id)
+        assert replay.status_code == 409 and "label" not in replay.json()
+    assert Acquisition.objects.count() == 1

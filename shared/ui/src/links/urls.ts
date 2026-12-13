@@ -18,9 +18,14 @@ export function readerUrl(
   label: string,
   version?: number | null,
   page?: number | null,
-  extra: { anchor?: number | null; claim?: string | null } = {},
+  extra: { anchor?: number | null; claim?: string | null; row?: number | null; cell?: string | null;
+    reading?: number | null; line?: number | null; passage?: number | null } = {},
 ) {
-  return `/c/${code}/read/${enc(label)}${qs({ v: version || null, page: page || null, anchor: extra.anchor, claim: extra.claim })}`;
+  const row = extra.anchor ? null : extra.row;
+  return `/c/${code}/read/${enc(label)}${qs({
+    v: version || null, page: page || null, anchor: extra.anchor, claim: extra.claim, cell: row ? extra.cell : null, row,
+    reading: extra.reading, line: extra.reading ? extra.line : null, passage: extra.reading ? extra.passage : null,
+  })}`;
 }
 
 /** The case document register, optionally with one document family open. */
@@ -46,13 +51,17 @@ export const authorityUrl = (code: string, id: number | string, pin?: number | s
   `/c/${code}/authorities${qs({ id, pin })}`;
 export const argumentUrl = (code: string, id: number | string) => `/c/${code}/authorities${qs({ tab: "arguments", arg: id })}`;
 export const correspondenceUrl = (code: string, label: string) => `/c/${code}/correspondence/${enc(label)}`;
-/** The chats workspace; with a label, that chat export, optionally one message (`msg` = seq) and an older parse (`gen`). */
+/** The chats workspace; with a label, that chat export, optionally one message (`msg` = seq), an older parse (`gen`),
+ * or only the messages of one sender (`sender` = the name as the export wrote it). */
 export const chatsUrl = (code: string) => `/c/${code}/chats`;
+/** Two exports of one conversation compared: yours (`a`) and their copy (`b`). */
+export const chatCompareUrl = (code: string, at: { a?: string | null; b?: string | null } = {}) =>
+  `/c/${code}/chats/compare${qs({ a: at.a, b: at.b })}`;
 export const chatUrl = (
   code: string,
   label: string,
-  at: { v?: number | null; msg?: number | null; gen?: number | null } = {},
-) => `/c/${code}/chats/${enc(label)}${qs({ v: at.v, msg: at.msg, gen: at.gen })}`;
+  at: { v?: number | null; msg?: number | null; gen?: number | null; anchor?: number | null; sender?: string | null } = {},
+) => `/c/${code}/chats/${enc(label)}${qs({ v: at.v, msg: at.msg, gen: at.gen, anchor: at.anchor, sender: at.sender })}`;
 /**
  * Several chats side by side in one time-ordered scroll. `sources` = labels in column order;
  * `at` (ISO instant) or `msg` ("<col>:<seq>") is where to open; `view` = an open saved view.

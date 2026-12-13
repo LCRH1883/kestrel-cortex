@@ -80,6 +80,8 @@ class Task(models.Model):
     draft_id = models.PositiveIntegerField(null=True, blank=True)
     comment_id = models.PositiveIntegerField(null=True, blank=True)
     correspondence_label = models.CharField(max_length=40, blank=True)
+    review_anchor = models.ForeignKey("citations.Anchor", on_delete=models.PROTECT, null=True, related_name="+")
+    comparison_anchor = models.ForeignKey("citations.Anchor", on_delete=models.PROTECT, null=True, related_name="+")
 
     # Analysis gap tasks (blank gap_type = an ordinary task). gap_key identifies the derived gap, e.g.
     # "prop:12:unsupported_premise", so one gap has at most one task; target_* name the record it is about.

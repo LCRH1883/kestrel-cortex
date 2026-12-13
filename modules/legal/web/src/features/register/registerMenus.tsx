@@ -2,8 +2,14 @@ import {
   BranchesOutlined,
   CalendarOutlined,
   CheckOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  SafetyCertificateOutlined,
+  SwapOutlined,
+  UploadOutlined,
   CheckSquareOutlined,
   ClockCircleOutlined,
+  DesktopOutlined,
   DiffOutlined,
   EyeOutlined,
   FileSearchOutlined,
@@ -15,15 +21,20 @@ import {
   PlusOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
+import { fileUrl } from "@caseorg/api-client/api";
+import { openInDefaultApp } from "@caseorg/core-web/features/settings/desktopBridge";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
-import { claimUrl, correspondenceUrl, documentsUrl, evidenceUrl, readerUrl } from "@caseorg/ui/links/urls";
+import { claimUrl, correspondenceUrl, documentsUrl, readerUrl } from "@caseorg/ui/links/urls";
 import { copyItem, copyLinkItem, newTabItem, tidy, type MenuKit } from "../claims/menuKit";
+import type { ThreadLine } from "./DocumentThread";
 import type {
   CompareParagraphSummary,
   ParagraphMappingKind,
   ProceduralEventRow,
+  RegisterDraft,
   RegisterItem,
   RegisterParagraphRow,
+  RegisterVersion,
   ReviewQueueItem,
   ReviewQueueStatus,
 } from "./types";
@@ -31,14 +42,19 @@ import type {
 type Go = (path: string) => void;
 const divider = (key: string): ContextMenuItem => ({ type: "divider", key });
 
-/** The open-a-tool actions of the register screen, for one document (selects it first when needed). */
+/** The actions of the register screen for one document (each selects the document first when needed). */
 export interface RegisterRowActions {
   select: (familyId: number) => void;
   showSource: (familyId: number) => void;
-  versions: (familyId: number) => void;
+  addAmended: (familyId: number) => void;
+  rename: (familyId: number) => void;
   compare: (familyId: number) => void;
   recordEvent: (familyId: number) => void;
   worksheet: (familyId: number) => void;
+  markAsEvidence: (label: string, version?: number | null) => void;
+  /** A one-version document filed as its own entry: move it in as the newest version of another. */
+  moveInto: (familyId: number) => void;
+  deleteDocument: (r: RegisterItem) => void;
 }
 
 /** A document row of the case document register. */
@@ -46,19 +62,48 @@ export function registerRowMenu(kit: MenuKit, code: string, go: Go, r: RegisterI
   const ev = r.current_version?.evidence;
   const isPleading = r.doc_type.is_pleading || r.home_class === 1;
   return tidy([
-    { key: "open", label: "Show details", icon: <EyeOutlined />, onSelect: () => a.select(r.id) },
+    { key: "open", label: "Open", icon: <EyeOutlined />, onSelect: () => a.select(r.id) },
     newTabItem(kit, documentsUrl(code, r.id)),
-    divider("d-source"),
-    !!ev?.label && { key: "source", label: "Show source file", icon: <FileTextOutlined />, onSelect: () => a.showSource(r.id) },
+    !!ev?.label && { key: "source", label: "Show file", icon: <FileTextOutlined />, onSelect: () => a.showSource(r.id) },
+    !!ev?.label && {
+      key: "open-default-app",
+      label: "Open in default app",
+      icon: <DesktopOutlined />,
+      onSelect: () => {
+        const filename = ev.original_name || `${r.display_label || ev.label}.pdf`;
+        void openInDefaultApp({
+          url: fileUrl(code, ev.label!, ev.version ?? 1),
+          filename,
+          editable: false,
+        })
+          .then(() => kit.message.success(`Opened ${filename} in default app (read-only copy)`))
+          .catch((err: unknown) =>
+            kit.message.error(err instanceof Error ? err.message : "Could not open file in default app"),
+          );
+      },
+    },
     !!ev?.label && {
       key: "reader",
       label: "Open in full reader",
       icon: <FileSearchOutlined />,
       onSelect: () => go(readerUrl(code, ev.label!, ev.version, 1)),
     },
-    !!ev?.label && { key: "evidence", label: `Evidence details (${ev.label})`, onSelect: () => go(evidenceUrl(code, ev.label!)) },
+    divider("d-edit"),
+    { key: "amend", label: "Add amended version…", icon: <PlusOutlined />, onSelect: () => a.addAmended(r.id) },
+    { key: "rename", label: "Rename…", icon: <EditOutlined />, onSelect: () => a.rename(r.id) },
+    r.version_count === 1 && {
+      key: "move-into",
+      label: "Make it a version of another document…",
+      icon: <SwapOutlined />,
+      onSelect: () => a.moveInto(r.id),
+    },
+    !!ev?.label && {
+      key: "evidence",
+      label: "Mark as evidence",
+      icon: <SafetyCertificateOutlined />,
+      onSelect: () => a.markAsEvidence(ev.label!, ev.version),
+    },
     divider("d-tools"),
-    { key: "versions", label: "Versions & related…", icon: <BranchesOutlined />, onSelect: () => a.versions(r.id) },
     r.version_count >= 2 && { key: "compare", label: "Compare versions…", icon: <DiffOutlined />, onSelect: () => a.compare(r.id) },
     { key: "event", label: "Record event / service…", icon: <CalendarOutlined />, onSelect: () => a.recordEvent(r.id) },
     isPleading &&
@@ -68,7 +113,6 @@ export function registerRowMenu(kit: MenuKit, code: string, go: Go, r: RegisterI
         icon: <FileTextOutlined />,
         onSelect: () => a.worksheet(r.id),
       },
-    divider("d-related"),
     r.related_family && {
       key: "related",
       label: `Open related: ${r.related_family.display_label}`,
@@ -79,6 +123,60 @@ export function registerRowMenu(kit: MenuKit, code: string, go: Go, r: RegisterI
     copyItem(kit, "copy-title", "Copy title", r.display_label),
     !!ev?.label && copyItem(kit, "copy-ev", `Copy ${ev.label}`, ev.label),
     copyLinkItem(kit, documentsUrl(code, r.id)),
+    divider("d-delete"),
+    { key: "delete", label: "Delete document…", icon: <DeleteOutlined />, danger: true, onSelect: () => a.deleteDocument(r) },
+  ]);
+}
+
+/** What a line of a document's thread can do. */
+export interface ThreadActions {
+  view: (line: ThreadLine) => void;
+  openFile: (label: string, version: number | null) => void;
+  editVersion: (v: RegisterVersion) => void;
+  makeCurrent: (v: RegisterVersion) => void;
+  addFile: (v: RegisterVersion) => void;
+  addDraft: (besideVersionId: number | null) => void;
+  makeVersion: (d: RegisterDraft) => void;
+  moveVersion: (v: RegisterVersion) => void;
+  recordService: (v: RegisterVersion) => void;
+  replaceFile: (label: string) => void;
+  markAsEvidence: (label: string, version?: number | null) => void;
+  deleteLine: (line: ThreadLine) => void;
+}
+
+/** A version, file or draft in a document's thread. */
+export function threadLineMenu(kit: MenuKit, line: ThreadLine, a: ThreadActions): ContextMenuItem[] {
+  const file =
+    line.kind === "version" ? line.version.evidence : line.kind === "file" ? line.file.file : line.draft.file;
+  const label = file?.label ?? null;
+  const version = file?.version ?? null;
+  return tidy([
+    !!label && { key: "view", label: "Show file", icon: <EyeOutlined />, onSelect: () => a.view(line) },
+    !!label && { key: "reader", label: "Open in full reader", icon: <FileSearchOutlined />, onSelect: () => a.openFile(label, version) },
+    divider("d-edit"),
+    line.kind === "version" && { key: "edit", label: "Rename / edit details…", icon: <EditOutlined />, onSelect: () => a.editVersion(line.version) },
+    line.kind === "version" && !line.version.is_current && {
+      key: "current", label: "Make current", icon: <CheckOutlined />, onSelect: () => a.makeCurrent(line.version),
+    },
+    line.kind === "version" && { key: "add-file", label: "Add a file (stamped copy, Word source…)", icon: <UploadOutlined />, onSelect: () => a.addFile(line.version) },
+    line.kind === "version" && { key: "add-draft", label: "Add a draft beside it…", icon: <PlusOutlined />, onSelect: () => a.addDraft(line.version.id) },
+    line.kind === "version" && { key: "service", label: "Record service…", icon: <CalendarOutlined />, onSelect: () => a.recordService(line.version) },
+    line.kind === "version" && { key: "move", label: "Move to another document…", icon: <SwapOutlined />, onSelect: () => a.moveVersion(line.version) },
+    line.kind === "draft" && { key: "make", label: "Make it a version…", icon: <BranchesOutlined />, onSelect: () => a.makeVersion(line.draft) },
+    line.kind !== "version" && !!label && { key: "replace", label: "Replace file…", icon: <UploadOutlined />, onSelect: () => a.replaceFile(label) },
+    !!label && {
+      key: "evidence", label: "Mark as evidence", icon: <SafetyCertificateOutlined />, onSelect: () => a.markAsEvidence(label, version),
+    },
+    divider("d-copy"),
+    !!label && copyItem(kit, "copy-label", `Copy ${label}`, label),
+    divider("d-delete"),
+    {
+      key: "delete",
+      label: line.kind === "version" ? "Delete version…" : line.kind === "draft" ? "Delete draft…" : "Delete file…",
+      icon: <DeleteOutlined />,
+      danger: true,
+      onSelect: () => a.deleteLine(line),
+    },
   ]);
 }
 

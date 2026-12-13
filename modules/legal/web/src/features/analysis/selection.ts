@@ -47,7 +47,7 @@ export function sharedContext(params: URLSearchParams): AnalysisContext {
 
 export function analysisHref(
   code: string,
-  tab: "overview" | "matrix" | "map" | "incidents" | "timeline" | "proof" | "key-events" | "gaps" | "suggestions",
+  tab: "overview" | "matrix" | "map" | "incidents" | "timeline" | "proof" | "key-events" | "gaps" | "documents" | "suggestions",
   ctx: AnalysisContext = {},
 ) {
   const q = new URLSearchParams();
@@ -69,6 +69,7 @@ export function analysisHref(
   if (tab === "overview") {
     return `/c/${code}/analysis/overview${q.size ? `?${q}` : ""}`;
   }
+  if (tab === "documents") return `/c/${code}/analysis/documents`;
   if (tab === "suggestions") {
     return `/c/${code}/analysis/suggestions${q.size ? `?${q}` : ""}`;
   }

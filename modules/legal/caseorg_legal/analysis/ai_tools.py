@@ -715,6 +715,8 @@ def _issue_matrix(args: dict, *, user, proceeding: Proceeding, dest: _Dest) -> d
     out = {
         "claim": {"ref": f"claim:{c['local_id']}", "title": c["title"], "status": c["status"],
                   "advanced_by": (c.get("advanced_by") or {}).get("name"),
+                  "brought_by": c.get("brought_by") or "", "against": c.get("against") or "",
+                  "against_joinder": c.get("against_joinder") or "",
                   "positions": [{"party": (p.get("party") or {}).get("name"), "stance": p.get("stance"),
                                  "summary": _clip(p.get("summary"), 400)} for p in c["positions"][:MAX_ITEMS]]},
         "elements": elements,

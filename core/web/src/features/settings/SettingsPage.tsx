@@ -5,29 +5,55 @@ import {
   DeleteOutlined,
   DownloadOutlined,
   ExclamationCircleOutlined,
+  HddOutlined,
   HeartOutlined,
+  HistoryOutlined,
   InfoCircleOutlined,
   KeyOutlined,
+  MailOutlined,
+  MedicineBoxOutlined,
+  NumberOutlined,
   RobotOutlined,
   SaveOutlined,
+  SoundOutlined,
+  SyncOutlined,
+  ThunderboltOutlined,
+  TranslationOutlined,
   UserOutlined,
   WarningFilled,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Checkbox, Form, Input, InputNumber, Select, Skeleton, Switch } from "antd";
+import { App as AntApp, Button, Form, Input, InputNumber, Select, Skeleton, Switch } from "antd";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api } from "@caseorg/api-client/api";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ApiError, api, apiUrl } from "@caseorg/api-client/api";
 import { rememberedProceeding } from "@caseorg/ui/AppHeader";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { ListRow, PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { AgentRuntimeCentre, AgentRuntimeRight, useAgentRuntimeOverview } from "./AgentRuntimeSection";
+import { AiProvidersCentre, AiProvidersRight, useAiProfiles } from "./AiProvidersSection";
+import { McpTokensCentre, McpTokensRight, useMcpTokens } from "./McpTokensSection";
+import { StorageCentre, StorageRight, useStorageOverview } from "./StorageSection";
+import { SpeechModelsCentre, SpeechModelsRight, useSpeechModels } from "./SpeechModelsSection";
+import { ChatLanguagesCentre, ChatLanguagesRight, useChatLanguageSetting } from "./ChatLanguagesSection";
+import {
+  CorrespondenceReceiptCentre,
+  CorrespondenceReceiptRight,
+  useCorrespondenceReceiptSettings,
+} from "./CorrespondenceReceiptSection";
+import { ActivityCentre, ActivityRight } from "./ActivitySection";
+import { UpdatesCentre, UpdatesRight } from "./UpdatesSection";
+import { NumberingCentre, NumberingRight } from "./NumberingSection";
+import { DiagnosticsCentre, DiagnosticsRight } from "./DiagnosticsSection";
+import { SyncCentre, SyncRight } from "./SyncSection";
+import { useSyncStatus } from "./syncApi";
+import { pillLabel } from "./sync";
+import { languageList } from "../chats/languages/words";
 import "./settings.css";
 import { backupMenuItems, demoProceedingMenuItems } from "./settingsMenus";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
-import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 interface AppMeta {
   version: string;
@@ -70,7 +96,6 @@ interface BackupScheduleConfig {
   enabled: boolean;
   frequency: "6h" | "daily" | "weekly";
   retention_count: number;
-  include_vault: boolean;
   backup_dir: string;
   next_run: string | null;
   updated_at: string | null;
@@ -91,9 +116,19 @@ interface BackupRecordItem {
   created_by: string | null;
 }
 
+interface BackupDriveSummary {
+  id: number;
+  label: string;
+  status: "online" | "offline" | "read_only";
+  status_label: string;
+  blob_count: number;
+  blob_bytes: number;
+}
+
 interface BackupsOverview {
   schedule: BackupScheduleConfig;
   backups: BackupRecordItem[];
+  drives: BackupDriveSummary[];
   storage_dir: string;
   default_storage_dir: string;
   free_gb: number | null;
@@ -124,14 +159,50 @@ interface UpdatesStatus {
   history: AppUpgradeItem[];
 }
 
-type SectionKey = "account" | "backups" | "ai-agents" | "demo-data" | "general";
+type SectionKey =
+  | "account"
+  | "backups"
+  | "storage"
+  | "ai-providers"
+  | "mcp-tokens"
+  | "ai-agents"
+  | "speech"
+  | "chat-languages"
+  | "numbering"
+  | "diagnostics"
+  | "correspondence-receipt"
+  | "activity"
+  | "sync"
+  | "demo-data"
+  | "general";
 
 const LAST_PROCEEDING = "caseorg:lastProceeding";
 
-function parseSection(raw: string | null): SectionKey {
-  if (raw === "account" || raw === "backups" || raw === "ai-agents" || raw === "general" || raw === "demo-data") {
+function parseSection(raw: string | null | undefined): SectionKey {
+  if (
+    raw === "account" ||
+    raw === "backups" ||
+    raw === "ai-providers" ||
+    raw === "mcp-tokens" ||
+    raw === "ai-agents" ||
+    raw === "speech" ||
+    raw === "general" ||
+    raw === "demo-data"
+  ) {
     return raw;
   }
+  if (
+    raw === "storage" ||
+    raw === "chat-languages" ||
+    raw === "numbering" ||
+    raw === "diagnostics" ||
+    raw === "correspondence-receipt" ||
+    raw === "activity" ||
+    raw === "sync"
+  )
+    return raw;
+  if (raw === "ai") return "ai-providers";
+  if (raw === "updates") return "general";
   return "demo-data";
 }
 
@@ -143,14 +214,15 @@ function formatBytes(n: number): string {
 }
 
 /*
- * Application settings: /settings. Not tied to one proceeding.
+ * Application settings: /settings (and /settings/:section). Not tied to one proceeding.
  * Left: settings sections + related admin screens.
- * Centre: selected section (Account, Demo data management, General application info).
+ * Centre: selected section (Account, Backups, Storage, AI providers, MCP tokens, AI agents, etc.).
  * Right: context notes and safety guarantees.
  */
 export function SettingsPage() {
+  const { section: pathSection } = useParams<{ section?: string }>();
   const [params, setParams] = useSearchParams();
-  const section: SectionKey = parseSection(params.get("section"));
+  const section: SectionKey = parseSection(params.get("section") ?? pathSection);
   const queryClient = useQueryClient();
   const { message, modal } = AntApp.useApp();
   const navigate = useNavigate();
@@ -186,17 +258,24 @@ export function SettingsPage() {
     queryFn: () => api<BackupsOverview>("settings/backups"),
   });
 
+  const syncStatus = useSyncStatus();
+  const receiptSettings = useCorrespondenceReceiptSettings();
+
   const updates = useQuery({
     queryKey: ["settings-updates"],
     queryFn: () => api<UpdatesStatus>("settings/updates"),
   });
 
+  const aiProfiles = useAiProfiles(true);
+  const mcpTokens = useMcpTokens(true);
   const agentRuntime = useAgentRuntimeOverview(true);
+  const storage = useStorageOverview(true);
+  const speechModels = useSpeechModels(true);
+  const chatLanguages = useChatLanguageSetting(true);
 
   const [schedEnabled, setSchedEnabled] = useState(false);
   const [schedFreq, setSchedFreq] = useState<"6h" | "daily" | "weekly">("daily");
   const [schedKeep, setSchedKeep] = useState(7);
-  const [schedVault, setSchedVault] = useState(true);
   const [schedDir, setSchedDir] = useState("");
 
   useEffect(() => {
@@ -205,7 +284,6 @@ export function SettingsPage() {
     setSchedEnabled(sc.enabled);
     setSchedFreq(sc.frequency);
     setSchedKeep(sc.retention_count);
-    setSchedVault(sc.include_vault);
     setSchedDir(sc.backup_dir || "");
   }, [backups.data?.schedule]);
 
@@ -217,18 +295,19 @@ export function SettingsPage() {
           enabled: schedEnabled,
           frequency: schedFreq,
           retention_count: schedKeep,
-          include_vault: schedVault,
           backup_dir: schedDir.trim(),
         }),
       }),
     onSuccess: (res) => {
       queryClient.setQueryData(["settings-backups"], res);
       message.success(
-        res.schedule.enabled ? "Automatic backup schedule saved." : "Automatic backups turned off.",
+        res.schedule.enabled
+          ? `Backup settings saved (keeping last ${res.schedule.retention_count}).`
+          : `Backup settings saved (automatic backups off, keeping last ${res.schedule.retention_count}).`,
       );
     },
     onError: (err: Error) => {
-      message.error(err.message || "Could not save backup schedule.");
+      message.error(err.message || "Could not save backup settings.");
     },
   });
 
@@ -236,11 +315,14 @@ export function SettingsPage() {
     mutationFn: () =>
       api<{ backup: BackupRecordItem; overview: BackupsOverview }>("settings/backups/run", {
         method: "POST",
-        body: JSON.stringify({ include_vault: schedVault }),
       }),
     onSuccess: (res) => {
       queryClient.setQueryData(["settings-backups"], res.overview);
-      message.success(`Backup created (${formatBytes(res.backup.size_bytes)}).`);
+      if (res.backup.detail) {
+        message.warning(`Backup created (${formatBytes(res.backup.size_bytes)}). ${res.backup.detail}`);
+      } else {
+        message.success(`Backup created (${formatBytes(res.backup.size_bytes)}).`);
+      }
     },
     onError: (err: Error) => {
       message.error(err.message || "Backup failed.");
@@ -248,13 +330,16 @@ export function SettingsPage() {
   });
 
   const deleteBackupMutation = useMutation({
-    mutationFn: (id: number) =>
-      api<BackupsOverview>(`settings/backups/${id}`, { method: "DELETE" }),
+    mutationFn: ({ id, force }: { id: number; force?: boolean }) =>
+      api<BackupsOverview>(`settings/backups/${id}${force ? "?force=1" : ""}`, { method: "DELETE" }),
     onSuccess: (res) => {
       queryClient.setQueryData(["settings-backups"], res);
       message.success("Backup deleted.");
     },
     onError: (err: Error) => {
+      if (err instanceof ApiError && err.status === 409 && err.data?.code === "sole_drive_backup") {
+        return;
+      }
       message.error(err.message || "Could not delete backup.");
     },
   });
@@ -267,7 +352,31 @@ export function SettingsPage() {
       okText: "Delete backup",
       okType: "danger",
       cancelText: "Cancel",
-      onOk: () => deleteBackupMutation.mutateAsync(rec.id),
+      onOk: async () => {
+        try {
+          await deleteBackupMutation.mutateAsync({ id: rec.id });
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 409 && err.data?.code === "sole_drive_backup") {
+            modal.confirm({
+              title: "This is the only backup for files on a drive",
+              icon: <ExclamationCircleOutlined />,
+              content: (
+                <div>
+                  <p style={{ margin: "0 0 8px" }}>{err.message}</p>
+                  <p style={{ margin: 0 }}>
+                    Connect the drive and run a new backup first so another verified copy exists, or delete this
+                    backup anyway.
+                  </p>
+                </div>
+              ),
+              okText: "Delete anyway",
+              okType: "danger",
+              cancelText: "Keep backup",
+              onOk: () => deleteBackupMutation.mutateAsync({ id: rec.id, force: true }),
+            });
+          }
+        }
+      },
     });
   }
 
@@ -347,7 +456,11 @@ export function SettingsPage() {
   });
 
   function selectSection(next: SectionKey) {
-    setParams({ section: next }, { replace: false });
+    if (pathSection) {
+      navigate(`/settings?section=${next}`);
+    } else {
+      setParams({ section: next }, { replace: false });
+    }
   }
 
   function confirmRemoveDemoData() {
@@ -405,6 +518,47 @@ export function SettingsPage() {
           trailing={backups.data?.schedule.enabled ? "Auto" : "Manual"}
         />
         <ListRow
+          selected={section === "storage"}
+          onClick={() => selectSection("storage")}
+          title={
+            <span>
+              <HddOutlined style={{ marginRight: 6 }} />
+              Storage
+            </span>
+          }
+          trailing={storage.data ? `${storage.data.drives.length} ${storage.data.drives.length === 1 ? "drive" : "drives"}` : undefined}
+        />
+        <ListRow
+          selected={section === "ai-providers"}
+          onClick={() => selectSection("ai-providers")}
+          title={
+            <span>
+              <ThunderboltOutlined style={{ marginRight: 6 }} />
+              AI providers
+            </span>
+          }
+          trailing={
+            aiProfiles.data
+              ? `${aiProfiles.data.filter((p) => p.enabled).length} enabled`
+              : undefined
+          }
+        />
+        <ListRow
+          selected={section === "mcp-tokens"}
+          onClick={() => selectSection("mcp-tokens")}
+          title={
+            <span>
+              <KeyOutlined style={{ marginRight: 6 }} />
+              MCP tokens
+            </span>
+          }
+          trailing={
+            mcpTokens.data
+              ? `${mcpTokens.data.filter((t) => t.active).length} active`
+              : undefined
+          }
+        />
+        <ListRow
           selected={section === "ai-agents"}
           onClick={() => selectSection("ai-agents")}
           title={
@@ -416,6 +570,88 @@ export function SettingsPage() {
           trailing={
             agentRuntime.data ? formatBytes(agentRuntime.data.storage.prunable_bytes) : undefined
           }
+        />
+        <ListRow
+          selected={section === "speech"}
+          onClick={() => selectSection("speech")}
+          title={
+            <span>
+              <SoundOutlined style={{ marginRight: 6 }} />
+              Local AI: speech
+            </span>
+          }
+          trailing={speechModels.data ? (speechModels.data.default ?? "No model") : undefined}
+        />
+        <ListRow
+          selected={section === "chat-languages"}
+          onClick={() => selectSection("chat-languages")}
+          title={
+            <span>
+              <TranslationOutlined style={{ marginRight: 6 }} />
+              Chat languages
+            </span>
+          }
+          trailing={
+            chatLanguages.data
+              ? chatLanguages.data.in_use.length > 3
+                ? `${chatLanguages.data.in_use.length} languages`
+                : languageList(chatLanguages.data.in_use)
+              : undefined
+          }
+        />
+        <ListRow
+          selected={section === "numbering"}
+          onClick={() => selectSection("numbering")}
+          title={
+            <span>
+              <NumberOutlined style={{ marginRight: 6 }} />
+              Numbering
+            </span>
+          }
+          trailing="EV · CD · COR"
+        />
+        <ListRow
+          selected={section === "diagnostics"}
+          onClick={() => selectSection("diagnostics")}
+          title={
+            <span>
+              <MedicineBoxOutlined style={{ marginRight: 6 }} />
+              Diagnostics
+            </span>
+          }
+          trailing="Restarts · errors"
+        />
+        <ListRow
+          selected={section === "correspondence-receipt"}
+          onClick={() => selectSection("correspondence-receipt")}
+          title={
+            <span>
+              <MailOutlined style={{ marginRight: 6 }} />
+              Correspondence receipt
+            </span>
+          }
+          trailing={receiptSettings.data?.cutoff_time}
+        />
+        <ListRow
+          selected={section === "activity"}
+          onClick={() => selectSection("activity")}
+          title={
+            <span>
+              <HistoryOutlined style={{ marginRight: 6 }} />
+              Activity log
+            </span>
+          }
+        />
+        <ListRow
+          selected={section === "sync"}
+          onClick={() => selectSection("sync")}
+          title={
+            <span>
+              <SyncOutlined style={{ marginRight: 6 }} />
+              Sync
+            </span>
+          }
+          trailing={syncStatus.data?.peer ? pillLabel(syncStatus.data.peer.status) : undefined}
         />
         <ListRow
           selected={section === "demo-data"}
@@ -438,7 +674,7 @@ export function SettingsPage() {
           title={
             <span>
               <InfoCircleOutlined style={{ marginRight: 6 }} />
-              General
+              General &amp; updates
             </span>
           }
           trailing={meta.data ? `v${meta.data.version}` : undefined}
@@ -468,18 +704,38 @@ export function SettingsPage() {
       ? "Settings · Account"
       : section === "backups"
         ? "Settings · Backups"
+        : section === "storage"
+          ? "Settings · Storage"
+        : section === "ai-providers"
+          ? "Settings · AI providers"
+        : section === "mcp-tokens"
+          ? "Settings · MCP tokens"
         : section === "ai-agents"
           ? "Settings · AI agents & storage"
+          : section === "speech"
+            ? "Settings · Local AI · Speech"
+          : section === "chat-languages"
+            ? "Settings · Chat languages"
+          : section === "numbering"
+            ? "Settings · Numbering"
+          : section === "diagnostics"
+            ? "Settings · Diagnostics"
+          : section === "correspondence-receipt"
+            ? "Settings · Correspondence receipt cutoff"
+          : section === "activity"
+            ? "Settings · Activity log"
+          : section === "sync"
+            ? "Settings · Sync"
           : section === "demo-data"
             ? "Settings · Demo data"
-            : "Settings · General";
+            : "Settings · General & updates";
 
   const centre = (
     <>
       <Toolbar>
         <strong style={{ fontSize: 14 }}>{sectionTitle}</strong>
       </Toolbar>
-
+      <div className="settings-scroll">
       {section === "account" ? (
         <>
           <div className="settings-block">
@@ -613,10 +869,11 @@ export function SettingsPage() {
       ) : section === "backups" ? (
         <>
           <div className="settings-block">
-            <h2>Automatic backups</h2>
+            <h2>Backup settings &amp; schedule</h2>
             <p className="settings-lead">
-              Schedule local backups of your PostgreSQL database and evidence vault. Oldest snapshots beyond your
-              retention limit are pruned automatically.
+              Every backup includes your PostgreSQL database, the main evidence vault, and files on all connected
+              evidence drives. Older snapshots beyond your retention count are pruned automatically, except any backup
+              that is the only verified copy covering files on an offline drive.
             </p>
             {backups.isPending ? (
               <Skeleton active paragraph={{ rows: 3 }} />
@@ -640,7 +897,10 @@ export function SettingsPage() {
                   ) : (
                     <>
                       <WarningFilled />
-                      <span>Automatic backups are off. Run a manual backup below or turn on a schedule.</span>
+                      <span>
+                        Automatic backups are off (keeping last {backups.data.schedule.retention_count} manual
+                        snapshots). Run a manual backup below or turn on a schedule.
+                      </span>
                     </>
                   )}
                 </div>
@@ -664,18 +924,15 @@ export function SettingsPage() {
                     />
                   </label>
                   <label className="settings-control-row">
-                    <span>Keep last snapshots</span>
+                    <span>Number of backups to keep</span>
                     <InputNumber
                       min={1}
-                      max={90}
+                      max={365}
                       value={schedKeep}
                       onChange={(v) => setSchedKeep(typeof v === "number" ? v : 7)}
                       style={{ width: 96 }}
                     />
                   </label>
-                  <Checkbox checked={schedVault} onChange={(e) => setSchedVault(e.target.checked)}>
-                    Include evidence vault files (recommended)
-                  </Checkbox>
                   <div style={{ marginTop: 4 }}>
                     <label htmlFor="backup-dir-input" style={{ display: "block", fontSize: 13, fontWeight: 500, marginBottom: 4 }}>
                       Backup folder (leave blank for default: {backups.data.default_storage_dir})
@@ -701,7 +958,7 @@ export function SettingsPage() {
                     loading={saveScheduleMutation.isPending}
                     onClick={() => saveScheduleMutation.mutate()}
                   >
-                    Save schedule
+                    Save backup settings
                   </Button>
                   {backups.data.free_gb !== null && (
                     <span className="settings-proc-meta">
@@ -720,6 +977,36 @@ export function SettingsPage() {
             <p className="settings-lead">
               Create a full backup now or download a saved snapshot (.tar.gz) to copy to encrypted offline storage.
             </p>
+            {backups.data && backups.data.drives.length > 0 && (() => {
+              const offlineWithFiles = backups.data.drives.filter(
+                (d) => d.status === "offline" && d.blob_count > 0,
+              );
+              const connectedWithFiles = backups.data.drives.filter(
+                (d) => d.status !== "offline" && d.blob_count > 0,
+              );
+              return (
+                <>
+                  {offlineWithFiles.length > 0 && (
+                    <div className="warn-line" role="note" style={{ marginBottom: 12 }}>
+                      Disconnected evidence {offlineWithFiles.length === 1 ? "drive" : "drives"} will not be copied:{" "}
+                      {offlineWithFiles
+                        .map((d) => `${d.label} (${d.blob_count} ${d.blob_count === 1 ? "file" : "files"})`)
+                        .join(", ")}
+                      . Connect {offlineWithFiles.length === 1 ? "it" : "them"} before backing up to include those files.
+                    </div>
+                  )}
+                  {connectedWithFiles.length > 0 && (
+                    <p className="settings-note" style={{ marginBottom: 12 }}>
+                      Connected evidence {connectedWithFiles.length === 1 ? "drive" : "drives"} included in backups:{" "}
+                      {connectedWithFiles
+                        .map((d) => `${d.label} (${d.blob_count} ${d.blob_count === 1 ? "file" : "files"}, ${formatBytes(d.blob_bytes)})`)
+                        .join(", ")}
+                      .
+                    </p>
+                  )}
+                </>
+              );
+            })()}
             <div className="settings-actions" style={{ marginTop: 0, marginBottom: 14 }}>
               <Button
                 type="primary"
@@ -760,7 +1047,7 @@ export function SettingsPage() {
                         {" · "}
                         {b.trigger === "scheduled" ? "Scheduled" : "Manual"}
                         {" · "}
-                        {b.include_vault ? "DB + vault" : "DB only"}
+                        {b.include_vault ? "DB + evidence & files" : "DB only"}
                         {b.size_bytes > 0 ? ` · ${formatBytes(b.size_bytes)}` : ""}
                       </span>
                       {b.sha256 && (
@@ -768,14 +1055,14 @@ export function SettingsPage() {
                           sha256: {b.sha256.slice(0, 12)}…
                         </span>
                       )}
-                      {b.status === "failed" && b.detail && (
+                      {b.detail && (
                         <div className="warn-line" style={{ marginTop: 4 }}>{b.detail}</div>
                       )}
                     </div>
                     <div className="settings-backup-actions">
                       {b.status === "ok" && b.available && (
                         <a
-                          href={`/api/settings/backups/${b.id}/download`}
+                          href={apiUrl(`settings/backups/${b.id}/download`)}
                           download={b.filename}
                           className="settings-download-link"
                         >
@@ -802,8 +1089,32 @@ export function SettingsPage() {
             )}
           </div>
         </>
+      ) : section === "storage" ? (
+        <StorageCentre data={storage.data} isPending={storage.isPending} />
+      ) : section === "ai-providers" ? (
+        <AiProvidersCentre data={aiProfiles.data} isPending={aiProfiles.isPending} error={aiProfiles.error} />
+      ) : section === "mcp-tokens" ? (
+        <McpTokensCentre data={mcpTokens.data} isPending={mcpTokens.isPending} error={mcpTokens.error} />
       ) : section === "ai-agents" ? (
         <AgentRuntimeCentre data={agentRuntime.data} isPending={agentRuntime.isPending} />
+      ) : section === "speech" ? (
+        <SpeechModelsCentre data={speechModels.data} isPending={speechModels.isPending} error={speechModels.error} />
+      ) : section === "chat-languages" ? (
+        <ChatLanguagesCentre data={chatLanguages.data} isPending={chatLanguages.isPending} error={chatLanguages.error} />
+      ) : section === "numbering" ? (
+        <NumberingCentre />
+      ) : section === "diagnostics" ? (
+        <DiagnosticsCentre />
+      ) : section === "correspondence-receipt" ? (
+        <CorrespondenceReceiptCentre
+          data={receiptSettings.data}
+          isPending={receiptSettings.isPending}
+          error={receiptSettings.error}
+        />
+      ) : section === "activity" ? (
+        <ActivityCentre />
+      ) : section === "sync" ? (
+        <SyncCentre />
       ) : section === "demo-data" ? (
         <div className="settings-block">
           <h2>Synthetic demo data</h2>
@@ -904,83 +1215,14 @@ export function SettingsPage() {
           )}
         </div>
       ) : (
-        <>
-          <div className="settings-block">
-            <h2>Application</h2>
-            <p className="settings-lead">
-              Local-first installation details for this Cortex Case instance.
-            </p>
-            {meta.isPending ? (
-              <Skeleton active paragraph={{ rows: 3 }} />
-            ) : meta.data ? (
-              <PropertyList labelWidth={170}>
-                <Prop label="Product">Cortex Case</Prop>
-                <Prop label="Version">{meta.data.version}</Prop>
-                <Prop label="Edition">{meta.data.edition}</Prop>
-                <Prop label="API version">{meta.data.api_version}</Prop>
-                <Prop label="Database schema">
-                  <span>
-                    {meta.data.schema.status === "up_to_date" ? (
-                      <>
-                        <CheckCircleFilled style={{ color: "var(--ok, #1a7f37)", marginRight: 6 }} />
-                        Up to date
-                      </>
-                    ) : (
-                      <>
-                        <WarningFilled style={{ color: "var(--warn, #9a6700)", marginRight: 6 }} />
-                        {meta.data.schema.status}
-                      </>
-                    )}
-                    {meta.data.schema.fingerprint ? ` (${meta.data.schema.fingerprint})` : ""}
-                  </span>
-                </Prop>
-              </PropertyList>
-            ) : (
-              <div className="warn-line">Could not load application metadata.</div>
-            )}
-          </div>
-
-          <div className="settings-block">
-            <h2>Manual update</h2>
-            <p className="settings-lead">
-              Run <code>scripts/update.sh</code> from the repository folder to update safely. It stops the app, takes
-              an automatic database restore point before any migration, verifies the result, and rolls back
-              automatically if anything fails.
-            </p>
-            <PropertyList labelWidth={170}>
-              <Prop label="Production stack">
-                <code>scripts/update.sh --pull</code>
-              </Prop>
-              <Prop label="Local dev stack">
-                <code>scripts/update.sh --dev --pull</code>
-              </Prop>
-              <Prop label="Check only (no changes)">
-                <code>scripts/update.sh --check</code>
-              </Prop>
-            </PropertyList>
-
-            <h3 style={{ fontSize: 14, fontWeight: 600, margin: "16px 0 6px" }}>Recent database upgrades</h3>
-            {updates.isPending ? (
-              <Skeleton active paragraph={{ rows: 2 }} />
-            ) : updates.data && updates.data.history.length > 0 ? (
-              <ul className="settings-proc-list" aria-label="Database upgrade history">
-                {updates.data.history.map((u) => (
-                  <li key={u.id}>
-                    <strong>
-                      {u.from_version || "?"} → {u.to_version}
-                    </strong>
-                    <span className="settings-proc-meta">
-                      {u.status} · {formatDateTime(u.started_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="settings-proc-meta">No database upgrades recorded yet.</p>
-            )}
-          </div>
-        </>
+        <UpdatesCentre
+          meta={meta.data}
+          metaPending={meta.isPending}
+          updates={updates.data}
+          updatesPending={updates.isPending}
+        />
       )}
+      </div>
     </>
   );
 
@@ -1005,8 +1247,13 @@ export function SettingsPage() {
         <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
           <p style={{ margin: "0 0 10px" }}>
             Each snapshot is a single <code>.tar.gz</code> archive containing <code>db.dump</code> (PostgreSQL
-            custom-format dump), <code>vault.tar</code> (your read-only evidence blobs, when included), and{" "}
-            <code>manifest.json</code> with SHA-256 checksums.
+            custom-format dump), <code>vault.tar</code> (all evidence and files from the main vault and every
+            connected evidence drive), and <code>manifest.json</code> with SHA-256 checksums.
+          </p>
+          <p style={{ margin: "0 0 10px" }}>
+            If an evidence drive is disconnected during a backup, the snapshot records a warning. A backup that is the
+            only verified copy covering files on a drive is never pruned automatically and requires explicit
+            confirmation to delete.
           </p>
           <p style={{ margin: "0 0 10px" }}>
             Your <code>.env</code> secrets file is never included in backups. Keep downloaded backups on encrypted
@@ -1017,8 +1264,30 @@ export function SettingsPage() {
           </p>
         </div>
       </PanelSection>
+    ) : section === "storage" ? (
+      <StorageRight />
+    ) : section === "ai-providers" ? (
+      <AiProvidersRight />
+    ) : section === "mcp-tokens" ? (
+      <McpTokensRight />
     ) : section === "ai-agents" ? (
-      <AgentRuntimeRight specs={agentRuntime.data?.cli_specs ?? []} />
+      <AgentRuntimeRight specs={agentRuntime.data?.cli_specs ?? []} enforcement={agentRuntime.data?.enforcement} />
+    ) : section === "speech" ? (
+      <SpeechModelsRight />
+    ) : section === "chat-languages" ? (
+      <ChatLanguagesRight />
+    ) : section === "numbering" ? (
+      <NumberingRight />
+    ) : section === "diagnostics" ? (
+      <DiagnosticsRight />
+    ) : section === "correspondence-receipt" ? (
+      <CorrespondenceReceiptRight />
+    ) : section === "activity" ? (
+      <ActivityRight />
+    ) : section === "sync" ? (
+      <SyncRight />
+    ) : section === "general" ? (
+      <UpdatesRight />
     ) : (
       <PanelSection title="How demo data works">
         <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>

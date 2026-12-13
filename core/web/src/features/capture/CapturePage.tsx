@@ -407,6 +407,7 @@ function CaptureFields({ code, preview, onSaved }: { code: string; preview: Capt
         {existing && (
           <Form.Item name="mode" label="Save to">
             <Segmented
+              aria-label="Save to"
               options={[
                 { value: "existing", label: "Already saved — add to it" },
                 { value: "new", label: "A different decision" },
@@ -452,7 +453,7 @@ function CaptureFields({ code, preview, onSaved }: { code: string; preview: Capt
           <>
             <div className="cap-row">
               <Form.Item name={["pinpoint", "kind"]} label="By">
-                <Segmented options={[{ value: "para", label: "Paragraph" }, { value: "page", label: "Page" }]} />
+                <Segmented aria-label="Pinpoint by" options={[{ value: "para", label: "Paragraph" }, { value: "page", label: "Page" }]} />
               </Form.Item>
               <Form.Item name={["pinpoint", "start"]} label="From" rules={[{ required: true, message: "Required" }]}>
                 <Input style={{ width: 90 }} />
@@ -543,14 +544,14 @@ function AuthorityFields({ urlDerived }: { urlDerived: boolean }) {
         <Input />
       </Form.Item>
       <Form.Item name={n("style_of_cause")} label="Style of cause" rules={[{ required: true, whitespace: true, message: "Required" }]}>
-        <Input placeholder="Smith v. Jones" />
+        <Input placeholder="Case name" />
       </Form.Item>
       <div className="cap-row">
         <Form.Item name={n("neutral_citation")} label="Neutral citation" style={{ flex: 1 }}>
-          <Input placeholder="2008 SCC 8" />
+          <Input placeholder="Neutral citation" />
         </Form.Item>
         <Form.Item name={n("reporter_citation")} label="Reporter citation" style={{ flex: 1 }}>
-          <Input placeholder="[2008] 1 S.C.R. 157" />
+          <Input placeholder="Reported citation" />
         </Form.Item>
       </div>
       <div className="cap-row">

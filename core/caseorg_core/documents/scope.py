@@ -55,17 +55,35 @@ def visible_items(proceeding: Proceeding, *, review_mode: bool = False) -> Query
 def item_or_404(proceeding: Proceeding, label: str, *, review_mode: bool = False) -> EvidenceItem:
     item = visible_items(proceeding, review_mode=review_mode).filter(label=label).first()
     if item is None:
+        # An old label (before the item became a court document, say) still finds it.
+        item = visible_items(proceeding, review_mode=review_mode).filter(label_aliases__label=label).first()
+    if item is None:
         # Same response whether the item does not exist or is not permitted here.
         raise Http404("No such evidence in this proceeding")
     return item
+
+
+def all_visible_versions(proceeding: Proceeding, *, review_mode: bool = False) -> QuerySet[DocumentVersion]:
+    """A single permitted acquisition must match both the item and its bytes."""
+    copies = visible_acquisitions(proceeding, review_mode=review_mode).filter(
+        evidence_item_id=OuterRef("evidence_item_id"), blob_id=OuterRef("blob_id")
+    )
+    return DocumentVersion.objects.filter(Exists(copies))
+
+
+def visible_item_and_version_ids(proceeding: Proceeding) -> tuple[set[int], set[int]]:
+    """Bulk visibility for serializers that reference both items and specific versions."""
+    return (
+        set(visible_items(proceeding).values_list("id", flat=True)),
+        set(all_visible_versions(proceeding).values_list("id", flat=True)),
+    )
 
 
 def visible_versions(
     proceeding: Proceeding, item: EvidenceItem, *, review_mode: bool = False
 ) -> QuerySet[DocumentVersion]:
     """Only versions whose bytes arrived through an acquisition permitted here."""
-    blobs = visible_acquisitions(proceeding, review_mode=review_mode).filter(evidence_item=item).values("blob_id")
-    return item.versions.filter(blob_id__in=blobs)
+    return all_visible_versions(proceeding, review_mode=review_mode).filter(evidence_item=item)
 
 
 def version_or_404(
@@ -83,6 +101,24 @@ def version_or_404(
     return version
 
 
+def versions_or_404(proceeding: Proceeding, references: list[tuple[str, int]]) -> list[DocumentVersion]:
+    """Resolve an ordered UI selection, preferring current labels just like item_or_404."""
+    labels = {label for label, _ in references}
+    items = visible_items(proceeding)
+    ids = dict(items.filter(label__in=labels).values_list("label", "pk"))
+    missing = labels - ids.keys()
+    if missing:
+        ids.update(items.filter(label_aliases__label__in=missing).values_list("label_aliases__label", "pk"))
+    versions = all_visible_versions(proceeding).filter(
+        evidence_item_id__in=ids.values(), number__in={number for _, number in references}
+    ).select_related("blob")
+    found = {(v.evidence_item_id, v.number): v for v in versions}
+    try:
+        return [found[ids[label], number] for label, number in references]
+    except KeyError:
+        raise Http404("No such version") from None
+
+
 def flags_for(proceeding: Proceeding, item: EvidenceItem) -> list[dict]:
     """Review badges for an item in this proceeding: [{"code": ..., "label": ...}].
 
@@ -91,6 +127,11 @@ def flags_for(proceeding: Proceeding, item: EvidenceItem) -> list[dict]:
     the item is not visible here.
     """
     return _policy().flags_for(proceeding, item)
+
+
+def flags_for_items(proceeding: Proceeding, items: list[EvidenceItem]) -> dict[int, list[dict]]:
+    """Sparse review badges for an already scoped list. Missing entries have no badges."""
+    return _policy().flags_for_items(proceeding, items)
 
 
 def decide(actor, proceeding: Proceeding | None, **kwargs):

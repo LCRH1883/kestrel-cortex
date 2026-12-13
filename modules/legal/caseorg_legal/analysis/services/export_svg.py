@@ -24,10 +24,8 @@ import html
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from pathlib import Path
 
-DEJAVU_REG = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
-DEJAVU_BOLD = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+from caseorg_core.platform.fonts import font_path
 
 FONT_FAMILY = "DejaVu Sans, Verdana, Arial, sans-serif"
 
@@ -110,9 +108,7 @@ def kind_style(kind: str) -> tuple[str, str]:
 
 @lru_cache(maxsize=2)
 def _metrics(bold: bool) -> tuple[dict[int, int], int] | None:
-    path = DEJAVU_BOLD if bold else DEJAVU_REG
-    if not path.exists():
-        return None
+    path = font_path("DejaVuSans-Bold" if bold else "DejaVuSans")
     try:
         from fontTools.ttLib import TTFont
 

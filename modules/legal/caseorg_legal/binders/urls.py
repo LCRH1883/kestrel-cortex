@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import api
+from . import api, api_chat_exhibit
 
 P = "proceedings/<slug:code>/"
 
@@ -22,4 +22,6 @@ urlpatterns = [
     path(P + "aliases", api.aliases),
     path(P + "aliases/<int:alias_id>", api.alias_delete),
     path(P + "exhibits", api.exhibits),
+    path(P + "chat-exhibits", api_chat_exhibit.chat_exhibits),
+    path(P + "chat-exhibits/of/<str:label>", api_chat_exhibit.chat_exhibits_of),
 ]

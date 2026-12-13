@@ -82,7 +82,7 @@ def test_api_requires_sign_in(seeded):
     anon = APIClient()
     assert anon.get("/api/proceedings").status_code == 403
     assert anon.get("/api/proceedings/C1/claims").status_code == 403
-    assert anon.get("/api/auth/session").json() == {"authenticated": False}
+    assert anon.get("/api/auth/session").json() == {"authenticated": False, "needs_setup": False}
 
 
 def test_claim_list_filters_and_summarises(client):
@@ -246,16 +246,18 @@ def test_add_party_to_proceeding(client):
         },
         format="json",
     )
-    # Reuse existing Party ("Jordan Lee", "person") from seed_demo
+    # A name already recorded ("Jordan Lee" from seed_demo, in other cases) is never reused silently when the caller
+    # asks to look across cases: the API asks. (By default each case is independent: only this case is searched.)
     before_count = Party.objects.count()
+    spec = {"name": "Jordan Lee", "kind": "person", "role": "petitioner", "side": "ours", "include_other_cases": True}
+    ask = client.post("/api/proceedings/M3/parties", spec, format="json")
+    assert ask.status_code == 409
+    existing = ask.json()["candidates"][0]
+    assert existing["name"] == "Jordan Lee"
+    # Choosing the existing person reuses them.
     res = client.post(
         "/api/proceedings/M3/parties",
-        {
-            "name": "Jordan Lee",
-            "kind": "person",
-            "role": "petitioner",
-            "side": "ours",
-        },
+        {"party_id": existing["party_id"], "role": "petitioner", "side": "ours"},
         format="json",
     )
     assert res.status_code == 201

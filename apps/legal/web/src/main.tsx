@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiError, isTransient } from "@caseorg/api-client/api";
 import { App as AntApp, ConfigProvider } from "antd";
 import enUS from "antd/locale/en_US";
 import { StrictMode } from "react";
@@ -19,8 +20,18 @@ import { loadZoneRules } from "@caseorg/ui/time/zoneTime";
 import "@caseorg/ui/shell/shell.css";
 import "./styles.css";
 
+// While the server is restarting (no answer, or 503 "reconnecting") queries keep trying by themselves for about two
+// minutes and the screen keeps what it shows; any other error is tried once more, then shown in plain words.
+const transient = (err: unknown) => err instanceof ApiError && isTransient(err.status, err.data);
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } },
+  defaultOptions: {
+    queries: {
+      retry: (count, err) => (transient(err) ? count < 40 : count < 1),
+      retryDelay: (count, err) => (transient(err) ? Math.min(1000 * 2 ** count, 3000) : 1000),
+      refetchOnWindowFocus: false,
+      staleTime: 30_000,
+    },
+  },
 });
 
 // Date-times use the server's time zone rules; load them before the first render (at most ~2 s).

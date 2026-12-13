@@ -1,4 +1,5 @@
 import {
+  CalendarOutlined,
   ClockCircleOutlined,
   FileTextOutlined,
   MailOutlined,
@@ -7,11 +8,13 @@ import {
   SortDescendingOutlined,
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Segmented, Select, Skeleton, Table } from "antd";
+import { Alert, Button, Segmented, Select, Skeleton, Space, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type ClaimRow, type Proceeding } from "@caseorg/api-client/api";
+import { groupsApi, groupsQueryKey, readPartyFilters, writePartyFilters } from "@caseorg/ui/parties/api";
+import { PartySelectionSelect } from "@caseorg/ui/parties/PartySelections";
 import { ChronologyPage } from "@caseorg/core-web/features/chronology/ChronologyPage";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { claimUrl, correspondenceUrl, documentsUrl, readerUrl } from "@caseorg/ui/links/urls";
@@ -21,6 +24,7 @@ import { Workspace, type SidePanel } from "@caseorg/ui/shell/Workspace";
 import { getCourtTimeline } from "./api";
 import { useMenuKit } from "../claims/menuKit";
 import { RecordEventModal } from "./RecordEventModal";
+import { CourtCalendarModal } from "../calendar/CourtCalendarModal";
 import { courtEventMenu } from "./registerMenus";
 import type { ProceduralEventRow } from "./types";
 import "./register.css";
@@ -79,6 +83,7 @@ export function CourtChronologyPage() {
     <div className="chr-lane-shell">
       <div className="chr-lane-bar">
         <Segmented
+          aria-label="Timeline"
           size="small"
           value={lane}
           onChange={(v) => setLane(v as "claim" | "court")}
@@ -103,11 +108,13 @@ export function CourtChronologyPage() {
 function CourtProcessTimeline({ code }: { code: string }) {
   const [kind, setKind] = useState("");
   const [homeClass, setHomeClass] = useState<number | null>(null);
-  const [partyId, setPartyId] = useState<number | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const partyFilter = readPartyFilters(searchParams, "court_");
   const [claimLocalId, setClaimLocalId] = useState<string>("");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const navigate = useNavigate();
   const rowMenu = useContextMenuAt();
   const kit = useMenuKit();
@@ -118,7 +125,7 @@ function CourtProcessTimeline({ code }: { code: string }) {
       courtEventMenu(kit, code, navigate, r, {
         select: setSelectedId,
         filterKind: setKind,
-        filterParty: setPartyId,
+        filterParty: (id) => setSearchParams((current) => writePartyFilters(current, { party_ids: id ? [id] : [], group_ids: [] }, "court_")),
         filterClaim: setClaimLocalId,
         record: () => setRecordOpen(true),
         kinds: EVENT_KIND_FILTERS.map((f) => f.value).filter(Boolean),
@@ -134,6 +141,7 @@ function CourtProcessTimeline({ code }: { code: string }) {
     () => proceedingsQuery.data?.find((p) => p.code === code)?.parties ?? [],
     [proceedingsQuery.data, code],
   );
+  const groups = useQuery({ queryKey: groupsQueryKey(code), queryFn: () => groupsApi.list(code), enabled: !!code });
 
   const claimsQuery = useQuery({
     queryKey: ["claims", code],
@@ -142,12 +150,12 @@ function CourtProcessTimeline({ code }: { code: string }) {
   });
 
   const timelineQuery = useQuery({
-    queryKey: ["court-timeline", code, kind, homeClass, partyId, claimLocalId, order],
+    queryKey: ["court-timeline", code, kind, homeClass, partyFilter, claimLocalId, order],
     queryFn: () =>
       getCourtTimeline(code, {
         kind: kind || undefined,
         homeClass,
-        partyId,
+        parties: partyFilter,
         claim: claimLocalId || undefined,
         order,
       }),
@@ -226,9 +234,14 @@ function CourtProcessTimeline({ code }: { code: string }) {
   const leftPanel: SidePanel = {
     title: "Court process",
     extra: (
-      <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => setRecordOpen(true)}>
-        Event
-      </Button>
+      <Space size={4}>
+        <Button size="small" icon={<CalendarOutlined />} onClick={() => setCalendarOpen(true)}>
+          Calendar
+        </Button>
+        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => setRecordOpen(true)}>
+          Event
+        </Button>
+      </Space>
     ),
     content: (
       <>
@@ -252,13 +265,15 @@ function CourtProcessTimeline({ code }: { code: string }) {
               onChange={(v) => setHomeClass(v ?? null)}
               options={CLASS_FILTERS}
             />
-            <Select
+            <PartySelectionSelect
               size="small"
-              allowClear
-              placeholder="Party…"
-              value={partyId ?? undefined}
-              onChange={(v) => setPartyId(v ?? null)}
-              options={parties.map((p) => ({ value: p.id, label: `${p.name} (${p.role_label})` }))}
+              includeRemoved
+              label="Filter by parties or groups"
+              placeholder="Filter by parties or groups"
+              parties={parties}
+              groups={groups.data ?? []}
+              value={partyFilter}
+              onChange={(value) => setSearchParams((current) => writePartyFilters(current, value, "court_"))}
             />
             <Select
               size="small"
@@ -429,6 +444,7 @@ function CourtProcessTimeline({ code }: { code: string }) {
         onClose={() => setRecordOpen(false)}
         parties={parties}
       />
+      <CourtCalendarModal code={code} open={calendarOpen} onClose={() => setCalendarOpen(false)} />
     </>
   );
 }

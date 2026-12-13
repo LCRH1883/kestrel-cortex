@@ -1,23 +1,27 @@
 import {
+  AuditOutlined,
   BookOutlined,
-  CheckSquareOutlined,
-  FileAddOutlined,
+  CheckCircleOutlined,
+  DeleteOutlined,
   FilePdfOutlined,
   MailOutlined,
   PaperClipOutlined,
+  RollbackOutlined,
 } from "@ant-design/icons";
-import { useQuery } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Segmented, Skeleton, Table, Tooltip } from "antd";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, App as AntApp, Button, Popconfirm, Segmented, Skeleton, Table, Tooltip } from "antd";
 import { Fragment, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError } from "@caseorg/api-client/api";
+import { api, ApiError, apiUrl } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { binderLocationUrl, correspondenceUrl, evidenceUrl, registerEvidenceUrl } from "@caseorg/ui/links/urls";
+import { binderLocationUrl, correspondenceUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
 import { ProcessingStatus } from "../evidence/ProcessingStatus";
-import { TurnIntoTaskModal } from "../tasks/TurnIntoTaskModal";
 import { attachmentMenuItems } from "./corrMenus";
+import { useRemoveFromCase } from "./MoveToCase";
+import { SendToButton, useSendTo } from "./sendTo";
+import { useCorrActions } from "./useCorrActions";
 import { PlaceFamilyModal } from "./PlaceFamilyModal";
 import {
   bytes,
@@ -56,11 +60,30 @@ export function MessageDetail({
   onOpenEvidence: (label: string) => void;
 }) {
   const navigate = useNavigate();
+  const { message } = AntApp.useApp();
+  const qc = useQueryClient();
   const [view, setView] = useState<"text" | "html">("text");
   const [placing, setPlacing] = useState(false);
-  const [taskOpen, setTaskOpen] = useState(false);
   const detail = useMessage(code, label);
   const { bind, menu } = useContextMenuAt();
+
+  const actions = useCorrActions(code, () => navigate(`/c/${code}/correspondence`));
+  const send = useSendTo(code);
+  const remove = useRemoveFromCase();
+
+  const logCorrespondence = useMutation({
+    mutationFn: () =>
+      api<{ id: number }>(
+        `proceedings/${encodeURIComponent(code)}/case-correspondence/from-email`,
+        { method: "POST", body: JSON.stringify({ email_label: label }) },
+      ),
+    onSuccess: (created) => {
+      void qc.invalidateQueries({ queryKey: ["case-correspondence", code] });
+      message.success("Tracking this email");
+      navigate(`/c/${code}/correspondence/letter-${created.id}`);
+    },
+    onError: (err: Error) => message.error(err.message),
+  });
 
   if (detail.isPending) return <Skeleton active style={{ padding: 16 }} />;
   if (detail.isError)
@@ -77,28 +100,57 @@ export function MessageDetail({
           {d.subject || <span className="muted">(no subject)</span>}
         </h1>
         {d.native.has_reading_copy && (
-          <>
-            <Button
-              size="small"
-              icon={<FilePdfOutlined />}
-              onClick={() => navigate(`/c/${code}/read/${d.label}?v=${d.native.version}&page=1`)}
-            >
-              Fixed PDF{d.native.page_count ? ` (${d.native.page_count}p)` : ""}
-            </Button>
-            <Button size="small" icon={<BookOutlined />} onClick={() => setPlacing(true)}>
-              Place in binder
-            </Button>
-          </>
+          <Button
+            size="small"
+            icon={<FilePdfOutlined />}
+            onClick={() => navigate(`/c/${code}/read/${d.label}?v=${d.native.version}&page=1`)}
+          >
+            Fixed PDF{d.native.page_count ? ` (${d.native.page_count}p)` : ""}
+          </Button>
         )}
-        <Button
-          size="small"
-          icon={<FileAddOutlined />}
-          onClick={() => navigate(registerEvidenceUrl(code, d.label, d.label))}
+        <SendToButton
+          items={send.items(
+            {
+              label: d.label,
+              title: d.subject || d.label,
+              emailLabel: d.label,
+              isEmail: true,
+              attachmentCount: d.attachments.length,
+            },
+            d.native.has_reading_copy
+              ? [{ key: "send-binder", label: "Binder…", icon: <BookOutlined />, onSelect: () => setPlacing(true) }]
+              : [],
+          )}
+        />
+        {d.evidence_copies?.length ? (
+          <Tooltip title="This email stays in Correspondence; Evidence has its own copy">
+            <Button size="small" icon={<CheckCircleOutlined />} onClick={() => onOpenEvidence(d.evidence_copies![0])}>
+              Evidence copy {d.evidence_copies[0]}
+            </Button>
+          </Tooltip>
+        ) : null}
+        <Tooltip title="Track this email: From/To parties, classification and deemed receipt date">
+          <Button
+            size="small"
+            icon={<AuditOutlined />}
+            loading={logCorrespondence.isPending}
+            onClick={() => logCorrespondence.mutate()}
+          >
+            Track
+          </Button>
+        </Tooltip>
+        <Popconfirm
+          title={`Remove ${d.label} from ${code}?`}
+          description="It goes back to the Correspondence inbox (Unsorted) unless another case has it. Its attachments go with it."
+          okText="Remove"
+          onConfirm={() => remove.mutateAsync({ code, label: d.label }).then(() => navigate(`/c/${code}/correspondence`))}
         >
-          Register
-        </Button>
-        <Button size="small" icon={<CheckSquareOutlined />} onClick={() => setTaskOpen(true)}>
-          Task
+          <Button size="small" icon={<RollbackOutlined />} loading={remove.isPending}>
+            Remove from case
+          </Button>
+        </Popconfirm>
+        <Button size="small" danger icon={<DeleteOutlined />} onClick={() => actions.deleteItem(d.label, "The email")}>
+          Delete…
         </Button>
         <Segmented
           size="small"
@@ -163,6 +215,21 @@ export function MessageDetail({
                 <span className="num">{reportedDate(d.sent_at_reported, d.sent_at_raw)}</span>
               </Tooltip>
               <span className="muted"> sender-reported</span>
+              {d.deemed_received_date && (
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  Deemed received: <strong className="num">{d.deemed_received_date}</strong>
+                  {d.deemed_received_note ? ` — ${d.deemed_received_note}` : ""}{" "}
+                  <a
+                    href="/settings/correspondence-receipt"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate("/settings/correspondence-receipt");
+                    }}
+                  >
+                    (cutoff settings)
+                  </a>
+                </div>
+              )}
             </Prop>
             {(d.binder_locations?.length ?? 0) > 0 && (
               <Prop label="Binder">
@@ -209,7 +276,7 @@ export function MessageDetail({
                 title={`Safe HTML view of ${d.label}`}
                 sandbox=""
                 referrerPolicy="no-referrer"
-                src={`/api/proceedings/${encodeURIComponent(code)}/correspondence/${encodeURIComponent(d.label)}/html`}
+                src={apiUrl(`proceedings/${encodeURIComponent(code)}/correspondence/${encodeURIComponent(d.label)}/html`)}
                 className="corr-html"
               />
             </>
@@ -231,6 +298,7 @@ export function MessageDetail({
                   a={a}
                   onOpenEvidence={onOpenEvidence}
                   bind={bind}
+                  send={send}
                 />
               ))
             )}
@@ -246,18 +314,7 @@ export function MessageDetail({
         open={placing}
         onClose={() => setPlacing(false)}
       />
-      <TurnIntoTaskModal
-        code={code}
-        open={taskOpen}
-        onClose={() => setTaskOpen(false)}
-        defaults={{
-          title: `Follow up: ${d.subject || d.label}`,
-          source_kind: "correspondence",
-          source_label: d.label,
-          source_url: `/c/${code}/correspondence/${d.label}`,
-          correspondence_label: d.label,
-        }}
-      />
+      {send.node}
     </>
   );
 }
@@ -327,25 +384,44 @@ function AttachmentRow({
   a,
   onOpenEvidence,
   bind,
+  send,
 }: {
   code: string;
   parentLabel: string;
   a: Attachment;
   onOpenEvidence: (label: string) => void;
   bind: ReturnType<typeof useContextMenuAt>["bind"];
+  send: ReturnType<typeof useSendTo>;
 }) {
   const navigate = useNavigate();
   const { message } = AntApp.useApp();
+  const actions = useCorrActions(code);
   const open = () => {
     if (a.kind === "pdf") navigate(`/c/${code}/read/${a.label}?v=${a.version}`);
     else if (a.kind === "email") navigate(`/c/${code}/correspondence/${a.label}`);
     else onOpenEvidence(a.label);
   };
   const role = a.role === "inline" ? "inline" : a.role === "embedded_message" ? "attached message" : a.kind;
+  // An attached message is an email of its own; a file keeps the email it came with as its source.
+  const target = {
+    label: a.label,
+    version: a.version,
+    title: a.filename,
+    emailLabel: a.kind === "email" ? a.label : parentLabel,
+    isEmail: a.kind === "email",
+  };
   return (
     <div
       className="corr-att"
-      {...bind(() => attachmentMenuItems(code, a, { onOpen: open, onDetails: () => onOpenEvidence(a.label), message }))}
+      {...bind(() =>
+        attachmentMenuItems(code, a, {
+          onOpen: open,
+          onDetails: () => onOpenEvidence(a.label),
+          sendTo: send.submenu(target),
+          onDelete: () => actions.deleteItem(a.label, "The attachment"),
+          message,
+        }),
+      )}
     >
       {a.kind === "email" ? <MailOutlined aria-hidden /> : <PaperClipOutlined aria-hidden />}
       <RefLink
@@ -367,16 +443,7 @@ function AttachmentRow({
         )}
       </span>
       <ProcessingStatus run={a.extraction} code={code} label={a.label} version={a.version} compact />
-      <Tooltip title="Register this attachment as a case document (e.g. served pleading, amendment, or order)">
-        <Button
-          size="small"
-          icon={<FileAddOutlined />}
-          onClick={() => navigate(registerEvidenceUrl(code, a.label, parentLabel))}
-          aria-label={`Register ${a.filename}`}
-        >
-          Register
-        </Button>
-      </Tooltip>
+      <SendToButton items={send.items(target)} ariaLabel={`Send ${a.filename} to…`} />
       <Button size="small" onClick={open} aria-label={`Open ${a.filename}`}>
         Open
       </Button>

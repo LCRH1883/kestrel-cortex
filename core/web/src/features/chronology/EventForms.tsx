@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Checkbox, Form, Input, InputNumber, Modal, Segmented, Select } from "antd";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
 import "./chronology.css";
 import {
@@ -13,6 +14,7 @@ import {
   toIsoDate,
   type ChronEvent,
   type ClaimRole,
+  type PartyChoice,
   type Precision,
 } from "./types";
 
@@ -129,7 +131,7 @@ function DateDetailFields({ precision, hasEnd, value, onChange, idPrefix }: {
           value={value.date_text}
           maxLength={200}
           onChange={(e) => set({ date_text: e.target.value })}
-          placeholder="e.g. “the afternoon of 12 March”"
+          placeholder="Original date or time wording"
         />
       </Form.Item>
     </>
@@ -141,8 +143,27 @@ function invalidateChronology(qc: ReturnType<typeof useQueryClient>, code: strin
   qc.invalidateQueries({ queryKey: ["brief", code] });
 }
 
+/** A passage the new event is taken from (chat messages, say): saved with the event as its original record. */
+export interface EventSource {
+  /** Resolves the passage's anchor id (made on demand, so cancelling the dialog leaves nothing behind). */
+  anchor: () => Promise<number>;
+  /** Attribution, e.g. "WhatsApp with J. Smith, messages 12–14". */
+  sourceText: string;
+  /** What the source says. */
+  wording: string;
+}
+
+/** Starting values, e.g. the date and time of the messages an event is made from. */
+export interface EventInitial {
+  description?: string;
+  date?: string;
+  detail?: Partial<DateDetail>;
+}
+
 interface NewEventProps {
   code: string;
+  initial?: EventInitial;
+  source?: EventSource;
   claims?: ClaimRow[];
   claim?: string;
   /** Called after the event is saved, with the new event. */
@@ -152,21 +173,24 @@ interface NewEventProps {
 }
 
 /** New event form, inline (right panel) or inside NewEventModal. */
-export function NewEventForm({ code, claims, claim, onDone, onCancel }: NewEventProps) {
+export function NewEventForm({ code, claims, claim, onDone, onCancel, initial, source }: NewEventProps) {
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [kind, setKind] = useState<"core" | "context">("core");
   const [precision, setPrecision] = useState<Precision>("day");
-  const [start, setStart] = useState("");
+  const [start, setStart] = useState(initial?.date ?? "");
   const [end, setEnd] = useState("");
-  const [detail, setDetail] = useState<DateDetail>(EMPTY_DETAIL);
+  const [detail, setDetail] = useState<DateDetail>({ ...EMPTY_DETAIL, ...initial?.detail });
   const [claimId, setClaimId] = useState<string | undefined>(claim);
   const [role, setRole] = useState<ClaimRole>("core");
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: async () =>
       createEvent(code, {
+        ...(source
+          ? { source: { anchor_id: await source.anchor(), source_text: source.sourceText, wording: source.wording.slice(0, 10000) } }
+          : {}),
         description,
         kind,
         precision,
@@ -255,16 +279,30 @@ export function NewEventForm({ code, claims, claim, onDone, onCancel }: NewEvent
   );
 }
 
-export function NewEventModal({ code, open, onClose, claims, claim }: {
+export function NewEventModal({ code, open, onClose, claims, claim, initial, source, title = "New event", children }: {
   code: string;
   open: boolean;
   onClose: () => void;
   claims?: ClaimRow[];
   claim?: string;
+  initial?: EventInitial;
+  source?: EventSource;
+  title?: string;
+  /** Shown above the form, e.g. the messages the event is made from. */
+  children?: ReactNode;
 }) {
   return (
-    <Modal title="New event" open={open} onCancel={onClose} footer={null} destroyOnHidden>
-      <NewEventForm code={code} claims={claims} claim={claim} onDone={onClose} onCancel={onClose} />
+    <Modal title={title} open={open} onCancel={onClose} footer={null} destroyOnHidden>
+      {children}
+      <NewEventForm
+        code={code}
+        claims={claims}
+        claim={claim}
+        initial={initial}
+        source={source}
+        onDone={onClose}
+        onCancel={onClose}
+      />
     </Modal>
   );
 }
@@ -272,7 +310,7 @@ export function NewEventModal({ code, open, onClose, claims, claim }: {
 interface AddAccountProps {
   code: string;
   event: ChronEvent;
-  parties: { id: number; name: string; role?: string }[];
+  parties: PartyChoice[];
   onDone?: () => void;
   onCancel?: () => void;
 }
@@ -332,17 +370,16 @@ export function AddAccountForm({ code, event, parties, onDone, onCancel }: AddAc
         <Select id="account-relation" value={relation} onChange={setRelation} options={RELATIONS} style={{ width: 200 }} />
       </Form.Item>
       <Form.Item label="Asserted by">
-        <Select
-          allowClear
-          aria-label="Asserted by"
-          placeholder="Party or person"
+        <PartySelect
+          label="Asserted by"
+          placeholder="Party or witness"
           value={partyId}
-          onChange={setPartyId}
-          options={parties.map((p) => ({ value: p.id, label: p.role ? `${p.name} (${p.role})` : p.name }))}
+          onChange={(v) => setPartyId(v ?? undefined)}
+          parties={parties.map((p) => ({ ...p, role: p.role_code, role_label: p.role }))}
         />
       </Form.Item>
       <Form.Item label="Source (attribution)" htmlFor="account-source">
-        <Input id="account-source" value={sourceText} onChange={(e) => setSourceText(e.target.value)} placeholder="e.g. Affidavit #1, para. 4" />
+        <Input id="account-source" value={sourceText} onChange={(e) => setSourceText(e.target.value)} placeholder="Source document and paragraph" />
       </Form.Item>
       <Form.Item label="Date it gives">
         <Checkbox checked={sameDate} onChange={(e) => setSameDate(e.target.checked)}>
@@ -379,7 +416,7 @@ export function AddAccountForm({ code, event, parties, onDone, onCancel }: AddAc
           onChange={setUseId}
           options={(uses.data ?? []).map((u) => ({
             value: u.id,
-            label: `${u.label} p. ${u.page_start} · ${u.target} ${u.direction_label}: ${(u.quote || "").slice(0, 60)}`,
+            label: `${u.label}${u.page_start ? ` p. ${u.page_start}` : ""} · ${u.target} ${u.direction_label}: ${(u.quote || "").slice(0, 60)}`,
           }))}
         />
       </Form.Item>
@@ -402,7 +439,7 @@ export function AddAccountModal({ code, event, onClose, parties }: {
   code: string;
   event: ChronEvent | null;
   onClose: () => void;
-  parties: { id: number; name: string; role?: string }[];
+  parties: PartyChoice[];
 }) {
   return (
     <Modal

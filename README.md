@@ -1,7 +1,7 @@
-# Cortex Case (Kestrel Cortex Monorepo)
+# Kestrel Cortex
 
-A private, local-first workbench for organizing court proceedings, pleadings, evidence, legal research, analysis and binder locations.
-**All documentation is in [docs/](docs/README.md).**
+Cortex Case is a local-first workbench for organizing court proceedings, pleadings, evidence, legal research, analysis and binder locations.
+**[Build a package or install an update](docs/operations/updates.md)** · [All documentation](docs/README.md)
 
 **Key capabilities:**
 - claim workbench with arguments, case-law pinpoints, chronology and paper locations;
@@ -15,19 +15,28 @@ A private, local-first workbench for organizing court proceedings, pleadings, ev
 - tasks;
 - exact, literal, full-text and hybrid semantic search;
 - binders with frozen editions, paper lookup and disconnected hearing packs;
-- AI providers, a scoped local stdio MCP server, and isolated AI agent storage/cleanup settings;
+- AI providers, scoped HTTP and stdio MCP access, and isolated AI agent storage/cleanup settings;
 - health, coverage and database-security screens;
 - production Docker Compose with Gunicorn, Nginx, a non-superuser database role and PostgreSQL Row-Level Security;
 - coordinated backup, verified restore, and `manage.py upgrade` with automatic restore points.
 
-## Quick start
+## Run with Docker Compose
+
+Use [production startup](docs/operations/running.md#production-startup-composeprodyaml)
+for real data or [offline deployment](apps/legal/server/offline/README.md) for preloaded images.
+
+### Local development
+
+Copy [the environment template](apps/legal/server/.env.example) to `.env` in the
+repository root on first setup. Set `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD`
+to separate random values. Keep this file private.
 
 ```sh
-cp apps/legal/server/.env.example .env                              # fill in secrets; never commit .env
-docker compose -f apps/legal/server/compose.yaml up --build         # db, app, worker, web
-docker compose -f apps/legal/server/compose.yaml exec app python manage.py seed_demo   # synthetic demo data
-open http://127.0.0.1:5173
+docker compose --env-file .env -f apps/legal/server/compose.yaml up --build
 ```
+
+Open [the local app](http://127.0.0.1:5173). The optional synthetic demo is described
+in the [running guide](docs/operations/running.md).
 
 Everyday commands, the production stack and hardening checks are in
 [docs/operations/running.md](docs/operations/running.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -62,7 +71,9 @@ docs/              Architecture, guides, and operations docs (index: docs/README
 
 Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE).
 SuperDoc (the Word editor) is AGPL-3.0, extract-msg (Outlook `.msg` import) is GPL-3.0, elkjs is EPL-2.0, and
-Ghostscript (through ocrmypdf) is AGPL. Every new dependency must be AGPL-compatible.
+Ghostscript (through ocrmypdf) is AGPL. Every new dependency must be AGPL-compatible. The bundled fonts in
+`core/caseorg_core/platform/fonts/` are DejaVu (Bitstream Vera licence) and a subset of Noto Sans CJK KR (SIL Open
+Font License 1.1); their licence files are beside them.
 
 ## Privacy
 

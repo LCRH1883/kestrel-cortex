@@ -1,9 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ColumnWidthOutlined } from "@ant-design/icons";
 import { Alert, App as AntApp, Button, Skeleton } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ApiError } from "@caseorg/api-client/api";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api, ApiError } from "@caseorg/api-client/api";
+import type { Anchor } from "@caseorg/viewers/pdf/types";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatTimelineUrl, chatUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { Toolbar } from "@caseorg/ui/shell/parts";
@@ -12,13 +13,25 @@ import { chatKeys, useChatDetail, useChatSources, type ChatRef } from "./api";
 import { coverage, localTime, PlatformMark, plural, StatusMark } from "./format";
 import { useChatNotes, type NoteChat, type SeqRange } from "./notes/api";
 import { MessageNotes } from "./notes/MessageNotes";
-import { NoteDialogs, type NoteDialog } from "./notes/NoteDialogs";
+import { NoteDialogs, type NoteDialog, type NoteKind } from "./notes/NoteDialogs";
 import { extendRange, inRange, messageLine, messageMenuItems, RangeBar, seqRange, type MsgRange } from "./notes/messageMenu";
+import { CourtMarkDialogs, useChatMarks, type CourtDialog } from "./marks/CourtMarks";
+import { ExhibitPdfModal } from "./exhibits/ExhibitPdfModal";
+import type { ExhibitTarget } from "./exhibits/exhibit";
+import { markedCount, withCourtMarks } from "./marks/marks";
+import { useChatLanguages } from "./languages/api";
+import { filterOptions, filterWords } from "./languages/words";
+import { useChatMedia } from "./media/api";
+import { MediaPanel } from "./media/MediaPanel";
 import { MessagePanel } from "./MessagePanel";
 import { MessageTimeline } from "./MessageTimeline";
 import { SettingsPanel } from "./SettingsPanel";
 import { SourcePanel } from "./SourcePanel";
 import { FindSection, SourceList } from "./SourceList";
+import { TranscriptHits } from "./transcripts/TranscriptHits";
+import { useTranslationLayer } from "./translations/api";
+import { MessageTranslation } from "./translations/MessageTranslation";
+import { TranslationPanel } from "./translations/TranslationPanel";
 import type { ChatMessage } from "./types";
 import "./chats.css";
 
@@ -27,12 +40,17 @@ const int = (s: string | null) => (s && /^\d+$/.test(s) ? Number(s) : undefined)
 /**
  * Chats workspace (C1, one chat at a time): chat exports + find (left), the messages in export
  * order (centre), message / source / settings (right). All position is URL state:
- * /c/:code/chats/:label?v=&msg=&gen=&q=&sender=, so Back/Forward and search hits work.
+ * /c/:code/chats/:label?v=&msg=&gen=&q=&sender=&lang=, so Back/Forward and search hits work. ?anchor= (a cited
+ * passage, e.g. from an evidence use or a chronology account) opens its parse with its messages selected.
  */
 export function ChatsPage() {
   const { code = "", label = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Selecting the same chat or transcript again should still uncover the messages on a phone.
+  // Keep this key across filter changes so the search results stay available in the sidebar.
+  const visit = location.state?.chatVisit;
   const client = useQueryClient();
 
   const v = int(params.get("v"));
@@ -40,19 +58,26 @@ export function ChatsPage() {
   const msg = int(params.get("msg"));
   const q = params.get("q") ?? "";
   const sender = params.get("sender") ?? "";
-  const chat: ChatRef = { code, label, v, gen };
-
-  const sources = useChatSources(code);
-  const detail = useChatDetail(chat);
+  const lang = params.get("lang") ?? ""; // the language filter: a code, "mul" or "unknown"
+  const route = { code, label, v, gen };
+  const detail = useChatDetail(route);
   const d = detail.data;
   const generation = gen ?? d?.parse?.generation;
+  const chat: ChatRef = { ...route, v: d?.version ?? v, gen: generation ?? undefined };
+  // ?tl=: the translation layer shown under the messages.
+  const tl = int(params.get("tl"));
+  const layer = useTranslationLayer(chat, tl);
+
+  const sources = useChatSources(code);
+  const media = useChatMedia(chat, !!label, generation);
   const [tab, setTab] = useState(msg != null ? "message" : "source");
-  const timelineKey = `${label}|${v ?? ""}|${generation ?? ""}|${q}|${sender}`;
+  const languages = useChatLanguages(chat, !!label);
+  const timelineKey = `${code}|${label}|${chat.v ?? ""}|${generation ?? ""}|${q}|${sender}|${lang}`;
   // The selected message as the centre loaded it, tagged with the timeline it came from.
   const [loaded, setLoaded] = useState<{ key: string; m?: ChatMessage }>();
   const onMessage = useCallback((m?: ChatMessage) => setLoaded({ key: timelineKey, m }), [timelineKey]);
   const selected = loaded?.key === timelineKey && loaded.m?.seq === msg ? loaded.m : undefined;
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
 
   // Notes, evidence links and the run of messages being selected (reset with the timeline).
   const noteChat = useMemo<NoteChat | null>(
@@ -60,14 +85,65 @@ export function ChatsPage() {
     [code, d?.label, d?.version, generation], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const notes = useChatNotes(noteChat);
+  // Runs of messages marked not for court: the tag on each message, and the two menu actions.
+  const courtMarks = useChatMarks(noteChat);
+  const markIndex = useMemo(() => withCourtMarks(notes.index, courtMarks), [notes.index, courtMarks]);
+  const [courtDialog, setCourtDialog] = useState<CourtDialog>(null);
+  const [exhibit, setExhibit] = useState<ExhibitTarget | null>(null);
+  const court = (r: SeqRange) =>
+    noteChat
+      ? {
+          marked: markedCount(courtMarks, r),
+          onMark: () => setCourtDialog({ kind: "mark", chat: noteChat, range: r }),
+          onRemove: () => setCourtDialog({ kind: "unmark", chat: noteChat, range: r, data: courtMarks }),
+        }
+      : undefined;
   const [range, setRange] = useState<MsgRange | null>(null);
   useEffect(() => setRange(null), [timelineKey]);
+
+  // A cited passage: open the parse it was cited in, scroll to its first message and select its messages.
+  const anchorId = int(params.get("anchor"));
+  const cited = useQuery({
+    queryKey: ["anchor", code, anchorId],
+    queryFn: () => api<Anchor>(`proceedings/${code}/anchors/${anchorId}`),
+    enabled: anchorId != null,
+  });
+  useEffect(() => {
+    const a = cited.data;
+    if (!a || !d || a.label !== label || generation == null) return;
+    const seqs = a.segments.map((s) => /^m(\d+)$/.exec(s.block_key ?? "")?.[1]).filter(Boolean).map(Number);
+    if (!seqs.length) return;
+    if (a.run && a.run.generation !== generation) return setQuery({ gen: a.run.generation }, { replace: true });
+    const from = Math.min(...seqs);
+    setRange({ chat: label, start: from, end: Math.max(...seqs) });
+    setQuery({ anchor: null, msg: from }, { replace: true });
+    setTab("message");
+  }, [cited.data, label, generation, timelineKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dialog, setDialog] = useState<NoteDialog>(null);
   const [original, setOriginal] = useState<{ seq: number; n: number }>();
   const rowsRef = useRef<ChatMessage[]>([]);
-  const textOf = (r: SeqRange) =>
-    rowsRef.current
-      .filter((m) => m.seq >= r.from && m.seq <= r.to)
+  const readRange = async (r: SeqRange) => {
+    if (!noteChat || r.to - r.from >= 500) throw new Error("Choose up to 500 messages.");
+    const { version, generation } = noteChat;
+    const size = r.to - r.from + 1;
+    const page = await api<{ generation: number; messages: ChatMessage[] }>(
+      `proceedings/${code}/chats/${encodeURIComponent(label)}/messages?v=${version}&gen=${generation}&after=${r.from - 1}&limit=${size}`,
+    );
+    if (page.generation !== generation || page.messages.length !== size || page.messages.some((m, i) => m.seq !== r.from + i))
+      throw new Error("Could not read the entire selection.");
+    const loaded = new Set(rowsRef.current.map(m => m.seq));
+    const hidden = page.messages.filter(m => !loaded.has(m.seq)).length;
+    if (hidden) {
+      const proceed = await modal.confirm({
+        title: `The selection includes ${plural(hidden, "message")} outside the loaded results`,
+        content: <div className="quote chat-note-quote">{textOf(page.messages)}</div>,
+        okText: `Use all ${size} messages`,
+      });
+      if (!proceed) return null;
+    }
+    return page.messages;
+  };
+  const textOf = (rows: ChatMessage[]) => rows
       .map((m) => messageLine(m, localTime(m)))
       .join("\n");
   const copy = (text: string, what: string) =>
@@ -75,12 +151,27 @@ export function ChatsPage() {
       () => message.success(`${what} copied`),
       () => message.error(`Could not copy the ${what.toLowerCase()}`),
     );
-  const openDialog = (kind: "note" | "evidence", r: SeqRange) =>
-    noteChat && setDialog({ kind, target: { chat: noteChat, range: r, preview: textOf(r) } });
+  const copyRange = (r: SeqRange) => readRange(r).then(rows => { if (rows) copy(textOf(rows), "Text"); }).catch(e => message.error(e.message));
+  const openDialog = async (kind: NoteKind, r: SeqRange) => {
+    if (!noteChat) return;
+    const rows = await readRange(r).catch(e => { message.error(e.message); return null; });
+    if (!rows) return;
+    setDialog({
+      kind,
+      target: {
+        chat: noteChat,
+        range: r,
+        preview: textOf(rows),
+        title: d?.title,
+        timezone: d?.parse?.settings?.timezone ?? d?.timezone,
+        first: rows.find((m) => m.seq >= r.from && m.seq <= r.to && m.sent_local),
+      },
+    });
+  };
 
   /** Change query parameters; null removes one. Pushes a history entry unless `replace`. */
   const setQuery = useCallback(
-    (patch: Record<string, string | number | null>, replace = false) => {
+    (patch: Record<string, string | number | null>, options?: { replace?: boolean; panel?: "centre" | "right" }) => {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -90,10 +181,13 @@ export function ChatsPage() {
           }
           return next;
         },
-        { replace },
+        {
+          replace: options?.replace,
+          state: { chatVisit: options?.panel === "centre" ? location.key : visit, chatDetails: options?.panel === "right" },
+        },
       );
     },
-    [setParams],
+    [setParams, location.key, visit],
   );
 
   // A re-parse finished: refresh the list (counts, coverage, status). The centre reloads by generation.
@@ -121,19 +215,22 @@ export function ChatsPage() {
       target,
       canExtend: range?.chat === label,
       onNote: () => openDialog("note", target),
+      onTag: () => openDialog("tag", target),
       onEvidence: () => openDialog("evidence", target),
+      onEvent: () => openDialog("event", target),
+      court: court(target),
       onStart: () => setRange({ chat: label, start: m.seq, end: m.seq }),
       onExtend: () => setRange((r) => extendRange(r, label, m.seq)),
-      onCopyText: () => copy(textOf(target), "Text"),
-      onCopyLink: () => copy(window.location.origin + chatUrl(code, label, { v: d?.version, msg: m.seq }), "Link"),
-      open: m.sent_at
+      onCopyText: () => copyRange(target),
+      onCopyLink: () => copy(window.location.origin + chatUrl(code, label, { v: d?.version, gen: chat.gen, msg: m.seq }), "Link"),
+      open: m.sent_at && d?.parse?.current
         ? {
             label: "Open in side-by-side timeline",
             onSelect: () => navigate(chatTimelineUrl(code, { sources: [label, ...others], msg: `0:${m.seq}` })),
           }
-        : { label: "Open in side-by-side timeline", reason: "This message has no readable time" },
+        : { label: "Open in side-by-side timeline", reason: m.sent_at ? "The timeline uses the current reading" : "This message has no readable time" },
       onOriginal: () => {
-        selectMessage(m.seq);
+        setQuery({ msg: m.seq }, { panel: "right" });
         setTab("message");
         setOriginal((o) => ({ seq: m.seq, n: (o?.n ?? 0) + 1 }));
       },
@@ -145,7 +242,11 @@ export function ChatsPage() {
   return (
     <Workspace
       id="chats"
-      reveal={{ right: msg }}
+      reveal={{
+        inlineRight: msg,
+        right: location.state?.chatDetails && location.key,
+        centre: label ? [code, label, v, gen, msg, visit].join("|") : "",
+      }}
       left={{
         label: "Chats",
         title: "Chats",
@@ -169,19 +270,29 @@ export function ChatsPage() {
               loading={sources.isPending}
               error={sources.error?.message}
               selected={label || undefined}
-              onSelect={(s) => navigate(chatUrl(code, s.label, { v: s.version }))}
+              onSelect={(s) => navigate(chatUrl(code, s.label, { v: s.version }), { state: { chatVisit: location.key } })}
               onSettings={(s) => {
-                navigate(chatUrl(code, s.label, { v: s.version }));
+                navigate(chatUrl(code, s.label, { v: s.version }), { state: { chatDetails: true } });
                 setTab("settings");
               }}
             />
             {label && d && (
               <FindSection
+                key={label}
                 q={q}
                 sender={sender}
+                language={lang}
+                languages={filterOptions(languages.data)}
                 participants={d.participants}
                 onChange={(next) => setQuery(next)}
-              />
+              >
+                {(searched) => (
+                  <TranscriptHits chat={chat} q={searched} selected={msg} onJump={(seq) => {
+                    setQuery({ q: "", sender: "", lang: "", msg: seq }, { panel: "centre" });
+                    setTab("message");
+                  }} />
+                )}
+              </FindSection>
             )}
           </>
         ),
@@ -202,17 +313,22 @@ export function ChatsPage() {
                 seq={msg}
                 message={selected}
                 originalSignal={original}
-                notes={(m) =>
-                  noteChat && (
-                    <MessageNotes
-                      chat={noteChat}
-                      notes={notes}
-                      seq={m.seq}
-                      onAddNote={() => openDialog("note", { from: m.seq, to: m.seq })}
-                      onAddEvidence={() => openDialog("evidence", { from: m.seq, to: m.seq })}
-                    />
-                  )
-                }
+                notes={(m) => (
+                  <>
+                    {layer && <MessageTranslation chat={chat} layer={layer} m={m} />}
+                    {noteChat && (
+                      <MessageNotes
+                        chat={noteChat}
+                        notes={notes}
+                        seq={m.seq}
+                        onAddNote={() => openDialog("note", { from: m.seq, to: m.seq })}
+                        onAddTag={() => openDialog("tag", { from: m.seq, to: m.seq })}
+                        onAddEvidence={() => openDialog("evidence", { from: m.seq, to: m.seq })}
+                        onAddEvent={() => openDialog("event", { from: m.seq, to: m.seq })}
+                      />
+                    )}
+                  </>
+                )}
               />
             ) : (
               none
@@ -222,15 +338,29 @@ export function ChatsPage() {
             key: "source",
             label: "Source",
             children: d ? (
-              <SourcePanel code={code} detail={d} gen={gen} onSender={(name) => setQuery({ sender: name })} />
+              <SourcePanel code={code} detail={d} onSender={(name) => setQuery({ sender: name })} />
             ) : (
               none
             ),
           },
           {
+            key: "media",
+            label: "Media",
+            children: d ? <MediaPanel chat={chat} media={media.data} error={media.error} /> : none,
+          },
+          {
             key: "settings",
             label: "Settings",
-            children: d ? <SettingsPanel key={`${d.label}:${d.version}`} chat={chat} detail={d} /> : none,
+            children: d ? <SettingsPanel key={`${d.label}:${d.version}:${d.profile_key}`} chat={route} detail={d} /> : none,
+          },
+          {
+            key: "translation",
+            label: "Translation",
+            children: d ? (
+              <TranslationPanel chat={chat} platform={d.platform} layerId={tl} onLayer={(id) => setQuery({ tl: id }, { replace: true })} range={range ? seqRange(range) : undefined} />
+            ) : (
+              none
+            ),
           },
         ],
       }}
@@ -274,7 +404,7 @@ export function ChatsPage() {
             )}
             <span className="muted chat-small" title="Times shown are the exporting device's clock">
               Times: {d.parse?.settings?.timezone ?? d.timezone}
-              {d.timezone_confirmed ? "" : " (assumed)"}
+              {d.parse?.current && d.timezone === d.parse.settings?.timezone && !d.timezone_confirmed && " (assumed)"}
             </span>
           </Toolbar>
           {gen != null && d.parse && !d.parse.current && (
@@ -284,12 +414,12 @@ export function ChatsPage() {
               title={
                 <>
                   Showing an older parse (generation {gen}).{" "}
-                  <RefLink to={chatUrl(code, d.label, { v: d.version, msg })}>Show the current parse</RefLink>
+                  <RefLink to={chatUrl(code, d.label, { v: d.version })}>Show the current parse</RefLink>
                 </>
               }
             />
           )}
-          {(q || sender) && (
+          {(q || sender || lang) && (
             <div className="chat-filterbar">
               Showing only messages
               {sender && (
@@ -302,8 +432,8 @@ export function ChatsPage() {
                   {" "}matching “<b>{q}</b>”
                 </>
               )}
-              .{" "}
-              <Button type="link" size="small" onClick={() => setQuery({ q: "", sender: "" })}>
+              {lang && <> {filterWords(lang)}</>}.{" "}
+              <Button type="link" size="small" onClick={() => setQuery({ q: "", sender: "", lang: "" })}>
                 Show all
               </Button>
             </div>
@@ -313,8 +443,14 @@ export function ChatsPage() {
               chatName={d.label}
               range={seqRange(range)}
               onNote={() => openDialog("note", seqRange(range))}
+              onTag={() => openDialog("tag", seqRange(range))}
               onEvidence={() => openDialog("evidence", seqRange(range))}
-              onCopy={() => copy(textOf(seqRange(range)), "Text")}
+              onEvent={() => openDialog("event", seqRange(range))}
+              onCourt={court(seqRange(range))?.onMark}
+              onExhibit={() =>
+                setExhibit({ kind: "run", chat: { label: d.label, version: d.version, title: d.title }, generation, ...seqRange(range) })
+              }
+              onCopy={() => copyRange(seqRange(range))}
               onClear={() => setRange(null)}
             />
           )}
@@ -322,17 +458,24 @@ export function ChatsPage() {
             key={timelineKey}
             chat={chat}
             generation={generation}
-            filter={{ q, sender }}
+            filter={{ q, sender, language: lang }}
             msg={msg}
             onSelect={selectMessage}
             onMessage={onMessage}
-            marks={notes.index}
+            marks={markIndex}
             inRange={(seq) => inRange(range, label, seq)}
             onExtend={(seq) => setRange((r) => extendRange(r, label, seq, msg != null ? { chat: label, seq: msg } : undefined))}
             menuFor={menuFor}
             rowsRef={rowsRef}
+            translation={layer}
+            media={media.bySeq}
+            partOf={media.data?.part_of}
           />
           <NoteDialogs dialog={dialog} onClose={() => setDialog(null)} />
+          <CourtMarkDialogs dialog={courtDialog} onClose={() => setCourtDialog(null)} />
+          {exhibit && (
+            <ExhibitPdfModal code={code} target={exhibit} layers={tl != null ? { [exhibit.kind === "run" ? exhibit.chat.label : ""]: tl } : undefined} onClose={() => setExhibit(null)} />
+          )}
         </>
       )}
     </Workspace>

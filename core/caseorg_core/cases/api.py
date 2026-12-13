@@ -3,7 +3,7 @@
 import re
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view
@@ -16,6 +16,8 @@ from caseorg_legal.authorities import services as authority_services
 from caseorg_legal.register.claim_paragraphs import claim_register_paragraphs
 from caseorg_core.chronology import services as chronology_services
 
+from . import parties as party_services
+from .groups import claim_sides
 from .models import (
     ClaimIssue,
     Party,
@@ -25,17 +27,22 @@ from .models import (
     ProceedingParty,
 )
 
-CODE_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+CODE_RE = party_services.CODE_RE
 
 
 class ProceedingPartySerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="party.name")
     short_name = serializers.CharField(source="party.display_name")
     role_label = serializers.CharField(source="get_role_display")
+    party_id = serializers.IntegerField(source="party.id")
+    kind = serializers.CharField(source="party.kind")
 
     class Meta:
         model = ProceedingParty
-        fields = ["id", "name", "short_name", "role", "role_label", "side"]
+        fields = [
+            "id", "party_id", "name", "short_name", "kind", "role", "role_label", "side",
+            "order", "status",
+        ]
 
 
 class ProceedingSerializer(serializers.ModelSerializer):
@@ -45,8 +52,8 @@ class ProceedingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Proceeding
         fields = [
-            "id", "code", "court_file_number", "court", "registry", "title", "status",
-            "is_synthetic", "parties", "claim_count",
+            "id", "code", "label", "court_file_number", "court", "registry", "title",
+            "title_is_custom", "notes", "status", "is_synthetic", "parties", "claim_count",
         ]
 
 
@@ -77,7 +84,7 @@ class PositionSerializer(serializers.ModelSerializer):
 
 
 class ClaimListSerializer(serializers.ModelSerializer):
-    advanced_by = ProceedingPartySerializer()
+    advanced_by = ProceedingPartySerializer(allow_null=True)
     positions = serializers.SerializerMethodField()
     pleaded_at = serializers.SerializerMethodField()
     evidence = serializers.SerializerMethodField()
@@ -130,7 +137,8 @@ def _proceedings_queryset():
     return (
         Proceeding.objects.annotate(claim_count=Count("claims", distinct=True))
         .prefetch_related(
-            Prefetch("parties", queryset=ProceedingParty.objects.select_related("party"))
+            Prefetch("parties", queryset=ProceedingParty.objects.select_related("party").exclude(
+                role__in=party_services.NOT_A_PARTY_ROLES))
         )
     )
 
@@ -152,9 +160,13 @@ def _clean_text(data: dict, field: str, *, required: bool, max_length: int) -> t
 
 
 def _validate_party_payload(raw: object) -> tuple[dict | None, str | None]:
+    """A party to add: either an existing person/organization (party_id) or a new one (name, kind)."""
     if not isinstance(raw, dict):
         return None, "Each party must be an object."
-    name, err = _clean_text(raw, "name", required=True, max_length=200)
+    party_id = raw.get("party_id")
+    if party_id is not None and not isinstance(party_id, int):
+        return None, "party_id must be a number."
+    name, err = _clean_text(raw, "name", required=party_id is None, max_length=200)
     if err:
         return None, err
     short_name, err = _clean_text(raw, "short_name", required=False, max_length=60)
@@ -164,13 +176,17 @@ def _validate_party_payload(raw: object) -> tuple[dict | None, str | None]:
     if kind not in Party.Kind.values:
         return None, f"kind must be one of: {', '.join(Party.Kind.values)}."
     role = raw.get("role")
-    if role not in ProceedingParty.Role.values:
-        return None, f"role must be one of: {', '.join(ProceedingParty.Role.values)}."
+    if role in party_services.NOT_A_PARTY_ROLES:
+        return None, party_services.WITNESS_MOVED
+    if role not in party_services.PARTY_ROLES:
+        return None, f"role must be one of: {', '.join(party_services.PARTY_ROLES)}."
     side = raw.get("side")
     if side not in ProceedingParty.Side.values:
         return None, f"side must be one of: {', '.join(ProceedingParty.Side.values)}."
     return {
-        "name": name,
+        "party_id": party_id,
+        "create_new": raw.get("create_new") is True,
+        "name": name or "",
         "short_name": short_name or "",
         "kind": kind,
         "role": role,
@@ -179,8 +195,11 @@ def _validate_party_payload(raw: object) -> tuple[dict | None, str | None]:
 
 
 def _attach_party(proceeding: Proceeding, spec: dict) -> tuple[ProceedingParty | None, str | None]:
-    party = Party.objects.filter(name=spec["name"], kind=spec["kind"]).first()
-    if party is None:
+    if spec.get("party_id"):
+        party = Party.objects.filter(pk=spec["party_id"]).first()
+        if party is None:
+            return None, "That person or organization no longer exists."
+    else:
         party = Party.objects.create(
             name=spec["name"],
             kind=spec["kind"],
@@ -188,39 +207,74 @@ def _attach_party(proceeding: Proceeding, spec: dict) -> tuple[ProceedingParty |
         )
     if ProceedingParty.objects.filter(proceeding=proceeding, party=party, role=spec["role"]).exists():
         return None, f"{party.name} already has the role '{spec['role']}' in this proceeding."
+    last = (
+        ProceedingParty.objects.filter(proceeding=proceeding, role=spec["role"])
+        .order_by("-order").values_list("order", flat=True).first()
+    )
     link = ProceedingParty.objects.create(
         proceeding=proceeding,
         party=party,
         role=spec["role"],
         side=spec["side"],
+        order=(last or 0) + 1,
+        # Before a court file number exists, parties are proposed until a filed pleading names them.
+        status=ProceedingParty.Status.NAMED if proceeding.court_file_number else ProceedingParty.Status.PROPOSED,
     )
+    party_services.refresh_title(proceeding)
     return link, None
+
+
+def _file_number_taken(court: str, number: str, *, exclude_pk: int | None = None) -> bool:
+    if not number:
+        return False
+    qs = Proceeding.all_objects.filter(court=court, court_file_number=number)  # a trashed case keeps its number
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs.exists()
+
+
+FILE_NUMBER_TAKEN = ("A case with that court and court file number already exists (it may be in the Trash: "
+                     "restore or erase it first).")
 
 
 @api_view(["GET", "POST"])
 def proceedings(request: Request) -> Response:
+    """GET: all proceedings. POST: start one. Only a label is needed (older clients may send
+    just a title); code, court, court file number, title and parties are optional."""
     if request.method == "GET":
         return Response(ProceedingSerializer(_proceedings_queryset(), many=True).data)
 
     data = request.data if isinstance(request.data, dict) else {}
-    code, err = _clean_text(data, "code", required=True, max_length=20)
+    label, err = _clean_text(data, "label", required=False, max_length=200)
     if err:
         return Response({"detail": err}, status=400)
-    if not CODE_RE.match(code):
-        return Response(
-            {"detail": "code must contain only letters, digits, hyphens, or underscores."},
-            status=400,
-        )
-    title, err = _clean_text(data, "title", required=True, max_length=300)
+    title, err = _clean_text(data, "title", required=False, max_length=300)
     if err:
         return Response({"detail": err}, status=400)
-    court_file_number, err = _clean_text(data, "court_file_number", required=True, max_length=60)
+    code, err = _clean_text(data, "code", required=False, max_length=20)
     if err:
         return Response({"detail": err}, status=400)
-    court, err = _clean_text(data, "court", required=True, max_length=120)
+    label = label or title or code
+    if not label:
+        return Response({"detail": "label is required."}, status=400)
+    if code:
+        if not CODE_RE.match(code):
+            return Response(
+                {"detail": "code must contain only letters, digits, hyphens, or underscores."},
+                status=400,
+            )
+        if not party_services.code_available(code):
+            return Response({"detail": f"A proceeding with code '{code}' already exists."}, status=400)
+    court_file_number, err = _clean_text(data, "court_file_number", required=False, max_length=60)
+    if err:
+        return Response({"detail": err}, status=400)
+    court, err = _clean_text(data, "court", required=False, max_length=120)
     if err:
         return Response({"detail": err}, status=400)
     registry, err = _clean_text(data, "registry", required=False, max_length=60)
+    if err:
+        return Response({"detail": err}, status=400)
+    notes, err = _clean_text(data, "notes", required=False, max_length=20000)
     if err:
         return Response({"detail": err}, status=400)
     status_val = data.get("status") or Proceeding.Status.ACTIVE
@@ -241,22 +295,21 @@ def proceedings(request: Request) -> Response:
                 return Response({"detail": err}, status=400)
             party_specs.append(spec)
 
-    if Proceeding.objects.filter(code=code).exists():
-        return Response({"detail": f"A proceeding with code '{code}' already exists."}, status=400)
-    if Proceeding.objects.filter(court=court, court_file_number=court_file_number).exists():
-        return Response(
-            {"detail": "A proceeding with that court and court file number already exists."},
-            status=400,
-        )
+    if _file_number_taken(court or "", court_file_number or ""):
+        return Response({"detail": FILE_NUMBER_TAKEN}, status=400)
 
     try:
         with transaction.atomic():
             proceeding = Proceeding.objects.create(
-                code=code,
-                title=title,
-                court_file_number=court_file_number,
-                court=court,
+                label=label,
+                code=code or party_services.generate_code(label),
+                title=title or "",
+                # With no title given, the title follows the parties.
+                title_is_custom=bool(title),
+                court_file_number=court_file_number or "",
+                court=court or "",
                 registry=registry or "",
+                notes=notes or "",
                 status=status_val,
                 is_synthetic=False,
             )
@@ -278,9 +331,12 @@ def proceedings(request: Request) -> Response:
 
 @api_view(["GET", "PATCH"])
 def proceeding_detail(request: Request, code: str) -> Response:
+    """GET also answers for an earlier code; the response carries the current code."""
     if request.method == "GET":
-        proceeding = get_object_or_404(_proceedings_queryset(), code=code)
-        return Response(ProceedingSerializer(proceeding).data)
+        found = party_services.resolve_proceeding(code)
+        if found is None:
+            return Response({"detail": "Not found."}, status=404)
+        return Response(ProceedingSerializer(_proceedings_queryset().get(pk=found.pk)).data)
 
     proceeding = get_object_or_404(Proceeding, code=code)
     data = request.data if isinstance(request.data, dict) else {}
@@ -288,18 +344,30 @@ def proceeding_detail(request: Request, code: str) -> Response:
     if data.get("is_synthetic") is True and not proceeding.is_synthetic:
         return Response({"detail": "Cannot mark a proceeding as synthetic."}, status=400)
 
-    updates: dict[str, str] = {}
+    updates: dict[str, object] = {}
     for field, max_len, required in (
-        ("title", 300, True),
-        ("court_file_number", 60, True),
-        ("court", 120, True),
+        ("label", 200, True),
+        ("title", 300, False),
+        ("court_file_number", 60, False),
+        ("court", 120, False),
         ("registry", 60, False),
+        ("notes", 20000, False),
     ):
         if field in data:
             val, err = _clean_text(data, field, required=required, max_length=max_len)
             if err:
                 return Response({"detail": err}, status=400)
             updates[field] = val or ""
+
+    if "title_is_custom" in data:
+        if not isinstance(data["title_is_custom"], bool):
+            return Response({"detail": "title_is_custom must be true or false."}, status=400)
+        updates["title_is_custom"] = data["title_is_custom"]
+    elif "title" in updates:
+        updates["title_is_custom"] = True
+    if updates.get("title_is_custom") is False:
+        proceeding.title_is_custom = False
+        updates["title"] = party_services.title_from_parties(proceeding)[:300]
 
     if "status" in data:
         status_val = data.get("status")
@@ -310,51 +378,37 @@ def proceeding_detail(request: Request, code: str) -> Response:
             )
         updates["status"] = status_val
 
-    new_court = updates.get("court", proceeding.court)
-    new_file_number = updates.get("court_file_number", proceeding.court_file_number)
-    if (
-        Proceeding.objects.exclude(pk=proceeding.pk)
-        .filter(court=new_court, court_file_number=new_file_number)
-        .exists()
-    ):
-        return Response(
-            {"detail": "A proceeding with that court and court file number already exists."},
-            status=400,
-        )
-
-    if updates:
-        for key, value in updates.items():
-            setattr(proceeding, key, value)
-        try:
-            proceeding.save(update_fields=list(updates.keys()))
-        except IntegrityError:
+    new_code = None
+    if "code" in data:
+        new_code, err = _clean_text(data, "code", required=True, max_length=20)
+        if err:
+            return Response({"detail": err}, status=400)
+        if not CODE_RE.match(new_code):
             return Response(
-                {"detail": "A proceeding with that court and court file number already exists."},
+                {"detail": "code must contain only letters, digits, hyphens, or underscores."},
                 status=400,
             )
+        if not party_services.code_available(new_code, for_proceeding=proceeding):
+            return Response({"detail": f"The code '{new_code}' is already used."}, status=400)
+
+    new_court = updates.get("court", proceeding.court)
+    new_file_number = updates.get("court_file_number", proceeding.court_file_number)
+    if _file_number_taken(new_court, new_file_number, exclude_pk=proceeding.pk):
+        return Response({"detail": FILE_NUMBER_TAKEN}, status=400)
+
+    try:
+        with transaction.atomic():
+            if updates:
+                for key, value in updates.items():
+                    setattr(proceeding, key, value)
+                proceeding.save(update_fields=list(updates.keys()))
+            if new_code:
+                party_services.rename_code(proceeding, new_code)
+    except IntegrityError:
+        return Response({"detail": FILE_NUMBER_TAKEN}, status=400)
 
     refreshed = _proceedings_queryset().get(pk=proceeding.pk)
     return Response(ProceedingSerializer(refreshed).data)
-
-
-@api_view(["POST"])
-def proceeding_parties(request: Request, code: str) -> Response:
-    proceeding = get_object_or_404(Proceeding, code=code)
-    spec, err = _validate_party_payload(request.data)
-    if err:
-        return Response({"detail": err}, status=400)
-    try:
-        with transaction.atomic():
-            _, err = _attach_party(proceeding, spec)
-            if err:
-                return Response({"detail": err}, status=400)
-    except IntegrityError:
-        return Response(
-            {"detail": "That party already has that role in this proceeding."},
-            status=400,
-        )
-    refreshed = _proceedings_queryset().get(pk=proceeding.pk)
-    return Response(ProceedingSerializer(refreshed).data, status=201)
 
 
 def next_claim_local_id(proceeding: Proceeding) -> str:
@@ -372,9 +426,12 @@ def _create_claim(request: Request, proceeding: Proceeding) -> Response:
     title, err = _clean_text(data, "title", required=True, max_length=300)
     if err:
         return Response({"detail": err}, status=400)
-    advanced_by = ProceedingParty.objects.filter(proceeding=proceeding, id=data.get("advanced_by_id")).first()
-    if advanced_by is None:
-        return Response({"detail": "Choose the party advancing this allegation."}, status=400)
+    # The party can be chosen later (a claim is often recorded before the parties are settled).
+    advanced_by = None
+    if data.get("advanced_by_id") is not None:
+        advanced_by = ProceedingParty.objects.filter(proceeding=proceeding, id=data.get("advanced_by_id")).first()
+        if advanced_by is None:
+            return Response({"detail": "That party is not in this case."}, status=400)
     notes, err = _clean_text(data, "notes", required=False, max_length=5000)
     if err:
         return Response({"detail": err}, status=400)
@@ -396,14 +453,23 @@ def _create_claim(request: Request, proceeding: Proceeding) -> Response:
 
 @api_view(["GET", "POST"])
 def proceeding_claims(request: Request, code: str) -> Response:
-    """GET: the proceeding's allegations. POST {title, advanced_by_id, notes?}: a new allegation
-    with the next A-number."""
+    """GET: the proceeding's allegations. POST {title, advanced_by_id?, notes?}: a new allegation
+    with the next A-number; the party may be left for later."""
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "POST":
         return _create_claim(request, proceeding)
     qs = _claims_queryset().filter(proceeding=proceeding)
     if party := request.query_params.get("party"):
-        qs = qs.filter(advanced_by_id=party)
+        # Claims brought by or against the party, on its own or through a group.
+        pp = ProceedingParty.objects.filter(proceeding=proceeding, id=party).first() if party.isdigit() else None
+        if pp is None:
+            qs = qs.none()
+        else:
+            qs = qs.filter(
+                Q(advanced_by_id=pp.id)
+                | Q(party_links__party_id=pp.id)
+                | Q(party_links__group_id__in=party_services.groups_covering(pp))
+            ).distinct()
     if status := request.query_params.get("status"):
         qs = qs.filter(status=status)
     counts = evidence_services.counts_by_claim(proceeding)
@@ -435,7 +501,9 @@ def claim_brief(request: Request, code: str, local_id: str) -> Response:
             "local_id": claim.local_id,
             "title": claim.title,
             "status": claim.status,
-            "advanced_by": ProceedingPartySerializer(claim.advanced_by).data,
+            "advanced_by": ProceedingPartySerializer(claim.advanced_by).data if claim.advanced_by_id else None,
+            # Who the claim is brought by and against: parties and groups, groups expanded.
+            "sides": claim_sides(claim),
             "pleaded": ParagraphRefSerializer(paragraphs, many=True).data,
             # Paragraphs of imported pleadings (document register) linked to this allegation.
             "register_pleaded": claim_register_paragraphs(claim, {p.id for p in paragraphs}),

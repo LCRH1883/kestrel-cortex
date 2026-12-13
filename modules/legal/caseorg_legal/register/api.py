@@ -1,14 +1,20 @@
 """REST API for the Case Document Register, Court Process Timeline, and Pleading Worksheet."""
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from caseorg_core.cases.models import Proceeding
+from caseorg_core.cases.models import PartyGroup, Proceeding, ProceedingParty
 
-from . import paragraph_detect, services
-from .models import DocumentFamily, DocumentFamilyVersion, ReviewQueueItem
+from . import filers, paragraph_detect, services, version_edit
+from .models import DocumentFamily, ReviewQueueItem
+from .visibility import visible_family_versions
+
+
+def _filter_ids(request, name):
+    return tuple(int(raw) for raw in request.query_params.getlist(name) if raw.isascii() and raw.isdigit())
 
 
 @api_view(["GET", "POST"])
@@ -33,14 +39,12 @@ def register_list(request: Request, code: str) -> Response:
             return Response({"detail": str(exc)}, status=400)
         return Response(services.get_family_detail(proceeding, family.id), status=201)
 
-    # Auto-mirror any existing legacy PleadingVersion rows on first open if none are linked yet.
+    # Pick up new legacy pleadings and amendments since the previous visit.
     if request.query_params.get("auto_sync", "1") == "1":
         services.sync_existing_pleadings(proceeding, request.user)
 
     raw_class = request.query_params.get("class")
     home_class = int(raw_class) if raw_class and raw_class.isdigit() else None
-    raw_party = request.query_params.get("party")
-    party_id = int(raw_party) if raw_party and raw_party.isdigit() else None
     raw_as_of = request.query_params.get("as_of", "").strip()
     try:
         as_of = services._parse_date(raw_as_of) if raw_as_of else None
@@ -52,9 +56,10 @@ def register_list(request: Request, code: str) -> Response:
             proceeding,
             shortcut=request.query_params.get("shortcut", ""),
             home_class=home_class,
-            party_id=party_id,
+            party_ids=_filter_ids(request, "party"),
+            group_ids=_filter_ids(request, "party_group"),
             q=request.query_params.get("q", ""),
-            show_history=request.query_params.get("show_history") in ("1", "true", "yes"),
+            show_history=request.query_params.get("show_history", "1") in ("1", "true", "yes"),
             as_of=as_of,
         )
     )
@@ -68,11 +73,18 @@ def register_sync_pleadings(request: Request, code: str) -> Response:
 
 
 @api_view(["GET", "PATCH"])
+@transaction.atomic
 def register_detail(request: Request, code: str, family_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "PATCH":
-        family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
+        family = get_object_or_404(DocumentFamily.objects.select_for_update(), proceeding=proceeding, id=family_id)
         data = request.data
+        selection = None
+        if "party_ids" in data or "group_ids" in data:
+            try:
+                selection = filers.resolve(proceeding, data)
+            except ValueError as exc:
+                return Response({"detail": str(exc)}, status=400)
         changed = []
         for field in ("display_label", "official_title", "form_number_override", "branch", "notes"):
             if field in data and isinstance(data[field], str):
@@ -81,8 +93,42 @@ def register_detail(request: Request, code: str, family_id: int) -> Response:
         if "is_paper_only" in data:
             family.is_paper_only = bool(data["is_paper_only"])
             changed.append("is_paper_only")
+        if selection is None and "party_id" in data:
+            pid = data["party_id"]
+            party = None
+            if pid is not None:
+                party = ProceedingParty.objects.filter(proceeding=proceeding, id=pid).first() if isinstance(pid, int) else None
+                if party is None:
+                    return Response({"detail": "That party isn't in this case."}, status=400)
+            family.party = party
+            if party is not None and "party_group_id" not in data:
+                family.party_group = None
+                changed.append("party_group")
+            changed.append("party")
+        if selection is None and "party_group_id" in data:
+            gid = data["party_group_id"]
+            group = None
+            if gid is not None:
+                group = PartyGroup.objects.filter(proceeding=proceeding, id=gid).first() if isinstance(gid, int) else None
+                if group is None:
+                    return Response({"detail": "That party group isn't in this case."}, status=400)
+            family.party_group = group
+            if group is not None and "party_id" not in data:
+                family.party = None
+                changed.append("party")
+            changed.append("party_group")
+        if "filed_by" in data:
+            try:
+                family.filed_by = services.filed_by_for(data["filed_by"])
+            except ValueError as exc:
+                return Response({"detail": str(exc)}, status=400)
+            changed.append("filed_by")
         if changed:
-            family.save(update_fields=[*changed, "updated_at"])
+            family.save(update_fields=[*set(changed), "updated_at"])
+        if selection is not None:
+            filers.write(family, *selection)
+        elif "party_id" in data or "party_group_id" in data:
+            family.filer_links.all().delete()
         return Response(services.get_family_detail(proceeding, family.id))
 
     return Response(services.get_family_detail(proceeding, family_id))
@@ -96,6 +142,31 @@ def register_add_version(request: Request, code: str, family_id: int) -> Respons
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
     return Response(services.get_family_detail(proceeding, family_id), status=201)
+
+
+@api_view(["PATCH"])
+def register_version_detail(request: Request, code: str, family_id: int, version_id: int) -> Response:
+    """Correct one version's details (date, status, summary, received-in, file while no paragraphs are mapped)."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        version_edit.update_family_version(proceeding, family_id, version_id, request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(services.get_family_detail(proceeding, family_id))
+
+
+@api_view(["PATCH", "DELETE"])
+def register_event_detail(request: Request, code: str, family_id: int, event_id: int) -> Response:
+    """Correct or remove a recorded event (filing, service…) of a document."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        if request.method == "DELETE":
+            version_edit.delete_procedural_event(proceeding, family_id, event_id)
+        else:
+            version_edit.update_procedural_event(proceeding, family_id, event_id, request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(services.get_family_detail(proceeding, family_id))
 
 
 @api_view(["POST"])
@@ -123,14 +194,13 @@ def court_timeline_view(request: Request, code: str) -> Response:
 
     raw_class = request.query_params.get("class")
     home_class = int(raw_class) if raw_class and raw_class.isdigit() else None
-    raw_party = request.query_params.get("party")
-    party_id = int(raw_party) if raw_party and raw_party.isdigit() else None
     return Response(
         services.court_timeline(
             proceeding,
             event_kind=request.query_params.get("kind", ""),
             home_class=home_class,
-            party_id=party_id,
+            party_ids=_filter_ids(request, "party"),
+            group_ids=_filter_ids(request, "party_group"),
             claim_local_id=request.query_params.get("claim", ""),
             order_desc=request.query_params.get("order") == "desc",
         )
@@ -141,11 +211,15 @@ def court_timeline_view(request: Request, code: str) -> Response:
 def version_paragraphs(request: Request, code: str, family_id: int, version_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "POST":
-        try:
-            services.create_paragraph(proceeding, family_id, version_id, request.user, request.data)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=400)
-        return Response(services.list_version_paragraphs(proceeding, family_id, version_id), status=201)
+        from .paragraph_api import respond
+
+        return respond(
+            request, proceeding, family_id, version_id,
+            lambda dry_run: services.create_paragraph(
+                proceeding, family_id, version_id, request.user, request.data, dry_run=dry_run
+            ),
+            status=201,
+        )
 
     return Response(services.list_version_paragraphs(proceeding, family_id, version_id))
 
@@ -169,7 +243,7 @@ def suggest_version_matches_view(
 ) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
-    version = get_object_or_404(DocumentFamilyVersion, family=family, id=version_id)
+    version = get_object_or_404(visible_family_versions(proceeding), family=family, id=version_id)
     return Response(services.suggest_version_matches(proceeding, family, version))
 
 
@@ -203,8 +277,9 @@ def compare_versions(request: Request, code: str, family_id: int) -> Response:
     if not raw_from.isdigit() or not raw_to.isdigit():
         return Response({"detail": "from_version_id and to_version_id query parameters are required."}, status=400)
 
-    from_version = get_object_or_404(DocumentFamilyVersion, family=family, id=int(raw_from))
-    to_version = get_object_or_404(DocumentFamilyVersion, family=family, id=int(raw_to))
+    versions = visible_family_versions(proceeding).filter(family=family)
+    from_version = get_object_or_404(versions, id=int(raw_from))
+    to_version = get_object_or_404(versions, id=int(raw_to))
     recompute = request.query_params.get("recompute") in ("1", "true", "yes")
 
     try:
@@ -228,8 +303,9 @@ def confirm_comparison(request: Request, code: str, family_id: int) -> Response:
     if not from_id or not to_id:
         return Response({"detail": "from_version_id and to_version_id are required."}, status=400)
 
-    from_version = get_object_or_404(DocumentFamilyVersion, family=family, id=from_id)
-    to_version = get_object_or_404(DocumentFamilyVersion, family=family, id=to_id)
+    versions = visible_family_versions(proceeding).filter(family=family)
+    from_version = get_object_or_404(versions, id=from_id)
+    to_version = get_object_or_404(versions, id=to_id)
     mappings_data = data.get("mappings")
     if mappings_data is None:
         return Response({"detail": "mappings list is required."}, status=400)

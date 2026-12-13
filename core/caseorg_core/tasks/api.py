@@ -1,6 +1,7 @@
 """REST API for proceeding-scoped tasks."""
 
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -65,7 +66,7 @@ def task_list(request: Request, code: str) -> Response:
         problem = rationale_problem(form.validated_data["status"], form.validated_data["rationale"], gap_task=False)
         if problem:
             return Response({"rationale": [problem]}, status=400)
-        data = services.infer_source_fields(proceeding, form.validated_data)
+        data = services.infer_source_fields(proceeding, form.validated_data, user=request.user)
         completed_at = timezone.now() if data["status"] == Task.Status.DONE else None
         task = Task.objects.create(
             proceeding=proceeding,
@@ -73,9 +74,10 @@ def task_list(request: Request, code: str) -> Response:
             completed_at=completed_at,
             **data,
         )
-        return Response(services.serialize_task(task), status=201)
+        labels = services.source_labels(proceeding, request.user, [task])
+        return Response(services.serialize_task(task, labels=labels), status=201)
 
-    qs = Task.objects.filter(proceeding=proceeding).select_related("proceeding", "created_by")
+    qs = services.scoped_tasks(proceeding).select_related("proceeding", "created_by")
     params = request.query_params
 
     status_param = params.get("status")
@@ -140,9 +142,17 @@ def task_list(request: Request, code: str) -> Response:
         qs = qs.filter(status__in=Task.OPEN_STATUSES, due_date__lt=timezone.localdate())
 
     tasks = list(qs.ordered())
+    labels = services.source_labels(proceeding, request.user, tasks)
+    rows = []
+    for task in tasks:
+        try:
+            links = services.review_links(request.user, proceeding, task)
+        except Http404:
+            continue  # A source was withdrawn after the list query.
+        rows.append(services.serialize_task(task, labels=labels, review_sources=links))
     return Response({
         "counts": services.summary_counts(proceeding),
-        "results": [services.serialize_task(t) for t in tasks],
+        "results": rows,
     })
 
 
@@ -150,13 +160,15 @@ def task_list(request: Request, code: str) -> Response:
 def task_detail(request: Request, code: str, task_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     task = get_object_or_404(
-        Task.objects.select_related("proceeding", "created_by"),
+        services.scoped_tasks(proceeding).select_related("proceeding", "created_by"),
         pk=task_id,
         proceeding=proceeding,
     )
+    links = services.review_links(request.user, proceeding, task)
 
     if request.method == "GET":
-        return Response(services.serialize_task(task))
+        labels = services.source_labels(proceeding, request.user, [task])
+        return Response(services.serialize_task(task, labels=labels, review_sources=links))
 
     if request.method == "DELETE":
         task.delete()
@@ -165,6 +177,10 @@ def task_detail(request: Request, code: str, task_id: int) -> Response:
     form = TaskIn(data=request.data, partial=True)
     form.is_valid(raise_exception=True)
     data = form.validated_data
+    if data.get("anchor_id") or ("evidence_label" in data and data.get("anchor_id", task.anchor_id)):
+        # A relink must pass the same visibility and source checks as a new task.
+        data.setdefault("anchor_id", task.anchor_id)
+        data = services.infer_source_fields(proceeding, data, user=request.user)
 
     status = data.get("status", task.status)
     rationale = data["rationale"] if "rationale" in data else task.rationale
@@ -184,4 +200,5 @@ def task_detail(request: Request, code: str, task_id: int) -> Response:
             task.completed_at = None
 
     task.save()
-    return Response(services.serialize_task(task))
+    labels = services.source_labels(proceeding, request.user, [task])
+    return Response(services.serialize_task(task, labels=labels, review_sources=links))

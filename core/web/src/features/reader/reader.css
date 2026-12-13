@@ -1,5 +1,162 @@
 /* Reader side panels: rows, not cards; state never colour alone. */
 
+.reader-layout-map {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.reader-layout-map svg {
+  flex: 0 0 80px;
+  width: 80px;
+  border: 1px solid var(--c-line);
+}
+
+.reader-layout-map rect {
+  fill: var(--c-selected);
+  stroke: var(--c-accent);
+}
+
+.reader-layout-map text {
+  fill: currentColor;
+}
+
+.reader-layout-text {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 12px;
+}
+
+.reader-layout-text pre {
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--c-line);
+  padding: 8px;
+}
+
+.reader-review-comparison {
+  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.reader-review-source-status {
+  font-size: 12px;
+  margin: 6px 0;
+}
+
+.reader-review-viewport {
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid var(--c-line);
+}
+
+.reader-review-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.reader-review-overlay :is(rect, polygon) {
+  fill: var(--c-accent);
+  fill-opacity: .18;
+  stroke: var(--c-accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.reader-review-numbers {
+  margin-inline-start: 6px;
+  font-size: 12px;
+}
+
+@media (max-width: 960px) {
+  .reader-review-comparison {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reader-review-source {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .reader-review-comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.reader-review-side svg {
+  flex-basis: 120px;
+  width: 120px;
+}
+
+.reader-review-side svg rect, .reader-review-side svg polygon {
+  fill: var(--c-selected);
+  stroke: var(--c-accent);
+  stroke-width: .25;
+}
+
+.reader-review-side svg .region, .reader-review-side svg .cell {
+  fill: none;
+  stroke-width: .5;
+}
+
+.reader-review-side svg .uncertain {
+  stroke-dasharray: 1 1;
+  stroke-width: .5;
+}
+
+.reader-review-side ol {
+  max-height: 45vh;
+  overflow: auto;
+}
+
+.reader-review-side table {
+  width: 100%;
+  text-align: left;
+}
+
+.reader-review-side td:last-child {
+  overflow-wrap: anywhere;
+}
+
+.reader-review-controls {
+  margin-top: 12px;
+}
+
+.reader-document-comparison {
+  margin-top: 16px;
+}
+
+.reader-document-comparison ol {
+  list-style: none;
+  padding: 0;
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.reader-document-comparison li {
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.reader-document-comparison-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 12px;
+}
+
+.reader-document-comparison blockquote {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .cm-list {
   display: flex;
   flex-direction: column;
@@ -60,4 +217,17 @@
 /* A comment with a context menu: while its "⋯" button shows, keep the date clear of it. */
 .cm-target:is(:hover, :focus-within, .is-open) > .cm-item > :first-child {
   padding-right: 24px;
+}
+
+.reader-linked-target .lr-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reader-linked-target .lr-title > span {
+  align-items: baseline !important;
+}
+
+.reader-linked-target .lr-title .mono {
+  flex: none;
 }

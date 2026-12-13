@@ -8,13 +8,9 @@ import type { ThemeConfig } from "antd";
  * Greys are warm and low-chroma; every text grey passes 4.5:1 on every surface it sits on.
  */
 export const FONT_SANS = "'Inter Variable', 'Pretendard Variable', system-ui, -apple-system, 'Segoe UI', sans-serif";
-export const FONT_SERIF = "'Source Serif 4 Variable', 'Noto Serif KR Variable', Georgia, serif";
 export const FONT_MONO = "'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace";
 
 export const ACCENT = "#2f5d8a";
-/** Privileged: the user's own "not for court" tag. Never used for anything else. */
-export const PRIVILEGED = "#a14a10";
-
 const TEXT = "#1c1e21";
 const TEXT_2 = "#4b5058";
 const TEXT_3 = "#5f656d";

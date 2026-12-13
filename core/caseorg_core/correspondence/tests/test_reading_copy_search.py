@@ -8,7 +8,7 @@ from caseorg_legal.binders.models import Audience, Binder, BinderEdition
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.correspondence import fixtures
 from caseorg_core.correspondence.services.ingest import MailOptions, import_mail_file
-from caseorg_core.documents.models import DocumentVersion, EvidenceItem, UseGrant
+from caseorg_core.documents.models import EvidenceItem, UseGrant
 from caseorg_core.extraction.models import ExtractionRun, Rendition, SourceBlock
 from caseorg_core.review.models import PrivilegeAssessment
 

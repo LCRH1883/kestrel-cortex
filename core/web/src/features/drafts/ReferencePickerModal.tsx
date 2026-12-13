@@ -141,8 +141,8 @@ export function ReferencePickerModal({
   });
 
   const evidenceQ = useQuery({
-    queryKey: ["picker-evidence", code],
-    queryFn: () => api<EvidenceRow[]>(`proceedings/${encodeURIComponent(code)}/evidence`),
+    queryKey: ["picker-evidence", code, "all"],
+    queryFn: () => api<EvidenceRow[]>(`proceedings/${encodeURIComponent(code)}/evidence?area=all`),
     enabled: open,
     staleTime: 30_000,
   });
@@ -262,13 +262,14 @@ export function ReferencePickerModal({
         <Input
           autoFocus
           prefix={<SearchOutlined />}
-          placeholder="Search claims (A7), evidence (EV-0042), correspondence, authorities…"
+          placeholder="Search claims, evidence, correspondence and authorities…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           allowClear
           aria-label="Search case items"
         />
         <Segmented
+          aria-label="Show"
           size="small"
           value={filter}
           onChange={(v) => setFilter(v as FilterKind)}

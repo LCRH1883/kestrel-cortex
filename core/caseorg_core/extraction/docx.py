@@ -24,11 +24,14 @@ import resource
 import shutil
 import signal
 import subprocess
+import sys
 import unicodedata
 import zipfile
 from pathlib import Path
 
 from lxml import etree
+
+from caseorg_core.platform import tools
 
 from . import pdf
 from .models import Rendition
@@ -94,28 +97,31 @@ def _limits():  # runs in the converter child before exec
 
 
 def libreoffice_version() -> str:
-    try:
-        out = subprocess.run(["soffice", "--version"], capture_output=True, text=True, timeout=60)
-        return (out.stdout or out.stderr).strip().splitlines()[0][:80]
-    except (OSError, subprocess.TimeoutExpired, IndexError):
-        return "unavailable"
+    return (tools.version("soffice") or "unavailable")[:80]
 
 
 def convert(docx: Path, work: Path) -> Path:
     """LibreOffice headless → PDF with a per-job profile. Raises StepFailed("render", ...)."""
+    try:
+        soffice = tools.require("soffice")
+    except tools.ToolMissing as exc:
+        raise StepFailed("render", f"{exc} Word files are stored but cannot be shown or searched until it is "
+                         "installed; then retry this file from Health.", needs_review=True) from exc
     profile = work / "lo-profile"
     out_dir = work / "lo-out"
     profile.mkdir()
     out_dir.mkdir()
     cmd = [
-        "soffice", "--headless", "--invisible", "--norestore", "--nologo", "--nodefault", "--nolockcheck",
+        soffice, "--headless", "--invisible", "--norestore", "--nologo", "--nodefault", "--nolockcheck",
         "--nofirststartwizard", f"-env:UserInstallation={profile.as_uri()}",
         "--convert-to", EXPORT_FILTER, "--outdir", str(out_dir), str(docx),
     ]
     env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work), "TMPDIR": str(work),
-        "LANG": "C.UTF-8", "SAL_USE_VCLPLUGIN": "svp",
+        "PATH": tools.search_path("soffice"), "HOME": str(work), "TMPDIR": str(work),
+        "LANG": "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8",
     }
+    if sys.platform != "darwin":
+        env["SAL_USE_VCLPLUGIN"] = "svp"
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=work,
                             start_new_session=True, preexec_fn=_limits)
     try:

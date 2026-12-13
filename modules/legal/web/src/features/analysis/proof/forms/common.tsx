@@ -1,7 +1,8 @@
 import { Alert, Button, Input, Select } from "antd";
 import type { ReactNode } from "react";
+import { PartySelect as SharedPartySelect } from "@caseorg/ui/parties/PartySelect";
 import { TextAction } from "../../../claims/ui";
-import { errorText, isStale, shorten, SOURCE_DIRECTIONS, useLabel, type PickerData, type PremiseKind, type SourceDirection } from "../mutations";
+import { errorText, isStale, shorten, SOURCE_DIRECTIONS, useLabel, type PickerData, type SourceDirection } from "../mutations";
 
 /** A docked form in the right panel: plain, no card. Enter in a single-line field submits. */
 export function FormShell({ label, onSubmit, children }: { label: string; onSubmit: () => void; children: ReactNode }) {
@@ -56,22 +57,11 @@ export function PartySelect({ parties, value, onChange, label = "Put forward by"
   none?: string;
 }) {
   return (
-    <Select
-      size="small"
-      allowClear
-      aria-label={label}
-      placeholder={none}
-      style={{ width: "100%" }}
-      value={value ?? undefined}
-      onChange={(v?: number) => onChange(v ?? null)}
-      options={parties.map((p) => ({ value: p.id, label: `${p.short_name || p.name} (${p.role_label})` }))}
-    />
+    <SharedPartySelect size="small" label={label} placeholder={none} style={{ width: "100%" }} parties={parties} value={value} onChange={onChange} />
   );
 }
 
 /** Node-style value for a premise or challenger: "prop:12", "use:30", "inference:4", "argument:2". */
-export type RefValue = `${"prop" | "use" | "inference" | "argument"}:${number}`;
-
 export function parseRef(v: string): { kind: string; id: number } {
   const i = v.indexOf(":");
   return { kind: v.slice(0, i), id: Number(v.slice(i + 1)) };
@@ -152,8 +142,6 @@ export function RefPicker({ data, kinds, exclude, value, onChange, label, placeh
     />
   );
 }
-
-export const PREMISE_KINDS: PremiseKind[] = ["prop", "use", "inference"];
 
 export interface SourceDraft {
   useId: number;

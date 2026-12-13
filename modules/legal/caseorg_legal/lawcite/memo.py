@@ -32,6 +32,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from caseorg_legal.authorities.models import Authority, AuthorityPinpoint, PinpointUse
+from caseorg_core.ai.services import sent
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.drafts import services as draft_services
 from caseorg_core.drafts.models import WorkingDocument
@@ -514,7 +515,17 @@ def _profile(profile_id):
     return profile
 
 
-def clean_options(*, include_opposing=True, length="standard", instructions="") -> dict:
+def clean_options(
+    *,
+    include_opposing=True,
+    length="standard",
+    instructions="",
+    model_id="",
+    reasoning_effort="",
+    fast_mode=False,
+) -> dict:
+    from caseorg_core.ai.services import model_catalog
+
     if not isinstance(include_opposing, bool):
         raise MemoError("include_opposing must be true or false.", 400)
     length = length or "standard"
@@ -525,7 +536,16 @@ def clean_options(*, include_opposing=True, length="standard", instructions="") 
     instructions = instructions.strip()
     if len(instructions) > MAX_INSTRUCTIONS:
         raise MemoError(f"Keep the instructions under {MAX_INSTRUCTIONS} characters.", 400)
-    return {"include_opposing": include_opposing, "length": length, "instructions": instructions}
+    out: dict = {"include_opposing": include_opposing, "length": length, "instructions": instructions}
+    clean_model = (model_id if isinstance(model_id, str) else "").strip()[:200]
+    clean_effort = model_catalog.normalize_reasoning_effort(reasoning_effort if isinstance(reasoning_effort, str) else "")
+    if clean_model:
+        out["model_id"] = clean_model
+    if clean_effort:
+        out["reasoning_effort"] = clean_effort
+    if bool(fast_mode):
+        out["fast_mode"] = True
+    return out
 
 
 def claim_or_404(proceeding: Proceeding, local_id: str) -> ClaimIssue:
@@ -550,6 +570,8 @@ def start_run(proceeding: Proceeding, claim: ClaimIssue, user, *, profile_id=Non
             )
     except IntegrityError:
         raise MemoError("A memo for this allegation is already being drafted.", 409, "busy") from None
+    sent.record(user, profile, "research_memo", proceeding=proceeding, target=("claim", claim.id, claim.local_id),
+                run_id=run.run_id)
     run_id = run.run_id
     transaction.on_commit(lambda: enqueue(run_id))
     return run
@@ -598,10 +620,16 @@ def execute(run_id: str) -> None:
             raise MemoError("The AI profile for this run is no longer available.")
         if profile.destination != run.destination:
             raise MemoError("The AI profile's destination changed since the run was requested.")
-        adapter = providers.adapter_for(profile)
-        if hasattr(adapter, "_get_key"):
-            adapter._get_key(profile)  # missing hosted credentials fail before anything is assembled
         options = run.options or {}
+        effective_profile = providers.profile_with_overrides(
+            profile,
+            model_id=options.get("model_id"),
+            reasoning_effort=options.get("reasoning_effort"),
+            fast_mode=bool(options.get("fast_mode", False)),
+        )
+        adapter = providers.adapter_for(effective_profile)
+        if hasattr(adapter, "_get_key"):
+            adapter._get_key(effective_profile)  # missing hosted credentials fail before anything is assembled
         pack = build_pack(proceeding, run.claim, user=run.requested_by, destination=run.destination,
                           include_opposing=bool(options.get("include_opposing", True)))
         if pack.empty:
@@ -609,8 +637,8 @@ def execute(run_id: str) -> None:
         if not _update_if_running(run, source_counts=pack.counts):
             return  # cancelled
         system, prompt, max_tokens = build_prompt(pack, options)
-        timeout = min(max(profile.timeout_s or 60, 180), JOB_TIMEOUT_S - 60)
-        answer = adapter.complete(profile, system, prompt, max_tokens=max_tokens, timeout=timeout)
+        timeout = min(max(effective_profile.timeout_s or 60, 180), JOB_TIMEOUT_S - 60)
+        answer = adapter.complete(effective_profile, system, prompt, max_tokens=max_tokens, timeout=timeout)
         if not (answer or "").strip():
             raise MemoError("The AI returned an empty memo.")
         body, problems = replace_tokens(answer, pack, proceeding.code)

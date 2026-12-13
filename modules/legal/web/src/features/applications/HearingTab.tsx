@@ -144,7 +144,7 @@ export function HearingTab({ code, appId, hearings, onChanged, onError }: Props)
           <Input
             id="hrg-location"
             size="small"
-            placeholder="e.g. Vancouver Law Courts, Chambers"
+            placeholder="Courthouse and hearing room"
             value={draft.location}
             onChange={(e) => set({ location: e.target.value })}
           />
@@ -154,7 +154,7 @@ export function HearingTab({ code, appId, hearings, onChanged, onError }: Props)
           <Input
             id="hrg-judge"
             size="small"
-            placeholder="e.g. Justice / Associate Judge…"
+            placeholder="Judicial title"
             value={draft.judge}
             onChange={(e) => set({ judge: e.target.value })}
           />

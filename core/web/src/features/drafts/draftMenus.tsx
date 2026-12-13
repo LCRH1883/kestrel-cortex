@@ -1,5 +1,6 @@
 import {
   CopyOutlined,
+  DesktopOutlined,
   DownloadOutlined,
   EditOutlined,
   ExportOutlined,
@@ -18,6 +19,7 @@ const READ_ONLY = "Read-only while a source is not permitted here";
 
 export interface DraftMenuActions {
   open: () => void;
+  openInDefaultApp?: () => void;
   rename: () => void;
   archive: () => void;
   restore: () => void;
@@ -44,6 +46,18 @@ export function draftMenuItems(code: string, row: DraftRow, a: DraftMenuActions)
   const exportBlock = row.restricted ? READ_ONLY : !rev ? "Nothing saved yet" : undefined;
   const items: ContextMenuItem[] = [
     { key: "open", label: "Open", icon: word ? <FileWordOutlined /> : <FileTextOutlined />, onSelect: a.open },
+    ...(a.openInDefaultApp
+      ? [
+          {
+            key: "open-default-app",
+            label: word ? "Open & edit in default app (Word)" : "Open & edit in default app",
+            icon: <DesktopOutlined />,
+            disabled: !!exportBlock,
+            reason: exportBlock,
+            onSelect: a.openInDefaultApp,
+          },
+        ]
+      : []),
     { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
     { type: "divider" },
     { key: "rename", label: "Rename", icon: <EditOutlined />, disabled: row.restricted, reason: READ_ONLY, onSelect: a.rename },

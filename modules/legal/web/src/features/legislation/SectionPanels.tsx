@@ -25,10 +25,6 @@ import { formatDate, formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 export const contextKey = (code: string, sectionId: number) => ["legislation-context", code, sectionId];
 
-export function sectionTitle(s: { label: string; heading?: string }) {
-  return `s. ${s.label}${s.heading ? ` — ${s.heading}` : ""}`;
-}
-
 /** The section's identity and the Official version link. */
 export function SectionFacts({ section }: { section: SectionDetail }) {
   return (

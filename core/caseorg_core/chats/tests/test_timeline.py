@@ -180,7 +180,8 @@ def test_search_across_columns(client, two):
     data = client.get(url, {"sources": f"{a},{b}", "q": "budget"}).json()
     assert [h["id"] for h in data["hits"]] == ["0:2", "0:3", "1:1"] and data["total"] == 3
     assert data["hits"][2] == {"id": "1:1", "col": 1, "seq": 1, "at": "2024-10-13T10:05:00Z",
-                               "sender": "Cy Moreau", "body": "Budget approved"}
+                               "sender": "Cy Moreau", "name": "Cy Moreau", "body": "Budget approved",
+                               "duplicate_of": None}
     limited = client.get(url, {"sources": f"{a},{b}", "q": "budget", "limit": 2}).json()
     assert len(limited["hits"]) == 2 and limited["total"] == 3
     assert [h["id"] for h in client.get(url, {"sources": f"{a},{b}", "q": "Dee"}).json()["hits"]] == ["1:2"]
@@ -283,7 +284,7 @@ def test_counts_never_include_hidden_chats(client, two, hidden):
     data = tl(client, [a, b]).json()
     assert len(data["messages"]) == 7 and [c["label"] for c in data["columns"]] == [a, b]
     assert client.get(f"{P}/timeline/search", {"sources": f"{a},{b}", "q": "Evening"}).json() == \
-        {"hits": [], "total": 0}
+        {"hits": [], "total": 0, "transcript_hits": []}
     density = client.get(f"{P}/density", {"sources": f"{a},{b}"}).json()["buckets"]
     assert sum(sum(row["counts"]) for row in density) == 7
     # A saved view keeps labels that later stop being visible, but only reports how many.

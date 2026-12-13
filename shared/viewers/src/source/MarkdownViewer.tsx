@@ -195,6 +195,7 @@ export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props
         <section className="src-pane" aria-label="Rendered Markdown">
           <div className="src-pane__head">
             <Segmented
+              aria-label="View as"
               size="small"
               value={mode}
               onChange={(v) => {

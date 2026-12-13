@@ -1,7 +1,7 @@
 // Types mirroring server/search/service.py.
 import { api } from "@caseorg/api-client/api";
 
-export type SearchMode = "auto" | "exact" | "literal" | "text";
+export type SearchMode = "auto" | "exact" | "literal" | "text" | "fuzzy" | "semantic" | "hybrid";
 export type ResultKind =
   | "evidence_passage"
   | "evidence_item"
@@ -40,7 +40,7 @@ export interface SearchResult {
   page?: number | null;
   origin?: string;
   origin_label?: string;
-  locator?: { kind: string; page: number; block_id?: number; start?: number; end?: number };
+  locator?: { kind: string; page: number | null; block_id?: number; start?: number; end?: number; label?: string };
   quote?: string;
   binder_locations?: BinderChip[];
   aliases?: string[];
@@ -93,8 +93,22 @@ export interface SearchResponse {
   has_more: boolean;
   capped: boolean;
   coverage: Coverage;
+  meaning_index?: MeaningCoverage;
   /** Provider kinds that failed during this search (their results are missing). */
   provider_errors?: string[];
+}
+
+export type MeaningCoverage = { indexed: number; eligible: number; capped: boolean; partial: boolean };
+type MeaningStatus = ({ available: true } & MeaningCoverage) | { available: false; detail: string };
+
+export function getMeaningStatus(code: string) {
+  return api<MeaningStatus>(`proceedings/${encodeURIComponent(code)}/search/meaning-index`);
+}
+
+export function indexMeaningBatch(code: string, signal: AbortSignal) {
+  return api<MeaningCoverage & { available: true; added: number }>(
+    `proceedings/${encodeURIComponent(code)}/search/meaning-index`, { method: "POST", signal },
+  );
 }
 
 export interface BlockText {

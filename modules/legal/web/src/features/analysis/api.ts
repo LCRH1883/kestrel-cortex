@@ -77,12 +77,24 @@ export interface ElementRow {
   gaps: Gap[];
 }
 
+/** "Brought by Jane Smith · against Defendants (jointly and severally)"; falls back to the advancing party. */
+export function claimSidesText(c: MatrixClaim, shortName: (p: ProceedingParty) => string): string {
+  const by = c.brought_by || (c.advanced_by ? shortName(c.advanced_by) : "");
+  const against = c.against ? `against ${c.against}${c.against_joinder ? ` (${c.against_joinder.toLowerCase()})` : ""}` : "";
+  return [by && `Brought by ${by}`, against].filter(Boolean).join(" · ");
+}
+
 export interface MatrixClaim {
   id: number;
   local_id: string;
   title: string;
   status: string;
-  advanced_by: ProceedingParty;
+  advanced_by: ProceedingParty | null;
+  /** Both sides as text, groups by name: "Jane Smith", "Defendants"; "" when not chosen. */
+  brought_by?: string;
+  against?: string;
+  /** "Jointly and severally" etc.; "" when not stated. */
+  against_joinder?: string;
   pleaded: ParagraphRef[];
   positions: PositionDetail[];
   evidence: EvidenceGroups;
@@ -156,8 +168,6 @@ export const analysisApi = {
       `proceedings/${code}/analysis/propositions/${encodeURIComponent(localId)}/positions`,
       json("POST", body),
     ),
-  addLink: (code: string, localId: string, body: { claim: string; element_id?: number | null; role?: LinkRole; reasoning?: string }) =>
-    api<{ link_id: number }>(`proceedings/${code}/analysis/propositions/${encodeURIComponent(localId)}/links`, json("POST", body)),
   updateLink: (code: string, linkId: number, body: { role?: LinkRole; reasoning?: string; review_status?: ReviewStatus }) =>
     api<unknown>(`proceedings/${code}/analysis/proposition-links/${linkId}`, json("PATCH", body)),
 };

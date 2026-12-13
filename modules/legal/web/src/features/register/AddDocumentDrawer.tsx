@@ -2,8 +2,11 @@ import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Checkbox, Drawer, Input, Segmented, Select, Upload } from "antd";
 import type { UploadFile } from "antd";
-import { useEffect, useMemo, useState } from "react";
-import { api, csrfHeader, type EvidenceRow, type ImportResponse, type ProceedingParty } from "@caseorg/api-client/api";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { api, apiUrl, csrfHeader, type EvidenceRow, type ImportResponse, type ProceedingParty } from "@caseorg/api-client/api";
+import { groupsApi } from "@caseorg/ui/parties/api";
+import { EMPTY_PARTY_SELECTION, PartySelectionSelect } from "@caseorg/ui/parties/PartySelections";
 import { createDocumentType, createRegisterFamily, listDocumentTypes } from "./api";
 import type { DocumentTypeItem, DocumentTypeOption, RegisterFamilyDetail, RegisterItem } from "./types";
 
@@ -45,8 +48,10 @@ async function uploadToVault(file: File, proceeding: string, title: string, meth
   form.append("proceeding", proceeding);
   form.append("request_id", crypto.randomUUID().replace(/-/g, ""));
   form.append("method", method);
+  // A court document lives under Court documents, not in the evidence list.
+  form.append("placed_in", "court_documents");
   if (title.trim()) form.append("title", title.trim());
-  const res = await fetch("/api/imports", {
+  const res = await fetch(apiUrl("imports"), {
     method: "POST",
     headers: { "X-CSRFToken": csrfHeader() },
     body: form,
@@ -66,6 +71,8 @@ interface Props {
   prefillCorrespondence?: string | null;
   onCreated: (family: RegisterFamilyDetail) => void;
   onDocumentTypeCreated?: (docType: DocumentTypeItem) => void;
+  /** A file dropped on the screen: chosen as the upload. */
+  droppedFile?: File | null;
 }
 
 /** Which pleadings each response type answers, for preselecting "Related document". */
@@ -88,6 +95,7 @@ export function AddDocumentDrawer({
   prefillCorrespondence,
   onCreated,
   onDocumentTypeCreated,
+  droppedFile,
 }: Props) {
   const queryClient = useQueryClient();
   const [sourceMode, setSourceMode] = useState<"upload" | "existing" | "paper">(
@@ -96,6 +104,8 @@ export function AddDocumentDrawer({
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [evidenceLabel, setEvidenceLabel] = useState<string>(prefillEvidence ?? "");
   const [corrLabel, setCorrLabel] = useState<string>(prefillCorrespondence ?? "");
+  // Ties each field label to its control, so screen readers name the control.
+  const fid = useId();
   const [docTypeCode, setDocTypeCode] = useState<string>("other_unclassified");
   const [addedTypes, setAddedTypes] = useState<DocumentTypeItem[]>([]);
   const [showNewTypeForm, setShowNewTypeForm] = useState(false);
@@ -108,10 +118,12 @@ export function AddDocumentDrawer({
   const [newTypeError, setNewTypeError] = useState<string | null>(null);
   const [displayLabel, setDisplayLabel] = useState("");
   const [officialTitle, setOfficialTitle] = useState("");
-  const [partyId, setPartyId] = useState<number | null>(null);
+  const [filers, setFilers] = useState(EMPTY_PARTY_SELECTION);
+  const [filedBy, setFiledBy] = useState<"" | "us" | "other">("");
   const [relatedFamilyId, setRelatedFamilyId] = useState<number | null>(null);
   const [dateUnknown, setDateUnknown] = useState(false);
   const [meaningfulDate, setMeaningfulDate] = useState("");
+  const [deemedDateNote, setDeemedDateNote] = useState("");
   const [dateKind, setDateKind] = useState("filed");
   const [status, setStatus] = useState("active");
   const [branch, setBranch] = useState("main");
@@ -125,9 +137,28 @@ export function AddDocumentDrawer({
     enabled: open,
   });
 
+  const groupsQuery = useQuery({
+    queryKey: ["party-groups", code],
+    queryFn: () => groupsApi.list(code),
+    enabled: open && !!code,
+  });
+
+  const sourceEmailQuery = useQuery({
+    queryKey: ["correspondence", code, prefillCorrespondence],
+    queryFn: () =>
+      api<{
+        deemed_received_date?: string | null;
+        deemed_received_note?: string;
+        deemed_received_rolled?: boolean;
+        direction?: string;
+        sent_date?: string | null;
+      }>(`proceedings/${encodeURIComponent(code)}/correspondence/${encodeURIComponent(prefillCorrespondence!)}`),
+    enabled: open && !!code && !!prefillCorrespondence,
+  });
+
   const evidence = useQuery({
-    queryKey: ["evidence", code],
-    queryFn: () => api<EvidenceRow[]>(`proceedings/${code}/evidence`),
+    queryKey: ["evidence", code, "all"],
+    queryFn: () => api<EvidenceRow[]>(`proceedings/${code}/evidence?area=all`),
     enabled: open && (sourceMode === "existing" || !!prefillEvidence),
   });
 
@@ -135,6 +166,7 @@ export function AddDocumentDrawer({
     if (!open) {
       setShowNewTypeForm(false);
       setNewTypeError(null);
+      setDeemedDateNote("");
       return;
     }
     setError(null);
@@ -145,6 +177,7 @@ export function AddDocumentDrawer({
       if (prefillCorrespondence) {
         setDateKind("received");
         setStatus("active");
+        setDateUnknown(false);
       }
     } else {
       setSourceMode("upload");
@@ -152,6 +185,40 @@ export function AddDocumentDrawer({
       setCorrLabel("");
     }
   }, [open, prefillEvidence, prefillCorrespondence]);
+
+  useEffect(() => {
+    if (!open || !droppedFile) return;
+    setSourceMode("upload");
+    setFileList([
+      { uid: `drop-${Date.now()}`, name: droppedFile.name, size: droppedFile.size, type: droppedFile.type,
+        originFileObj: droppedFile as UploadFile["originFileObj"] },
+    ]);
+    setDisplayLabel((cur) => cur || droppedFile.name.replace(/\.[^.]+$/, ""));
+  }, [open, droppedFile]);
+
+  useEffect(() => {
+    if (!open || !prefillCorrespondence || !sourceEmailQuery.data) return;
+    const source = sourceEmailQuery.data;
+    // Mail you sent was served on the day you sent it; mail you received counts from its deemed receipt date.
+    if (source.direction === "outgoing") {
+      if (source.sent_date && !meaningfulDate) {
+        setMeaningfulDate(source.sent_date);
+        setDateKind("served");
+        setDateUnknown(false);
+      }
+      setDeemedDateNote(source.sent_date ? `Sent by you by email on ${source.sent_date}.` : "");
+      return;
+    }
+    const deemedDate = source.deemed_received_date;
+    if (deemedDate && !meaningfulDate) {
+      setMeaningfulDate(deemedDate);
+      setDateKind("received");
+      setDateUnknown(false);
+    }
+    if (source.deemed_received_note) {
+      setDeemedDateNote(source.deemed_received_note);
+    }
+  }, [open, prefillCorrespondence, sourceEmailQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!prefillEvidence || !evidence.data || displayLabel) return;
@@ -294,7 +361,8 @@ export function AddDocumentDrawer({
         doc_type_code: docTypeCode,
         display_label: displayLabel.trim() || undefined,
         official_title: officialTitle.trim() || undefined,
-        party_id: partyId,
+        ...filers,
+        filed_by: filedBy,
         related_family_id: relatedFamilyId,
         branch,
         is_paper_only: sourceMode === "paper",
@@ -308,6 +376,8 @@ export function AddDocumentDrawer({
       });
 
       queryClient.invalidateQueries({ queryKey: ["register", code] });
+
+      void queryClient.invalidateQueries({ queryKey: ["pleadings", code] });
       queryClient.invalidateQueries({ queryKey: ["court-timeline", code] });
       queryClient.invalidateQueries({ queryKey: ["evidence", code] });
       // Start the next document from a clean form (type, party, date and links included).
@@ -316,10 +386,12 @@ export function AddDocumentDrawer({
       setOfficialTitle("");
       setNotes("");
       setDocTypeCode("other_unclassified");
-      setPartyId(null);
+      setFilers(EMPTY_PARTY_SELECTION);
+      setFiledBy("");
       setRelatedFamilyId(null);
       setDateUnknown(false);
       setMeaningfulDate("");
+      setDeemedDateNote("");
       setDateKind("filed");
       setStatus("active");
       setBranch("main");
@@ -355,73 +427,32 @@ export function AddDocumentDrawer({
             type="info"
             showIcon
             title={`Registering from correspondence ${prefillCorrespondence}`}
-            description="Provenance back to the parent email or letter will be preserved on the register and court process timeline."
+            description={
+              <>
+                <div>
+                  Provenance back to the parent email or letter will be preserved on the register and court process
+                  timeline.
+                </div>
+                {deemedDateNote && (sourceEmailQuery.data?.direction === "outgoing" ? (
+                  <div style={{ marginTop: 4 }}>
+                    <strong>Served date auto-filled:</strong> {deemedDateNote}
+                  </div>
+                ) : (
+                  <div style={{ marginTop: 4 }}>
+                    <strong>Received date auto-filled:</strong> {deemedDateNote}{" "}
+                    <Link to="/settings/correspondence-receipt">(adjust cutoff in Settings)</Link>
+                  </div>
+                ))}
+              </>
+            }
           />
         )}
 
         <div className="reg-field">
-          <span className="reg-field-label">Document source</span>
-          <Segmented
-            block
-            size="small"
-            value={sourceMode}
-            onChange={(v) => setSourceMode(v as "upload" | "existing" | "paper")}
-            options={[
-              { value: "upload", label: "Upload file" },
-              { value: "existing", label: "Existing / attachment" },
-              { value: "paper", label: "Paper only" },
-            ]}
-          />
-        </div>
-
-        {sourceMode === "upload" && (
-          // Own block: as a bare grid item the upload wrapper is inline, so the chosen-file
-          // line overflowed onto the next field's label.
-          <div className="reg-upload">
-          <Upload.Dragger
-            maxCount={1}
-            fileList={fileList}
-            beforeUpload={() => false}
-            onChange={({ fileList: fl }) => {
-              setFileList(fl.slice(-1));
-              if (!displayLabel && fl[0]?.name) setDisplayLabel(fl[0].name.replace(/\.[^.]+$/, ""));
-            }}
-          >
-            <p style={{ margin: "4px 0" }}>
-              <UploadOutlined /> Drop PDF, email, Word, or image here
-            </p>
-            <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-              Stored write-once in the evidence vault; upload time is never used as the filing date.
-            </p>
-          </Upload.Dragger>
-          </div>
-        )}
-
-        {sourceMode === "existing" && (
-          <div className="reg-field">
-            <span className="reg-field-label">Evidence item or correspondence attachment</span>
-            <Select
-              showSearch
-              value={evidenceLabel || undefined}
-              onChange={(v) => {
-                setEvidenceLabel(v);
-                const found = evidence.data?.find((e) => e.label === v);
-                if (found && !displayLabel) setDisplayLabel(found.title);
-              }}
-              placeholder="Search by EV-label or filename…"
-              filterOption={(input, opt) => (opt?.label as string).toLowerCase().includes(input.toLowerCase())}
-              options={(evidence.data ?? []).map((e) => ({
-                value: e.label,
-                label: `${e.label} · ${e.title}`,
-              }))}
-            />
-          </div>
-        )}
-
-        <div className="reg-field">
-          <span className="reg-field-label">Document type (BC Supreme Court 8-class catalogue)</span>
+          <label className="reg-field-label" htmlFor={`${fid}-type`}>Document type (BC Supreme Court 8-class catalogue)</label>
           <div className="reg-doctype-row">
             <Select<string, { value?: string; label: string; options?: { value: string; label: string }[] }>
+              id={`${fid}-type`}
               style={{ flex: 1, minWidth: 0 }}
               showSearch
               // While searching, drop the selected value: antd keeps the active option on the
@@ -487,17 +518,19 @@ export function AddDocumentDrawer({
               </div>
               {newTypeError && <Alert type="error" showIcon title={newTypeError} />}
               <div className="reg-field">
-                <span className="reg-field-label">Name</span>
+                <label className="reg-field-label" htmlFor={`${fid}-new-type-name`}>Name</label>
                 <Input
+                  id={`${fid}-new-type-name`}
                   size="small"
                   value={newTypeName}
                   onChange={(e) => setNewTypeName(e.target.value)}
-                  placeholder="e.g. Supplemental Affidavit of Records"
+                  placeholder="Document type name"
                 />
               </div>
               <div className="reg-field">
-                <span className="reg-field-label">Class</span>
+                <label className="reg-field-label" htmlFor={`${fid}-new-type-class`}>Class</label>
                 <Select
+                  id={`${fid}-new-type-class`}
                   size="small"
                   value={newTypeClass}
                   onChange={setNewTypeClass}
@@ -506,8 +539,9 @@ export function AddDocumentDrawer({
               </div>
               <div className="reg-form-row2">
                 <div className="reg-field">
-                  <span className="reg-field-label">Form number (optional)</span>
+                  <label className="reg-field-label" htmlFor={`${fid}-new-type-form`}>Form number (optional)</label>
                   <Input
+                    id={`${fid}-new-type-form`}
                     size="small"
                     value={newTypeFormNumber}
                     onChange={(e) => setNewTypeFormNumber(e.target.value)}
@@ -515,8 +549,9 @@ export function AddDocumentDrawer({
                   />
                 </div>
                 <div className="reg-field">
-                  <span className="reg-field-label">Rule reference (optional)</span>
+                  <label className="reg-field-label" htmlFor={`${fid}-new-type-rule`}>Rule reference (optional)</label>
                   <Input
+                    id={`${fid}-new-type-rule`}
                     size="small"
                     value={newTypeRuleRef}
                     onChange={(e) => setNewTypeRuleRef(e.target.value)}
@@ -525,12 +560,13 @@ export function AddDocumentDrawer({
                 </div>
               </div>
               <div className="reg-field">
-                <span className="reg-field-label">Aliases (optional, comma-separated)</span>
+                <label className="reg-field-label" htmlFor={`${fid}-new-type-aliases`}>Aliases (optional, comma-separated)</label>
                 <Input
+                  id={`${fid}-new-type-aliases`}
                   size="small"
                   value={newTypeAliases}
                   onChange={(e) => setNewTypeAliases(e.target.value)}
-                  placeholder="e.g. supp list, supplemental discovery"
+                  placeholder="Alternate names separated by commas"
                 />
               </div>
               <div className="reg-doctype-inline-actions">
@@ -548,17 +584,110 @@ export function AddDocumentDrawer({
         </div>
 
         <div className="reg-field">
-          <span className="reg-field-label">Working label</span>
+          <span className="reg-field-label">Who filed it</span>
+          <Segmented
+            aria-label="Who filed it"
+            block
+            size="small"
+            value={filedBy || "unknown"}
+            onChange={(v) => {
+              const next = v === "unknown" ? "" : (v as "us" | "other");
+              setFiledBy(next);
+              if (next) {
+                const otherPartyIds = new Set(parties.filter((p) => p.side !== (next === "us" ? "ours" : "opposing")).map((p) => p.id));
+                setFilers((current) => ({ ...current, party_ids: current.party_ids.filter((id) => !otherPartyIds.has(id)) }));
+              }
+            }}
+            options={[
+              { value: "us", label: "Us" },
+              { value: "other", label: "Another party" },
+              { value: "unknown", label: "Not stated" },
+            ]}
+          />
+          <span className="muted" style={{ fontSize: 12 }}>
+            Known before the parties are recorded; it decides which side the parties in the pleading are on.
+          </span>
+        </div>
+
+        <div className="reg-field">
+          <span className="reg-field-label">Document source</span>
+          <Segmented
+            aria-label="Document source"
+            block
+            size="small"
+            value={sourceMode}
+            onChange={(v) => setSourceMode(v as "upload" | "existing" | "paper")}
+            options={[
+              { value: "upload", label: "Upload file" },
+              { value: "existing", label: "Existing / attachment" },
+              { value: "paper", label: "Paper only" },
+            ]}
+          />
+        </div>
+
+        {sourceMode === "upload" && (
+          // Own block: as a bare grid item the upload wrapper is inline, so the chosen-file
+          // line overflowed onto the next field's label.
+          <div className="reg-upload">
+          <Upload.Dragger
+            maxCount={1}
+            fileList={fileList}
+            beforeUpload={() => false}
+            onChange={({ fileList: fl }) => {
+              setFileList(fl.slice(-1));
+              // A chosen document type names the entry better than a file name ("nocc"); the file name only
+              // helps while the type is still "Other / classify later".
+              const typed = selectedType && selectedType.code !== "other_unclassified";
+              if (!displayLabel && !typed && fl[0]?.name) setDisplayLabel(fl[0].name.replace(/\.[^.]+$/, ""));
+            }}
+          >
+            <p style={{ margin: "4px 0" }}>
+              <UploadOutlined /> Drop PDF, email, Word, or image here
+            </p>
+            <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+              Stored write-once in the evidence vault and assigned only to this case (never linked cases automatically).
+              Upload time is never used as the filing date.
+            </p>
+          </Upload.Dragger>
+          </div>
+        )}
+
+        {sourceMode === "existing" && (
+          <div className="reg-field">
+            <label className="reg-field-label" htmlFor={`${fid}-evidence`}>Evidence item or correspondence attachment</label>
+            <Select
+              id={`${fid}-evidence`}
+              showSearch
+              value={evidenceLabel || undefined}
+              onChange={(v) => {
+                setEvidenceLabel(v);
+                const found = evidence.data?.find((e) => e.label === v);
+                if (found && !displayLabel) setDisplayLabel(found.title);
+              }}
+              placeholder="Search by EV-label or filename…"
+              filterOption={(input, opt) => (opt?.label as string).toLowerCase().includes(input.toLowerCase())}
+              options={(evidence.data ?? []).map((e) => ({
+                value: e.label,
+                label: `${e.label} · ${e.title}`,
+              }))}
+            />
+          </div>
+        )}
+
+        <div className="reg-field">
+          <label className="reg-field-label" htmlFor={`${fid}-label`}>Working label</label>
           <Input
+            id={`${fid}-label`}
             value={displayLabel}
             onChange={(e) => setDisplayLabel(e.target.value)}
-            placeholder={selectedType ? selectedType.name : "e.g. Amended Notice of Civil Claim"}
+            placeholder={selectedType ? selectedType.name : "Document title"}
           />
         </div>
 
         <div className="reg-field">
-          <span className="reg-field-label">Official court title (optional)</span>
+          <label className="reg-field-label" htmlFor={`${fid}-official-title`}>Official court title (optional)</label>
           <Input
+            id={`${fid}-official-title`}
             value={officialTitle}
             onChange={(e) => setOfficialTitle(e.target.value)}
             placeholder="Exact title printed on the document"
@@ -567,18 +696,19 @@ export function AddDocumentDrawer({
 
         <div className="reg-form-row2">
           <div className="reg-field">
-            <span className="reg-field-label">Filed / sent by party</span>
-            <Select
-              allowClear
-              value={partyId ?? undefined}
-              onChange={(v) => setPartyId(v ?? null)}
-              placeholder="Select party"
-              options={parties.map((p) => ({ value: p.id, label: `${p.name} (${p.role_label})` }))}
+            <label className="reg-field-label" htmlFor={`${fid}-filers`}>Filed / sent by</label>
+            <PartySelectionSelect
+              id={`${fid}-filers`}
+              label="Filed / sent by"
+              parties={parties}
+              groups={groupsQuery.data ?? []}
+              value={filers}
+              onChange={setFilers}
             />
           </div>
           <div className="reg-field">
-            <span className="reg-field-label">Version status</span>
-            <Select value={status} onChange={setStatus} options={VERSION_STATUSES} />
+            <label className="reg-field-label" htmlFor={`${fid}-status`}>Version status</label>
+            <Select id={`${fid}-status`} value={status} onChange={setStatus} options={VERSION_STATUSES} />
           </div>
         </div>
 
@@ -591,28 +721,30 @@ export function AddDocumentDrawer({
         {!dateUnknown && (
           <div className="reg-form-row2">
             <div className="reg-field">
-              <span className="reg-field-label">Date</span>
-              <Input type="date" value={meaningfulDate} onChange={(e) => setMeaningfulDate(e.target.value)} />
+              <label className="reg-field-label" htmlFor={`${fid}-date`}>Date</label>
+              <Input id={`${fid}-date`} type="date" value={meaningfulDate} onChange={(e) => setMeaningfulDate(e.target.value)} />
             </div>
             <div className="reg-field">
-              <span className="reg-field-label">Date kind</span>
-              <Select value={dateKind} onChange={setDateKind} options={DATE_KINDS} />
+              <label className="reg-field-label" htmlFor={`${fid}-date-kind`}>Date kind</label>
+              <Select id={`${fid}-date-kind`} value={dateKind} onChange={setDateKind} options={DATE_KINDS} />
             </div>
           </div>
         )}
 
         <div className="reg-form-row2">
           <div className="reg-field">
-            <span className="reg-field-label">Source correspondence (optional)</span>
+            <label className="reg-field-label" htmlFor={`${fid}-correspondence`}>Source correspondence (optional)</label>
             <Input
+              id={`${fid}-correspondence`}
               value={corrLabel}
               onChange={(e) => setCorrLabel(e.target.value)}
-              placeholder="e.g. EV-0024"
+              placeholder="Evidence label"
             />
           </div>
           <div className="reg-field">
-            <span className="reg-field-label">Procedural branch</span>
+            <label className="reg-field-label" htmlFor={`${fid}-branch`}>Procedural branch</label>
             <Select
+              id={`${fid}-branch`}
               value={branch}
               onChange={setBranch}
               options={[
@@ -630,13 +762,14 @@ export function AddDocumentDrawer({
 
         {existingFamilies.length > 0 && (
           <div className="reg-field">
-            <span className="reg-field-label">Related document / application (optional)</span>
+            <label className="reg-field-label" htmlFor={`${fid}-related`}>Related document / application (optional)</label>
             <Select
+              id={`${fid}-related`}
               allowClear
               showSearch
               value={relatedFamilyId ?? undefined}
               onChange={(v) => setRelatedFamilyId(v ?? null)}
-              placeholder="e.g. parent application or order"
+              placeholder="Related application or order"
               filterOption={(input, opt) => (opt?.label as string).toLowerCase().includes(input.toLowerCase())}
               options={existingFamilies.map((f) => ({ value: f.id, label: f.display_label }))}
             />
@@ -644,8 +777,9 @@ export function AddDocumentDrawer({
         )}
 
         <div className="reg-field">
-          <span className="reg-field-label">Notes</span>
+          <label className="reg-field-label" htmlFor={`${fid}-notes`}>Notes</label>
           <Input.TextArea
+            id={`${fid}-notes`}
             autoSize={{ minRows: 2, maxRows: 4 }}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

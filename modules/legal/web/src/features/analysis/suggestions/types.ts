@@ -61,6 +61,12 @@ export interface SuggestionReviewRow {
 
 export interface SuggestionDetail extends SuggestionSummary {
   payload: Record<string, unknown>; // normalised candidate (see suggestions.py for each kind)
+  fact?: {
+    kind: "reported_event" | "promise" | "deadline";
+    stance: "reported" | "denied" | "hypothetical" | "alleged";
+    fields: Partial<Record<"actor" | "action" | "recipient" | "amount" | "date" | "deadline" | "condition" | "attribution", string>>;
+    message_date?: { written: string; utc: string | null; timezone_status: string | null } | null;
+  } | null;
   preview: { label: string; value: string; href?: string }[]; // readable rows of what accepting would create
   rationale: string;
   unresolved_questions: string[];
@@ -136,7 +142,8 @@ export interface SuggestionRun {
   run_id: string;
   status: "queued" | "running" | "done" | "failed";
   profile: { id: number; name: string; destination: string } | null;
-  scope: { kind: "claim" | "incident" | "event"; id: string | number };
+  scope: { kind: "claim" | "incident" | "event" | "document_facts"; id: string | number };
+  has_more?: boolean;
   created_count: number;
   error: string;
   created_at: string;

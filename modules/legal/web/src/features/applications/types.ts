@@ -1,3 +1,5 @@
+import type { ClaimSide } from "@caseorg/api-client/api";
+
 export type ApplicationRoute =
   | "rule_8_1"
   | "consent_8_3"
@@ -322,6 +324,8 @@ export interface ApplicationSummary {
   applicant_name?: string | null;
   respondents?: PartyRef[];
   respondent_ids?: number[];
+  /** Who the application is against as chosen (groups or parties), with every party that covers. */
+  respondent_side?: ClaimSide;
   request_count?: number;
   hearing_count?: number;
   material_count?: number;
@@ -349,6 +353,7 @@ export interface CreateApplicationPayload {
   rule_profile_date?: string | null;
   applicant_id?: number | null;
   respondent_ids?: number[];
+  respondent_group_ids?: number[];
   brought_by_other_side?: boolean;
   notes?: string;
 }
@@ -361,6 +366,9 @@ export interface UpdateApplicationPayload {
   notes?: string;
   notice_family_id?: number | null;
   hearing_notice_family_id?: number | null;
+  applicant_id?: number | null;
+  respondent_ids?: number[];
+  respondent_group_ids?: number[];
 }
 
 export interface CreateRequestPayload {
@@ -371,10 +379,6 @@ export interface CreateRequestPayload {
   draft_order_terms?: string;
   speaking_notes?: string;
   claim_id?: number | null;
-}
-
-export interface UpdateRequestPayload extends Partial<CreateRequestPayload> {
-  disposition?: string;
 }
 
 export interface UpsertPositionPayload {

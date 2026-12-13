@@ -14,9 +14,11 @@ Design invariants (BC Supreme Court Civil Filings & Case Workflow):
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from caseorg_core.cases.models import (
     ClaimIssue,
+    PartyGroup,
     PleadingParagraph,
     PleadingVersion,
     Proceeding,
@@ -81,6 +83,11 @@ class DocumentFamily(models.Model):
         APPEAL = "appeal", "Appeal / review"
         OTHER = "other", "Other"
 
+    class FiledBy(models.TextChoices):
+        NOT_STATED = "", "Not stated"
+        US = "us", "Us"
+        OTHER = "other", "Another party"
+
     proceeding = models.ForeignKey(Proceeding, on_delete=models.PROTECT, related_name="register_families")
     doc_type = models.ForeignKey(DocumentType, on_delete=models.PROTECT, related_name="families")
     home_class = models.PositiveSmallIntegerField(choices=DocumentClass.choices)
@@ -94,6 +101,18 @@ class DocumentFamily(models.Model):
         on_delete=models.PROTECT,
         related_name="register_families",
         help_text="Party who filed, served, or authored this document family",
+    )
+    party_group = models.ForeignKey(
+        PartyGroup,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="register_families",
+        help_text="Optional party group (e.g. Defendants, Plaintiffs) who filed or authored this document",
+    )
+    filed_by = models.CharField(
+        max_length=5, choices=FiledBy.choices, blank=True, default="", db_default="",
+        help_text="Whether we or another party filed it; known before the parties are recorded",
     )
     branch = models.CharField(max_length=20, choices=Branch.choices, default=Branch.MAIN)
     related_family = models.ForeignKey(
@@ -113,6 +132,10 @@ class DocumentFamily(models.Model):
         help_text="Optional bridge to legacy core PleadingVersion",
     )
     is_paper_only = models.BooleanField(default=False)
+    short_name = models.CharField(max_length=80, blank=True, help_text="e.g. NOCC")
+    other_names = models.JSONField(
+        default=list, blank=True, help_text="Other names it is known by, e.g. its title before it was amended"
+    )
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -123,6 +146,25 @@ class DocumentFamily(models.Model):
 
     def __str__(self) -> str:
         return f"{self.proceeding.code} · {self.display_label}"
+
+
+class DocumentFiler(models.Model):
+    """One of several parties or groups that filed or authored a document family."""
+
+    family = models.ForeignKey(DocumentFamily, on_delete=models.CASCADE, related_name="filer_links")
+    party = models.ForeignKey(ProceedingParty, null=True, blank=True, on_delete=models.PROTECT, related_name="filing_links")
+    group = models.ForeignKey(PartyGroup, null=True, blank=True, on_delete=models.PROTECT, related_name="filing_links")
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(party__isnull=False, group__isnull=True) | Q(party__isnull=True, group__isnull=False),
+                name="register_filer_one_target",
+            ),
+            models.UniqueConstraint(fields=["family", "party"], name="register_unique_filer_party"),
+            models.UniqueConstraint(fields=["family", "group"], name="register_unique_filer_group"),
+        ]
 
 
 class DocumentFamilyVersion(models.Model):
@@ -137,12 +179,16 @@ class DocumentFamilyVersion(models.Model):
         SUPPLEMENT = "supplement", "Supplement"
         CORRECTION = "correction", "Correction"
         PROPOSED = "proposed", "Proposed draft"
+        DRAFT_LETTER = "draft_letter", "Draft letter"
+        SIGNED_COPY = "signed_copy", "Signed copy"
         BETTER_SCAN = "better_scan", "Improved scan / OCR copy"
 
     class DateKind(models.TextChoices):
         FILED = "filed", "Filed"
         SERVED = "served", "Served"
         SWORN = "sworn", "Sworn / affirmed"
+        SENT = "sent", "Sent"
+        SIGNED = "signed", "Signed"
         RECEIVED = "received", "Received"
         ISSUED = "issued", "Issued"
         PRONOUNCED = "pronounced", "Pronounced"
@@ -203,6 +249,14 @@ class DocumentFamilyVersion(models.Model):
         default=False, help_text="Set on backfilled legacy imports whose procedural history has not been reviewed"
     )
     summary = models.CharField(max_length=300, blank=True)
+    title = models.CharField(
+        max_length=300, blank=True, help_text="The title printed on this version; blank when it was not recorded"
+    )
+    paragraph_styles = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Numbering style per Part: {"Part 1": {"main": "1", "sub": "(a)", "subsub": "(i)", "restart": true}}',
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -214,6 +268,71 @@ class DocumentFamilyVersion(models.Model):
 
     def __str__(self) -> str:
         return f"{self.family.display_label} v{self.version_number} ({self.get_role_display()})"
+
+
+class VersionFile(models.Model):
+    """Another file of a version besides its main one: the Word source, a blackline, the stamped filed copy..."""
+
+    class Kind(models.TextChoices):
+        FILED_COPY = "filed_copy", "Filed copy"
+        STAMPED_COPY = "stamped_copy", "Registry-stamped copy"
+        WORD_SOURCE = "word_source", "Word source"
+        BLACKLINE = "blackline", "Changes marked (blackline)"
+        EXHIBIT = "exhibit", "Exhibit or schedule"
+        OTHER = "other", "Other"
+
+    # The court's copies of a version on the record can't be replaced or deleted.
+    COURT_COPIES = (Kind.FILED_COPY, Kind.STAMPED_COPY)
+
+    family_version = models.ForeignKey(DocumentFamilyVersion, on_delete=models.CASCADE, related_name="files")
+    evidence_item = models.ForeignKey(EvidenceItem, on_delete=models.PROTECT, related_name="register_version_files")
+    kind = models.CharField(max_length=15, choices=Kind.choices, default=Kind.OTHER)
+    note = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["family_version", "created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["family_version", "evidence_item"], name="uniq_register_version_file")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.family_version} file {self.evidence_item_id} ({self.kind})"
+
+
+class DocumentDraft(models.Model):
+    """A working draft kept with a court document, beside the version it leads to or came from. Never filed.
+    Its saves are the versions of its evidence item (Replace file adds one)."""
+
+    family = models.ForeignKey(DocumentFamily, on_delete=models.CASCADE, related_name="drafts")
+    beside_version = models.ForeignKey(
+        DocumentFamilyVersion, null=True, blank=True, on_delete=models.SET_NULL, related_name="drafts"
+    )
+    title = models.CharField(max_length=300)
+    evidence_item = models.ForeignKey(EvidenceItem, on_delete=models.PROTECT, related_name="register_drafts")
+    note = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["family", "-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"Draft {self.title}"
+
+
+class DeletedPleading(models.Model):
+    """A pleading whose court document was deleted: the register no longer mirrors it (``sync_existing_pleadings``)."""
+
+    pleading_version = models.OneToOneField(PleadingVersion, on_delete=models.CASCADE, related_name="+")
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    deleted_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Deleted pleading {self.pleading_version_id}"
 
 
 class ProceduralEvent(models.Model):
@@ -332,19 +451,39 @@ class ProceduralRecipient(models.Model):
 class ParagraphAnchor(models.Model):
     """Structured paragraph inside a registered pleading/response version, optionally pinned to an Anchor/PDF page."""
 
+    class Kind(models.TextChoices):
+        PARAGRAPH = "paragraph", "Paragraph"
+        HEADING = "heading", "Heading (no number)"
+
     family_version = models.ForeignKey(DocumentFamilyVersion, on_delete=models.CASCADE, related_name="paragraphs")
     pleading_paragraph = models.ForeignKey(
         PleadingParagraph, null=True, blank=True, on_delete=models.PROTECT, related_name="register_anchors"
     )
     part = models.CharField(max_length=80, blank=True, help_text="e.g. Part 1: Statement of Facts")
-    label = models.CharField(max_length=30, help_text="Printed paragraph label, e.g. 7(a)(ii)")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PARAGRAPH)
+    level = models.PositiveSmallIntegerField(default=0, help_text="0 main paragraph, 1 sub-paragraph, 2 sub-sub")
+    label = models.CharField(max_length=30, blank=True, help_text="Paragraph label, e.g. 7(a)(ii); blank for headings")
+    label_pinned = models.BooleanField(
+        default=False, help_text="Set by hand: kept when renumbering, and the paragraphs after it count on from it"
+    )
+    source_label = models.CharField(
+        max_length=30, blank=True, help_text="The label as printed in the document, when it could be read"
+    )
     order = models.PositiveIntegerField(default=0)
     text = models.TextField(help_text="Printed text as extracted or transcribed")
     corrected_text = models.TextField(blank=True, help_text="Separately identified transcription correction")
     anchor = models.ForeignKey(
         Anchor, null=True, blank=True, on_delete=models.PROTECT, related_name="register_paragraphs"
     )
-    page = models.PositiveIntegerField(null=True, blank=True)
+    page = models.PositiveIntegerField(null=True, blank=True, help_text="PDF page the paragraph starts on")
+    page_end = models.PositiveIntegerField(null=True, blank=True, help_text="PDF page it ends on, when it runs over")
+    page_manual = models.BooleanField(default=False, help_text="Page corrected by hand; not recalculated")
+    source_offset = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Where the paragraph starts in its page's stored text (code points)"
+    )
+    page_spans = models.JSONField(
+        default=list, blank=True, help_text="[[offset in text, PDF page], …]: where each page's part of the text begins"
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -352,7 +491,9 @@ class ParagraphAnchor(models.Model):
         ordering = ["family_version", "order", "id"]
         constraints = [
             models.UniqueConstraint(
-                fields=["family_version", "part", "label"], name="uniq_register_paragraph_locator"
+                fields=["family_version", "part", "label"],
+                condition=models.Q(kind="paragraph"),
+                name="uniq_register_paragraph_locator_v2",
             )
         ]
 
@@ -543,3 +684,12 @@ class ReviewQueueItem(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.category}] {self.title} ({self.status})"
+
+
+from .correspondence_models import (  # noqa: E402, F401
+    CorrespondenceClassification,
+    CorrespondenceEntry,
+    CorrespondenceEntryVersion,
+    DeliveryMethod,
+    LetterTemplate,
+)

@@ -1,0 +1,82 @@
+name: Cortex Case release checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: cortex-isolated
+    timeout-minutes: 45
+    services:
+      db:
+        image: pgvector/pgvector:0.8.1-pg17
+        env:
+          POSTGRES_USER: caseorg
+          POSTGRES_DB: caseorg
+          POSTGRES_HOST_AUTH_METHOD: trust
+    steps:
+      - name: Check out the exact push
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify source and boundaries
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          scripts/check-no-agent-files.sh
+          python3 scripts/check-boundaries.py
+          python3 scripts/ci/test_boundaries.py
+          python3 scripts/ci/test_parser_runtime.py
+          python3 scripts/ci/test_release_manifest.py
+          python3 scripts/cortex/test_update.py
+          python3 scripts/cortex/test_package.py
+          bash -n scripts/cortex/release
+          bash -n scripts/cortex/launcher.command
+          for script in scripts/cortex/*.sh; do bash -n "$script"; done
+          python3 scripts/ci/test-shards.py 4 --check
+          python3 -c 'import pathlib,json; assert pathlib.Path("apps/legal/VERSION").read_text().strip()==json.load(open("apps/legal/desktop/src-tauri/tauri.conf.json"))["version"]'
+      - name: Build and test the web application
+        run: |
+          npm ci --no-fund --no-audit
+          npm run typecheck
+          npm run test:web
+          npm run build
+      - name: Check migrations, evidence, backup and sync
+        env:
+          POSTGRES_HOST: db
+          DJANGO_DEBUG: "1"
+          TEST_DB_NAME: test_ci
+        run: |
+          export DJANGO_SECRET_KEY="$(openssl rand -hex 40)"
+          export PYTHONPATH="$PWD/apps/legal/backend:$PWD/core:$PWD/modules/legal"
+          python -m pip install -q -r apps/legal/backend/requirements-dev.txt
+          python -I -B scripts/ci/check_parser_runtime.py --repo .
+          python apps/legal/backend/manage.py makemigrations --check --dry-run
+          python -m pytest -q -p no:logging --create-db \
+            core/caseorg_core/ai/test_embedding_safety.py \
+            core/caseorg_core/citations/test_sheet_sync.py \
+            core/caseorg_core/citations/test_spreadsheets.py \
+            core/caseorg_core/documents/test_links.py \
+            core/caseorg_core/documents/test_media_type.py \
+            core/caseorg_core/extraction/test_csv_reading.py \
+            core/caseorg_core/extraction/test_pdf_fonts.py \
+            core/caseorg_core/extraction/test_reader_sample.py \
+            core/caseorg_core/extraction/test_recovery.py \
+            core/caseorg_core/extraction/test_sheets.py \
+            core/caseorg_core/extraction/test_tables.py \
+            core/caseorg_core/extraction/test_workbook_review.py \
+            core/caseorg_core/extraction/tests.py::test_pdf_region_keeps_displayed_copy_across_ocr_runs \
+            core/caseorg_core/platform/test_backup_export.py \
+            core/caseorg_core/platform/test_tools.py \
+            core/caseorg_core/platform/test_upgrade.py \
+            core/caseorg_core/sync \
+            modules/legal/caseorg_legal/analysis/test_decision_sync.py \
+            modules/legal/caseorg_legal/analysis/test_document_jobs.py \
+            modules/legal/caseorg_legal/analysis/test_document_layouts.py \
+            modules/legal/caseorg_legal/analysis/test_document_recovery.py \
+            modules/legal/caseorg_legal/analysis/test_review_capabilities.py \
+            modules/legal/caseorg_legal/analysis/test_statement_holdout.py \
+            modules/legal/caseorg_legal/analysis/test_transactions_api.py \
+            modules/legal/caseorg_legal/arguments/test_overview.py \
+            modules/legal/caseorg_legal/binders/test_sync.py

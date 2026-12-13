@@ -1,7 +1,7 @@
 // Argdown exchange: export the visible proof scope as Argdown text; import Argdown only as proposed suggestions.
 // Endpoints: server/analysis/api_argdown.py; format and mapping: server/analysis/services/argdown.py.
 
-import { api, ApiError } from "@caseorg/api-client/api";
+import { api, ApiError, apiUrl } from "@caseorg/api-client/api";
 import type { ScopeKind } from "../api";
 
 export interface ArgdownProposed {
@@ -36,7 +36,7 @@ const P = (code: string) => `proceedings/${encodeURIComponent(code)}/analysis`;
 
 /** Download `<code>-<scope>.argdown` for one proof scope (fetch + blob, so a refusal shows as a message). */
 export async function downloadArgdown(code: string, scope: { kind: ScopeKind; id: string }): Promise<string> {
-  const url = `/api/${P(code)}/argdown?${new URLSearchParams({ [scope.kind]: scope.id })}`;
+  const url = apiUrl(`${P(code)}/argdown?${new URLSearchParams({ [scope.kind]: scope.id })}`);
   const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) {
     let detail = res.statusText;

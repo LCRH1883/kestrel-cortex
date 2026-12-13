@@ -5,7 +5,7 @@ Runs after documents.seed (EV-0042/43/901 already exist). Everything is invented
 
 import io
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -72,10 +72,18 @@ def remove_synthetic() -> int:
             model.objects.filter(pk=row.pk).delete()
             n += 1
     restr = Restriction.objects.filter(Q(item__in=items) | Q(acquisition__in=acqs))
-    n += restr.count()
+    restr_ids = list(restr.values_list("id", flat=True))
+    n += len(restr_ids)
     for r in restr:
         r.proceedings.clear()
-    restr.delete()
+    if restr_ids:
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL caseorg.allow_synthetic_purge = 'on'")
+            try:
+                cursor.execute("DELETE FROM review_restrictionchange WHERE restriction_id = ANY(%s)", [restr_ids])
+            finally:
+                cursor.execute("SET LOCAL caseorg.allow_synthetic_purge = 'off'")
+        Restriction.objects.filter(id__in=restr_ids).delete()
     n += ItemTag.objects.filter(item__in=items).delete()[0]
     n += InboxEntry.objects.filter(acquisition__in=acqs).delete()[0]
     n += ImportBatch.objects.filter(is_synthetic=True).delete()[0]

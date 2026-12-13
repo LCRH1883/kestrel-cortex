@@ -16,6 +16,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": [
       "vite/client"
     ],
@@ -49,6 +50,7 @@
   ],
   "exclude": [
     "../../../core/web/src/**/*.test.ts",
+    "../../../modules/legal/web/src/**/*.test.ts",
     "../../../shared/**/*.test.ts"
   ]
 }

@@ -11,11 +11,11 @@ and only with public text (a search, a citation, a law's id). Nothing from case 
 
 | App | Path | What it holds |
 |---|---|---|
-| authorities | `server/authorities/` | Saved case law, pinpoints, per-case notes. Offline CanLII parsing (`canlii_links.py`) and capture parsing (`capture.py`). No network code. |
-| research | `server/research/` | The A2AJ client (`a2aj.py`), search/read/save (`services.py`), treatment check (`treatment.py`), AI tools (`ai_tools.py`), exfiltration guard (`guard.py`), AI proposals (`proposals.py`). |
-| legislation | `server/legislation/` | Federal and provincial Acts and Regulations, offline search, section notes and pins. Federal download (`fetch.py`, `importer.py`); provincial import (`provincial.py`, `provincial_parsers.py`). `GET /api/legislation/status` returns `counts` with `federal_acts`, `federal_regulations`, `provincial_instruments` and `by_jurisdiction` (ca, on, bc, ab), so the UI can tell "no federal import yet" from "provincial laws only". |
-| lawcite | `server/lawcite/` | Citation formatting, citation picker, table of authorities for drafts (`formatter.py`, `links.py`, `services.py`), all offline. The AI research memo (`memo.py`, `memo_api.py`), which contacts only the chosen AI provider. |
-| UI | `web/src/features/authorities/`, `web/src/features/capture/`, `web/src/features/legislation/`, `web/src/features/drafts/cite/`, `web/src/features/drafts/toa/` | Arguments & law, Find case law, AI suggestions, capture screen, Legislation, Cite picker and Authorities panel. |
+| authorities | `modules/legal/caseorg_legal/authorities/` | Saved case law, pinpoints, per-case notes. Offline CanLII parsing (`canlii_links.py`) and capture parsing (`capture.py`). No network code. |
+| research | `modules/legal/caseorg_legal/research/` | The A2AJ client (`a2aj.py`), search/read/save (`services.py`), treatment check (`treatment.py`), AI tools (`ai_tools.py`), exfiltration guard (`guard.py`), AI proposals (`proposals.py`). |
+| legislation | `modules/legal/caseorg_legal/legislation/` | Federal and provincial Acts and Regulations, offline search, section notes and pins. Federal download (`fetch.py`, `importer.py`); provincial import (`provincial.py`, `provincial_parsers.py`). `GET /api/legislation/status` returns `counts` with `federal_acts`, `federal_regulations`, `provincial_instruments` and `by_jurisdiction` (ca, on, bc, ab), so the UI can tell "no federal import yet" from "provincial laws only". |
+| lawcite | `modules/legal/caseorg_legal/lawcite/` | Citation formatting, citation picker, table of authorities for drafts (`formatter.py`, `links.py`, `services.py`), all offline. The AI research memo (`memo.py`, `memo_api.py`), which contacts only the chosen AI provider. |
+| UI | `modules/legal/web/src/features/authorities/`, `core/web/src/features/capture/`, `modules/legal/web/src/features/legislation/`, `core/web/src/features/drafts/cite/`, `core/web/src/features/drafts/toa/` | Arguments & law, Find case law, AI suggestions, capture screen, Legislation, Cite picker and Authorities panel. |
 
 ## 2. Data model
 
@@ -103,7 +103,7 @@ There is no screen for the request log yet; `research/admin.py` is inert until t
 ## 7. AI tools and the exfiltration guard
 
 AI assistants use the same scoped tools as the MCP server
-([../operations/mcp-setup.md](../operations/mcp-setup.md)). Definitions are in `server/ai/services/tools.py`.
+([../operations/mcp-setup.md](../operations/mcp-setup.md)). Definitions are in `core/caseorg_core/ai/services/tools.py`.
 
 | Tool | Network | Notes |
 |---|---|---|
@@ -153,7 +153,7 @@ AI tools never return:
 
 ## 11. Browser button (capture)
 
-`web/src/features/capture/bookmarklet.ts` reads only `location.href`, the page title (≤ 300 characters) and the
+`core/web/src/features/capture/bookmarklet.ts` reads only `location.href`, the page title (≤ 300 characters) and the
 highlighted text (≤ 4,000). It opens `/capture#u=…&t=…&s=…`. The values travel in the URL fragment, so they are not
 sent to any server or written to a request log. The bookmarklet never reads the page's HTML and makes no requests
 from the third-party page.
@@ -164,9 +164,9 @@ normal session and CSRF token.
 
 ## 12. AI research memo
 
-`server/lawcite/memo.py`. `POST /api/proceedings/<code>/claims/<local_id>/research-memo` records a queued
+`modules/legal/caseorg_legal/lawcite/memo.py`. `POST /api/proceedings/<code>/claims/<local_id>/research-memo` records a queued
 `ResearchMemoRun` and hands it to the background worker after the transaction commits. Runs are listed, read and
-cancelled under `/api/proceedings/<code>/research-memo-runs`. UI: `web/src/features/authorities/memo/`, opened from
+cancelled under `/api/proceedings/<code>/research-memo-runs`. UI: `modules/legal/web/src/features/authorities/memo/`, opened from
 an allegation on the Claims page.
 
 Requirements: an enabled AI profile (`ai.AiProfile`, set up under **AI & Review**) and at least one authority or

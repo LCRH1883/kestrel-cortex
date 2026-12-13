@@ -6,10 +6,11 @@
     python manage.py upgrade --allow-row-decrease   a release that intentionally deletes rows
     python manage.py upgrade --no-restore-point     development only (DJANGO_DEBUG=1)
 
-Exit codes: 0 done or up to date; 1 upgrade needed (--check); 2 failed and restored;
-3 database is from a newer version (nothing changed); 4 failed before changing anything;
-5 failed and the automatic restore failed (restore the listed restore point manually).
-See core/upgrade.py for the steps.
+Exit 0 indicates success and 1 indicates a pending upgrade with --check.
+Exit 3 means a newer database and 4 means a failure before migration.
+Exit 6 means migration or verification failed. Keep the site stopped and preserve
+the database, logs and restore point. Only isolated tests opt in to automatic
+restore, which returns 2 on successful restore or 5 if restoration failed.
 """
 
 from __future__ import annotations

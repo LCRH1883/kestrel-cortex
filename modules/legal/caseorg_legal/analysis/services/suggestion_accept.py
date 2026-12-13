@@ -356,6 +356,9 @@ def _accept_common_origin(ctx: _Ctx):
     from .common import next_local_id
 
     p = ctx.payload
+    key = origins.rule_candidate_key(ctx.sg)
+    if key is not None and not origins.OriginIndex(ctx.proceeding).has_rule_candidate(key, p.get("items", [])):
+        raise _changed()
     ids = []
     for ref in p.get("items") or []:
         value = _split(ref, "item")
@@ -383,9 +386,15 @@ def _accept_common_origin(ctx: _Ctx):
 
 def _accept_inconsistency(ctx: _Ctx):
     from caseorg_core.tasks.models import Task
+    from caseorg_core.tasks.services import infer_source_fields
 
     p = ctx.payload
+    Proceeding.objects.select_for_update().get(pk=ctx.proceeding.pk)
     a, b = _anchor(ctx, p.get("a")), _anchor(ctx, p.get("b"))
+    if a.pk == b.pk:
+        raise AnalysisError("Compare two different passages.")
+    for anchor in (a, b):
+        infer_source_fields(ctx.proceeding, {"anchor_id": anchor.pk}, user=ctx.user)
     gap_key = f"compare:{min(a.id, b.id)}-{max(a.id, b.id)}:other"
     if Task.objects.filter(proceeding=ctx.proceeding, gap_key=gap_key).exists():
         raise AnalysisError("A task to compare these two passages already exists.", 409, "exists")
@@ -396,13 +405,10 @@ def _accept_inconsistency(ctx: _Ctx):
     if alternatives:
         lines += ["", "Other explanations to consider:"] + [f"- {x}" for x in alternatives]
     lines += ["", ctx.provenance]
-    label = a.version.evidence_item.label
     task = Task.objects.create(
         proceeding=ctx.proceeding, title=f"Compare statements in {_locator(a)} and {_locator(b)}"[:300],
-        description="\n".join(lines), gap_type=Task.GapType.OTHER, gap_key=gap_key, source_kind="evidence",
-        source_label=_locator(a)[:200], evidence_label=label, anchor_id=a.id,
-        source_url=f"/c/{ctx.code}/read/{label}?v={a.version.number}&page={a.page_start or 1}&anchor={a.id}",
-        created_by=ctx.user,
+        description="\n".join(lines), gap_type=Task.GapType.OTHER, gap_key=gap_key, source_kind="comparison",
+        review_anchor=a, comparison_anchor=b, created_by=ctx.user,
     )
     return "task", task.id, task.title, f"/c/{ctx.code}/tasks?id={task.id}"
 

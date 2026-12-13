@@ -69,6 +69,7 @@ export function ClaimList({ proceeding, claims, loading, selected, onSelect }: P
         />
         <div className="cl-filter-row">
           <Segmented<Filter>
+            aria-label="Show"
             size="small"
             value={filter}
             onChange={setFilter}

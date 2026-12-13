@@ -151,18 +151,6 @@ def challenger_name(c: InferenceChallenge) -> str:
     return "a challenge"
 
 
-def challenger_node(c: InferenceChallenge) -> str | None:
-    if c.by_argument_id:
-        return f"argument:{c.by_argument_id}"
-    if c.by_proposition_id:
-        return f"prop:{c.by_proposition_id}"
-    if c.by_use_id:
-        return f"use:{c.by_use_id}"
-    if c.by_inference_id:
-        return f"inference:{c.by_inference_id}"
-    return None
-
-
 def _by_text(chs: list[InferenceChallenge]) -> str:
     """ "by Northgate (contrary premise); by P5 (rebuttal)", or just "(contrary premise)" when no one is named."""
     parts = []

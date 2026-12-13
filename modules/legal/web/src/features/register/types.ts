@@ -97,10 +97,44 @@ export interface RegisterVersion {
   is_current: boolean;
   history_unknown: boolean;
   summary: string;
+  /** The title printed on this version ("" when not recorded). */
+  title?: string;
+  /** Filed, served, entered or pronounced (information only: it can still be deleted). */
+  on_record?: boolean;
   evidence: RegisterEvidenceRef | null;
   source_correspondence: { label: string; title: string } | null;
   paragraph_count: number;
   created_at: string;
+}
+
+/** A file kept with a court document (a draft, or another file of a version): an evidence item and its saves. */
+export interface RegisterFileRef {
+  label: string;
+  version: number | null;
+  original_name: string;
+  kind: string | null;
+  /** How many saves (versions) of the file are kept. */
+  saves: number;
+  updated_at: string | null;
+}
+
+export interface RegisterDraft {
+  id: number;
+  title: string;
+  note: string;
+  beside_version_id: number | null;
+  beside_version_number: number | null;
+  file: RegisterFileRef;
+  created_at: string;
+}
+
+export interface RegisterVersionFile {
+  id: number;
+  version_id: number;
+  kind: string;
+  kind_label: string;
+  note: string;
+  file: RegisterFileRef;
 }
 
 export interface ProceduralRecipientRow {
@@ -143,9 +177,16 @@ export interface ProceduralEventRow {
   recorded_at: string;
 }
 
+export interface RegisterFilers {
+  parties: { id: number; name: string; role: string; role_label: string }[];
+  groups: { id: number; name: string; kind: string; role: string }[];
+}
+
 export interface RegisterItem {
   id: number;
   display_label: string;
+  short_name?: string;
+  other_names?: string[];
   official_title: string;
   home_class: number;
   home_class_label: string;
@@ -159,6 +200,10 @@ export interface RegisterItem {
     is_order: boolean;
   };
   party: { id: number; name: string; role: string; role_label: string } | null;
+  party_group?: { id: number; name: string; kind: string } | null;
+  filers?: RegisterFilers;
+  /** Whether we or another party filed it ("" when not stated). */
+  filed_by: "" | "us" | "other";
   branch: string;
   branch_label: string;
   related_family: { id: number; display_label: string } | null;
@@ -172,7 +217,10 @@ export interface RegisterItem {
   served_recipient_count: number;
   event_count: number;
   has_correspondence: boolean;
+  /** Every version, newest first: the thread under the row. */
   history: RegisterVersion[];
+  drafts?: RegisterDraft[];
+  version_files?: RegisterVersionFile[];
 }
 
 export interface RegisterListResponse {
@@ -210,12 +258,20 @@ export interface RegisterFamilyDetail {
     is_order: boolean;
   };
   party: { id: number; name: string; role: string; role_label: string } | null;
+  party_group?: { id: number; name: string; kind: string } | null;
+  filers?: RegisterFilers;
+  /** Whether we or another party filed it ("" when not stated). */
+  filed_by: "" | "us" | "other";
   branch: string;
   branch_label: string;
   related_family: { id: number; display_label: string } | null;
   related_children: { id: number; display_label: string; home_class: number }[];
   is_paper_only: boolean;
+  short_name?: string;
+  other_names?: string[];
   notes: string;
+  drafts?: RegisterDraft[];
+  version_files?: RegisterVersionFile[];
   versions: RegisterVersion[];
   events: ProceduralEventRow[];
   created_at: string;
@@ -257,14 +313,40 @@ export interface ParagraphResponseRow {
 export interface RegisterParagraphRow {
   id: number;
   part: string;
+  /** Headings group paragraphs but carry no number. */
+  kind: "paragraph" | "heading";
+  /** 0 main paragraph, 1 sub-paragraph, 2 sub-sub-paragraph. */
+  level: number;
   label: string;
+  /** Typed by hand: kept when renumbering, and the paragraphs after it count on from it. */
+  label_pinned: boolean;
+  /** The label as printed in the document, when it could be read. */
+  source_label: string;
   order: number;
   text: string;
   corrected_text: string;
+  /** PDF page the paragraph starts on. */
   page: number | null;
+  /** PDF page it ends on, when it runs over a page break. */
+  page_end: number | null;
+  /** Page corrected by hand; not recalculated. */
+  page_manual: boolean;
+  /** False when the paragraph's text could not be found in the PDF text, so the page is unchecked. */
+  page_verified: boolean;
   anchor_id: number | null;
   claims: ParagraphClaimLinkRow[];
   responses: ParagraphResponseRow[];
+}
+
+export type MainNumbering = "1" | "A" | "a" | "I" | "i";
+export type SubNumbering = "(a)" | "(i)" | "(1)" | "(A)" | "(I)";
+
+export interface PartNumberingStyle {
+  main: MainNumbering;
+  sub: SubNumbering;
+  subsub: SubNumbering;
+  /** False: main numbering continues from the Part before. */
+  restart: boolean;
 }
 
 export interface VersionParagraphsResponse {
@@ -273,7 +355,26 @@ export interface VersionParagraphsResponse {
   version_id: number;
   version_number: number;
   evidence: { label: string; version: number } | null;
+  paragraph_styles: Record<string, PartNumberingStyle>;
   paragraphs: RegisterParagraphRow[];
+}
+
+export interface ParagraphLabelChange {
+  id: number;
+  old: string;
+  new: string;
+}
+
+/** Reply to a paragraph edit: the updated list and the labels it renumbered. */
+export interface ParagraphEditResponse extends VersionParagraphsResponse {
+  changes: ParagraphLabelChange[];
+}
+
+/** Reply to a dry run: what would be renumbered, and how many of those paragraphs have links or responses. */
+export interface ParagraphEditPreview {
+  dry_run: true;
+  changes: ParagraphLabelChange[];
+  linked: number;
 }
 
 export type ParagraphMappingKind =

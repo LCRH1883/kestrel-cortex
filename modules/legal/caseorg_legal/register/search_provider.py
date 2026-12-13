@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from django.db.models import Prefetch, Q
+
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.extraction.pdf import normalize_for_search
 
-from .models import DocumentFamily, DocumentFamilyVersion, ParagraphAnchor
+from .models import DocumentFamily, DocumentFamilyVersion
+from .visibility import visible_family_versions, visible_paragraphs
 
 _QUOTES = "\"'“”‘’「」『』"
 _HISTORICAL_STATUSES = frozenset(
@@ -37,10 +40,15 @@ def search_case_documents(
     literal = _is_quoted(query)
     hits: list[dict] = []
 
+    # As in the register, an empty family is visible, but a family with only restricted
+    # versions is hidden. Its label must never point to an inaccessible current version.
+    permitted = visible_family_versions(proceeding)
     families = (
         DocumentFamily.objects.filter(proceeding=proceeding)
+        .filter(Q(versions__isnull=True) | Q(versions__in=permitted))
+        .distinct()
         .select_related("doc_type", "party__party")
-        .prefetch_related("versions")
+        .prefetch_related(Prefetch("versions", queryset=permitted, to_attr="permitted_versions"))
     )
     for fam in families:
         dt = fam.doc_type
@@ -49,6 +57,8 @@ def search_case_documents(
         parts = [
             fam.display_label,
             fam.official_title,
+            fam.short_name,
+            *(fam.other_names or []),
             fam.notes,
             fam.branch,
             fam.get_branch_display(),
@@ -73,7 +83,7 @@ def search_case_documents(
         if normalized in normalize_for_search(fam.display_label):
             score += 4
 
-        versions = list(fam.versions.all())
+        versions = fam.permitted_versions
         curr = next((v for v in versions if v.is_current), versions[-1] if versions else None)
         ver_tag = f"v{curr.version_number}" if curr else ""
         label_bits = [f"Form {form_num}" if form_num else "", dt.name, ver_tag]
@@ -95,7 +105,7 @@ def search_case_documents(
         )
 
     paragraphs = (
-        ParagraphAnchor.objects.filter(family_version__family__proceeding=proceeding)
+        visible_paragraphs(proceeding)
         .select_related("family_version__family__doc_type")
         .order_by("family_version__family_id", "-family_version__version_number", "order", "id")
     )

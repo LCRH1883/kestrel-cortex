@@ -8,6 +8,8 @@ class ApplicationsConfig(AppConfig):
     verbose_name = "Applications, hearings and orders"
 
     def ready(self) -> None:
+        from . import signals  # noqa: F401  (keeps group respondents in step with membership)
+
         try:
             from caseorg_core.search import providers
         except ImportError:

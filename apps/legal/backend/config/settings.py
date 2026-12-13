@@ -3,6 +3,16 @@
 import os
 from pathlib import Path
 
+from caseorg_core.platform import document_intelligence
+from caseorg_core.platform.desktop_config import (
+    derive_data_paths,
+    derive_hosts_and_origins,
+    has_web_dist,
+    normalize_base_path,
+    resolve_mode,
+    resolve_web_dist_dir,
+)
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parents[2]
 
@@ -16,11 +26,13 @@ def env(name: str, default: str | None = None) -> str:
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG", "0") == "1"
+CASEORG_MODE = resolve_mode(os.environ)
+PUBLIC_URL = (os.environ.get("PUBLIC_URL") or "").strip()
+BASE_PATH = normalize_base_path(os.environ.get("BASE_PATH"))
 # Loopback by default; "app" is the Compose service name used by the web proxy.
-ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,app").split(",")
-CSRF_TRUSTED_ORIGINS = env(
-    "DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-).split(",")
+ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS = derive_hosts_and_origins(os.environ)
+if PUBLIC_URL.lower().startswith("https://"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -46,6 +58,10 @@ INSTALLED_APPS = [
     "caseorg_legal.authorities",
     "caseorg_legal.register",
     "caseorg_legal.applications",
+    "caseorg_legal.court_calendar",
+    "caseorg_legal.relief",
+    "caseorg_legal.intake",
+    "caseorg_legal.people",
     "caseorg_core.ai",
     "caseorg_core.tasks",
     "caseorg_legal.analysis",
@@ -64,6 +80,23 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Security headers and the activity log. Django sets the CSP and the other headers on every response (Nginx no
+# longer adds them to /api/), so the desktop app without Nginx keeps them. Policy: caseorg_core/platform/headers.py.
+INSTALLED_APPS += ["caseorg_core.audit"]
+MIDDLEWARE.insert(0, "caseorg_core.platform.headers.SecurityHeadersMiddleware")
+MIDDLEWARE.append("caseorg_core.audit.middleware.AuditContextMiddleware")
+MIDDLEWARE.append("caseorg_core.platform.rls.RlsContextMiddleware")
+# Outermost: a read that failed while the database was restarting is tried once more (platform/resilience.py).
+MIDDLEWARE.insert(0, "caseorg_core.platform.resilience.ResilienceMiddleware")
+SECURE_REFERRER_POLICY = "no-referrer"
+
+# Optional built SPA directory for standalone / desktop serving without Nginx.
+WEB_DIST_DIR = resolve_web_dist_dir(os.environ)
+if has_web_dist(WEB_DIST_DIR):
+    _sec_idx = MIDDLEWARE.index("django.middleware.security.SecurityMiddleware")
+    MIDDLEWARE.insert(_sec_idx + 1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    WHITENOISE_ROOT = str(WEB_DIST_DIR)
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -104,7 +137,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-ca"
-TIME_ZONE = "America/Vancouver"
+TIME_ZONE = env("TIME_ZONE", "America/Vancouver")
 USE_I18N = True
 USE_TZ = True
 
@@ -116,10 +149,13 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 
 # Immutable source bytes, drafts and derivatives. Never inside the Git tree.
-VAULT_DIR = Path(env("VAULT_DIR", str(REPO_ROOT / "vault")))
-BACKUP_DIR = Path(env("BACKUP_DIR", str(VAULT_DIR / "_backups")))
-# Isolated home, cache, binary and per-run scratch directories for managed AI CLIs.
-AGENT_DATA_DIR = Path(env("AGENT_DATA_DIR", str(VAULT_DIR / "_agents")))
+_DATA_PATHS = derive_data_paths(os.environ, REPO_ROOT)
+DATA_DIR = _DATA_PATHS["DATA_DIR"]
+VAULT_DIR = _DATA_PATHS["VAULT_DIR"]
+BACKUP_DIR = _DATA_PATHS["BACKUP_DIR"]
+# Isolated home, cache, binary and per-run scratch directories for managed AI CLIs. A folder of its own beside
+# the vault (/agent-data in the container), never inside the vault, the backup folder or an evidence drive.
+AGENT_DATA_DIR = _DATA_PATHS["AGENT_DATA_DIR"]
 # Large uploads spool inside the private vault, never the shared /tmp.
 FILE_UPLOAD_TEMP_DIR = str(VAULT_DIR / "tmp")
 FILE_UPLOAD_PERMISSIONS = 0o600
@@ -128,7 +164,23 @@ FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700
 # export folders with their media). Colon-separated absolute paths; empty disables path import.
 CHAT_IMPORT_DIRS = [p for p in env("CHAT_IMPORT_DIRS", "").split(":") if p.strip()]
 # Restore points taken by `manage.py upgrade` (database dump + manifest). Default: VAULT_DIR/restore-points.
-RESTORE_POINT_DIR = os.environ.get("RESTORE_POINT_DIR") or None
+RESTORE_POINT_DIR = _DATA_PATHS["RESTORE_POINT_DIR"]
+# Bundled external programs (desktop builds): searched after CASEORG_TOOL_<NAME> overrides and before PATH
+# (caseorg_core.platform.tools). Empty: PATH and the usual install places only.
+TOOLS_DIR = os.environ.get("CASEORG_TOOLS_DIR") or None
+# Streamable HTTP MCP (/mcp) remote-access override. Unset (None) defaults to loopback-only in desktop/local mode
+# and allowed behind a reverse proxy in server mode.
+_mcp_remote_env = os.environ.get("MCP_HTTP_ALLOW_REMOTE", "").strip().lower()
+MCP_HTTP_ALLOW_REMOTE = None if not _mcp_remote_env else _mcp_remote_env in ("1", "true", "yes")
+# External HTTP MCP URL reached by sandboxed agent CLI runs (outside the Landlock sandbox).
+AGENT_MCP_URL = os.environ.get("AGENT_MCP_URL", "http://127.0.0.1:8000/mcp")
+CASEORG_DOCUMENT_INTELLIGENCE_DISABLED = document_intelligence.parse_disabled(
+    env("CASEORG_DOCUMENT_INTELLIGENCE_DISABLED", ""),
+)
+CASEORG_FACT_OLLAMA_PORT = os.environ.get("CASEORG_FACT_OLLAMA_PORT", "")
+CASEORG_SEARCH_OLLAMA_PORT = os.environ.get("CASEORG_SEARCH_OLLAMA_PORT", "")
+CASEORG_PDF_LAYOUT_PACK = os.environ.get("CASEORG_PDF_LAYOUT_PACK", "")
+CASEORG_PDF_OCR_PACK = os.environ.get("CASEORG_PDF_OCR_PACK", "")
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
 REST_FRAMEWORK = {
@@ -156,8 +208,8 @@ Q_CLUSTER = {
     "name": "caseorg",
     "orm": "default",
     "workers": 2,
-    "timeout": 600,
-    "retry": 720,
+    "timeout": 960,   # above pdf.OCR_TIMEOUT_S (900) so OCR records a clean timeout before Q kills it
+    "retry": 1080,
     "max_attempts": 3,
     "ack_failures": True,
     "save_limit": 500,

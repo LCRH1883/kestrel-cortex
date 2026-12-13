@@ -1,6 +1,6 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { CalendarOutlined, PlusOutlined } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Skeleton } from "antd";
+import { Alert, App as AntApp, Button, Skeleton, Space } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type Proceeding } from "@caseorg/api-client/api";
@@ -13,6 +13,7 @@ import { getApplication, listApplications, updateApplication } from "./api";
 import { applicationRowMenu } from "./applicationMenus";
 import { ApplicationCard } from "./ApplicationCard";
 import { StartApplicationModal } from "./StartApplicationModal";
+import { CourtCalendarModal } from "../calendar/CourtCalendarModal";
 import {
   APPLICATION_STATUS_OPTIONS,
   ROUTE_OPTIONS,
@@ -39,6 +40,7 @@ export function ApplicationsPage() {
   const [routeFilter, setRouteFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [startOpen, setStartOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const selectedId = appIdParam ? Number(appIdParam) : null;
   const rowMenu = useContextMenuAt();
@@ -100,9 +102,14 @@ export function ApplicationsPage() {
   const leftPanel: SidePanel = {
     title: "Applications",
     extra: (
-      <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => setStartOpen(true)}>
-        Start application
-      </Button>
+      <Space size={4}>
+        <Button size="small" icon={<CalendarOutlined />} onClick={() => setCalendarOpen(true)}>
+          Calendar
+        </Button>
+        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => setStartOpen(true)}>
+          Start application
+        </Button>
+      </Space>
     ),
     content: (
       <>
@@ -257,6 +264,7 @@ export function ApplicationsPage() {
         parties={parties}
         onCreated={(created) => navigate(applicationsUrl(code, created.id))}
       />
+      <CourtCalendarModal code={code} open={calendarOpen} onClose={() => setCalendarOpen(false)} />
     </>
   );
 }

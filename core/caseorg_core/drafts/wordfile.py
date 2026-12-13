@@ -18,6 +18,7 @@ import io
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 from dataclasses import dataclass, field
@@ -26,6 +27,9 @@ from pathlib import Path
 import docx
 from docx.oxml.ns import qn
 from lxml import etree
+
+from caseorg_core.citations.services import spreadsheet_label
+from caseorg_core.platform import tools
 
 MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MAX_DOCX_BYTES = 50 * 1024 * 1024
@@ -182,7 +186,7 @@ def build_from_sections(title: str, sections, include_headings: bool = True) -> 
     links: list[dict] = []
     for position, s in enumerate(sections, start=1):
         item = s.version.evidence_item
-        pages = _page_label(s.page_start, s.page_end)
+        pages = _page_label(s.page_start, s.page_end) or spreadsheet_label(s.anchor)
         origin_note = _origin_note(s.origin)
         heading = ""
         if include_headings:
@@ -208,7 +212,7 @@ def build_from_sections(title: str, sections, include_headings: bool = True) -> 
             "page_start": s.page_start,
             "page_end": s.page_end,
             "origin": s.origin,
-            "section_ref": heading or f"paragraphs {first}–{last}",
+            "section_ref": heading[:300] or f"paragraphs {first}–{last}",
             "original_quote": s.quote,
         })
     data = _to_bytes(document)
@@ -351,11 +355,7 @@ def _empty_comments(raw: bytes) -> bytes:
 
 
 def libreoffice_version() -> str:
-    try:
-        out = subprocess.run(["soffice", "--version"], capture_output=True, text=True, timeout=30, check=False)
-        return (out.stdout or "").strip().splitlines()[0][:120] if out.stdout else "LibreOffice"
-    except (OSError, subprocess.SubprocessError):
-        return "LibreOffice"
+    return (tools.version("soffice") or "LibreOffice")[:120]
 
 
 def freeze_pdf(data: bytes, timeout: int = FREEZE_TIMEOUT_S) -> bytes:
@@ -365,14 +365,21 @@ def freeze_pdf(data: bytes, timeout: int = FREEZE_TIMEOUT_S) -> bytes:
         src = work / "revision.docx"
         src.write_bytes(data)
         profile = work / "profile"
+        try:
+            soffice = tools.require("soffice")
+        except tools.ToolMissing as exc:
+            raise ConversionFailed(str(exc).rstrip(".")) from exc
+        out_dir = work / "out"
+        out_dir.mkdir(parents=True, exist_ok=True)
         cmd = [
-            "soffice", f"-env:UserInstallation=file://{profile}", "--headless", "--invisible", "--nologo",
+            soffice, f"-env:UserInstallation={profile.as_uri()}", "--headless", "--invisible", "--nologo",
             "--norestore", "--nodefault", "--nolockcheck", "--convert-to", "pdf:writer_pdf_Export",
-            "--outdir", str(work / "out"), str(src),
+            "--outdir", str(out_dir), str(src),
         ]
+        locale = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
         try:
             proc = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False, cwd=work,
-                                  env={"HOME": str(work), "PATH": "/usr/bin:/bin:/usr/local/bin", "LANG": "C.UTF-8"})
+                                  env={"HOME": str(work), "PATH": tools.search_path("soffice"), "LANG": locale})
         except subprocess.TimeoutExpired as exc:
             raise ConversionFailed(f"LibreOffice did not finish within {timeout} s") from exc
         except OSError as exc:

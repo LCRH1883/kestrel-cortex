@@ -37,10 +37,12 @@ ARG REQUIREMENTS=requirements-dev.txt
 COPY apps/legal/backend/requirements.txt apps/legal/backend/requirements-dev.txt ./
 RUN pip install -r ${REQUIREMENTS}
 
-# Run as an unprivileged user; vault and LibreOffice profiles live in volumes.
+# Run as an unprivileged user; vault and LibreOffice profiles live in volumes. /agent-data holds the AI
+# agents' homes and scratch, beside the vault and never in it (the sandbox needs no extra package: Landlock).
 RUN useradd --create-home --uid 1000 caseapp \
-    && mkdir -p /vault /tmp/caseapp \
-    && chown -R caseapp:caseapp /vault /tmp/caseapp
+    && mkdir -p /vault /tmp/caseapp /models /agent-data /run/case-backup \
+    && chown -R caseapp:caseapp /vault /tmp/caseapp /models /agent-data /run/case-backup \
+    && chmod 700 /run/case-backup
 USER caseapp
 
 COPY --chown=caseapp:caseapp core ./core
@@ -53,5 +55,7 @@ ENV PYTHONPATH="/app/apps/legal/backend:/app/core:/app/modules/legal" \
     DJANGO_SETTINGS_MODULE="config.settings"
 WORKDIR /app/apps/legal/backend
 
+ARG GIT_COMMIT=unknown
+ENV GIT_COMMIT=${GIT_COMMIT}
 EXPOSE 8000
 CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py createcachetable && python manage.py runserver 0.0.0.0:8000"]

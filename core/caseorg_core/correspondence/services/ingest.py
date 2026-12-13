@@ -1,6 +1,8 @@
 """Mail file intake: store the original first, then parse from the vault bytes.
 
-    import_mail_file()   one uploaded .eml / .mbox / .msg (any other file is stored as ordinary evidence)
+    import_mail_file()   one uploaded file: .eml / .mbox / .msg are parsed; any other file (a PDF or Word letter, an
+                         order, an application) is filed as a letter. Everything is correspondence, never evidence.
+    file_as_letter()     make a stored non-email file a letter in Correspondence
     process_email()      parse a stored email version into Correspondence rows, children and text
     process_mailbox()    split a stored MBOX archive into archive-derived messages
 
@@ -22,7 +24,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from caseorg_core.cases.models import Party, Proceeding
-from caseorg_core.documents import vault
+from caseorg_core.documents import media_type, vault
 from caseorg_core.documents.intake import ImportMeta, import_file
 from caseorg_core.documents.models import Acquisition, DocumentVersion, EvidenceItem, FamilyLink
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
@@ -41,6 +43,9 @@ CHILD_ROLES = {
     "embedded_message": FamilyLink.Role.EMBEDDED_MESSAGE,
 }
 TEXT_PROFILE = "email-v1"
+# Emails are correspondence (COR-0001), not evidence; "Mark as evidence" makes an evidence copy (documents.copies).
+AREA = "correspondence"
+MAIL_AREAS = {Kind.EMAIL: AREA, Kind.MAILBOX: AREA}
 MSG_MEDIA = "application/vnd.ms-outlook"
 
 
@@ -52,6 +57,10 @@ class MailOptions:
     method: str = Acquisition.Method.OTHER
     batch_request_id: str = ""
     synthetic: bool = False
+    in_evidence: bool = False
+    destination: str = AREA
+    # Set for mail from a folder marked as sent mail: the owner sent it, whatever the addresses say.
+    direction: str = ""
 
 
 @dataclass
@@ -70,10 +79,11 @@ class MailOutcome:
 
 def import_mail_file(*, user, stream, filename: str, request_id: str, options: MailOptions,
                      attach_to: EvidenceItem | None = None) -> MailOutcome:
+    """Import one file into Correspondence. It is never evidence: ``options.in_evidence`` adds an evidence copy."""
     result = import_file(
         user=user, stream=stream, filename=filename, proceeding=options.proceeding, request_id=request_id,
         meta=ImportMeta(method=options.method, received_from=options.received_from),
-        attach_to=attach_to, synthetic=options.synthetic,
+        attach_to=attach_to, synthetic=options.synthetic, area=AREA,
     )
     item = result.acquisition.evidence_item
     out = MailOutcome(filename=filename, request_id=request_id, label=item.label, kind=result.version.kind,
@@ -82,12 +92,42 @@ def import_mail_file(*, user, stream, filename: str, request_id: str, options: M
         msg = process_email(user=user, acquisition=result.acquisition, version=result.version, options=options,
                             outcome=out)
         out.parse_status, out.parse_message = msg.parse_status, msg.parse_message
+        if options.in_evidence and options.proceeding is not None:
+            mark_as_evidence(msg.correspondence, user=user, proceeding=options.proceeding)
     elif result.version.kind == Kind.MAILBOX:
         process_mailbox(user=user, acquisition=result.acquisition, version=result.version, options=options,
                         outcome=out)
     else:
-        out.parse_message = "Not an email file; stored as ordinary evidence."
+        corr = file_as_letter(item, custodian=options.custodian)
+        out.parse_message = "Filed as a letter in Correspondence."
+        if options.in_evidence and options.proceeding is not None:
+            mark_as_evidence(corr, user=user, proceeding=options.proceeding)
     return out
+
+
+def file_as_letter(item: EvidenceItem, *, custodian: str = "") -> Correspondence:
+    """A stored file that is not an email (a letter, order, application…) as a letter in Correspondence. Idempotent."""
+    corr, _ = Correspondence.objects.get_or_create(
+        evidence_item=item,
+        defaults={"type": Correspondence.Type.LETTER, "subject": (item.title or item.label)[:500],
+                  "custodian": custodian[:200]},
+    )
+    return corr
+
+
+@transaction.atomic
+def mark_as_evidence(corr: Correspondence, *, user, proceeding: Proceeding,
+                     version: DocumentVersion | None = None) -> EvidenceItem:
+    """Mark an email as evidence. An email filed as correspondence (COR-) stays there and gets an evidence copy (EV-);
+    an older email that is still numbered as evidence is just tagged. Returns the evidence item."""
+    from caseorg_core.documents import copies
+
+    item = corr.evidence_item
+    evidence = copies.evidence_copy(item, user=user, proceeding=proceeding, version=version) if item.area else item
+    if not corr.in_evidence:
+        corr.in_evidence = True
+        corr.save(update_fields=["in_evidence"])
+    return evidence
 
 
 # ---------------------------------------------------------------- email
@@ -114,6 +154,9 @@ def process_email(*, user, acquisition: Acquisition, version: DocumentVersion, o
             if msg is None:
                 data = version.blob.path.read_bytes()
                 msg, parsed = _parse_and_store(item, version, data, options)
+            elif options.in_evidence and not msg.correspondence.in_evidence:
+                msg.correspondence.in_evidence = True
+                msg.correspondence.save(update_fields=["in_evidence"])
             if msg.parse_status in {EmailMessage.ParseStatus.PARSED, EmailMessage.ParseStatus.PARTIAL}:
                 if parsed is None:
                     parsed = parse_stored(msg)
@@ -159,7 +202,8 @@ def _parse_and_store(item, version, data: bytes, options: MailOptions) -> tuple[
         tz_offset_minutes=parsed.tz_offset_minutes,
         received_at=parsed.received_at,
         custodian=options.custodian[:200],
-        direction=_direction(parsed, options.custodian),
+        direction=options.direction or _direction(parsed, options.custodian),
+        in_evidence=options.in_evidence,
     )
     msg = EmailMessage.objects.create(
         correspondence=corr,
@@ -175,7 +219,7 @@ def _parse_and_store(item, version, data: bytes, options: MailOptions) -> tuple[
         parse_status=parsed.status,
         parse_message=parsed.status_message[:300],
     )
-    _store_participants(corr, parsed)
+    _store_participants(corr, parsed, proceeding=options.proceeding)
     rows: dict[str, MimePart] = {}
     for part in parsed.parts:
         rows[part.path] = MimePart.objects.create(
@@ -217,8 +261,14 @@ def _stub(item, version, status: str, message: str, options: MailOptions) -> Ema
     return msg
 
 
-def _store_participants(corr: Correspondence, parsed) -> None:
-    parties = {p.name.casefold(): p for p in Party.objects.all()}
+def _store_participants(corr: Correspondence, parsed, *, proceeding: Proceeding | None = None) -> None:
+    parties: dict[str, Party] = {}
+    if proceeding is not None:
+        from caseorg_core.cases import case_people
+
+        member_ids = case_people.party_ids(proceeding)
+        if member_ids:
+            parties = {p.name.casefold(): p for p in Party.objects.filter(id__in=member_ids)}
     CorrespondenceParticipant.objects.bulk_create(
         CorrespondenceParticipant(
             correspondence=corr, role=role, position=pos, display_name=name, address=address,
@@ -229,11 +279,16 @@ def _store_participants(corr: Correspondence, parsed) -> None:
 
 
 def _direction(parsed, custodian: str) -> str:
+    return direction_for([(r, a) for r, _, _, a in parsed.participants], custodian)
+
+
+def direction_for(participants, custodian: str) -> str:
+    """Sent or received by the custodian, from (role, address) pairs. Blank when the custodian has no address."""
     who = (custodian or "").casefold()
     if "@" not in who:
         return ""
-    senders = {a.casefold() for r, _, _, a in parsed.participants if r in {"from", "sender"}}
-    recipients = {a.casefold() for r, _, _, a in parsed.participants if r in {"to", "cc", "bcc"}}
+    senders = {(a or "").casefold() for r, a in participants if r in {"from", "sender"}}
+    recipients = {(a or "").casefold() for r, a in participants if r in {"to", "cc", "bcc"}}
     sent = any(a and a in who for a in senders)
     got = any(a and a in who for a in recipients)
     if sent and got:
@@ -249,9 +304,7 @@ def _sniff(part) -> str:
     if not part.payload:
         return ""
     try:
-        import magic
-
-        return magic.from_buffer(part.payload[:8192], mime=True)[:200]
+        return media_type.from_bytes(part.payload[:8192])[:200]
     except Exception:  # noqa: BLE001
         return ""
 

@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "@caseorg/api-client/api";
 import { PanelSection } from "@caseorg/ui/shell/parts";
-import type { AiProfile } from "@caseorg/core-web/features/ai/types";
+import { AiModelSelector } from "@caseorg/core-web/features/ai/AiModelSelector";
+import type { AiProfile, ReasoningEffort } from "@caseorg/core-web/features/ai/types";
 import { destinationWords, errorText, pickerApi, RUN_STATUS_LABEL, sgApi, sgKeys, type RunScopeKind } from "./api";
 import type { RuleRunResult, SuggestionRun } from "./types";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
@@ -78,6 +79,9 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
   const profiles = useQuery({ queryKey: ["ai-profiles"], queryFn: () => api<AiProfile[]>("ai/profiles") });
   const enabled = (profiles.data ?? []).filter((p) => p.enabled);
   const [profileId, setProfileId] = useState<number | undefined>();
+  const [modelId, setModelId] = useState("");
+  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>("");
+  const [fastMode, setFastMode] = useState(false);
   const profile = enabled.find((p) => p.id === profileId) ?? enabled.find((p) => p.is_default) ?? enabled[0];
   const [scopeKind, setScopeKind] = useState<RunScopeKind>("claim");
   const [scopeId, setScopeId] = useState<string | undefined>();
@@ -95,6 +99,9 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
     mutationFn: () =>
       sgApi.startRun(code, {
         profile_id: profile?.id,
+        model_id: modelId.trim() || undefined,
+        reasoning_effort: reasoningEffort || undefined,
+        fast_mode: fastMode || undefined,
         scope: { kind: scopeKind, id: scopeKind === "event" ? Number(scopeId) : scopeId! },
         instructions: instructions.trim() || undefined,
       }),
@@ -124,16 +131,26 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
         </div>
       ) : (
         <div className="sg-ask">
-          <label className="sg-field">
-            <span>Profile</span>
-            <Select
+          <div className="sg-field">
+            <span>AI &amp; model</span>
+            <AiModelSelector
+              mode="profile"
               size="small"
-              aria-label="AI profile"
-              value={profile?.id}
-              onChange={(v: number) => setProfileId(v)}
-              options={enabled.map((p) => ({ value: p.id, label: p.name }))}
+              profiles={profiles.data}
+              value={{
+                profileId: profile?.id ?? null,
+                modelId,
+                reasoningEffort,
+                fastMode,
+              }}
+              onChange={(next) => {
+                setProfileId(next.profileId ?? undefined);
+                setModelId(next.modelId);
+                setReasoningEffort(next.reasoningEffort);
+                setFastMode(Boolean(next.fastMode));
+              }}
             />
-          </label>
+          </div>
           {profile && (
             <p className="an-note">
               Sends excerpts to a <strong>{destinationWords(profile.destination)}</strong> model. Only material your
@@ -178,7 +195,7 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
               value={instructions}
               maxLength={2000}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="e.g. Look for events that may be connected."
+              placeholder="Describe what to look for"
             />
           </label>
           <div className="an-actions">

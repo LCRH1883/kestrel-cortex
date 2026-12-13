@@ -22,6 +22,12 @@ FALLBACK_EXT = {
     "message/global": ".eml",
     "text/plain": ".txt",
     "text/html": ".html",
+    # Some platforms have no spreadsheet entries in their MIME database. These are
+    # display names for unnamed attachments. Intake still validates the actual bytes.
+    "text/csv": ".csv",
+    "text/x-csv": ".csv",
+    "application/csv": ".csv",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
     "application/pdf": ".pdf",
     "image/jpeg": ".jpg",
 }
@@ -71,6 +77,9 @@ def import_child(*, user, data: bytes, filename: str, parent_acquisition: Acquis
         attach_to=attach_to,
         synthetic=synthetic,
         fallback_kind=fallback_kind,
+        # Attachments and archive messages are the same kind of file as their parent: correspondence (COR-) for mail
+        # imported as correspondence, evidence for an email file brought in as evidence.
+        area=parent_acquisition.evidence_item.area,
     )
 
 

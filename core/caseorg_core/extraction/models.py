@@ -6,6 +6,7 @@ never mixes pages from different generations. Older generations are kept so
 anchors that cite them still resolve.
 """
 
+from django.conf import settings
 from django.db import models
 
 from caseorg_core.documents.models import Blob, DocumentVersion
@@ -69,6 +70,47 @@ class ExtractionRun(models.Model):
         ordering = ["version", "-generation"]
         constraints = [
             models.UniqueConstraint(fields=["version", "generation"], name="uniq_run_generation")
+        ]
+
+
+class WorkbookReview(models.Model):
+    """One local, pending approval for a new reading. Never transport worker authority to a peer."""
+
+    run = models.OneToOneField(ExtractionRun, primary_key=True, on_delete=models.CASCADE)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    proceeding = models.ForeignKey("cases.Proceeding", on_delete=models.CASCADE)
+    source_hash = models.CharField(max_length=64)
+    include = models.JSONField()
+
+
+class PdfReadingPreview(models.Model):
+    """Unpublished, proceeding-scoped output, never an extraction generation."""
+
+    class State(models.TextChoices):
+        PENDING = "pending"
+        RUNNING = "running"
+        READY = "ready"
+        FAILED = "failed"
+        CANCELED = "canceled"
+
+    parent = models.ForeignKey(ExtractionRun, on_delete=models.CASCADE)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    proceeding = models.ForeignKey("cases.Proceeding", on_delete=models.CASCADE)
+    page = models.PositiveIntegerField()
+    engine = models.CharField(max_length=6)
+    state = models.CharField(max_length=8, choices=State.choices, default=State.PENDING)
+    source_hash = models.CharField(max_length=64)
+    result = models.JSONField(default=dict)
+    error = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    started_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["parent", "proceeding", "actor", "page", "engine"],
+                                    name="unique_pdf_page_review"),
+            models.UniqueConstraint(models.Value(1), condition=models.Q(state__in=["running", "canceled"]),
+                                    name="single_pdf_review_worker"),
         ]
 
 

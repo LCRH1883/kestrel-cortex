@@ -7,7 +7,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from caseorg_core import audit
+from caseorg_core.ai.api import can_manage_ai_settings
 from caseorg_core.ai.models import AgentRuntimeConfig
+from caseorg_core.audit import actions
 from caseorg_core.ai.services import agent_runtime
 
 
@@ -40,8 +43,12 @@ def agent_runtime_settings_view(request):
                 "config": _serialize_config(cfg),
                 "storage": agent_runtime.inspect_agent_storage(cfg),
                 "cli_specs": agent_runtime.serialize_cli_specs(),
+                "enforcement": agent_runtime.agent_enforcement(cfg),
             }
         )
+
+    if not can_manage_ai_settings(request.user):
+        return Response({"detail": "Staff permission is required to manage AI settings."}, status=status.HTTP_403_FORBIDDEN)
 
     data = request.data or {}
     if "allow_scratch_file_tools" in data:
@@ -84,12 +91,15 @@ def agent_runtime_settings_view(request):
         cfg.keep_previous_versions = keep
 
     cfg.save()
+    audit.record(request.user, actions.SETTINGS_AI, target=("setting", "ai_agents", "AI agents"),
+                 detail={"change": "agents", "fields": sorted(k for k in data if k in _serialize_config(cfg))})
     agent_runtime.sync_cleanup_schedule(cfg)
     return Response(
         {
             "config": _serialize_config(cfg),
             "storage": agent_runtime.inspect_agent_storage(cfg),
             "cli_specs": agent_runtime.serialize_cli_specs(),
+            "enforcement": agent_runtime.agent_enforcement(cfg),
         }
     )
 
@@ -97,6 +107,8 @@ def agent_runtime_settings_view(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def agent_runtime_cleanup_view(request):
+    if not can_manage_ai_settings(request.user):
+        return Response({"detail": "Staff permission is required to manage AI settings."}, status=status.HTTP_403_FORBIDDEN)
     scope = str((request.data or {}).get("scope") or "").strip()
     if scope not in agent_runtime.CLEANUP_SCOPES:
         return Response(
@@ -105,6 +117,12 @@ def agent_runtime_cleanup_view(request):
         )
     cfg = AgentRuntimeConfig.load()
     result = agent_runtime.cleanup_agent_storage(scope, cfg=cfg)
+    audit.record(
+        request.user,
+        actions.SETTINGS_AI,
+        target=("setting", "ai_agents_cleanup", "AI agent storage"),
+        detail={"change": "cleanup", "scope": scope, "freed_bytes": result["freed_bytes"], "removed": result["removed_count"]},
+    )
     return Response(
         {
             **result,

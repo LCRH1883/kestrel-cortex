@@ -3,7 +3,7 @@
 Routes (under ``/api/proceedings/<code>/analysis/``):
 
 - ``GET source-origins`` -> ``OriginsResponse`` (groups with visible members only, candidates);
-  ``POST source-origins`` ``{label, basis?, review_status?, item_ids: [>=1]}`` -> 201 group;
+  ``POST source-origins`` ``{label, basis?, review_status?, item_ids: [>=1], candidate?}`` -> 201 group;
 - ``GET/PATCH/DELETE source-origins/<local_id>`` (PATCH ``{revision, label?, basis?, review_status?}``);
 - ``POST source-origins/<local_id>/members`` ``{item_id, note?, revision?}`` -> 201 group;
 - ``DELETE source-origin-members/<id>`` -> 200 group (so the client keeps its revision);
@@ -15,6 +15,7 @@ Every write bumps the group's revision; a stale revision answers 409 ``stale_rev
 """
 
 from django.db import transaction
+from django.views.decorators.cache import never_cache
 from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -34,6 +35,7 @@ class GroupIn(serializers.Serializer):
     basis = serializers.CharField(max_length=10000, required=False, allow_blank=True)
     review_status = serializers.ChoiceField(STATUS.choices, required=False)
     item_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=200)
+    candidate = serializers.CharField(max_length=80, required=False)
 
 
 class GroupUpdateIn(serializers.Serializer):
@@ -135,6 +137,7 @@ def _group_of(proceeding, local_id) -> SourceOriginGroup:
     return group
 
 
+@never_cache
 @api_view(["GET", "POST"])
 def origins(request, code):
     proceeding = Proceeding.objects.filter(code=code).first()
@@ -158,6 +161,12 @@ def origins(request, code):
     try:
         with transaction.atomic():
             items, sc = _visible_items(proceeding, data["item_ids"])
+            if key := data.get("candidate"):
+                candidate = next((c for c in origin_services.candidates(proceeding) if c["key"] == key), None)
+                if (not candidate or candidate["group"]
+                        or {i["id"] for i in candidate["items"]} != {item.id for item in items}):
+                    raise AnalysisError("The common-origin lead changed. Review the available sources again.",
+                                        409, "reference_changed")
             status = data.get("review_status", STATUS.PROPOSED)
             if status == STATUS.REVIEWED:
                 _check_reviewed(proceeding, None, [i.id for i in items], sc)

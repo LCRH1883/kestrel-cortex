@@ -56,6 +56,7 @@ def test_anchor_covers_whole_messages_and_is_reused(client, android):
     assert (body["from_seq"], body["to_seq"]) == (2, 4)
     assert body["kind"] == "text" and body["page_start"] is None and body["page_end"] is None
     assert [s["block_key"] for s in body["segments"]] == ["m2", "m3", "m4"]
+    assert body["locator_label"] == "messages 2–4"
     for seg, seq in zip(body["segments"], (2, 3, 4), strict=True):
         text = msgs[seq].block.text
         assert seg["block_id"] == msgs[seq].block_id and seg["page"] is None and seg["rects"] == []
@@ -119,7 +120,7 @@ def test_generic_anchor_endpoint_accepts_chat_blocks(client, android):
     assert resp.status_code == 201, resp.content
     body = resp.json()
     assert body["quote"] == "오늘" and body["segments"][0]["page"] is None
-    assert body["locator_label"].startswith("line")
+    assert body["locator_label"] == "message 8"
 
 
 def test_service_caps_segments_only_for_callers_that_ask(android):
@@ -176,6 +177,57 @@ def test_annotations_never_show_other_proceedings_notes(client, android, user):
     c2 = annotations(client, label, code="C2").json()
     assert [a["anchor_id"] for a in c2] == [shared["id"], only_c2["id"]]
     assert [c["body"] for c in c2[0]["comments"]] == ["C2 note"]
+
+
+def test_events_made_from_messages_show_in_annotations_of_that_case_only(client, android):
+    label = android["label"]
+    share_with(label, "C2")
+    a = anchor(client, label, from_seq=3, to_seq=4).json()
+    body = {"description": "Agreed to meet at the site", "precision": "day", "date_start": "2026-03-03",
+            "source": {"anchor_id": a["id"], "source_text": "Android SMS, messages 3–4", "wording": a["quote"]}}
+    resp = client.post("/api/proceedings/C1/events", body, format="json")
+    assert resp.status_code == 201, resp.content
+    event_id = resp.json()["id"]
+
+    (listed,) = annotations(client, label).json()
+    assert (listed["anchor_id"], listed["from_seq"], listed["to_seq"], listed["comments"]) == (a["id"], 3, 4, [])
+    assert listed["events"] == [{"id": event_id, "description": "Agreed to meet at the site", "date_label": resp.json()["date_label"]}]
+    chron = client.get("/api/proceedings/C1/chronology").json()["events"]
+    (account,) = next(e for e in chron if e["id"] == event_id)["accounts"]
+    assert account["source"]["where"] == "messages 3–4"
+    # The event belongs to C1's chronology; C2 can see the chat but not C1's event.
+    assert annotations(client, label, code="C2").json() == []
+
+
+def test_passage_tags_belong_to_one_case(client, android):
+    from caseorg_core.citations.models import AnchorTag
+    from caseorg_core.review.models import Tag
+
+    label = android["label"]
+    share_with(label, "C2")
+    a = anchor(client, label, from_seq=2, to_seq=2).json()
+    url = f"/api/proceedings/C1/anchors/{a['id']}/tags"
+    made = client.post(url, {"name": "Threat"}, format="json")
+    assert made.status_code == 201, made.content
+    again = client.post(url, {"tag": made.json()["tag_id"]}, format="json")
+    assert again.status_code == 200 and again.json()["id"] == made.json()["id"]
+    assert client.post(url, {}, format="json").status_code == 400
+
+    (listed,) = annotations(client, label).json()
+    assert [t["name"] for t in listed["tags"]] == ["Threat"] and listed["comments"] == []
+    assert annotations(client, label, code="C2").json() == []
+    # A tag in use on a passage can't be deleted; removing the passage tag is per case.
+    assert client.delete(f"/api/tags/{made.json()['tag_id']}").status_code == 409
+    assert client.delete(f"/api/proceedings/C2/anchor-tags/{made.json()['id']}").status_code == 404
+    assert client.delete(f"/api/proceedings/C1/anchor-tags/{made.json()['id']}").status_code == 204
+    assert not AnchorTag.objects.exists() and Tag.objects.filter(name="Threat").exists()
+
+
+def test_passage_tags_need_the_passage_in_scope(client, android):
+    label = android["label"]
+    a = anchor(client, label, from_seq=2, to_seq=2).json()
+    # C2 can't see this chat (not shared), so it can't tag the passage.
+    assert client.post(f"/api/proceedings/C2/anchors/{a['id']}/tags", {"name": "X"}, format="json").status_code == 404
 
 
 def test_annotations_include_only_this_chats_anchors(client, android):

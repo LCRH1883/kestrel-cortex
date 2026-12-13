@@ -12,15 +12,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Dropdown, Result, Skeleton, Space, Tooltip } from "antd";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, type Proceeding } from "@caseorg/api-client/api";
+import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
 import { LIST_ROW_SELECTOR, ListRow } from "@caseorg/ui/shell/parts";
 import { Workspace, type PanelTab } from "@caseorg/ui/shell/Workspace";
 import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
 import { ARCHIVE_CONFIRM, useSetArchived } from "./ArchiveControls";
+import { useFileDropTarget } from "../evidence/fileDropTarget";
+import { openInDefaultApp } from "../settings/desktopBridge";
 import { draftMenuItems, focusTitleOf } from "./draftMenus";
 import { DraftEditor } from "./DraftEditor";
 import { ORIGIN } from "./DraftPanels";
-import { draftsApi, type DraftRow } from "./draftsApi";
+import { draftsApi, saveDocx, type DraftRow } from "./draftsApi";
 import { FromSourceModal } from "./FromSourceModal";
 import { SlotProvider, SlotTarget, type RightTab } from "./panelSlots";
 import "./drafts.css";
@@ -88,6 +90,18 @@ export function DraftsPage() {
     onError: (err) => message.error(`Could not import the Word file: ${err.message}`),
   });
 
+  // Word files dropped on Notes become notes; anything else is not a note.
+  useFileDropTarget({
+    title: "Import Word files as notes",
+    detail: "Each .docx becomes a note. Other files are not imported here.",
+    onFiles: (files) => {
+      const docx = files.filter((f) => /\.docx$/i.test(f.name));
+      for (const f of docx) importWord.mutate(f);
+      if (docx.length < files.length)
+        void message.warning("Only Word (.docx) files can become notes. Import other files as evidence.");
+    },
+  });
+
   if (proceedings.isSuccess && !proceeding) {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
   }
@@ -112,6 +126,50 @@ export function DraftsPage() {
 
   const copy = (text: string, what: string) => sharedCopy(message, text, what);
   const open = (id: number) => id !== selected && navigate(`/c/${code}/drafts/${id}`);
+  const openInApp = (d: DraftRow) => {
+    const rev = d.head_revision;
+    if (!rev || d.restricted) return;
+    const ext = d.format === "docx" ? "docx" : "md";
+    const safeTitle = (d.title || `draft-${d.id}`).replace(/[^\w.-]+/g, "_");
+    const filename = safeTitle.endsWith(`.${ext}`) ? safeTitle : `${safeTitle}.${ext}`;
+    let parentRev = rev;
+
+    void openInDefaultApp({
+      url: draftsApi.downloadUrl(code, d.id, rev),
+      filename,
+      editable: true,
+      editKey: `draft-${code}-${d.id}`,
+      onSaveBack: async (blob, _filename, key) => {
+        const revision = { parent_revision: parentRev, idempotency_key: key };
+        const out = d.format === "docx"
+          ? await saveDocx(code, d.id, { ...revision, file: blob })
+          : await draftsApi.save(code, d.id, { ...revision, content: await blob.text() });
+        void queryClient.invalidateQueries({ queryKey: ["drafts", code] });
+        void queryClient.invalidateQueries({ queryKey: ["draft-revisions", code, d.id] });
+        // A refetch would remount the in-app editor, potentially discarding newer edits.
+        void queryClient.invalidateQueries({ queryKey: ["draft", code, d.id], refetchType: "none" });
+        if (out.kind === "conflict") {
+          throw new ApiError(409, "Draft changed elsewhere. Your revision was kept. Review history before reopening.");
+        }
+        parentRev = out.draft.revision.number;
+      },
+      onSaveStatus: (st) => {
+        if (st.ok) message.success(`Saved changes from default app back to "${d.title}" (rev ${parentRev})`);
+        else message.error(st.message, st.retrying ? 5 : 0);
+      },
+    })
+      .then((res) =>
+        message.success(
+          res.editable
+            ? `Opened "${d.title}" in default app — saves sync back automatically`
+            : `Opened "${d.title}"`,
+        ),
+      )
+      .catch((err: unknown) =>
+        message.error(err instanceof Error ? err.message : "Could not open draft in default app"),
+      );
+  };
+
   // Right-click, Shift+F10 or "⋯" on a note: the note's own actions (Details tab), from the list.
   const rowMenu = (d: DraftRow, children: ReactNode) => (
     <ContextMenu
@@ -120,6 +178,7 @@ export function DraftsPage() {
       items={() =>
         draftMenuItems(code, d, {
           open: () => open(d.id),
+          openInDefaultApp: () => openInApp(d),
           rename: () => {
             open(d.id);
             focusTitleOf(d.id);

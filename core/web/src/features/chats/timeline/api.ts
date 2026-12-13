@@ -33,8 +33,8 @@ export function errorText(e: unknown): string {
 
 export const timelineKeys = {
   all: (code: string) => [...chatKeys.all(code), "timeline"] as const,
-  window: (code: string, sources: string, origin: Origin) =>
-    [...timelineKeys.all(code), "window", sources, origin] as const,
+  window: (code: string, sources: string, origin: Origin, layers = "") =>
+    [...timelineKeys.all(code), "window", sources, origin, layers] as const,
   density: (code: string, sources: string, tz: string) => [...timelineKeys.all(code), "density", sources, tz] as const,
   search: (code: string, sources: string, q: string) => [...timelineKeys.all(code), "search", sources, q] as const,
   views: (code: string) => [...chatKeys.all(code), "views"] as const,
@@ -46,15 +46,16 @@ type PageParam = { around: string } | { around_msg: string } | { after: string }
 /**
  * The merged stream of the chats in `sources` (labels in column order), loaded in both
  * directions from `origin`. A new origin is a new window (a jump); the old one stays cached.
+ * `layers`: the translation layer shown per column ("12,,7", see layerChoice.ts), "" for none.
  */
-export function useTimeline(code: string, sources: string[], origin: Origin) {
+export function useTimeline(code: string, sources: string[], origin: Origin, layers = "") {
   const key = sources.join(",");
   const first: PageParam = !origin ? null : "at" in origin ? { around: origin.at } : { around_msg: origin.msg };
   return useInfiniteQuery({
-    queryKey: timelineKeys.window(code, key, origin),
+    queryKey: timelineKeys.window(code, key, origin, layers),
     enabled: sources.length > 0,
     initialPageParam: first as PageParam,
-    queryFn: ({ pageParam }) => api<TimelinePage>(`${P(code)}/timeline${qs({ sources: key, limit: PAGE, ...pageParam })}`),
+    queryFn: ({ pageParam }) => api<TimelinePage>(`${P(code)}/timeline${qs({ sources: key, layers, limit: PAGE, ...pageParam })}`),
     getNextPageParam: (last): PageParam | undefined =>
       last.has_after && last.after_cursor ? { after: last.after_cursor } : undefined,
     getPreviousPageParam: (head): PageParam | undefined =>

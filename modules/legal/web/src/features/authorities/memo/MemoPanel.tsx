@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Checkbox, Input, Segmented, Select } from "antd";
+import { Button, Checkbox, Input, Segmented } from "antd";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { draftUrl } from "@caseorg/ui/links/urls";
-import type { AiProfile } from "@caseorg/core-web/features/ai/types";
+import { AiModelSelector } from "@caseorg/core-web/features/ai/AiModelSelector";
+import type { AiProfile, ReasoningEffort } from "@caseorg/core-web/features/ai/types";
 import type { LegalBrief } from "../../claims/legalApi";
 import {
   destinationLabel,
@@ -64,6 +65,9 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
   });
   const enabled = (profiles.data ?? []).filter((p) => p.enabled);
   const [profileId, setProfileId] = useState<number | undefined>();
+  const [modelId, setModelId] = useState("");
+  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>("");
+  const [fastMode, setFastMode] = useState(false);
   const profile = enabled.find((p) => p.id === profileId) ?? enabled.find((p) => p.is_default) ?? enabled[0];
   const [includeOpposing, setIncludeOpposing] = useState(true);
   const [length, setLength] = useState<MemoLength>("standard");
@@ -87,6 +91,9 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
     mutationFn: () =>
       memoApi.start(code, localId, {
         profile_id: profile?.id,
+        model_id: modelId.trim() || undefined,
+        reasoning_effort: reasoningEffort || undefined,
+        fast_mode: fastMode || undefined,
         include_opposing: includeOpposing,
         length,
         instructions: instructions.trim(),
@@ -127,19 +134,26 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
         if (!blocked) start.mutate();
       }}
     >
-      <label className="mm-field">
-        <span id={ids.profile}>AI profile</span>
-        <Select
+      <div className="mm-field">
+        <span id={ids.profile}>AI &amp; model</span>
+        <AiModelSelector
+          mode="profile"
           size="small"
-          aria-labelledby={ids.profile}
-          value={profile?.id}
-          onChange={(v: number) => setProfileId(v)}
-          options={enabled.map((p) => ({
-            value: p.id,
-            label: `${p.name} · ${destinationLabel(p.destination)}${p.is_default ? " · default" : ""}`,
-          }))}
+          profiles={profiles.data}
+          value={{
+            profileId: profile?.id ?? null,
+            modelId,
+            reasoningEffort,
+            fastMode,
+          }}
+          onChange={(next) => {
+            setProfileId(next.profileId ?? undefined);
+            setModelId(next.modelId);
+            setReasoningEffort(next.reasoningEffort);
+            setFastMode(Boolean(next.fastMode));
+          }}
         />
-      </label>
+      </div>
       <p className="mm-note">
         {hosted ? (
           <>
@@ -178,7 +192,7 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
           maxLength={1000}
           showCount
           autoSize={{ minRows: 2, maxRows: 6 }}
-          placeholder="e.g. Focus on limitation; compare the BC and Ontario approaches."
+          placeholder="Research focus and jurisdictions to compare"
         />
       </label>
 

@@ -1,41 +1,51 @@
 import {
   BranchesOutlined,
-  CalendarOutlined,
   ClockCircleOutlined,
-  DiffOutlined,
-  FileTextOutlined,
+  FileSearchOutlined,
   MailOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Checkbox, Input, Select, Skeleton, Table } from "antd";
+import { Alert, App, Button, Input, Select, Skeleton, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Proceeding } from "@caseorg/api-client/api";
-import { RefLink } from "@caseorg/ui/links/RefLink";
+import { groupsApi, readPartyFilters, writePartyFilters } from "@caseorg/ui/parties/api";
+import { PartySelectionSelect } from "@caseorg/ui/parties/PartySelections";
 import {
-  correspondenceUrl,
   courtTimelineUrl,
   documentsUrl,
-  evidenceUrl,
   readerUrl,
 } from "@caseorg/ui/links/urls";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { ListRow, PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
+import { ListRow, PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace, type SidePanel } from "@caseorg/ui/shell/Workspace";
 import { SourceViewer } from "@caseorg/viewers/source/SourceViewer";
+import { useFileDropTarget } from "@caseorg/core-web/features/evidence/fileDropTarget";
 import { AddDocumentDrawer } from "./AddDocumentDrawer";
 import { AddVersionModal } from "./AddVersionModal";
 import { AmendmentCompareModal } from "./AmendmentCompareModal";
 import { getRegisterFamily, listRegister } from "./api";
+import { DocumentDetails } from "./DocumentDetails";
+import { DocumentFilers, documentFilerNames } from "./DocumentFilers";
 import { PleadingWorksheetModal } from "./PleadingWorksheetModal";
 import { RecordEventModal } from "./RecordEventModal";
 import { useMenuKit } from "../claims/menuKit";
 import { registerRowMenu, type RegisterRowActions } from "./registerMenus";
 import { ReviewQueuePanel } from "./ReviewQueuePanel";
-import type { RegisterFamilyDetail, RegisterItem, RegisterVersion } from "./types";
+import type { ProceduralEventRow, RegisterFamilyDetail, RegisterItem, RegisterVersion } from "./types";
+import { EditVersionModal } from "./EditVersionModal";
+import { RenameDocumentModal } from "./RenameDocumentModal";
+import { DocumentThread, type ThreadLine } from "./DocumentThread";
+import { AttachFileModal, type AttachTarget } from "./AttachFileModal";
+import { MakeVersionModal } from "./MakeVersionModal";
+import { MoveVersionModal } from "./MoveVersionModal";
+import { threadLineMenu, type ThreadActions } from "./registerMenus";
+import { useCourtDocActions } from "./useCourtDocActions";
+import { useReplaceFile } from "@caseorg/core-web/features/evidence/EvidenceTrash";
+import type { RegisterDraft } from "./types";
 import "./register.css";
 
 const SHORTCUTS = [
@@ -43,10 +53,14 @@ const SHORTCUTS = [
   { key: "pleadings", label: "Pleadings" },
   { key: "applications", label: "Applications" },
   { key: "orders", label: "Orders" },
-  { key: "correspondence", label: "Correspondence" },
 ] as const;
 
 export function DocumentRegisterPage() {
+  const { code } = useParams();
+  return <CaseRegister key={code} />;
+}
+
+function CaseRegister() {
   const { code = "", familyId: familyIdParam } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -55,33 +69,49 @@ export function DocumentRegisterPage() {
   const [activeView, setActiveView] = useState<"register" | "review-queue">("register");
   const [shortcut, setShortcut] = useState<string>("all");
   const [homeClass, setHomeClass] = useState<number | null>(null);
-  const [partyId, setPartyId] = useState<number | null>(null);
+  const partyFilter = readPartyFilters(searchParams);
   const [search, setSearch] = useState("");
   const [asOf, setAsOf] = useState("");
-  const [showHistory, setShowHistory] = useState(false);
+  const [attach, setAttach] = useState<AttachTarget | null>(null);
+  const [makingDraft, setMakingDraft] = useState<RegisterDraft | null>(null);
+  const [movingVersion, setMovingVersion] = useState<RegisterVersion | null>(null);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [addVersionRole, setAddVersionRole] = useState<string | undefined>(undefined);
   const [rightTab, setRightTab] = useState("details");
+  const [revealCount, setRevealCount] = useState(0);
   const [sourcePage, setSourcePage] = useState(1);
+  const [viewVersionId, setViewVersionId] = useState<number | null>(null);
+  const [editVersion, setEditVersion] = useState<RegisterVersion | null>(null);
+  const [editEvent, setEditEvent] = useState<ProceduralEventRow | null>(null);
+  const [serviceVersionId, setServiceVersionId] = useState<number | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [pleadingOpen, setPleadingOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  // A file dropped on this screen: it goes into Add version while that is open, else opens Add document.
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const { message } = App.useApp();
 
   const prefillEvidence = searchParams.get("register_evidence");
   const prefillCorrespondence = searchParams.get("from_correspondence");
+  // ?add=1 opens "Add document" straight away (the Case page's "Add a pleading").
+  const openAdd = searchParams.get("add") === "1";
 
   useEffect(() => {
-    if (prefillEvidence) {
+    if (prefillEvidence || openAdd) {
       setAddOpen(true);
     }
-  }, [prefillEvidence]);
+  }, [prefillEvidence, openAdd]);
 
   const clearPrefillParams = () => {
-    if (searchParams.has("register_evidence") || searchParams.has("from_correspondence")) {
+    if (["register_evidence", "from_correspondence", "add", "place"].some((k) => searchParams.has(k))) {
       const next = new URLSearchParams(searchParams);
       next.delete("register_evidence");
       next.delete("from_correspondence");
+      next.delete("add");
+      next.delete("place");
       setSearchParams(next, { replace: true });
     }
   };
@@ -95,15 +125,21 @@ export function DocumentRegisterPage() {
     [proceedingsQuery.data, code],
   );
 
+  const groupsQuery = useQuery({
+    queryKey: ["party-groups", code],
+    queryFn: () => groupsApi.list(code),
+    enabled: !!code,
+  });
+
   const registerQuery = useQuery({
-    queryKey: ["register", code, shortcut, homeClass, partyId, search, showHistory, asOf],
+    queryKey: ["register", code, shortcut, homeClass, partyFilter, search, asOf],
     queryFn: () =>
       listRegister(code, {
         shortcut,
         homeClass,
-        partyId,
+        parties: partyFilter,
         q: search,
-        showHistory,
+        showHistory: true,
         asOf: asOf || null,
       }),
     enabled: !!code,
@@ -129,52 +165,107 @@ export function DocumentRegisterPage() {
   const undatedItems = useMemo(() => items.filter((i) => !i.meaningful_date), [items]);
 
   const selectFamily = (id: number) => {
-    navigate(documentsUrl(code, id));
+    // Selecting the same row again should reopen the inspector after hiding it.
+    setRevealCount((count) => count + 1);
+    navigate({ pathname: documentsUrl(code, id), search: searchParams.toString() });
   };
 
-  // Row context menu. A tool chosen for another document opens once that document has loaded.
+  // Right-click menus. An action on a document that isn't open yet opens it first, then runs once it has loaded.
   const rowMenu = useContextMenuAt();
   const kit = useMenuKit();
-  type Tool = "source" | "versions" | "compare" | "event" | "worksheet";
-  const [pendingTool, setPendingTool] = useState<{ id: number; tool: Tool } | null>(null);
-  const openTool = (tool: Tool) => {
-    if (tool === "source") {
-      setRightTab("source");
-    } else {
-      setRightTab("details");
-      if (tool === "versions") setVersionOpen(true);
-      if (tool === "compare") setCompareOpen(true);
-      if (tool === "event") setEventOpen(true);
-      if (tool === "worksheet") setPleadingOpen(true);
-    }
-  };
-  const toolFor = (tool: Tool) => (id: number) => {
-    if (id === selectedId && detailQuery.data?.id === id) openTool(tool);
+  const docActions = useCourtDocActions(code, {
+    onDocumentDeleted: (id) => {
+      if (id === selectedId) navigate(documentsUrl(code));
+    },
+  });
+  const replace = useReplaceFile(code, () => {
+    void detailQuery.refetch();
+    docActions.refresh();
+  });
+  const [pending, setPending] = useState<{ id: number; run: (d: RegisterFamilyDetail) => void } | null>(null);
+  const withDoc = (id: number, run: (d: RegisterFamilyDetail) => void) => {
+    if (id === selectedId && detailQuery.data?.id === id) run(detailQuery.data);
     else {
-      setPendingTool({ id, tool });
+      setPending({ id, run });
       selectFamily(id);
     }
   };
   useEffect(() => {
-    if (pendingTool && detailQuery.data?.id === pendingTool.id) {
-      openTool(pendingTool.tool);
-      setPendingTool(null);
+    if (pending && detailQuery.data?.id === pending.id) {
+      pending.run(detailQuery.data);
+      setPending(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingTool, detailQuery.data?.id]);
+  }, [pending, detailQuery.data?.id]);
+  const onDetails = (open: () => void) => () => {
+    setRightTab("details");
+    open();
+  };
   const rowActions: RegisterRowActions = {
     select: selectFamily,
-    showSource: toolFor("source"),
-    versions: toolFor("versions"),
-    compare: toolFor("compare"),
-    recordEvent: toolFor("event"),
-    worksheet: toolFor("worksheet"),
+    showSource: (id) => withDoc(id, () => {
+      setRevealCount((count) => count + 1);
+      setRightTab("source");
+    }),
+    addAmended: (id) => withDoc(id, onDetails(() => { setAddVersionRole("amended"); setVersionOpen(true); })),
+    rename: (id) => withDoc(id, onDetails(() => setRenameOpen(true))),
+    compare: (id) => withDoc(id, onDetails(() => setCompareOpen(true))),
+    recordEvent: (id) => withDoc(id, onDetails(() => setEventOpen(true))),
+    worksheet: (id) => withDoc(id, onDetails(() => setPleadingOpen(true))),
+    markAsEvidence: (label, version) => void docActions.markAsEvidence(label, version),
+    moveInto: (id) =>
+      withDoc(id, (d) => {
+        const only = d.versions.find((v) => v.is_current) ?? d.versions[0];
+        if (only) setMovingVersion(only);
+      }),
+    deleteDocument: (r) => docActions.deleteDocument(r),
   };
   const onRow = (r: RegisterItem) => ({
     onClick: () => selectFamily(r.id),
     style: { cursor: "pointer" },
     ...rowMenu.bind(() => registerRowMenu(kit, code, navigate, r, rowActions)),
   });
+
+  // The lines of a document's thread (its versions, drafts and files), for the document with this id.
+  const threadActionsFor = (doc: { id: number; display_label: string }): ThreadActions => ({
+    view: (line) =>
+      withDoc(doc.id, () => {
+        const v = line.kind === "draft" ? null : line.version;
+        if (v && line.kind === "version" && v.evidence?.label) {
+          setViewVersionId(v.id);
+          setSourcePage(1);
+          setRightTab("source");
+        } else {
+          const f = line.kind === "draft" ? line.draft.file : line.kind === "file" ? line.file.file : null;
+          if (f) navigate(readerUrl(code, f.label, f.version ?? 1, 1));
+        }
+      }),
+    openFile: (label, version) => navigate(readerUrl(code, label, version ?? 1, 1)),
+    editVersion: (v) => withDoc(doc.id, () => setEditVersion(v)),
+    makeCurrent: (v) => void docActions.makeCurrent(doc, v),
+    addFile: (v) => withDoc(doc.id, () => setAttach({ kind: "file", version: v })),
+    addDraft: (besideVersionId) => withDoc(doc.id, () => setAttach({ kind: "draft", besideVersionId })),
+    makeVersion: (d) => withDoc(doc.id, () => setMakingDraft(d)),
+    moveVersion: (v) => withDoc(doc.id, () => setMovingVersion(v)),
+    recordService: (v) =>
+      withDoc(doc.id, onDetails(() => {
+        setEditEvent(null);
+        setServiceVersionId(v.id);
+        setEventOpen(true);
+      })),
+    replaceFile: (label) => replace.choose(label),
+    markAsEvidence: (label, version) => void docActions.markAsEvidence(label, version),
+    deleteLine: (line) =>
+      line.kind === "version"
+        ? docActions.deleteVersion(doc, line.version)
+        : line.kind === "draft"
+          ? docActions.deleteDraft(doc, line.draft)
+          : docActions.deleteFile(doc, line.file),
+  });
+  const bindThreadMenu = (doc: { id: number; display_label: string }) => (line: ThreadLine) =>
+    rowMenu.bind(() => threadLineMenu(kit, line, threadActionsFor(doc)));
+  const openThreadLine = (doc: { id: number; display_label: string }) => (line: ThreadLine) =>
+    threadActionsFor(doc).view(line);
 
   const columns: ColumnsType<RegisterItem> = [
     {
@@ -197,11 +288,16 @@ export function DocumentRegisterPage() {
       render: (_, r) => (
         <div className="reg-title-cell">
           <span className="reg-title-main">{r.display_label}</span>
+          {(r.short_name || (r.other_names ?? []).length > 0) && (
+            <span className="muted" style={{ fontSize: 12 }}>
+              Also: {[r.short_name, ...(r.other_names ?? [])].filter(Boolean).join(" · ")}
+            </span>
+          )}
           <div className="reg-badges">
             {r.doc_type.form_number && <span className="reg-pill">Form {r.doc_type.form_number}</span>}
             {r.earlier_version_count > 0 && (
               <span className="reg-pill">
-                <BranchesOutlined /> {r.earlier_version_count} earlier
+                <BranchesOutlined /> {r.earlier_version_count} earlier version{r.earlier_version_count === 1 ? "" : "s"}
               </span>
             )}
             {r.served_recipient_count > 0 && (
@@ -217,19 +313,6 @@ export function DocumentRegisterPage() {
               <span className="mono muted">{r.current_version.evidence.label}</span>
             )}
           </div>
-          {showHistory && r.history.some((h) => h.id !== r.current_version?.id) && (
-            <div className="reg-history-sub" onClick={(e) => e.stopPropagation()}>
-              {r.history.filter((h) => h.id !== r.current_version?.id).map((h) => (
-                <div key={h.id} className="reg-history-row">
-                  <span>
-                    v{h.version_number} · {h.role_label} ({h.status_label})
-                    {h.evidence?.label ? ` · ${h.evidence.label}` : ""}
-                  </span>
-                  <span className="num muted">{h.meaningful_date ?? "Undated"}</span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       ),
     },
@@ -245,10 +328,10 @@ export function DocumentRegisterPage() {
       ),
     },
     {
-      title: "Party",
+      title: "Filed / sent by",
       key: "party",
-      width: 120,
-      render: (_, r) => (r.party ? <span>{r.party.name}</span> : <span className="muted">—</span>),
+      width: 140,
+      render: (_, r) => documentFilerNames(r).join(", ") || <span className="muted">—</span>,
     },
     {
       title: "Status",
@@ -261,16 +344,31 @@ export function DocumentRegisterPage() {
     },
   ];
 
-  const activeDetail: RegisterFamilyDetail | undefined = detailQuery.data;
+  const activeDetail: RegisterFamilyDetail | undefined = detailQuery.isSuccess ? detailQuery.data : undefined;
+  // Another document shows its own default version.
+  useEffect(() => setViewVersionId(null), [selectedId]);
+
+  useFileDropTarget({
+    title: versionOpen && activeDetail ? `Add a version of ${activeDetail.display_label}` : "Add a court document",
+    detail: versionOpen ? "The file goes into the open Add version form." : "Opens Add document with this file chosen.",
+    onFiles: (files) => {
+      setDroppedFile(files[0]);
+      if (files.length > 1) void message.info("Court documents are added one at a time: the first file was used.");
+      if (!versionOpen) setAddOpen(true);
+    },
+  });
   const currentVer: RegisterVersion | undefined =
     activeDetail?.versions.find((v) => v.is_current) ?? activeDetail?.versions[0];
   // The file to show: the current version's, or (when it is paper only) the newest earlier version that has one.
   const hasFile = (v?: RegisterVersion) => !!(v?.evidence?.label && v.evidence.version);
-  const fileVer: RegisterVersion | undefined = hasFile(currentVer)
-    ? currentVer
-    : [...(activeDetail?.versions ?? [])]
-        .filter((v) => hasFile(v))
-        .sort((a, b) => b.version_number - a.version_number)[0];
+  const filedVersions = [...(activeDetail?.versions ?? [])]
+    .filter((v) => hasFile(v))
+    .sort((a, b) => b.version_number - a.version_number);
+  // The version chosen to view (History → View, or the Source tab's picker), else the default below.
+  const chosenVer = filedVersions.find((v) => v.id === viewVersionId);
+  const defaultFileVer = hasFile(currentVer) ? currentVer : filedVersions[0];
+  const fileVer = chosenVer ?? defaultFileVer;
+  const readerFile = (rightTab === "source" ? fileVer : defaultFileVer)?.evidence;
 
   const leftPanel: SidePanel = {
     title: "Case documents",
@@ -343,17 +441,16 @@ export function DocumentRegisterPage() {
 
         <PanelSection title="Filters">
           <div style={{ display: "grid", gap: 8 }}>
-            <Select
+            <PartySelectionSelect
               size="small"
-              allowClear
-              placeholder="Filter by party…"
-              value={partyId ?? undefined}
-              onChange={(v) => setPartyId(v ?? null)}
-              options={parties.map((p) => ({ value: p.id, label: `${p.name} (${p.role_label})` }))}
+              includeRemoved
+              label="Filter by parties or groups"
+              placeholder="Filter by parties or groups"
+              parties={parties}
+              groups={groupsQuery.data ?? []}
+              value={partyFilter}
+              onChange={(value) => setSearchParams((current) => writePartyFilters(current, value))}
             />
-            <Checkbox checked={showHistory} onChange={(e) => setShowHistory(e.target.checked)}>
-              Show earlier versions inline
-            </Checkbox>
           </div>
         </PanelSection>
 
@@ -399,7 +496,7 @@ export function DocumentRegisterPage() {
             size="small"
             allowClear
             prefix={<SearchOutlined />}
-            placeholder="Search title, form, EV-label…"
+            placeholder="Search title, form, CD-number…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ maxWidth: 210 }}
@@ -442,6 +539,20 @@ export function DocumentRegisterPage() {
                 tableLayout="fixed"
                 rowClassName={(r) => (r.id === selectedId ? "reg-row-selected" : "")}
                 onRow={onRow}
+                expandable={{
+                  expandedRowRender: (r: RegisterItem) => (
+                    <DocumentThread
+                      versions={r.history}
+                      drafts={r.drafts}
+                      files={r.version_files}
+                      hideCurrent
+                      onOpen={openThreadLine(r)}
+                      bindMenu={bindThreadMenu(r)}
+                    />
+                  ),
+                  rowExpandable: (r: RegisterItem) =>
+                    r.history.length > 1 || (r.drafts ?? []).length > 0 || (r.version_files ?? []).length > 0,
+                }}
               />
             )}
 
@@ -461,6 +572,20 @@ export function DocumentRegisterPage() {
                 tableLayout="fixed"
                   rowClassName={(r) => (r.id === selectedId ? "reg-row-selected" : "")}
                   onRow={onRow}
+                expandable={{
+                  expandedRowRender: (r: RegisterItem) => (
+                    <DocumentThread
+                      versions={r.history}
+                      drafts={r.drafts}
+                      files={r.version_files}
+                      hideCurrent
+                      onOpen={openThreadLine(r)}
+                      bindMenu={bindThreadMenu(r)}
+                    />
+                  ),
+                  rowExpandable: (r: RegisterItem) =>
+                    r.history.length > 1 || (r.drafts ?? []).length > 0 || (r.version_files ?? []).length > 0,
+                }}
                 />
               </div>
             )}
@@ -490,14 +615,18 @@ export function DocumentRegisterPage() {
               label: activeDetail.display_label,
               activeTab: rightTab,
               onTabChange: setRightTab,
-              extra: currentVer?.evidence?.label ? (
+              extra: readerFile?.label ? (
                 <Button
                   size="small"
+                  className="reg-reader"
+                  aria-label="Full reader"
+                  title="Full reader"
+                  icon={<FileSearchOutlined />}
                   onClick={() =>
-                    navigate(readerUrl(code, currentVer.evidence!.label!, currentVer.evidence!.version, 1))
+                    navigate(readerUrl(code, readerFile.label!, readerFile.version, rightTab === "source" ? sourcePage : 1))
                   }
                 >
-                  Full reader
+                  <span className="reg-reader-label">Full reader</span>
                 </Button>
               ) : null,
               tabs: [
@@ -505,107 +634,33 @@ export function DocumentRegisterPage() {
                   key: "details",
                   label: "Details",
                   children: (
-                    <div className="reg-detail-pad">
-                      <strong style={{ fontSize: 14 }}>{activeDetail.display_label}</strong>
-                      <div className="reg-actions-bar">
-                        <Button size="small" icon={<BranchesOutlined />} onClick={() => setVersionOpen(true)}>
-                          Versions & related
-                        </Button>
-                        {activeDetail.versions.length >= 2 && (
-                          <Button size="small" icon={<DiffOutlined />} onClick={() => setCompareOpen(true)}>
-                            Compare versions
-                          </Button>
-                        )}
-                        <Button size="small" icon={<CalendarOutlined />} onClick={() => setEventOpen(true)}>
-                          Record event / service
-                        </Button>
-                        {(activeDetail.doc_type.is_pleading || activeDetail.home_class === 1) && currentVer && (
-                          <Button
-                            size="small"
-                            icon={<FileTextOutlined />}
-                            onClick={() => setPleadingOpen(true)}
-                          >
-                            Paragraphs & claims
-                          </Button>
-                        )}
-                      </div>
-
-                      <PropertyList labelWidth={112}>
-                        <Prop label="Class">
-                          {activeDetail.home_class}. {activeDetail.home_class_label}
-                        </Prop>
-                        <Prop label="Type">
-                          {activeDetail.doc_type.name}
-                          {activeDetail.doc_type.form_number && (
-                            <span className="mono muted"> · Form {activeDetail.doc_type.form_number}</span>
-                          )}
-                        </Prop>
-                        {activeDetail.official_title && (
-                          <Prop label="Official title">{activeDetail.official_title}</Prop>
-                        )}
-                        <Prop label="Party">
-                          {activeDetail.party
-                            ? `${activeDetail.party.name} (${activeDetail.party.role_label})`
-                            : "—"}
-                        </Prop>
-                        <Prop label="Branch">{activeDetail.branch_label}</Prop>
-                        <Prop label="Current version">
-                          {currentVer ? (
-                            <span>
-                              v{currentVer.version_number} · {currentVer.status_label} (
-                              {currentVer.meaningful_date
-                                ? `${currentVer.meaningful_date} · ${currentVer.date_kind_label}`
-                                : "Undated"}
-                              )
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </Prop>
-                        {fileVer?.evidence?.label && (
-                          <Prop label="Source file">
-                            <RefLink to={evidenceUrl(code, fileVer.evidence.label)} title="Open evidence details">
-                              <span className="mono">{fileVer.evidence.label}</span>
-                            </RefLink>
-                            {fileVer.evidence.original_name && (
-                              <span className="muted"> · {fileVer.evidence.original_name}</span>
-                            )}
-                            {fileVer !== currentVer && (
-                              <span className="muted"> (from v{fileVer.version_number}; current version is paper only)</span>
-                            )}
-                          </Prop>
-                        )}
-                        {currentVer?.source_correspondence && (
-                          <Prop label="Correspondence">
-                            <RefLink
-                              to={correspondenceUrl(code, currentVer.source_correspondence.label)}
-                              title="Open parent correspondence message"
-                            >
-                              <span className="mono">{currentVer.source_correspondence.label}</span>
-                            </RefLink>{" "}
-                            <span className="muted">{currentVer.source_correspondence.title}</span>
-                          </Prop>
-                        )}
-                        {activeDetail.related_family && (
-                          <Prop label="Related to">
-                            <RefLink to={documentsUrl(code, activeDetail.related_family.id)}>
-                              {activeDetail.related_family.display_label}
-                            </RefLink>
-                          </Prop>
-                        )}
-                        {activeDetail.related_children.length > 0 && (
-                          <Prop label="Related documents">
-                            {activeDetail.related_children.map((c, i) => (
-                              <span key={c.id}>
-                                {i > 0 && ", "}
-                                <RefLink to={documentsUrl(code, c.id)}>{c.display_label}</RefLink>
-                              </span>
-                            ))}
-                          </Prop>
-                        )}
-                        {activeDetail.notes && <Prop label="Notes">{activeDetail.notes}</Prop>}
-                      </PropertyList>
-                    </div>
+                    <DocumentDetails
+                      code={code}
+                      doc={activeDetail}
+                      currentVer={currentVer}
+                      fileVer={defaultFileVer}
+                      actions={rowActions}
+                      filers={
+                        <DocumentFilers key={activeDetail.id} code={code} document={activeDetail}
+                          parties={parties} groups={groupsQuery.data ?? []} />
+                      }
+                      thread={
+                        <DocumentThread
+                          versions={activeDetail.versions}
+                          drafts={activeDetail.drafts}
+                          files={activeDetail.version_files}
+                          onOpen={openThreadLine(activeDetail)}
+                          bindMenu={bindThreadMenu(activeDetail)}
+                          onMenu={(line, button) => rowMenu.openAtButton(button, threadLineMenu(kit, line, threadActionsFor(activeDetail)))}
+                        />
+                      }
+                      onAddDraft={() => setAttach({ kind: "draft", besideVersionId: currentVer?.id ?? null })}
+                      onEditEvent={(event) => {
+                        setEditEvent(event);
+                        setEventOpen(true);
+                      }}
+                      onDelete={() => docActions.deleteDocument(activeDetail)}
+                    />
                   ),
                 },
                 {
@@ -613,10 +668,29 @@ export function DocumentRegisterPage() {
                   label: "Source",
                   children:
                     fileVer?.evidence?.label && fileVer.evidence.version ? (
-                      <div
-                        style={{ height: "calc(100vh - 120px)", minHeight: 360, display: "flex", flexDirection: "column" }}
-                      >
-                        {fileVer !== currentVer && (
+                      <div className="reg-source">
+                        {filedVersions.length > 1 && (
+                          <div className="src-note" role="group" aria-label="Version to view">
+                            <span>Viewing</span>
+                            <Select
+                              size="small"
+                              aria-label="Version to view"
+                              style={{ flex: "1 1 260px", minWidth: 0 }}
+                              value={fileVer.id}
+                              onChange={(id) => {
+                                setViewVersionId(id);
+                                setSourcePage(1);
+                              }}
+                              options={filedVersions.map((v) => ({
+                                value: v.id,
+                                label: `v${v.version_number} · ${v.role_label}${v.is_current ? " (current)" : ""}${
+                                  v.meaningful_date ? ` · ${v.meaningful_date}` : ""
+                                }`,
+                              }))}
+                            />
+                          </div>
+                        )}
+                        {fileVer !== currentVer && !chosenVer && (
                           <div className="src-note" role="note">
                             <span>
                               Showing v{fileVer.version_number} ({fileVer.role_label}
@@ -627,6 +701,7 @@ export function DocumentRegisterPage() {
                         )}
                         <div style={{ flex: 1, minHeight: 0 }}>
                           <SourceViewer
+                            key={fileVer.id}
                             code={code}
                             label={fileVer.evidence.label}
                             version={fileVer.evidence.version}
@@ -638,96 +713,10 @@ export function DocumentRegisterPage() {
                       </div>
                     ) : (
                       <div className="reg-detail-pad muted">
-                        No version of this document has a viewable digital file. Use <b>Versions & related</b> to
-                        attach a copy.
+                        <span>No version of this document has a viewable digital file. Use <b>Add amended version</b>, or open
+                          a version’s menu and choose <b>Add a file</b> to attach a copy.</span>
                       </div>
                     ),
-                },
-                {
-                  key: "history",
-                  label: "History",
-                  children: (
-                    <>
-                      <PanelSection
-                        title="Versions"
-                        count={activeDetail.versions.length}
-                        extra={
-                          activeDetail.versions.length >= 2 ? (
-                            <Button size="small" icon={<DiffOutlined />} onClick={() => setCompareOpen(true)}>
-                              Compare versions
-                            </Button>
-                          ) : undefined
-                        }
-                      >
-                        {activeDetail.versions.map((v) => (
-                          <div key={v.id} className="reg-version-card">
-                            <div className="reg-version-head">
-                              <strong>
-                                v{v.version_number} · {v.role_label}
-                                {v.is_current && " (current)"}
-                              </strong>
-                              <span className="num muted">
-                                {v.meaningful_date ?? "Undated"} · {v.date_kind_label}
-                              </span>
-                            </div>
-                            <div className="reg-badges">
-                              <span className="reg-pill">{v.status_label}</span>
-                              {v.evidence?.label && (
-                                <RefLink to={readerUrl(code, v.evidence.label, v.evidence.version, 1)}>
-                                  <span className="mono">{v.evidence.label}</span>
-                                </RefLink>
-                              )}
-                              {v.source_correspondence && (
-                                <RefLink to={correspondenceUrl(code, v.source_correspondence.label)}>
-                                  From <span className="mono">{v.source_correspondence.label}</span>
-                                </RefLink>
-                              )}
-                              {v.paragraph_count > 0 && <span className="reg-pill">{v.paragraph_count} ¶ mapped</span>}
-                            </div>
-                            {v.summary && <div className="muted">{v.summary}</div>}
-                          </div>
-                        ))}
-                      </PanelSection>
-
-                      <PanelSection title="Procedural events" count={activeDetail.events.length}>
-                        {activeDetail.events.length === 0 ? (
-                          <p className="muted" style={{ margin: 0 }}>
-                            No procedural events recorded yet.
-                          </p>
-                        ) : (
-                          activeDetail.events.map((ev) => (
-                            <div key={ev.id} className="reg-event-row">
-                              <div className="reg-version-head">
-                                <strong>{ev.title || ev.event_kind_label}</strong>
-                                <span className="num muted">{ev.event_date ?? "Undated"}</span>
-                              </div>
-                              <div className="reg-badges">
-                                <span className="reg-pill">{ev.event_kind_label}</span>
-                                {ev.actor_label && <span className="muted">by {ev.actor_label}</span>}
-                                {ev.source_correspondence && (
-                                  <RefLink to={correspondenceUrl(code, ev.source_correspondence.label)}>
-                                    Via <span className="mono">{ev.source_correspondence.label}</span>
-                                  </RefLink>
-                                )}
-                              </div>
-                              {ev.recipients.length > 0 && (
-                                <ul className="reg-recip-list">
-                                  {ev.recipients.map((rec) => (
-                                    <li key={rec.id}>
-                                      {rec.recipient_name || "Recipient"} — {rec.method_label}
-                                      {rec.served_on ? ` on ${rec.served_on}` : ""}
-                                      {rec.acknowledged ? " (acknowledged)" : ""}
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                              {ev.notes && <div className="muted">{ev.notes}</div>}
-                            </div>
-                          ))
-                        )}
-                      </PanelSection>
-                    </>
-                  ),
                 },
               ],
             }
@@ -739,17 +728,21 @@ export function DocumentRegisterPage() {
         id="register"
         left={leftPanel}
         right={rightPanel}
+        reveal={{ right: revealCount }}
         limits={{ left: { def: 248, min: 200, max: 360 }, right: { def: 430, min: 300, max: 720 } }}
       >
         {centrePanel}
       </Workspace>
       {rowMenu.menu}
+      {replace.element}
 
       <AddDocumentDrawer
         code={code}
         open={addOpen}
+        droppedFile={droppedFile}
         onClose={() => {
           setAddOpen(false);
+          setDroppedFile(null);
           clearPrefillParams();
         }}
         parties={parties}
@@ -770,14 +763,54 @@ export function DocumentRegisterPage() {
             code={code}
             family={activeDetail}
             open={versionOpen}
-            onClose={() => setVersionOpen(false)}
-            onSaved={(updated) => queryClient.setQueryData(["register-detail", code, updated.id], updated)}
+            droppedFile={droppedFile}
+            initialRole={addVersionRole}
+            onClose={() => {
+              setVersionOpen(false);
+              setDroppedFile(null);
+              setAddVersionRole(undefined);
+            }}
+            onSaved={(updated) => docActions.refresh(updated)}
+          />
+          <RenameDocumentModal
+            code={code}
+            family={activeDetail}
+            open={renameOpen}
+            onClose={() => setRenameOpen(false)}
+            onSaved={(updated) => {
+              queryClient.setQueryData(["register-detail", code, updated.id], updated);
+              void queryClient.invalidateQueries({ queryKey: ["register", code] });
+            }}
+          />
+          <AttachFileModal code={code} family={activeDetail} target={attach} onClose={() => setAttach(null)}
+            onSaved={(updated) => docActions.refresh(updated)} />
+          <MakeVersionModal code={code} family={activeDetail} draft={makingDraft} onClose={() => setMakingDraft(null)}
+            onSaved={(updated) => docActions.refresh(updated)} />
+          <MoveVersionModal code={code} family={activeDetail} version={movingVersion} onClose={() => setMovingVersion(null)}
+            onMoved={(target) => {
+              message.success(`Moved to ${target.display_label}`);
+              docActions.refresh(target);
+              void queryClient.invalidateQueries({ queryKey: ["register-detail", code, activeDetail.id] });
+              selectFamily(target.id);
+            }} />
+          <EditVersionModal
+            code={code}
+            family={activeDetail}
+            version={editVersion}
+            onClose={() => setEditVersion(null)}
+            onSaved={(updated) => docActions.refresh(updated)}
           />
           <RecordEventModal
             code={code}
             family={activeDetail}
             open={eventOpen}
-            onClose={() => setEventOpen(false)}
+            editing={editEvent}
+            presetVersionId={serviceVersionId}
+            onClose={() => {
+              setEventOpen(false);
+              setEditEvent(null);
+              setServiceVersionId(null);
+            }}
             parties={parties}
             onSaved={(updated) => {
               if (updated) queryClient.setQueryData(["register-detail", code, updated.id], updated);

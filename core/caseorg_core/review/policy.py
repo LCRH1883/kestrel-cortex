@@ -38,6 +38,7 @@ Rules, in order
       - ``not_assessed``, ``reviewed_no_privilege``, ``released``: no effect.
     Reason ``privilege_asserted`` / ``privilege_disputed`` / ``privilege_potential``.
     Court-facing paths (shareable binders, court exhibits) use ``privilege_block``.
+    The same tag can sit on a run of messages inside a chat: see "marks on messages inside a chat" below.
     Other restrictions (not sealed) behave like ``potential``: ``ui`` flagged
     ``restricted``; hosted/shared denied; local AI denied unless the setting.
     A restriction with audience ``shared`` only blocks hosted AI and shared export.
@@ -172,8 +173,8 @@ def granted_acquisitions(proceeding: Proceeding) -> QuerySet[Acquisition]:
 
 
 def ui_acquisitions(proceeding: Proceeding, *, review_mode: bool = False) -> QuerySet[Acquisition]:
-    """What documents.scope exposes for ordinary case work: rules (a), (d), (e)."""
-    qs = granted_acquisitions(proceeding)
+    """What documents.scope exposes for ordinary case work: rules (a), (d), (e). Items in the Trash are hidden."""
+    qs = granted_acquisitions(proceeding).filter(evidence_item__trashed_at__isnull=True)
     if not review_mode:
         qs = qs.filter(not_sealed_acquisitions(proceeding))
     return qs
@@ -190,15 +191,56 @@ def decide(
     version: DocumentVersion | None = None,
     acquisition: Acquisition | None = None,
     destination: str = UI,
+    override_item_ids: set[int] | frozenset[int] | None = None,
+    override_version_ids: set[int] | frozenset[int] | None = None,
 ) -> Decision:
     if destination not in DESTINATIONS:
         raise ValueError(f"Unknown destination {destination!r}")
     if actor is None or not getattr(actor, "is_authenticated", False):
         return Decision(False, NOT_AUTHENTICATED)
-    return _decide(proceeding, item=item, version=version, acquisition=acquisition, destination=destination)
+    return _decide(
+        proceeding,
+        item=item,
+        version=version,
+        acquisition=acquisition,
+        destination=destination,
+        override_item_ids=override_item_ids,
+        override_version_ids=override_version_ids,
+    )
 
 
-def _decide(proceeding, *, item=None, version=None, acquisition=None, destination=UI) -> Decision:
+def _is_overridden(
+    acq: Acquisition,
+    version: DocumentVersion | None,
+    destination: str,
+    override_item_ids: set[int] | frozenset[int] | None,
+    override_version_ids: set[int] | frozenset[int] | None,
+) -> bool:
+    if destination != HOSTED_AI:
+        return False
+    if override_item_ids and acq.evidence_item_id in override_item_ids:
+        return True
+    if override_version_ids:
+        if version is not None:
+            return version.id in override_version_ids
+        return DocumentVersion.objects.filter(
+            id__in=override_version_ids,
+            evidence_item_id=acq.evidence_item_id,
+            blob_id=acq.blob_id,
+        ).exists()
+    return False
+
+
+def _decide(
+    proceeding,
+    *,
+    item=None,
+    version=None,
+    acquisition=None,
+    destination=UI,
+    override_item_ids: set[int] | frozenset[int] | None = None,
+    override_version_ids: set[int] | frozenset[int] | None = None,
+) -> Decision:
     candidates = _candidates(item, version, acquisition)
 
     if destination == REVIEW:
@@ -213,7 +255,14 @@ def _decide(proceeding, *, item=None, version=None, acquisition=None, destinatio
     if not granted:
         return Decision(False, NO_GRANT)
 
-    results = [_apply(_evaluate(a, proceeding, version), destination) for a in granted]
+    results = [
+        _apply(
+            _evaluate(a, proceeding, version),
+            destination,
+            override_allowed=_is_overridden(a, version, destination, override_item_ids, override_version_ids),
+        )
+        for a in granted
+    ]
     allowed = [d for d in results if d.allowed]
     if allowed:
         return min(allowed, key=lambda d: (len(d.flags), d.acquisition_id or 0))
@@ -221,6 +270,11 @@ def _decide(proceeding, *, item=None, version=None, acquisition=None, destinatio
 
 
 def _candidates(item, version, acquisition) -> list[Acquisition]:
+    # An item in the Trash is used nowhere: nothing may read it until it is restored.
+    return [a for a in _all_candidates(item, version, acquisition) if a.evidence_item.trashed_at is None]
+
+
+def _all_candidates(item, version, acquisition) -> list[Acquisition]:
     if acquisition is not None:
         if item is not None and acquisition.evidence_item_id != item.id:
             return []
@@ -232,10 +286,10 @@ def _candidates(item, version, acquisition) -> list[Acquisition]:
     if version is not None:
         if item is not None and version.evidence_item_id != item.id:
             return []
-        return list(Acquisition.objects.filter(evidence_item_id=version.evidence_item_id, blob_id=version.blob_id))
+        return list(Acquisition.objects.select_related("evidence_item").filter(evidence_item_id=version.evidence_item_id, blob_id=version.blob_id))
     if item is None:
         raise ValueError("decide() needs an item, version or acquisition")
-    return list(Acquisition.objects.filter(evidence_item=item))
+    return list(Acquisition.objects.select_related("evidence_item").filter(evidence_item=item))
 
 
 def _granted(acq: Acquisition, proceeding: Proceeding) -> bool:
@@ -295,7 +349,7 @@ def _evaluate(acq: Acquisition, proceeding: Proceeding | None, version: Document
     )
 
 
-def _apply(state: _State, destination: str) -> Decision:
+def _apply(state: _State, destination: str, *, override_allowed: bool = False) -> Decision:
     acq_id = state.acquisition.id
     flags = state.flags
 
@@ -324,6 +378,10 @@ def _apply(state: _State, destination: str) -> Decision:
         return allow()
 
     # HOSTED_AI and EXPORT_SHARED: fail closed on anything protected.
+    # An explicit per-run override (HOSTED_AI only) lifts privilege and non-sealed
+    # restrictions for the named items/versions while preserving their flags.
+    if destination == HOSTED_AI and override_allowed:
+        return allow()
     if state.privilege:
         return deny(state.privilege)
     if state.restricted_shared:
@@ -512,6 +570,18 @@ def privilege_block(proceeding: Proceeding, *, item: EvidenceItem | None = None,
     return next((f for f in PRIVILEGE_FLAGS if f in decision.flags), None)
 
 
+def shared_use_block(proceeding: Proceeding, *, item: EvidenceItem | None = None,
+                     version: DocumentVersion | None = None) -> str | None:
+    """Why something made from this item can't be handed on from this proceeding right now, or None: its privilege
+    flag, ``restricted``, ``sealed``, or ``no_grant`` when the proceeding has no approved use of it (any more).
+    "Not approved for sharing" is not a reason here: that is about handing over the item itself."""
+    flag = privilege_block(proceeding, item=item, version=version)
+    if flag is not None:
+        return flag
+    decision = _decide(proceeding, item=item, version=version, destination=EXPORT_SHARED)
+    return None if decision.allowed or decision.reason_code == NOT_SHAREABLE else decision.reason_code
+
+
 
 def flags_for(proceeding: Proceeding | None, item: EvidenceItem) -> list[dict]:
     """Badges for an item in a proceeding (or in private review when proceeding is None)."""
@@ -526,9 +596,123 @@ def flags_for(proceeding: Proceeding | None, item: EvidenceItem) -> list[dict]:
     return [{"code": f, "label": FLAG_LABELS.get(f, f)} for f in decision.flags]
 
 
+def private_review_flags(items: list[EvidenceItem]) -> dict[int, list[dict]]:
+    return flags_for_items(None, items)
+
+
+def flags_for_items(proceeding: Proceeding | None, items: list[EvidenceItem]) -> dict[int, list[dict]]:
+    """Find possible protections in bulk, then apply the exact policy to each affected item.
+
+    These are badges only. The caller must separately check access to the item and version.
+    """
+    wanted = {item.pk: item for item in items}
+    if not wanted:
+        return {}
+    holding = current_assessments().filter(state__in=PrivilegeAssessment.HOLDING).order_by()
+    restrictions = active_restrictions().order_by()
+    affected = {
+        pk for rows in (holding, restrictions)
+        for targets in rows.values_list("item_id", "acquisition__evidence_item_id")
+        for pk in targets if pk is not None
+    }
+    frontier = affected.copy()
+    # Taking every link endpoint as reachable can overcount candidate flags. The exact policy below still applies
+    # the acquisition-scoped rules. Its family traversal goes up and then back down.
+    endpoints = ("parent_version__evidence_item_id", "child_item_id", "child_acquisition__evidence_item_id",
+                 "child_version__evidence_item_id")
+    for _ in range(2 * MAX_FAMILY_DEPTH):
+        if not frontier or wanted.keys() <= affected:
+            break
+        linked = FamilyLink.objects.filter(
+            Q(parent_version__evidence_item_id__in=frontier) | Q(child_item_id__in=frontier)
+            | Q(child_acquisition__evidence_item_id__in=frontier) | Q(child_version__evidence_item_id__in=frontier)
+        ).order_by().values_list(*endpoints)
+        frontier = {pk for targets in linked for pk in targets if pk is not None} - affected
+        affected.update(frontier)
+    return {pk: flags_for(proceeding, wanted[pk]) for pk in wanted.keys() & affected}
+
+
 def permitted_items(proceeding: Proceeding, destination: str, items: QuerySet | None = None) -> QuerySet[EvidenceItem]:
     """Items usable for a destination (e.g. hosted_ai) in a proceeding. Evaluated now."""
     qs = items if items is not None else EvidenceItem.objects.all()
     qs = qs.filter(Exists(ui_acquisitions(proceeding).filter(evidence_item=OuterRef("pk"))))
     ok = [i.pk for i in qs if _decide(proceeding, item=i, destination=destination).allowed]
     return EvidenceItem.objects.filter(pk__in=ok)
+
+
+# ---------------------------------------------------------------- marks on messages inside a chat
+
+# A chat can carry the same "not for court" tag on some of its messages only (chats.ChatPrivilegeMark). Like the
+# item's tag it never limits the user's own work: ``ui``, ``export_private`` and ``local_ai`` are unaffected. For
+# ``hosted_ai`` and ``export_shared`` the marked messages (and the files they sent, until one is added as evidence
+# of its own) are left out, or the whole request is refused with the list of them; the rest of the chat passes.
+MESSAGE_MARKED = "message_marked"
+FLAG_LABELS[MESSAGE_MARKED] = "Messages marked not for court"
+MARKS_APPLY = (HOSTED_AI, EXPORT_SHARED)
+
+
+def marked_messages(source, *, run_id: int | None = None, seqs=None) -> list[int]:
+    """Numbers of the messages of a chat (``chats.ChatSource``) that carry a mark in force, in the reading
+    ``run_id`` (default: the current one); with ``seqs``, only those among them."""
+    from caseorg_core.chats.services import marks
+
+    found = marks.marked_seqs(source, run_id or source.current_run_id)
+    return sorted(found if seqs is None else found & set(seqs))
+
+
+def skipped_for(source, destination: str, run_id: int | None = None) -> set[int]:
+    """The messages a sender to ``destination`` must leave out. Empty for the user's own work and a local AI."""
+    if destination not in MARKS_APPLY:
+        return set()
+    return set(marked_messages(source, run_id=run_id))
+
+
+def _chat_of(version_id: int):
+    from caseorg_core.chats.models import ChatSource
+
+    return ChatSource.objects.filter(version_id=version_id).first()
+
+
+def marked_in_anchor(anchor) -> list[int]:
+    """Marked messages a passage cites; empty for a passage that is not over chat messages."""
+    from caseorg_core.chats.models import ChatMessage
+
+    if anchor is None or anchor.run_id is None:
+        return []
+    block_ids = [s.get("block_id") for s in anchor.segments or [] if s.get("block_id")]
+    seqs = list(ChatMessage.objects.filter(run_id=anchor.run_id, block_id__in=block_ids).values_list("seq", flat=True))
+    if not seqs:
+        return []
+    source = _chat_of(anchor.version_id)
+    # The whole run from the first to the last cited message: a photo between two texts is part of it.
+    return [] if source is None else marked_messages(source, run_id=anchor.run_id,
+                                                     seqs=range(min(seqs), max(seqs) + 1))
+
+
+def anchor_blocked(anchor, destination: str) -> bool:
+    return destination in MARKS_APPLY and bool(marked_in_anchor(anchor))
+
+
+def marked_in_excerpt(excerpt) -> list[dict]:
+    """Per chat of an excerpt (``chats.ChatExcerpt``) with marked messages in it: its label, version and reading,
+    and their numbers. Empty when the excerpt holds none."""
+    out = []
+    for part in excerpt.parts.select_related("source__version__evidence_item", "anchor__run"):
+        run = part.anchor.run
+        seqs = marked_messages(part.source, run_id=run.id, seqs=range(part.from_seq, part.to_seq + 1))
+        if seqs:
+            version = part.source.version
+            out.append({"label": version.evidence_item.label, "version": version.number,
+                        "generation": run.generation, "seqs": seqs})
+    return out
+
+
+def blocked_blocks(version: DocumentVersion, run, destination: str) -> set[int]:
+    """Ids of the text blocks of ``run`` that are marked messages and so are not read out to ``destination``."""
+    from caseorg_core.chats.models import ChatMessage
+
+    if destination not in MARKS_APPLY or run is None or version.kind != DocumentVersion.Kind.CHAT:
+        return set()
+    source = _chat_of(version.id)
+    seqs = marked_messages(source, run_id=run.id) if source is not None else []
+    return set(ChatMessage.objects.filter(run=run, seq__in=seqs).values_list("block_id", flat=True)) if seqs else set()

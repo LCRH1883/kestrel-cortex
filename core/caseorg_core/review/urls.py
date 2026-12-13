@@ -2,9 +2,17 @@
 
 from django.urls import path
 
-from . import api
+from . import api, api_coding, api_grants, api_linked, api_move
 
 urlpatterns = [
+    path("proceedings/<slug:code>/evidence-to-linked-case", api_linked.use_in_linked),
+    path("proceedings/<slug:code>/evidence-coding", api_coding.evidence_coding),
+    path("proceedings/<slug:code>/evidence/<str:label>/move", api_move.evidence_move),
+    path("proceedings/<slug:code>/evidence/<str:label>/placement", api_move.evidence_placement),
+    path("proceedings/<slug:code>/evidence/<str:label>/mark-as-evidence", api_move.mark_as_evidence),
+    path("proceedings/<slug:code>/grants", api_grants.grant_list),
+    path("proceedings/<slug:code>/grants/<int:grant_id>/revoke", api_grants.grant_revoke),
+    path("proceedings/<slug:code>/grants/<int:grant_id>/approve", api_grants.grant_approve),
     path("inbox", api.inbox),
     path("inbox/import", api.inbox_import),
     path("inbox/bulk", api.inbox_bulk),

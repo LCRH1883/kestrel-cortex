@@ -1,11 +1,23 @@
 """Proceedings, parties, pleadings, disputed claims and each party's position.
 
+A proceeding (a case) needs only a label. Code, court, court file number and title are
+optional and can be added later; the code is generated from the label when not given.
+
 Pleading versions are immutable once filed: an amendment is a new version that
 `supersedes` the earlier one, and paragraph rows are never renumbered in place,
 so a link to an earlier filed paragraph keeps opening the exact text.
 """
 
+from django.conf import settings
 from django.db import models
+from django.db.models import Q
+
+
+class InUseManager(models.Manager):
+    """Cases not in the Trash. ``Proceeding.objects`` uses it, so every lookup by code leaves trashed cases out."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(trashed_at__isnull=True)
 
 
 class Proceeding(models.Model):
@@ -14,27 +26,62 @@ class Proceeding(models.Model):
         STAYED = "stayed", "Stayed"
         CLOSED = "closed", "Closed"
 
-    code = models.SlugField(max_length=20, unique=True, help_text="Short working code, e.g. C1")
-    court_file_number = models.CharField(max_length=60)
-    court = models.CharField(max_length=120)
+    label = models.CharField(max_length=200, default="", db_default="", help_text="The user's name for the case")
+    code = models.SlugField(
+        max_length=20, unique=True, help_text="Short URL code, e.g. C1; generated from the label when not given"
+    )
+    court_file_number = models.CharField(max_length=60, blank=True)
+    court = models.CharField(max_length=120, blank=True)
     registry = models.CharField(max_length=60, blank=True)
-    title = models.CharField(max_length=300)
+    title = models.CharField(max_length=300, blank=True, help_text="Official title (style of cause)")
+    title_is_custom = models.BooleanField(
+        default=True, db_default=True, help_text="False when the title is built from the parties"
+    )
+    notes = models.TextField(blank=True, default="", db_default="")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     is_synthetic = models.BooleanField(
         default=False, help_text="Invented demo/test data; removable with seed_demo --reset"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # In the Trash: hidden everywhere until restored or erased (``cases.trash``).
+    trashed_at = models.DateTimeField(null=True, blank=True)
+    trashed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    trash_reason = models.TextField(blank=True, default="", db_default="")
+
+    # ``objects`` (the default manager, so get_object_or_404 too) leaves trashed cases out; ``all_objects`` sees them.
+    # Following a foreign key to a case uses Django's plain base manager, so it still reaches a trashed case.
+    objects = InUseManager()
+    all_objects = models.Manager()
 
     class Meta:
         ordering = ["code"]
         constraints = [
             models.UniqueConstraint(
-                fields=["court", "court_file_number"], name="uniq_court_file_number"
+                fields=["court", "court_file_number"],
+                condition=~Q(court_file_number=""),
+                name="uniq_court_file_number",
             )
         ]
 
     def __str__(self) -> str:
-        return f"{self.code} · {self.court_file_number}"
+        return f"{self.code} · {self.court_file_number}" if self.court_file_number else self.code
+
+    @property
+    def display_label(self) -> str:
+        return self.label or self.title or self.code
+
+
+class ProceedingCodeAlias(models.Model):
+    """An earlier code of a proceeding, so links made before a rename keep opening it."""
+
+    proceeding = models.ForeignKey(Proceeding, on_delete=models.CASCADE, related_name="code_aliases")
+    code = models.SlugField(max_length=20, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.code} → {self.proceeding.code}"
 
 
 class Party(models.Model):
@@ -47,6 +94,7 @@ class Party(models.Model):
     name = models.CharField(max_length=200)
     kind = models.CharField(max_length=15, choices=Kind.choices)
     short_name = models.CharField(max_length=60, blank=True)
+    notes = models.TextField(blank=True, default="", db_default="", help_text="General notes that follow this person or organization")
 
     class Meta:
         ordering = ["name"]
@@ -77,18 +125,45 @@ class ProceedingParty(models.Model):
         OPPOSING = "opposing", "Opposing"
         NEUTRAL = "neutral", "Neutral"
 
+    class Status(models.TextChoices):
+        PROPOSED = "proposed", "Proposed"
+        NAMED = "named", "Named"
+        ADDED_BY_AMENDMENT = "added", "Added by amendment"
+        REMOVED = "removed", "Removed"
+
     proceeding = models.ForeignKey(Proceeding, on_delete=models.PROTECT, related_name="parties")
     party = models.ForeignKey(Party, on_delete=models.PROTECT, related_name="roles")
     role = models.CharField(max_length=15, choices=Role.choices)
     side = models.CharField(max_length=10, choices=Side.choices)
+    order = models.PositiveIntegerField(default=0, db_default=0, help_text="Order within the role in the title")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NAMED, db_default=Status.NAMED)
+    added_on = models.DateField(null=True, blank=True)
+    removed_on = models.DateField(null=True, blank=True)
+    representative = models.CharField(
+        max_length=200, blank=True, default="", db_default="", help_text="e.g. litigation guardian or other representative"
+    )
+    notes = models.TextField(blank=True, default="", db_default="", help_text="Notes about this party in this proceeding")
+    # When the row was recorded (empty for rows recorded before this field existed). Used to flag a
+    # party that joined a role group after a claim chose the group.
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     class Meta:
-        ordering = ["proceeding", "role", "party__name"]
+        ordering = ["proceeding", "role", "order", "party__name"]
         constraints = [
             models.UniqueConstraint(
                 fields=["proceeding", "party", "role"], name="uniq_party_role_per_proceeding"
             )
         ]
+
+
+class Joinder(models.TextChoices):
+    """How several selected parties are joined on one side of a claim or remedy."""
+
+    NOT_STATED = "not_stated", "Not stated"
+    JOINTLY = "joint", "Jointly"
+    SEVERALLY = "several", "Severally"
+    JOINTLY_AND_SEVERALLY = "joint_several", "Jointly and severally"
+    ALTERNATIVE = "alternative", "In the alternative"
 
 
 class PleadingVersion(models.Model):
@@ -165,7 +240,14 @@ class ClaimIssue(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     order = models.PositiveIntegerField(default=0)
     advanced_by = models.ForeignKey(
-        ProceedingParty, on_delete=models.PROTECT, related_name="claims_advanced"
+        ProceedingParty, null=True, blank=True, on_delete=models.PROTECT, related_name="claims_advanced",
+        help_text="Lead party bringing the claim; the full selection is in ClaimParty",
+    )
+    advanced_joinder = models.CharField(
+        max_length=16, choices=Joinder.choices, default=Joinder.NOT_STATED, db_default=Joinder.NOT_STATED
+    )
+    against_joinder = models.CharField(
+        max_length=16, choices=Joinder.choices, default=Joinder.NOT_STATED, db_default=Joinder.NOT_STATED
     )
     notes = models.TextField(blank=True)
 
@@ -177,6 +259,16 @@ class ClaimIssue(models.Model):
 
     def __str__(self) -> str:
         return f"{self.proceeding.code}-{self.local_id} {self.title}"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # Keep the lead party in the claim's "brought by" selection.
+        if self.advanced_by_id:
+            from .party_models import ClaimParty
+
+            ClaimParty.objects.get_or_create(
+                claim=self, relation=ClaimParty.Relation.ADVANCED_BY, party_id=self.advanced_by_id
+            )
 
 
 class ClaimParagraph(models.Model):
@@ -219,3 +311,17 @@ class Position(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["claim", "party"], name="uniq_position_per_party")
         ]
+
+
+# Party details, groups and claim-party selections live in their own module to keep files small.
+from .party_models import (  # noqa: E402,F401
+    ClaimParty,
+    PartyAddress,
+    PartyGroup,
+    PartyGroupMember,
+    PartyIdentifier,
+    PartyLink,
+)
+from .link_models import ProceedingLink  # noqa: E402,F401
+from .merge_models import PartyMerge, merged_ids, merged_into  # noqa: E402,F401
+from .name_rejection_models import NameRejection, NameRejectionWithdrawal  # noqa: E402,F401

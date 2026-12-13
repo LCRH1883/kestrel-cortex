@@ -7,7 +7,9 @@ from django.db.models import Max, Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
+from caseorg_core.cases.groups import side_payload
 from caseorg_core.cases.models import ClaimIssue, Proceeding, ProceedingParty
+from caseorg_core.cases.parties import covered_by_links, replace_selection
 from caseorg_core.tasks.models import Task
 from caseorg_legal.binders.models import BinderEdition
 from caseorg_legal.register.models import DocumentFamily, DocumentFamilyVersion
@@ -15,12 +17,47 @@ from caseorg_legal.register.models import DocumentFamily, DocumentFamilyVersion
 from .models import (
     Application,
     ApplicationMaterial,
+    ApplicationRespondent,
     ApplicationRequest,
     CourtDetermination,
     HearingOccurrence,
     OrderTerm,
     RequestResponsePosition,
 )
+
+
+def _ids(raw, name: str) -> list[int]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in raw):
+        raise ValueError(f"{name} must be a list of IDs")
+    return raw
+
+
+def _sync_respondents(app: Application) -> None:
+    """Keep ``respondents`` equal to every party the selection covers (groups expanded)."""
+    app.respondents.set([c.party for c in covered_by_links(app.respondent_links.all())])
+
+
+def set_respondents(app: Application, party_ids, group_ids) -> None:
+    """Who the application is against: parties on their own, or groups that follow their membership."""
+    try:
+        replace_selection(
+            app.respondent_links.all(),
+            lambda **target: ApplicationRespondent(application=app, **target),
+            proceeding_id=app.proceeding_id,
+            party_ids=_ids(party_ids, "respondent_ids"),
+            group_ids=_ids(group_ids, "respondent_group_ids"),
+        )
+    except ValueError as exc:
+        raise ValueError(str(exc)) from None
+    _sync_respondents(app)
+
+
+def refresh_respondents(proceeding_id: int) -> None:
+    """After a party or group changes: re-expand the applications that chose a group."""
+    for app in Application.objects.filter(proceeding_id=proceeding_id, respondent_links__group__isnull=False).distinct():
+        _sync_respondents(app)
 
 
 def _party_name(pp: ProceedingParty | None) -> str:
@@ -234,6 +271,8 @@ def _serialize_application_base(app: Application) -> dict:
         "applicant_name": _party_name(app.applicant),
         "respondent_ids": [r.id for r in respondents],
         "respondents": [{"id": r.id, "name": _party_name(r)} for r in respondents],
+        # What was chosen (parties and groups) and every party that covers.
+        "respondent_side": side_payload(app.respondent_links.all(), ""),
         "brought_by_other_side": app.brought_by_other_side,
         "notice_family_id": app.notice_family_id,
         "hearing_notice_family_id": app.hearing_notice_family_id,
@@ -319,9 +358,6 @@ def create_application(proceeding: Proceeding, user, data: dict) -> Application:
         proceeding, data.get("hearing_notice_family_id"), "hearing_notice_family_id"
     )
 
-    respondent_ids = data.get("respondent_ids") or []
-    respondents = [_get_party(proceeding, rid, "respondent_id") for rid in respondent_ids]
-
     app = Application.objects.create(
         proceeding=proceeding,
         title=title,
@@ -335,8 +371,8 @@ def create_application(proceeding: Proceeding, user, data: dict) -> Application:
         notes=str(data.get("notes", "")).strip(),
         created_by=user,
     )
-    if respondents:
-        app.respondents.set(respondents)
+    if data.get("respondent_ids") or data.get("respondent_group_ids"):
+        set_respondents(app, data.get("respondent_ids"), data.get("respondent_group_ids"))
     return app
 
 
@@ -384,10 +420,13 @@ def update_application(app: Application, data: dict) -> Application:
     if changed:
         app.save(update_fields=[*changed, "updated_at"])
 
-    if "respondent_ids" in data:
-        respondent_ids = data["respondent_ids"] or []
-        respondents = [_get_party(proceeding, rid, "respondent_id") for rid in respondent_ids]
-        app.respondents.set(respondents)
+    if "respondent_ids" in data or "respondent_group_ids" in data:
+        links = app.respondent_links.all()
+        set_respondents(
+            app,
+            data["respondent_ids"] if "respondent_ids" in data else [l.party_id for l in links if l.party_id],
+            data["respondent_group_ids"] if "respondent_group_ids" in data else [l.group_id for l in links if l.group_id],
+        )
 
     return app
 

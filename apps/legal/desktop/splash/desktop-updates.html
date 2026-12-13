@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'">
+  <title>Desktop Updates</title>
+  <link rel="stylesheet" href="updates.css">
+  <script src="desktop-updates.js" defer></script>
+</head>
+<body data-state="busy">
+  <main>
+    <header>
+      <div id="symbol" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path id="glyph" d=""/></svg>
+      </div>
+      <div role="status" aria-live="polite">
+        <h1 id="title">Checking for updates…</h1>
+        <div id="message">Looking for a signed desktop release.</div>
+      </div>
+    </header>
+    <section aria-label="Desktop versions">
+      <div class="row">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+        <strong>Installed version</strong><span></span><b id="current">—</b>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5 M4 16v4h16v-4"/></svg>
+        <strong>Available update</strong><span></span><b id="version">—</b>
+      </div>
+    </section>
+    <div id="transfer" hidden>
+      <progress id="progress" aria-label="Download progress"></progress>
+      <span id="bytes"></span>
+    </div>
+    <div id="notes" hidden></div>
+    <p>Only the app on this computer will change. The shared server stays online.</p>
+    <footer>
+      <button id="check" disabled>Check for Updates</button>
+      <button id="choose" disabled hidden>Choose File…</button>
+      <button id="install" class="primary" disabled>Install and Restart</button>
+    </footer>
+  </main>
+  <dialog id="confirm" aria-labelledby="question">
+    <h2 id="question"></h2>
+    <p>Save changes and finish imports first. The app will download and verify the update, then restart.</p>
+    <div class="actions">
+      <button id="cancel" autofocus>Cancel</button>
+      <button class="primary" id="continue">Install and Restart</button>
+    </div>
+  </dialog>
+</body>
+</html>

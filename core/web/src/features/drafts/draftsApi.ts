@@ -1,5 +1,5 @@
 // Client for server/drafts/api.py. Saves use a raw fetch so a 409 body (head/saved revision) is readable.
-import { api, ApiError, csrfHeader } from "@caseorg/api-client/api";
+import { api, ApiError, apiUrl, csrfHeader } from "@caseorg/api-client/api";
 
 export type LinkStatus = "source-linked" | "source-linked, edited" | "source unavailable";
 
@@ -65,7 +65,7 @@ export interface UseDecision {
   approval?: { id: number; reason: string; at: string; by: string | null; revision: number };
 }
 
-export type DraftOrigin = "blank" | "from_source" | "copy" | "converted" | "clean_copy" | "imported";
+export type DraftOrigin = "blank" | "from_source" | "copy" | "converted" | "clean_copy" | "imported" | "built";
 
 export interface DraftDetail {
   id: number;
@@ -199,21 +199,14 @@ export const draftsApi = {
   revisions: (code: string, id: number) => api<RevisionSummary[]>(`${base(code)}/${id}/revisions`),
   revision: (code: string, id: number, n: number) => api<DraftDetail>(`${base(code)}/${id}/revisions/${n}`),
   downloadUrl: (code: string, id: number, n: number, destination: "export_private" | "export_shared" = "export_private") =>
-    `/api/${base(code)}/${id}/revisions/${n}/download` + (destination === "export_shared" ? "?destination=export_shared" : ""),
-  pdfUrl: (code: string, id: number, n: number) => `/api/${base(code)}/${id}/revisions/${n}/pdf`,
-  exportPdfUrl: (code: string, id: number) => `/api/${base(code)}/${id}/export-pdf`,
+    apiUrl(`${base(code)}/${id}/revisions/${n}/download` + (destination === "export_shared" ? "?destination=export_shared" : "")),
+  pdfUrl: (code: string, id: number, n: number) => apiUrl(`${base(code)}/${id}/revisions/${n}/pdf`),
+  exportPdfUrl: (code: string, id: number) => apiUrl(`${base(code)}/${id}/export-pdf`),
   blockLinks: (code: string, id: number) => api<NoteBlockLink[]>(`${base(code)}/${id}/block-links`),
   createBlockLink: (code: string, id: number, body: CreateBlockLinkBody) =>
     api<NoteBlockLink>(`${base(code)}/${id}/block-links`, { method: "POST", body: JSON.stringify(body) }),
   deleteBlockLink: (code: string, id: number, linkId: number) =>
     api<void>(`${base(code)}/${id}/block-links/${linkId}`, { method: "DELETE" }),
-  backlinks: (code: string, targetKind?: BlockTargetKind, targetRef?: string) => {
-    const params = new URLSearchParams();
-    if (targetKind) params.set("target_kind", targetKind);
-    if (targetRef) params.set("target_ref", targetRef);
-    const qs = params.toString();
-    return api<NoteBlockLink[]>(`${base(code)}/backlinks${qs ? `?${qs}` : ""}`);
-  },
   createTask: (code: string, body: { title: string; draft_id?: number }) =>
     api<{ id: number; title: string }>(`proceedings/${encodeURIComponent(code)}/tasks`, {
       method: "POST",
@@ -263,7 +256,7 @@ export const draftsApi = {
     id: number,
     body: { content: string; parent_revision: number; idempotency_key: string; title?: string },
   ): Promise<SaveOutcome> {
-    const res = await fetch(`/api/${base(code)}/${id}/content`, {
+    const res = await fetch(apiUrl(`${base(code)}/${id}/content`), {
       method: "PUT",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrfHeader() },
@@ -299,7 +292,7 @@ export async function saveDocx(
   form.set("parent_revision", String(body.parent_revision));
   form.set("idempotency_key", body.idempotency_key);
   if (body.title !== undefined) form.set("title", body.title);
-  const res = await fetch(`/api/${base(code)}/${id}/content`, {
+  const res = await fetch(apiUrl(`${base(code)}/${id}/content`), {
     method: "PUT",
     credentials: "same-origin",
     headers: { Accept: "application/json", "X-CSRFToken": csrfHeader() },
@@ -320,6 +313,7 @@ export async function saveDocx(
 // ---- Unsaved Word exports kept in this browser (IndexedDB) until acknowledged ----
 
 export interface LocalDocx {
+  owner?: string; // editor that wrote this record, absent on older copies
   blob: Blob;
   title: string;
   base: number;
@@ -371,9 +365,17 @@ export async function writeLocalDocx(code: string, id: number, copy: LocalDocx):
   }
 }
 
-export async function clearLocalDocx(code: string, id: number): Promise<void> {
+export async function clearLocalDocx(code: string, id: number, owner: string | undefined): Promise<void> {
   try {
-    await idbDo("readwrite", (s) => s.delete(localKey(code, id)));
+    // A previous editor can finish saving after this draft was reopened. Compare and delete atomically.
+    await idbDo("readwrite", (store) => {
+      const key = localKey(code, id);
+      const request = store.get(key);
+      request.onsuccess = () => {
+        if (request.result?.owner === owner) store.delete(key);
+      };
+      return request;
+    });
   } catch {
     /* storage unavailable */
   }
@@ -382,6 +384,7 @@ export async function clearLocalDocx(code: string, id: number): Promise<void> {
 // ---- Unsaved text kept in this browser until the server acknowledges it ----
 
 export interface LocalCopy {
+  owner?: string;
   text: string;
   title: string;
   base: number; // revision the text was edited from
@@ -410,9 +413,9 @@ export function writeLocal(code: string, id: number, copy: LocalCopy): boolean {
   }
 }
 
-export function clearLocal(code: string, id: number) {
+export function clearLocal(code: string, id: number, owner: string | undefined) {
   try {
-    localStorage.removeItem(localKey(code, id));
+    if (readLocal(code, id)?.owner === owner) localStorage.removeItem(localKey(code, id));
   } catch {
     /* storage unavailable */
   }

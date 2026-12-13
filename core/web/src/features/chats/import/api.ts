@@ -5,6 +5,7 @@ import type {
   ChatProfilesResponse,
   ChatUploadResponse,
   FolderListing,
+  PurviewResponse,
 } from "./types";
 
 /** Browser uploads above this are refused by the server (documents/vault.py MAX_UPLOAD_BYTES). */
@@ -43,6 +44,15 @@ export function importPath(path: string, requestId: string, fields: ChatImportFi
   return api<ChatPathResponse>("chats/import-path", {
     method: "POST",
     body: JSON.stringify({ ...compact(fields), path, request_id: requestId }),
+  });
+}
+
+/** One page of a Purview export folder; call again with `next_offset` until it is null. */
+export function importPurview(path: string, fields: ChatImportFields, offset: number): Promise<PurviewResponse> {
+  const { proceeding, method, received_from, received_on } = fields;
+  return api<PurviewResponse>("chats/import-purview", {
+    method: "POST",
+    body: JSON.stringify({ proceeding, method, received_from, ...(received_on ? { received_on } : {}), path, offset }),
   });
 }
 

@@ -8,7 +8,7 @@ import {
   SendOutlined,
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Input, Skeleton, Table, Typography } from "antd";
+import { Alert, Button, Input, Segmented, Skeleton, Table, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "@caseorg/api-client/api";
@@ -66,6 +66,7 @@ function sideDot(side: string) {
 function ArgumentsAndLaw({ code }: { code: string }) {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "arguments" ? "arguments" : "authorities";
+  const authorityScope = params.get("scope") === "library" ? "library" : "case";
   const q = params.get("q") ?? "";
   const openId = Number(params.get("id")) || undefined;
   const argId = Number(params.get("arg")) || undefined;
@@ -98,6 +99,9 @@ function ArgumentsAndLaw({ code }: { code: string }) {
     queryKey: ["authorities", code, q],
     queryFn: () => api<AuthorityRow[]>(`proceedings/${code}/authorities${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   });
+  const allRows = list.data ?? [];
+  const caseRows = allRows.filter((r) => r.use_count > 0 || r.case_note_count > 0 || !!r.copy || r.id === openId);
+  const visibleRows = authorityScope === "library" ? allRows : caseRows;
   const args = useQuery({
     queryKey: ["arguments", code, "all"],
     queryFn: () => api<ArgumentRow[]>(`proceedings/${code}/arguments`),
@@ -144,7 +148,7 @@ function ArgumentsAndLaw({ code }: { code: string }) {
       }
       return;
     }
-    if (autoOpened.current || research || tab !== "authorities" || q || !list.data?.length) return;
+    if (autoOpened.current || research || tab !== "authorities" || q || !visibleRows.length) return;
     autoOpened.current = true;
     let last: number | undefined;
     try {
@@ -152,10 +156,10 @@ function ArgumentsAndLaw({ code }: { code: string }) {
     } catch {
       last = undefined;
     }
-    const target = list.data.find((r) => r.id === last) ?? list.data[0];
+    const target = visibleRows.find((r) => r.id === last) ?? visibleRows[0];
     update({ id: String(target.id) }, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the list or the selection changes
-  }, [openId, list.data, research, tab, q, code]);
+  }, [openId, list.data, authorityScope, research, tab, q, code]);
 
   function openTab(t: RightTab) {
     setRightTab(t);
@@ -195,9 +199,21 @@ function ArgumentsAndLaw({ code }: { code: string }) {
   // ---------------------------------------------------------------- left
   const left = (
     <>
-      <PanelSection title="Authorities" count={list.data?.length}>
+      <PanelSection title="Authorities" count={visibleRows.length}>
         <div style={{ margin: "0 -12px" }}>
           <div className="au-search">
+            <Segmented
+              size="small"
+              block
+              aria-label="Authority scope"
+              value={authorityScope}
+              onChange={(v) => update({ scope: v === "library" ? "library" : undefined })}
+              options={[
+                { value: "case", label: `This case (${caseRows.length})` },
+                { value: "library", label: `Library (${allRows.length})` },
+              ]}
+              style={{ marginBottom: 6 }}
+            />
             <Input.Search
               key={q}
               allowClear
@@ -246,9 +262,33 @@ function ArgumentsAndLaw({ code }: { code: string }) {
           {showButton && <BrowserButtonPanel />}
           {list.isError && <p className="u5-hint">Could not load authorities: {list.error.message}</p>}
           {list.isPending && <p className="u5-hint">Loading…</p>}
-          {list.data?.length === 0 && <p className="u5-hint">{q ? `No authority matches “${q}”.` : "No authorities yet."}</p>}
+          {!list.isPending && visibleRows.length === 0 && (
+            <p className="u5-hint">
+              {q
+                ? authorityScope === "case" && allRows.length > 0
+                  ? (
+                    <>
+                      No match in this case for “{q}”.{" "}
+                      <Button type="link" size="small" style={{ padding: 0 }} onClick={() => update({ scope: "library" })}>
+                        Show {allRows.length} in library
+                      </Button>
+                    </>
+                  )
+                  : `No authority matches “${q}”.`
+                : authorityScope === "case" && allRows.length > 0
+                  ? (
+                    <>
+                      No authorities used in this case yet.{" "}
+                      <Button type="link" size="small" style={{ padding: 0 }} onClick={() => update({ scope: "library" })}>
+                        Browse library ({allRows.length})
+                      </Button>
+                    </>
+                  )
+                  : "No authorities yet."}
+            </p>
+          )}
           <div onKeyDown={arrowNav}>
-            {list.data?.map((r) => (
+            {visibleRows.map((r) => (
               <ListRow
                 key={r.id}
                 selected={!research && tab === "authorities" && r.id === openId}
@@ -429,13 +469,23 @@ function ArgumentsAndLaw({ code }: { code: string }) {
             <Skeleton active />
           ) : (
             <p className="u5-hint">
-              {list.data?.length
+              {visibleRows.length
                 ? q
                   ? "Choose a matching authority on the left."
                   : "Choose an authority on the left."
                 : q
-                  ? `No authority matches “${q}”.`
-                  : "No authorities yet. Add one with New authority, or use Find case law on the left."}
+                  ? `No authority matches “${q}” in ${authorityScope === "case" ? "this case" : "the library"}.`
+                  : authorityScope === "case" && allRows.length > 0
+                    ? (
+                      <>
+                        No authorities used in this case yet. Add one with New authority, use Find case law, or{" "}
+                        <Button type="link" size="small" style={{ padding: 0 }} onClick={() => update({ scope: "library" })}>
+                          browse the shared library ({allRows.length})
+                        </Button>
+                        .
+                      </>
+                    )
+                    : "No authorities yet. Add one with New authority, or use Find case law on the left."}
             </p>
           )}
         </div>

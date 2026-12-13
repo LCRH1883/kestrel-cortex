@@ -13,7 +13,8 @@ later, the desktop shell before it starts the server. Steps:
    recorded size.
 7. Record an ``AppUpgrade`` row and ``result.json`` next to the restore point.
 
-Any failure after the restore point drops the ``public`` schema, restores the dump and exits 2.
+A migration or verification failure exits 6 and leaves the database stopped for review.
+Only an isolated restore test explicitly opts in to replacing its synthetic database.
 Vault files are never touched: they are content-addressed and write-once, so the manifest lists
 them instead of copying them.
 """
@@ -37,15 +38,16 @@ from django.db import connection
 from django.utils import timezone
 from psycopg import sql
 
-from caseorg_core.platform import version
+from caseorg_core.platform import tools, version
 
 # Exit codes (also used by the desktop shell and compose to decide what to show).
 OK = 0
 NEEDS_UPGRADE = 1  # only with --check
 RESTORED = 2  # upgrade failed, database restored to the restore point
 NEWER_DATABASE = 3  # database was used by a newer version; nothing changed
-NOT_CHANGED = 4  # failed before anything changed (or nothing to restore)
-RESTORE_FAILED = 5  # upgrade failed AND the restore failed: manual restore needed
+NOT_CHANGED = 4  # failed before anything changed
+RESTORE_FAILED = 5  # the isolated restore test failed
+UPGRADE_FAILED = 6  # preserve the database and backups for review
 
 LOCK_KEY = 7_026_120_601  # arbitrary, fixed: "only one upgrade at a time"
 KEEP_RESTORE_POINTS = 3
@@ -198,6 +200,11 @@ def check_disk_space(root: Path) -> None:
 
 
 def make_restore_point(from_version: str, state: dict) -> Path:
+    try:
+        pg_dump = tools.require("pg_dump")
+        pg_restore = tools.require("pg_restore")
+    except tools.ToolMissing as exc:
+        raise UpgradeError(f"Could not create the restore point: {exc} Nothing was changed.") from exc
     root = restore_point_root()
     check_disk_space(root)
     stamp = datetime.now(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -205,7 +212,7 @@ def make_restore_point(from_version: str, state: dict) -> Path:
     folder.mkdir(parents=True)
     dump = folder / "db.dump"
     proc = subprocess.run(
-        ["pg_dump", "-Fc", "--no-password", *_pg_args(), "-d", db_params()["dbname"], "-f", str(dump)],
+        [pg_dump, "-Fc", "--no-password", *_pg_args(), "-d", db_params()["dbname"], "-f", str(dump)],
         capture_output=True,
         text=True,
         env=_pg_env(),
@@ -214,6 +221,9 @@ def make_restore_point(from_version: str, state: dict) -> Path:
         shutil.rmtree(folder, ignore_errors=True)
         tail = (proc.stderr.strip().splitlines() or ["no output"])[-1]
         raise UpgradeError(f"Could not create the restore point (pg_dump: {tail}). Nothing was changed.")
+
+    if subprocess.run([pg_restore, "--list", str(dump)], capture_output=True).returncode:
+        raise UpgradeError("The database backup could not be verified. Nothing was changed.")
 
     blobs = []
     if _has_table("documents_blob"):
@@ -320,7 +330,8 @@ def restore(folder: Path) -> None:
                 target = sql.SQL("PUBLIC") if grantee == "PUBLIC" else sql.Identifier(grantee)
                 conn.execute(sql.SQL("GRANT {} ON SCHEMA public TO {}").format(sql.SQL(priv), target))
     proc = subprocess.run(
-        ["pg_restore", "--exit-on-error", "--single-transaction", "--no-password", *_pg_args(), "-d", name,
+        [tools.require("pg_restore"), "--exit-on-error", "--single-transaction", "--no-password", *_pg_args(),
+         "-d", name,
          str(folder / "db.dump")],
         capture_output=True,
         text=True,
@@ -356,6 +367,13 @@ def _record(result: Result, started) -> None:
             restore_point=result.restore_point,
             detail=result.message,
         )
+        from caseorg_core import audit
+        from caseorg_core.audit import actions
+
+        audit.record(None, actions.UPGRADE, target=("app", "", result.to_version or ""), actor_label="system",
+                     detail={"from_version": result.from_version, "to_version": result.to_version,
+                             "status": result.status, "from_schema": result.from_schema,
+                             "to_schema": result.to_schema, "restored": result.status == "restored"})
     except Exception:  # noqa: BLE001 - recording must never turn success into failure
         pass
 
@@ -433,19 +451,22 @@ def _run_locked(started, *, restore_point: bool, allow_row_decrease: bool) -> Re
             return result
         result.restore_point = str(folder)
         result.steps[-1]["detail"] = str(folder)
-    manifest = json.loads((folder / "manifest.json").read_text()) if folder else None
-
     try:
+        manifest = json.loads((folder / "manifest.json").read_text()) if folder else None
         _step(result, "migrate", run_migrate)
         _step(result, "createcachetable", run_createcachetable)
         _step(result, "hardening", run_hardening)
         _step(result, "verify", verify, manifest, allow_row_decrease=allow_row_decrease)
+        result.to_schema = version.schema_state()["fingerprint"]
     except Exception as exc:  # noqa: BLE001
         reason = str(exc) if isinstance(exc, UpgradeError) else f"{type(exc).__name__}: {exc}"
-        if folder is None:
-            result.code, result.status = NOT_CHANGED, "failed"
-            result.message = f"The upgrade failed ({reason}). There was no restore point to go back to."
-            _record(result, started)
+        # The schema may be partially migrated. Even logging to AppUpgrade would
+        # write to that database. Keep the result with the backup instead.
+        if folder is None or getattr(settings, "UPGRADE_RESTORE_ON_FAILURE", False) is not True:
+            result.code, result.status = UPGRADE_FAILED, "failed"
+            result.message = "Database upgrade failed. Keep the app stopped and preserve the logs and backups for review."
+            if folder:
+                _write_result(folder, result)
             return result
         try:
             _step(result, "restore", restore, folder)
@@ -467,7 +488,6 @@ def _run_locked(started, *, restore_point: bool, allow_row_decrease: bool) -> Re
         _record(result, started)
         return result
 
-    result.to_schema = version.schema_state()["fingerprint"]
     result.message = f"Upgraded the database to {version.APP_VERSION} ({result.to_schema})."
     if folder:
         _write_result(folder, result)

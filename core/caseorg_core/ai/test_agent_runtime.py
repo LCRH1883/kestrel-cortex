@@ -12,7 +12,7 @@ from django_q.models import Schedule
 from rest_framework.test import APIClient
 
 from caseorg_core.ai.models import AgentRuntimeConfig
-from caseorg_core.ai.services import agent_runtime
+from caseorg_core.ai.services import agent_launch, agent_runtime
 
 pytestmark = pytest.mark.django_db
 
@@ -35,6 +35,7 @@ def _write(path: Path, data: bytes, *, age_days: int = 0) -> None:
 
 def test_launch_spec_defaults_to_mcp_only_and_scrubs_secrets(settings, tmp_path, monkeypatch):
     settings.AGENT_DATA_DIR = tmp_path / "agents"
+    monkeypatch.setattr(agent_launch, "landlock_abi", lambda: 8)
     monkeypatch.setenv("DJANGO_SECRET_KEY", "super-secret-value")
     monkeypatch.setenv("POSTGRES_PASSWORD", "db-secret-value")
 
@@ -52,6 +53,7 @@ def test_launch_spec_defaults_to_mcp_only_and_scrubs_secrets(settings, tmp_path,
         "scratch_file_tools": False,
         "web_search": False,
         "persist_session": False,
+        "enforced_by": "os-sandbox",
     }
     assert "DJANGO_SECRET_KEY" not in spec["env"]
     assert "POSTGRES_PASSWORD" not in spec["env"]
@@ -66,8 +68,9 @@ def test_launch_spec_defaults_to_mcp_only_and_scrubs_secrets(settings, tmp_path,
     assert not scratch.exists()
 
 
-def test_launch_spec_enables_confined_file_and_web_search_when_opted_in(settings, tmp_path):
+def test_launch_spec_enables_confined_file_and_web_search_when_opted_in(settings, tmp_path, monkeypatch):
     settings.AGENT_DATA_DIR = tmp_path / "agents"
+    monkeypatch.setattr(agent_launch, "landlock_abi", lambda: 8)
     cfg = AgentRuntimeConfig.load()
     cfg.allow_scratch_file_tools = True
     cfg.allow_web_search = True
@@ -85,10 +88,12 @@ def test_launch_spec_enables_confined_file_and_web_search_when_opted_in(settings
     codex_spec = agent_runtime.build_cli_launch_spec(
         "codex", "run-202", scratch_dir=scratch, allow_file_tools=True, allow_web_search=True, cfg=cfg
     )
+    assert codex_spec["flags"][0] == "exec"
     assert "--ephemeral" in codex_spec["flags"]
+    assert "--skip-git-repo-check" in codex_spec["flags"]
     assert codex_spec["flags"][codex_spec["flags"].index("--sandbox") + 1] == "workspace-write"
     assert codex_spec["flags"][codex_spec["flags"].index("--cd") + 1] == str(scratch)
-    assert "--search" in codex_spec["flags"]
+    assert 'web_search="live"' in codex_spec["flags"]
 
 
 def test_selective_cleanup_protects_auth_and_active_runs(settings, tmp_path):
@@ -216,4 +221,184 @@ def test_stale_active_marker_is_pruned_and_first_get_schedules_cleanup(settings,
     res = agent_runtime.cleanup_agent_storage("scratch_and_caches")
     assert res["freed_bytes"] > 0
     assert not orphaned.exists()
+
+
+def test_per_run_temp_and_caches_protected_while_active_and_cleaned_on_finish(settings, tmp_path, monkeypatch):
+    root = tmp_path / "agents"
+    settings.AGENT_DATA_DIR = root
+    monkeypatch.setattr(agent_launch, "landlock_abi", lambda: 8)
+
+    active_scratch = agent_runtime.create_run_scratch("active-gemini")
+    active_spec = agent_runtime.build_cli_launch_spec("gemini", "active-gemini", scratch_dir=active_scratch)
+    active_tmp = Path(active_spec["env"]["TMPDIR"]) / "work.tmp"
+    active_cache = Path(active_spec["env"]["XDG_CACHE_HOME"]) / "pip" / "pkg.whl"
+    active_settings = Path(active_spec["env"]["GEMINI_CLI_SYSTEM_SETTINGS_PATH"])
+    _write(active_tmp, b"active-tmp")
+    _write(active_cache, b"active-cache")
+    assert active_settings.exists()
+
+    # Finished run (no .active marker) has leftover tmp + per-run cache
+    done_tmp = root / "tmp" / "done-run" / "old.tmp"
+    done_cache = root / "cache" / "runs" / "done-run" / "pip" / "old.whl"
+    _write(done_tmp, b"d" * 512)
+    _write(done_cache, b"e" * 512)
+
+    # Global scratch_and_caches cleanup cleans finished runs, keeps active run's tmp/cache/settings intact
+    res = agent_runtime.cleanup_agent_storage("scratch_and_caches")
+    assert res["freed_bytes"] >= 1024
+    assert not done_tmp.exists() and not done_cache.exists()
+    assert active_tmp.exists() and active_cache.exists() and active_settings.exists()
+
+    # Finishing the run removes scratch, per-run tmp (including Gemini settings), per-run caches, and .gemini/tmp
+    gemini_home_tmp = root / "gemini" / "home" / ".gemini" / "tmp" / "hist"
+    _write(gemini_home_tmp, b"ephemeral-gemini-tmp")
+    freed = agent_runtime.cleanup_run_scratch("active-gemini", agent_id="gemini", persist_session=False)
+    assert freed > 0
+    assert not active_scratch.exists()
+    assert not active_tmp.parent.exists()
+    assert not active_cache.parent.parent.exists()
+    assert not active_settings.exists()
+    assert not gemini_home_tmp.exists()
+
+
+def test_cli_launch_spec_passes_model_and_reasoning_effort(settings, tmp_path, monkeypatch):
+    settings.AGENT_DATA_DIR = tmp_path / "agents"
+    monkeypatch.setattr(agent_launch, "landlock_abi", lambda: 8)
+    scratch = agent_runtime.create_run_scratch("effort-check")
+
+    claude = agent_runtime.build_cli_launch_spec(
+        "claude", "effort-check", scratch_dir=scratch, model_id="claude-opus-4-6", reasoning_effort="xhigh", fast_mode=True
+    )
+    assert "--model" in claude["flags"] and "claude-opus-4-6" in claude["flags"]
+    assert "--effort" in claude["flags"] and "max" in claude["flags"]
+    assert "--settings" in claude["flags"] and '{"fastMode":true}' in claude["flags"]
+
+    claude_sonnet = agent_runtime.build_cli_launch_spec(
+        "claude", "effort-check", scratch_dir=scratch, model_id="claude-sonnet-4-6", fast_mode=True
+    )
+    assert "--settings" not in claude_sonnet["flags"]
+
+    codex = agent_runtime.build_cli_launch_spec(
+        "codex", "effort-check", scratch_dir=scratch, model_id="gpt-5.3-codex", reasoning_effort="max", fast_mode=True
+    )
+    assert "--model" in codex["flags"] and "gpt-5.3-codex" in codex["flags"]
+    assert 'model_reasoning_effort="xhigh"' in codex["flags"]
+    assert 'service_tier="fast"' in codex["flags"]
+
+    gemini = agent_runtime.build_cli_launch_spec(
+        "gemini", "effort-check", scratch_dir=scratch, model_id="gemini-2.5-pro", reasoning_effort="high", fast_mode=True
+    )
+    assert "-m" in gemini["flags"] and "gemini-2.5-pro" in gemini["flags"]
+    assert not any("effort" in f or "fast" in f for f in gemini["flags"])
+
+
+def test_profile_with_overrides_and_adapter_reasoning(monkeypatch):
+    from types import SimpleNamespace
+
+    from caseorg_core.ai.models import AiProfile
+    from caseorg_core.ai.services import providers
+
+    profile = AiProfile.objects.create(
+        name="Test OpenAI",
+        kind=AiProfile.Kind.OPENAI,
+        destination=AiProfile.Destination.HOSTED_AI,
+        model_id="gpt-4.1-mini",
+        reasoning_effort="low",
+    )
+    overridden = providers.profile_with_overrides(
+        profile, model_id="gpt-5.4", reasoning_effort="max", fast_mode=True
+    )
+    assert overridden.model_id == "gpt-5.4"
+    assert overridden.reasoning_effort == "max"
+    assert getattr(overridden, "fast_mode", False) is True
+    profile.refresh_from_db()
+    assert profile.model_id == "gpt-4.1-mini"
+    assert profile.reasoning_effort == "low"
+
+    captured_openai: dict = {}
+    fake_openai_client = SimpleNamespace(
+        responses=SimpleNamespace(
+            create=lambda **kw: (captured_openai.update(kw) or SimpleNamespace(output_text="ok", output=[]))
+        )
+    )
+    monkeypatch.setattr(providers.OpenAiAdapter, "_make_client", lambda self, p: fake_openai_client)
+    assert providers.OpenAiAdapter().complete(overridden, "sys", "hi", max_tokens=200) == "ok"
+    assert captured_openai["model"] == "gpt-5.4"
+    assert captured_openai["reasoning"] == {"effort": "high"}
+    assert captured_openai["service_tier"] == "priority"
+
+    anth = AiProfile(
+        name="Test Claude",
+        kind=AiProfile.Kind.ANTHROPIC,
+        destination=AiProfile.Destination.HOSTED_AI,
+        model_id="claude-sonnet-4-6",
+        reasoning_effort="medium",
+    )
+    captured_anth: dict = {}
+    fake_anth_client = SimpleNamespace(
+        messages=SimpleNamespace(
+            create=lambda **kw: (
+                captured_anth.update(kw)
+                or SimpleNamespace(content=[SimpleNamespace(type="text", text="done")])
+            )
+        )
+    )
+    monkeypatch.setattr(providers.AnthropicAdapter, "_make_client", lambda self, p: fake_anth_client)
+    assert providers.AnthropicAdapter().complete(anth, "sys", "hi", max_tokens=200) == "done"
+    assert captured_anth["thinking"] == {"type": "enabled", "budget_tokens": 8192}
+    assert captured_anth["max_tokens"] > 8192
+
+
+def test_registry_and_profile_endpoints_expose_model_catalog_and_reasoning(settings, tmp_path):
+    settings.AGENT_DATA_DIR = tmp_path / "agents"
+    client = _authed_client()
+
+    reg = client.get("/api/ai/agents/registry")
+    assert reg.status_code == 200
+    by_id = {a["id"]: a for a in reg.json()["agents"]}
+    assert by_id["codex"]["supports_reasoning"] is True
+    assert by_id["codex"]["supports_fast"] is True
+    assert "xhigh" in by_id["codex"]["reasoning_efforts"]
+    assert "gpt-5.3-codex" in by_id["codex"]["models"]
+    assert by_id["claude"]["supports_reasoning"] is True
+    assert by_id["claude"]["supports_fast"] is True
+    assert "claude-opus-4-6" in by_id["claude"]["fast_models"]
+    assert "max" in by_id["claude"]["reasoning_efforts"]
+    assert by_id["gemini"]["supports_reasoning"] is False
+    assert by_id["gemini"]["supports_fast"] is False
+
+    created = client.post(
+        "/api/ai/profiles",
+        {
+            "name": "Catalog OpenAI",
+            "kind": "openai",
+            "model_id": "gpt-5.4",
+            "reasoning_effort": "high",
+        },
+        format="json",
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert body["reasoning_effort"] == "high"
+    assert body["supports_reasoning"] is True
+    assert body["supports_fast"] is True
+    assert "gpt-5.4" in body["models"]
+
+
+
+def test_agent_runtime_api_enforces_ai_settings_permission_in_multi_user_mode(settings, tmp_path):
+    settings.AGENT_DATA_DIR = tmp_path / "agents"
+    User = get_user_model()
+    staff = User.objects.create_user(username="ai_staff", is_staff=True)
+    regular = User.objects.create_user(username="ai_member", is_staff=False)
+
+    member_client = APIClient()
+    member_client.force_authenticate(user=regular)
+    assert member_client.patch("/api/settings/ai-agents", {"allow_web_search": True}, format="json").status_code == 403
+    assert member_client.post("/api/settings/ai-agents/cleanup", {"scope": "scratch_and_caches"}, format="json").status_code == 403
+
+    staff_client = APIClient()
+    staff_client.force_authenticate(user=staff)
+    assert staff_client.patch("/api/settings/ai-agents", {"allow_web_search": True}, format="json").status_code == 200
+    assert staff_client.post("/api/settings/ai-agents/cleanup", {"scope": "scratch_and_caches"}, format="json").status_code == 200
 

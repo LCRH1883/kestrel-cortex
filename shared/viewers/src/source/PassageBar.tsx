@@ -3,6 +3,7 @@ import { App as AntApp, Button, Space, Typography } from "antd";
 import { useRef, useState, type ReactNode } from "react";
 import { LinkToClaimModal } from "../pdf/LinkToClaimModal";
 import { citationText, postAnchor, type Anchor } from "../pdf/types";
+import { useReadOnly } from "./readOnly";
 import type { SectionPending } from "./types";
 
 interface Props {
@@ -26,6 +27,7 @@ export function PassageBar({ code, defaultClaim, pending, hint, error, onClear }
   const [modalAnchor, setModalAnchor] = useState<Anchor | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
+  const readOnly = useReadOnly();
 
   async function ensure(p: SectionPending): Promise<Anchor> {
     const hit = cache.current.get(p.key);
@@ -57,6 +59,14 @@ export function PassageBar({ code, defaultClaim, pending, hint, error, onClear }
     }
   }
 
+  if (readOnly)
+    return (
+      <div className="pdf-reader__selection">
+        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+          Read-only. Nothing can be linked or cited from this copy.
+        </Typography.Text>
+      </div>
+    );
   return (
     <>
       <div className="pdf-reader__selection" aria-live="polite">
@@ -69,10 +79,10 @@ export function PassageBar({ code, defaultClaim, pending, hint, error, onClear }
               “{pending.preview}”
             </span>
             <Space size={4} wrap>
-              <Button size="small" type="primary" icon={<LinkOutlined />} onClick={openLink}>
+              <Button size="small" type="primary" icon={<LinkOutlined aria-hidden />} onClick={openLink}>
                 Link to claim
               </Button>
-              <Button size="small" icon={<CopyOutlined />} onClick={copy} loading={copying}>
+              <Button size="small" icon={<CopyOutlined aria-hidden />} onClick={copy} loading={copying}>
                 Copy citation
               </Button>
               <Button size="small" type="text" onClick={onClear}>

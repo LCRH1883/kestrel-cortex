@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Restore a backup made by deploy/backup.sh into a compose project, then verify it.
+# Restore a backup made by scripts/backup.sh into a compose project, then verify it.
 #
-#   deploy/restore.sh <backup-dir> --yes [--force] [-p PROJECT] [--no-start]
+#   scripts/restore.sh <backup-dir> --yes [--force] [-p PROJECT] [--no-start]
 #
 # Without --yes it only checks the backup and says what it would do.
 # The target (the current compose project, or -p PROJECT) must be empty: no tables in
@@ -14,9 +14,9 @@
 # Exits non-zero if any check fails.
 #
 # To rehearse without touching your instance, restore into a separate project:
-#   WEB_PORT=5199 deploy/restore.sh backups/<stamp> --yes -p caseorg-restoretest
+#   WEB_PORT=5199 scripts/restore.sh backups/20261206T094353Z --yes -p caseorg-restoretest
 #   ... open http://127.0.0.1:5199 ...
-#   docker compose -p caseorg-restoretest down -v     # removes only that project's volumes
+#   docker compose -f apps/legal/server/compose.yaml -p caseorg-restoretest down -v     # removes only that project's volumes
 set -euo pipefail
 . "$(dirname "$0")/_common.sh"
 
@@ -31,12 +31,12 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --no-start) START=0; shift ;;
     -p|--project) PROJECT_ARG="$2"; shift 2 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) die "Unknown argument: $1 (see --help)" 2 ;;
     *) [ -z "$BACKUP" ] || die "Only one backup directory, please" 2; BACKUP="$1"; shift ;;
   esac
 done
-[ -n "$BACKUP" ] || die "Usage: deploy/restore.sh <backup-dir> --yes [--force] [-p PROJECT]" 2
+[ -n "$BACKUP" ] || die "Usage: scripts/restore.sh <backup-dir> --yes [--force] [-p PROJECT]" 2
 BACKUP="$(cd "$BACKUP" && pwd)" || die "No such directory"
 MANIFEST="$BACKUP/manifest.json"
 for f in "$MANIFEST" "$BACKUP/db.dump" "$BACKUP/vault.tar"; do

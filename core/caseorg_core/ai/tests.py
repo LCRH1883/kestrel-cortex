@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -17,10 +17,9 @@ from caseorg_core.documents.models import EvidenceItem, UseGrant
 from caseorg_core.review.models import PrivilegeAssessment
 
 from caseorg_core.ai.mcp_server import handle_jsonrpc_message
-from caseorg_core.ai.models import AiProfile, AiQuestion, McpToken, PassageEmbedding, Snippet
+from caseorg_core.ai.models import AiProfile, AiQuestion, PassageEmbedding, Snippet
 from caseorg_core.ai.services import embeddings as embedding_service
 from caseorg_core.ai.services import providers as provider_service
-from caseorg_core.ai.services import snippets as snippet_service
 
 PUBLIC_TEXT = (
     "March 10 invoice notice: approval request remains pending pending final signature from the director."
@@ -116,7 +115,7 @@ def test_profile_destination_enforcement_and_crud(ai_world):
     # Reject secret-looking api_key_env
     bad = client.post(
         "/api/ai/profiles",
-        {"name": "Bad", "kind": "openai", "model_id": "gpt-4.1", "api_key_env": "sk-proj-secret123"},
+        {"name": "Bad", "kind": "openai", "model_id": "gpt-4.1", "api_key_env": "sk-test"},
         format="json",
     )
     assert bad.status_code == 400
@@ -190,9 +189,16 @@ def test_hosted_openai_adapter_never_receives_privileged_text_and_supports_tool_
         {"question": "What does the case say about approval and counsel settling?", "profile_id": profile.id},
         format="json",
     )
-    assert resp.status_code == 201, resp.content
-    body = resp.json()
+    assert resp.status_code == 202, resp.content
+    queued = resp.json()
+    assert queued["status"] == "queued"
+
+    provider_service.run_question_task(queued["id"])
+    poll = client.get(f"/api/proceedings/C1/ai/questions/{queued['id']}")
+    assert poll.status_code == 200, poll.content
+    body = poll.json()
     assert body["status"] == "ok"
+    assert body["started_at"] is not None and body["finished_at"] is not None
     assert "EV-9501" in body["answer"]
     assert any(c["label"] == "EV-9501" for c in body["citations"])
 
@@ -214,7 +220,7 @@ def test_anthropic_adapter_tool_use_and_missing_credentials_auth_error(ai_world,
         supports_tools=True,
     )
 
-    # Missing credentials -> auth_error (distinct from no_results)
+    # Missing credentials -> fast-fail auth_error (distinct from no_results)
     err_resp = client.post(
         "/api/proceedings/C1/ai/questions",
         {"question": "What is pending?", "profile_id": profile.id},
@@ -262,9 +268,14 @@ def test_anthropic_adapter_tool_use_and_missing_credentials_auth_error(ai_world,
         {"question": "What is the approval status?", "profile_id": profile.id},
         format="json",
     )
-    assert ok_resp.status_code == 201
-    assert ok_resp.json()["status"] == "ok"
-    assert "pending" in ok_resp.json()["answer"]
+    assert ok_resp.status_code == 202
+    assert ok_resp.json()["status"] == "queued"
+
+    provider_service.run_question_task(ok_resp.json()["id"])
+    polled = client.get(f"/api/proceedings/C1/ai/questions/{ok_resp.json()['id']}")
+    assert polled.status_code == 200
+    assert polled.json()["status"] == "ok"
+    assert "pending" in polled.json()["answer"]
 
 
 def test_local_hermes_adapter_allows_privileged_and_never_falls_back(ai_world):
@@ -297,18 +308,102 @@ def test_local_hermes_adapter_allows_privileged_and_never_falls_back(ai_world):
         captured_payload["body"] = req.data.decode("utf-8")
         return FakeResp()
 
+    resp = client.post(
+        "/api/proceedings/C1/ai/questions",
+        {"question": "What did counsel recommend about settling?", "profile_id": profile.id},
+        format="json",
+    )
+    assert resp.status_code == 202, resp.content
+    qid = resp.json()["id"]
     with patch("urllib.request.urlopen", side_effect=fake_urlopen):
-        resp = client.post(
-            "/api/proceedings/C1/ai/questions",
-            {"question": "What did counsel recommend about settling?", "profile_id": profile.id},
-            format="json",
-        )
-    assert resp.status_code == 201, resp.content
-    body = resp.json()
+        provider_service.run_question_task(qid)
+
+    poll = client.get(f"/api/proceedings/C1/ai/questions/{qid}")
+    assert poll.status_code == 200, poll.content
+    body = poll.json()
     assert body["status"] == "ok"
     assert captured_url["url"] == "http://127.0.0.1:8080/v1/chat/completions"
     assert "EV-9502" in captured_payload["body"]
     assert any(c["label"] == "EV-9502" for c in body["citations"])
+
+
+def test_async_question_enqueues_task_and_handles_worker_failure(ai_world, monkeypatch):
+    client = ai_world["client"]
+    profile = AiProfile.objects.create(
+        name="Local Ollama Async",
+        kind=AiProfile.Kind.LOCAL_OLLAMA,
+        base_url="http://127.0.0.1:11434",
+        model_id="llama3.1:8b",
+    )
+    queued_calls: list[tuple] = []
+    monkeypatch.setattr(provider_service, "async_task", lambda *a, **kw: queued_calls.append((a, kw)))
+    monkeypatch.setattr(provider_service.transaction, "on_commit", lambda fn: fn())
+
+    resp = client.post(
+        "/api/proceedings/C1/ai/questions",
+        {"question": "What is the approval status?", "profile_id": profile.id},
+        format="json",
+    )
+    assert resp.status_code == 202, resp.content
+    qid = resp.json()["id"]
+    assert resp.json()["status"] == "queued"
+    assert len(queued_calls) == 1
+    assert queued_calls[0][0][0] == "caseorg_core.ai.services.providers.run_question_task"
+    assert queued_calls[0][0][1] == qid
+
+    with patch.object(
+        provider_service.LocalCompatibleAdapter,
+        "answer",
+        side_effect=provider_service.ProviderError("Ollama down", AiQuestion.Status.PROVIDER_ERROR),
+    ):
+        provider_service.run_question_task(qid)
+
+    poll = client.get(f"/api/proceedings/C1/ai/questions/{qid}")
+    assert poll.status_code == 200
+    assert poll.json()["status"] == "provider_error"
+    assert "Ollama down" in poll.json()["error_detail"]
+    assert poll.json()["finished_at"] is not None
+
+    # Running the task a second time is a safe no-op once no longer queued.
+    with patch.object(provider_service.LocalCompatibleAdapter, "answer", side_effect=AssertionError("should not re-run")):
+        provider_service.run_question_task(qid)
+
+
+def test_ai_settings_permission_hook_single_user_and_multi_user(ai_world):
+    from django.contrib.auth import get_user_model
+    from rest_framework.test import APIClient
+
+    User = get_user_model()
+    User.objects.create_user("member", password="synthetic-password-123", is_staff=False)
+    # Two active users now exist (fixture user + member), so multi-user gate applies.
+    member_client = APIClient()
+    assert member_client.login(username="member", password="synthetic-password-123")
+
+    # Non-staff can still list profiles (needed for Ask), but cannot mutate profiles or manage tokens.
+    assert member_client.get("/api/ai/profiles").status_code == 200
+    assert member_client.post(
+        "/api/ai/profiles",
+        {"name": "Blocked", "kind": "local_ollama", "model_id": "llama3.1:8b"},
+        format="json",
+    ).status_code == 403
+    assert member_client.get("/api/ai/mcp-tokens").status_code == 403
+    assert member_client.post(
+        "/api/ai/mcp-tokens",
+        {"name": "blocked-tok", "destination": "hosted_ai"},
+        format="json",
+    ).status_code == 403
+
+    # Staff user can manage AI settings even in multi-user mode.
+    staff = ai_world["user"]
+    staff.is_staff = True
+    staff.save(update_fields=["is_staff"])
+    staff_resp = ai_world["client"].post(
+        "/api/ai/mcp-tokens",
+        {"name": "staff-tok", "destination": "hosted_ai"},
+        format="json",
+    )
+    assert staff_resp.status_code == 201
+    assert ai_world["client"].post(f"/api/ai/mcp-tokens/{staff_resp.json()['id']}/revoke").status_code == 200
 
 
 # ------------------------------------------------------------------ durable snippets & review
@@ -461,6 +556,13 @@ def test_stdio_mcp_server_jsonrpc_auth_revocation_and_hosted_privilege_filter(ai
         "list_evidence_uses",
         "resolve_binder_location",
         "list_authority_pinpoints",
+        "propose_claim",
+        "propose_position",
+        "propose_argument",
+        "propose_evidence_use",
+        "propose_comment",
+        "propose_tag",
+        "propose_draft",
         "propose_snippet",
         "search_case_law",
         "read_case_law",
@@ -505,7 +607,10 @@ def test_stdio_mcp_server_jsonrpc_auth_revocation_and_hosted_privilege_filter(ai
     assert open_priv["result"]["isError"] is True
     assert "denied" in open_priv["result"]["content"][0]["text"].lower()
 
-    # 5. tools/call propose_snippet on permitted public anchor -> durably created!
+    # 5. tools/call propose_snippet on permitted public anchor -> creates a pending Proposal (never directly mutates Snippet)
+    from caseorg_core.ai.models import Proposal
+
+    snippets_before = Snippet.objects.count()
     prop_call = handle_jsonrpc_message(
         {
             "jsonrpc": "2.0",
@@ -514,18 +619,20 @@ def test_stdio_mcp_server_jsonrpc_auth_revocation_and_hosted_privilege_filter(ai
             "params": {
                 "name": "propose_snippet",
                 "arguments": {
+                    "title": "Pending approval excerpt",
+                    "body": "Proposed via MCP",
                     "anchor_ids": [ai_world["anchor_pub"]["id"]],
                     "kind": "quote",
-                    "explanation": "Proposed via MCP",
-                    "idempotency_key": "mcp-idem-1",
                 },
             },
         },
         raw_token=raw_token,
     )
     prop_payload = json.loads(prop_call["result"]["content"][0]["text"])
-    assert prop_payload["created"] is True
-    assert Snippet.objects.filter(id=prop_payload["snippet"]["id"]).exists()
+    assert prop_payload["status"] == "pending"
+    assert prop_payload["kind"] == "snippet"
+    assert Proposal.objects.filter(id=prop_payload["proposal_id"], status=Proposal.Status.PENDING).exists()
+    assert Snippet.objects.count() == snippets_before
 
     # 6. Revoke token -> subsequent JSON-RPC calls rejected immediately!
     rev_resp = client.post(f"/api/ai/mcp-tokens/{tok_data['id']}/revoke")
@@ -632,3 +739,111 @@ def test_anthropic_adapter_allow_list_limits_specs_and_refuses_other_tools(ai_wo
     results = {r["tool_use_id"]: json.loads(r["content"]) for r in calls[1]["messages"][-1]["content"]}
     assert results["tu_1"] == {"error": "The tool 'search_legislation' is not available in this run."}
     assert "error" not in results["tu_2"]
+
+
+def test_local_adapter_supports_tool_calls_and_allow_list(ai_world, monkeypatch):
+    profile = AiProfile.objects.create(
+        name="Ollama tools",
+        kind=AiProfile.Kind.LOCAL_OLLAMA,
+        base_url="http://127.0.0.1:11434",
+        model_id="llama3.1:8b",
+        supports_tools=True,
+    )
+    sent_payloads: list[dict] = []
+
+    class _FakeResp:
+        def __init__(self, body: dict):
+            self._raw = json.dumps(body).encode("utf-8")
+
+        def read(self):
+            return self._raw
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(req, timeout=60):
+        payload = json.loads(req.data.decode("utf-8"))
+        sent_payloads.append(payload)
+        if len(sent_payloads) == 1:
+            return _FakeResp({
+                "message": {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {"id": "lc_1", "function": {"name": "search_legislation", "arguments": {"query": "limitation"}}},
+                        {
+                            "id": "lc_2",
+                            "function": {
+                                "name": "open_passage",
+                                "arguments": json.dumps({"label": "EV-9501", "version": 1, "page": 1}),
+                            },
+                        },
+                    ],
+                }
+            })
+        return _FakeResp({"message": {"role": "assistant", "content": "Verified with EV-9501."}})
+
+    monkeypatch.setattr(provider_service.urllib.request, "urlopen", fake_urlopen)
+    ran = _record_dispatch(monkeypatch)
+    out = provider_service.LocalCompatibleAdapter().answer(
+        profile,
+        user=ai_world["user"],
+        proceeding=ai_world["C1"],
+        question="q",
+        passages=[],
+        run_id="t-local",
+        allowed_tools=("open_passage", "search_case"),
+    )
+    assert out == "Verified with EV-9501."
+    assert sorted(t["function"]["name"] for t in sent_payloads[0]["tools"]) == ["open_passage", "search_case"]
+    assert ran == ["open_passage"]
+    tool_msgs = [m for m in sent_payloads[1]["messages"] if m.get("role") == "tool"]
+    assert json.loads(tool_msgs[0]["content"]) == {"error": "The tool 'search_legislation' is not available in this run."}
+    assert "error" not in json.loads(tool_msgs[1]["content"])
+
+    # When supports_tools=False, tools are omitted and no tool loop runs.
+    profile.supports_tools = False
+    profile.save(update_fields=["supports_tools"])
+    sent_payloads.clear()
+    ran.clear()
+    out_plain = provider_service.LocalCompatibleAdapter().answer(
+        profile,
+        user=ai_world["user"],
+        proceeding=ai_world["C1"],
+        question="q",
+        passages=[],
+        run_id="t-local-plain",
+    )
+    assert out_plain == ""
+    assert "tools" not in sent_payloads[0]
+    assert ran == []
+
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind,url", [
+    ("openai", "https://example.invalid"), ("local_ollama", "https://remote.invalid"),
+    ("openai_compatible", "http://localhost@remote.invalid"),
+])
+def test_reindex_refuses_external_input_before_read(ai_world, kind, url):
+    profile = AiProfile.objects.create(name="synthetic", kind=kind, embedding_base_url=url,
+                                       supports_embeddings=True, embedding_model_id="synthetic")
+    with patch.object(embedding_service, "_remote_embed") as send, patch.object(
+        embedding_service.ai_scope, "permitted_version_ids"
+    ) as read:
+        result = ai_world["client"].post("/api/proceedings/C1/ai/reindex-embeddings",
+                                         {"profile_id": profile.pk}, format="json")
+        assert result.status_code == 400
+        send.assert_not_called()
+        read.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_reindex_omits_held_blocks(ai_world):
+    with patch.object(embedding_service.policy, "blocked_blocks",
+                      side_effect=lambda v, r, d: set(r.blocks.values_list("pk", flat=True))):
+        result = embedding_service.reindex_proceeding_embeddings(ai_world["user"], ai_world["C1"])
+    assert result["blocks_indexed"] == 0

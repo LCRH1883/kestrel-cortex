@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Input, Popconfirm, Select, Skeleton, Space, Tag, Tooltip } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, ApiError } from "@caseorg/api-client/api";
+import { api, ApiError, apiUrl } from "@caseorg/api-client/api";
 import {
   COMMENT_CATEGORIES,
   type CommentCategory,
@@ -40,7 +40,7 @@ const CATEGORY_COLOR: Record<CommentCategory, string> = {
 
 function pageBadge(c: SourceComment): string | null {
   const { page_start, page_end } = c.anchor;
-  if (!page_start) return null;
+  if (!page_start) return c.anchor.locator_label || null;
   return page_end && page_end !== page_start ? `pp. ${page_start}–${page_end}` : `p. ${page_start}`;
 }
 
@@ -95,7 +95,7 @@ export function CommentsPanel({
     mutationFn: async (id: number) => {
       const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
       const token = m ? decodeURIComponent(m[1]) : "";
-      const res = await fetch(`/api/proceedings/${code}/comments/${id}`, {
+      const res = await fetch(apiUrl(`proceedings/${code}/comments/${id}`), {
         method: "DELETE",
         credentials: "same-origin",
         headers: { "X-CSRFToken": token },

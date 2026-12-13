@@ -17,6 +17,7 @@ export const ORIGIN: Record<DraftRow["origin"], string> = {
   converted: "Word copy",
   clean_copy: "Clean copy",
   imported: "Imported",
+  built: "Built from the case",
 };
 
 /** Right panel "Details" tab, shared by the Markdown and Word editors. */

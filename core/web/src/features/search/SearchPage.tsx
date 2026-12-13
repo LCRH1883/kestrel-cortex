@@ -10,6 +10,7 @@ import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { binderLocationUrl, binderLookupUrl, claimUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { ListRow, PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { MeaningIndexPanel } from "./MeaningIndexPanel";
 import {
   getBlockText,
   runSearch,
@@ -26,6 +27,9 @@ const MODES: { key: SearchMode; label: string; hint: string }[] = [
   { key: "exact", label: "Exact", hint: "Evidence labels, case labels, binder locations, claim IDs, paragraph and file numbers." },
   { key: "literal", label: "Literal", hint: "Only passages that contain these exact words in this order." },
   { key: "text", label: "Text", hint: "Keyword search of source text, OCR, notes, claims and pleadings." },
+  { key: "fuzzy", label: "Similar spelling", hint: "Find spelling variants in permitted source text and names." },
+  { key: "semantic", label: "Meaning", hint: "Find related passages using a local model and the proceeding's index." },
+  { key: "hybrid", label: "Combined", hint: "Merge keyword and meaning results, keeping exact references first." },
 ];
 
 const KIND_LABEL: Record<string, string> = {
@@ -45,6 +49,7 @@ const KIND_LABEL: Record<string, string> = {
   chronology: "Chronology",
   correspondence: "Correspondence",
   approved_snippet: "Approved snippets",
+  chat_transcript: "Voice-note transcripts",
   task: "Tasks",
 };
 
@@ -64,6 +69,8 @@ const MATCH_LABEL: Record<string, string> = {
   substring: "substring",
   operator: "header operator",
   filter: "filter",
+  similar_spelling: "similar spelling",
+  meaning: "meaning",
 };
 
 /** Operator fields the search API adds (search.operators); optional so older responses still type-check. */
@@ -76,6 +83,8 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const mode = (MODES.some((m) => m.key === params.get("mode")) ? params.get("mode") : "auto") as SearchMode;
+  const meaningMode = mode === "semantic" || mode === "hybrid";
+  const optionalMode = meaningMode || mode === "fuzzy";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const includeNotes = params.get("notes") !== "0";
   const kindsParam = params.get("kinds") ?? "";
@@ -92,7 +101,7 @@ export function SearchPage() {
     queryKey: ["search", code, q, mode, page, includeNotes, kindsParam],
     queryFn: () => runSearch(code, q, mode, page, includeNotes, kinds),
     enabled: !!proceeding && q.trim() !== "",
-    placeholderData: keepPreviousData,
+    placeholderData: optionalMode ? undefined : keepPreviousData,
     staleTime: 0,
   });
   // Per-kind counts for the filter list: with a kind filter on, ask once more without it (same key as the
@@ -100,12 +109,12 @@ export function SearchPage() {
   const unfiltered = useQuery({
     queryKey: ["search", code, q, mode, 1, includeNotes, ""],
     queryFn: () => runSearch(code, q, mode, 1, includeNotes),
-    enabled: !!proceeding && q.trim() !== "" && kinds.length > 0,
+    enabled: !!proceeding && q.trim() !== "" && kinds.length > 0 && !optionalMode,
     placeholderData: keepPreviousData,
   });
-  const counts = (kinds.length ? unfiltered.data?.counts : search.data?.counts) ?? {};
-
-  const results = useMemo(() => search.data?.results ?? [], [search.data]);
+  const loading = search.isPending || (optionalMode && search.isFetching);
+  const counts = (kinds.length && !optionalMode ? unfiltered.data?.counts : search.data?.counts) ?? {};
+  const results = useMemo(() => loading ? [] : search.data?.results ?? [], [loading, search.data]);
   const [active, setActive] = useState(0);
   const [reveal, setReveal] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -175,7 +184,9 @@ export function SearchPage() {
 
   const groups = groupByKind(results);
   let flatIndex = -1;
-  const knownKinds = Array.from(new Set([...Object.keys(KIND_LABEL), ...Object.keys(counts), ...kinds]));
+  const knownKinds = Array.from(new Set([
+    ...Object.keys(KIND_LABEL), ...(mode === "fuzzy" ? ["person"] : []), ...Object.keys(counts), ...kinds,
+  ]));
 
   return (
     <Workspace
@@ -201,6 +212,7 @@ export function SearchPage() {
               </Radio.Group>
               <p className="muted srch-hint">{MODES.find((m) => m.key === mode)?.hint}</p>
             </PanelSection>
+            {meaningMode && proceeding && <MeaningIndexPanel key={code} code={code} />}
             <PanelSection
               title="Kinds"
               extra={
@@ -259,7 +271,7 @@ export function SearchPage() {
           allowClear
           prefix={<SearchOutlined aria-hidden />}
           aria-label={`Search ${code}`}
-          placeholder={`Search ${code}: a phrase, "exact quote", EV-0042, A12, vol 2 tab 7 leaf 143`}
+          placeholder={`Search ${code}: a phrase, exact quote, evidence label, claim or binder location`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -275,7 +287,7 @@ export function SearchPage() {
             }
           }}
         />
-        {search.data && q.trim() && <Summary data={search.data} code={code} />}
+        {search.data && !loading && q.trim() && <Summary data={search.data} code={code} />}
       </Toolbar>
 
       <div className="srch-scroll" ref={listRef} onKeyDown={onListKey}>
@@ -290,13 +302,18 @@ export function SearchPage() {
               <span className="mono">kind:event</span>. A filter on its own lists every match.
             </p>
           </>
-        ) : search.isPending ? (
+        ) : loading ? (
           <Spin style={{ display: "block", margin: 32 }} />
         ) : search.isError ? (
           <Alert style={{ margin: 16 }} type="error" showIcon title="Search failed" description={search.error.message} />
         ) : (
           <>
             <Notices data={search.data} code={code} />
+            {meaningMode && (
+              <Button type="link" size="small" onClick={() => update({ mode: "text", page: 1 })}>
+                Use keyword search
+              </Button>
+            )}
             {search.data.total === 0 ? (
               <p className="srch-pad">
                 No results in {code} for “{q}”
@@ -515,6 +532,7 @@ function isQuote(r: SearchResult) {
 }
 
 function page(r: SearchResult) {
+  if (r.locator?.kind === "sheet_row") return r.locator.label ?? null;
   return r.page != null ? `p. ${r.page}` : null;
 }
 
@@ -640,7 +658,7 @@ function Preview({ code, r }: { code: string; r: SearchResult }) {
   const { title } = heading(r);
   const locator = [
     r.version != null ? `version ${r.version}` : null,
-    r.page != null ? `PDF page ${r.page}` : null,
+    r.locator?.kind === "sheet_row" ? r.locator.label : r.page != null ? `PDF page ${r.page}` : null,
     r.origin_label || null,
   ].filter(Boolean);
   const fullText = fullBlock.data?.text;

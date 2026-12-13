@@ -1,6 +1,6 @@
 """App version, edition and database schema state.
 
-``server/VERSION`` is the single source of the app version. Release tooling bumps it; nothing else
+``apps/legal/VERSION`` is the single source of the app version. Release tooling bumps it; nothing else
 should hard-code a version. ``schema_state()`` compares the migrations Django knows (on disk) with the
 ones recorded in the database, so callers can tell whether the database is up to date, needs an
 upgrade, or was last used by a newer version of the app.
@@ -15,20 +15,23 @@ from pathlib import Path
 from django.db import connection
 
 API_VERSION = 1
-SYNC_PROTOCOL = 0  # no sync yet; bumped when the sync wire format ships
+SYNC_PROTOCOL = 2  # atomic snapshots require both ends to understand the new wire format
 
 _VERSION_FILE = Path(os.environ.get("CASEORG_VERSION_FILE", str(Path(__file__).resolve().parents[3] / "apps" / "legal" / "VERSION")))
 
 
 def _read_version() -> str:
     try:
-        return _VERSION_FILE.read_text().strip() or "0.0.0"
+        text = _VERSION_FILE.read_text().strip()
+        if text:
+            return text
     except OSError:
-        return "0.0.0"
+        pass
+    return os.environ.get("CASEORG_VERSION", "").strip() or "0.0.0"
 
 
 APP_VERSION = _read_version()
-EDITION = os.environ.get("CASEORG_EDITION", "server")
+EDITION = os.environ.get("CASEORG_EDITION") or os.environ.get("CASEORG_MODE") or "server"
 GIT_COMMIT = os.environ.get("GIT_COMMIT", "unknown")
 
 UP_TO_DATE = "up_to_date"

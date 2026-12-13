@@ -23,6 +23,8 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_core import audit
+from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents.files import blob_response
 
@@ -778,6 +780,8 @@ def export_pdf(request: Request, code: str, draft_id: int):
         block_links=b_links,
     )
     filename = pdf_export.export_filename(doc, head)
+    audit.record(request.user, actions.EXPORT_DRAFT_PDF, target=("draft", doc.id, doc.title), proceeding=proceeding,
+                 detail={"revision": head.number, "destination": destination, "filename": filename})
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
     resp["Content-Disposition"] = f'attachment; filename="{filename}"'
     return resp

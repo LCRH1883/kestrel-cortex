@@ -1,3 +1,4 @@
+import { byPassage } from "./linkTargets";
 import type { CSSProperties } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { claimUrl } from "@caseorg/ui/links/urls";
@@ -22,14 +23,9 @@ export interface PassageGroup {
 }
 
 export function groupUses(uses: EvidenceUse[] | undefined, currentClaim?: string): PassageGroup[] {
-  const byAnchor = new Map<number, EvidenceUse[]>();
-  for (const u of uses ?? []) {
-    const list = byAnchor.get(u.anchor_id) ?? [];
-    list.push(u);
-    byAnchor.set(u.anchor_id, list);
-  }
   const out: PassageGroup[] = [];
-  for (const [anchorId, list] of byAnchor) {
+  for (const list of byPassage(uses ?? [])) {
+    const anchorId = list[0].anchor_id;
     const current = currentClaim ? list.find((u) => u.claim === currentClaim) : list[0];
     const lead = current ?? list[0];
     out.push({

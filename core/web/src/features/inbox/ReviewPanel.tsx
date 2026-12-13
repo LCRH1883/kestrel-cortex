@@ -6,6 +6,7 @@ import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { correspondenceUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { resetChatAccess } from "../chats/cache";
 import { FlagBadges } from "../evidence/FlagBadges";
 import { StatusDot } from "../evidence/StatusDot";
 import "../evidence/dense.css";
@@ -14,7 +15,6 @@ import {
   PRIVILEGE_STATES,
   RELEVANCE,
   RESTRICTION_CATEGORIES,
-  type Flag,
   type ItemReview,
   type TagRow,
 } from "./types";
@@ -39,11 +39,6 @@ const REASON_TEXT: Record<string, string> = {
   not_shareable: "Blocked: not approved for sharing",
   no_grant: "Not assigned to this proceeding",
 };
-
-/** Review flags as dots with text (kept for callers of the old name). */
-export function FlagTags({ flags, dots = false }: { flags: Flag[]; dots?: boolean }) {
-  return <FlagBadges flags={flags} dots={dots} />;
-}
 
 function when(s: string) {
   return formatDateTime(s);
@@ -213,6 +208,7 @@ export function ReviewPanel({ label, proceeding }: { label: string; proceeding?:
         proceedings: restrictHere && proceeding ? [proceeding] : [],
       }),
     onSuccess: () => {
+      void resetChatAccess(queryClient, restrictHere && proceeding ? proceeding : undefined);
       message.success("Restriction added");
       setCategory(undefined);
       setBasis("");
@@ -225,6 +221,7 @@ export function ReviewPanel({ label, proceeding }: { label: string; proceeding?:
   const liftRestriction = useMutation({
     mutationFn: (id: number) => post(`restrictions/${id}/lift`, { reason: "Lifted from review panel" }),
     onSuccess: () => {
+      void resetChatAccess(queryClient);
       message.success("Restriction lifted");
       refresh();
     },

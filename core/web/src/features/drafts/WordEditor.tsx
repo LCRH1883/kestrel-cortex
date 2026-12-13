@@ -23,7 +23,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { SuperDoc as SuperDocType } from "superdoc";
-import { ApiError } from "@caseorg/api-client/api";
+import { ApiError, apiUrl } from "@caseorg/api-client/api";
 import { Prop, Toolbar } from "@caseorg/ui/shell/parts";
 import {
   clearLocalDocx,
@@ -32,7 +32,6 @@ import {
   readLocalDocx,
   saveDocx,
   writeLocalDocx,
-  type ConflictBody,
   type DraftDetail,
   type LocalDocx,
   type SourceLink,
@@ -44,19 +43,11 @@ import { ArchivedLine } from "./ArchiveControls";
 import { BlockedList, RestrictionLine } from "./RestrictionBanner";
 import { RevisionHistory } from "./RevisionHistory";
 import { SourcesPanel } from "./SourcesPanel";
-import { formatDate, formatDateTime, formatTime } from "@caseorg/ui/time/zoneTime";
+import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { useDraftSaving } from "./useDraftSaving";
+import { SaveStatus } from "./SaveStatus";
 
-const AUTOSAVE_MS = 4000;
-const RETRY_MS = 8000;
 type Mode = "editing" | "suggesting" | "viewing";
-
-type SaveState =
-  | { kind: "clean"; rev: number; at: string }
-  | { kind: "dirty" }
-  | { kind: "saving" }
-  | { kind: "saved"; rev: number; at: string }
-  | { kind: "failed"; message: string }
-  | { kind: "conflict"; conflict: ConflictBody };
 
 /**
  * Word draft editor (SuperDoc). The exact DOCX bytes are exported in the browser with tracked
@@ -75,18 +66,9 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
   const toolbar = useRef<HTMLDivElement>(null);
   const sd = useRef<SuperDocType | null>(null);
   const ready = useRef(false);
-  const baseRef = useRef(initial.revision.number);
+  const [owner] = useState(newKey);
   const titleRef = useRef(initial.title);
-  const ackTitle = useRef(initial.title);
   const changeSeq = useRef(0); // bumps on every document edit after load
-  const savedSeq = useRef(0);
-  const inflight = useRef(false);
-  const pendingKey = useRef<{ seq: number; title: string; key: string } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const lastAt = useRef(initial.revision.created_at);
-  const stateRef = useRef<SaveState>({ kind: "clean", rev: initial.revision.number, at: initial.revision.created_at });
-
-  const [state, setStateRaw] = useState<SaveState>(stateRef.current);
   const [title, setTitle] = useState(initial.title);
   const [links, setLinks] = useState<SourceLink[]>(initial.links);
   const [detail, setDetail] = useState<DraftDetail>(initial);
@@ -97,11 +79,36 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
   const [cleanOpen, setCleanOpen] = useState(false);
   const [freezing, setFreezing] = useState(false);
 
-  const setState = useCallback((s: SaveState) => {
-    stateRef.current = s;
-    setStateRaw(s);
-  }, []);
-  const isDirty = () => changeSeq.current !== savedSeq.current || titleRef.current !== ackTitle.current;
+  const { state, saving, copyRevision, makeMineLatest } = useDraftSaving<Blob>(code, initial, {
+    current: () => ({ value: changeSeq.current, title: titleRef.current }),
+    capture: async (edit, base) => {
+      if (!sd.current) throw new Error("The Word editor is unavailable");
+      const blob = await sd.current.export({
+        exportType: ["docx"],
+        commentsType: "external",
+        isFinalDoc: false,
+        triggerDownload: false,
+        policies: { trackedChanges: "review-preserving", comments: "preserve" },
+      });
+      await writeLocalDocx(code, id, { blob, title: edit.title, base, at: Date.now(), owner });
+      return blob;
+    },
+    submit: (file, title, parent_revision, idempotency_key) =>
+      saveDocx(code, id, { file, title, parent_revision, idempotency_key }),
+    clear: () => clearLocalDocx(code, id, owner),
+    onSaved: (saved) => {
+      setLinks(saved.links);
+      setDetail(saved);
+    },
+    onClose: (captured) => {
+      ready.current = false;
+      const editor = sd.current;
+      void captured.then(() => {
+        editor?.destroy();
+        if (sd.current === editor) sd.current = null;
+      });
+    },
+  });
 
   // ---- mount SuperDoc with given bytes
 
@@ -156,11 +163,10 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
       try {
         const res = await fetch(initial.file_url, { credentials: "same-origin" });
         if (!res.ok) throw new ApiError(res.status, `Could not load the Word file (${res.status})`);
-        const blob = await res.blob();
+        const [blob, local] = await Promise.all([res.blob(), readLocalDocx(code, id)]);
         if (cancelled) return;
+        if (local) setRecovery(local);
         await mount(blob);
-        const local = await readLocalDocx(code, id);
-        if (!cancelled && local) setRecovery(local);
       } catch (e) {
         if (!cancelled) {
           setLoadError((e as Error).message);
@@ -170,9 +176,6 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
     })();
     return () => {
       cancelled = true;
-      window.clearTimeout(timer.current);
-      sd.current?.destroy();
-      sd.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -182,81 +185,8 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
   function markChanged() {
     if (!ready.current || initial.read_only) return;
     changeSeq.current += 1;
-    schedule();
+    saving.changed();
   }
-
-  const save = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (inflight.current || stateRef.current.kind === "conflict" || !sd.current) return;
-    if (!isDirty()) return;
-    inflight.current = true;
-    setState({ kind: "saving" });
-    const seq = changeSeq.current;
-    const ttl = titleRef.current;
-    try {
-      // Review-preserving export: tracked changes and comments stay in the file, never accepted.
-      const blob = await sd.current.export({
-        exportType: ["docx"],
-        commentsType: "external",
-        isFinalDoc: false,
-        triggerDownload: false,
-        policies: { trackedChanges: "review-preserving", comments: "preserve" },
-      });
-      await writeLocalDocx(code, id, { blob, title: ttl, base: baseRef.current, at: Date.now() });
-      const same = pendingKey.current && pendingKey.current.seq === seq && pendingKey.current.title === ttl;
-      const key = same ? pendingKey.current!.key : newKey();
-      pendingKey.current = { seq, title: ttl, key };
-      const outcome = await saveDocx(code, id, {
-        file: blob,
-        parent_revision: baseRef.current,
-        idempotency_key: key,
-        title: ttl,
-      });
-      pendingKey.current = null;
-      if (outcome.kind === "conflict") {
-        setState({ kind: "conflict", conflict: outcome.conflict });
-        return;
-      }
-      const saved = outcome.draft;
-      baseRef.current = saved.revision.number;
-      savedSeq.current = seq;
-      ackTitle.current = ttl;
-      lastAt.current = saved.revision.created_at;
-      setLinks(saved.links);
-      setDetail(saved);
-      setState({ kind: "saved", rev: saved.revision.number, at: saved.revision.created_at });
-      queryClient.invalidateQueries({ queryKey: ["drafts", code] });
-      queryClient.invalidateQueries({ queryKey: ["draft-revisions", code, id] });
-      if (isDirty()) timer.current = window.setTimeout(save, AUTOSAVE_MS);
-      else await clearLocalDocx(code, id);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setState({ kind: "failed", message: msg });
-      const status = err instanceof ApiError ? err.status : 0;
-      if (status === 0 || status >= 500) timer.current = window.setTimeout(save, RETRY_MS);
-    } finally {
-      inflight.current = false;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, id, queryClient, setState]);
-
-  const schedule = useCallback(() => {
-    if (stateRef.current.kind === "conflict") return;
-    if (!isDirty()) return;
-    if (stateRef.current.kind !== "saving" && stateRef.current.kind !== "failed") setState({ kind: "dirty" });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(save, AUTOSAVE_MS);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [save, setState]);
-
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty()) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // ---- mode, recovery, conflicts, derivatives
 
@@ -267,66 +197,49 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
 
   async function restoreLocal() {
     if (!recovery) return;
-    baseRef.current = recovery.base; // a stale base becomes a kept conflict branch, never an overwrite
+    saving.setBase(recovery.base); // a stale base becomes a kept conflict branch, never an overwrite
     titleRef.current = recovery.title;
     setTitle(recovery.title);
     const blob = recovery.blob;
     setRecovery(null);
     await mount(blob);
     changeSeq.current += 1;
-    schedule();
+    saving.changed();
   }
 
   async function discardLocal() {
-    await clearLocalDocx(code, id);
+    await clearLocalDocx(code, id, recovery?.owner);
     setRecovery(null);
   }
 
   async function reopenRevision(n: number) {
     try {
-      const res = await fetch(`/api/proceedings/${code}/drafts/${id}/revisions/${n}/file`, { credentials: "same-origin" });
+      const res = await fetch(apiUrl(`proceedings/${code}/drafts/${id}/revisions/${n}/file`), { credentials: "same-origin" });
       if (!res.ok) throw new Error(`Could not load revision ${n}`);
-      await mount(await res.blob());
+      const blob = await res.blob();
+      if (!saving.active || saving.busy()) return;
+      await mount(blob);
       changeSeq.current += 1;
-      schedule();
+      saving.changed();
       message.info(`Revision ${n} is in the editor; it saves as a new revision.`);
     } catch (e) {
       message.error((e as Error).message);
     }
   }
 
-  async function keepMineAsCopy(revisionNumber: number) {
-    try {
-      const copy = await draftsApi.copyRevision(code, id, revisionNumber);
-      await clearLocalDocx(code, id);
-      savedSeq.current = changeSeq.current;
-      ackTitle.current = titleRef.current;
-      queryClient.invalidateQueries({ queryKey: ["drafts", code] });
-      message.success(`Saved as a separate draft: ${copy.title}`);
-      navigate(`/c/${code}/drafts/${copy.id}`);
-    } catch (err) {
-      message.error(`Could not create the copy: ${err instanceof Error ? err.message : err}`);
+  function loadLatest() {
+    if (!saving.unchangedConflict()) {
+      message.warning("Your edits have changed since the conflict. Save them before reloading.");
+      return;
     }
-  }
-
-  function makeMineLatest(head: number) {
-    baseRef.current = head;
-    pendingKey.current = null;
-    setState({ kind: "dirty" });
-    void save();
-  }
-
-  async function loadLatest() {
-    savedSeq.current = changeSeq.current;
-    ackTitle.current = titleRef.current;
-    await clearLocalDocx(code, id);
+    saving.reset(detail.revision);
     onReload();
   }
 
   async function freeze() {
     setFreezing(true);
     try {
-      const r = await draftsApi.freezePdf(code, id, baseRef.current);
+      const r = await draftsApi.freezePdf(code, id, saving.base);
       setDetail((d) => ({ ...d, revision: { ...d.revision, frozen_pdf: r.frozen_pdf } }));
       message.success(`Frozen PDF of revision ${r.number}: ${r.frozen_pdf?.page_count} page(s)`);
     } catch (e) {
@@ -337,7 +250,7 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
   }
 
   const rev = detail.revision.number;
-  const frozen = detail.revision.number === baseRef.current ? detail.revision.frozen_pdf : null;
+  const frozen = detail.revision.number === saving.base ? detail.revision.frozen_pdf : null;
   const shared = detail.uses.export_shared;
   const privateUse = detail.uses.export_private;
   const unsaved = state.kind !== "clean" && state.kind !== "saved";
@@ -412,19 +325,19 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
           aria-label="Draft title"
           value={title}
           maxLength={300}
-          disabled={initial.read_only}
+          disabled={initial.read_only || loading || !!loadError || !!recovery}
           variant="borderless"
           className="u4-title"
           onChange={(e) => {
             setTitle(e.target.value);
             titleRef.current = e.target.value;
-            schedule();
+            saving.changed();
           }}
         />
         <span className="muted">Word</span>
         <SaveStatus state={state} />
         {state.kind === "failed" && (
-          <Button size="small" onClick={() => void save()}>
+          <Button size="small" onClick={() => void saving.save()}>
             Retry save
           </Button>
         )}
@@ -441,7 +354,7 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
                 { label: "Viewing", value: "viewing" },
               ]}
             />
-            <Button size="small" icon={<SaveOutlined />} onClick={() => void save()} disabled={!unsaved || state.kind === "saving"}>
+            <Button size="small" icon={<SaveOutlined />} onClick={() => void saving.save()} disabled={!unsaved || state.kind === "saving" || state.kind === "conflict"}>
               Save
             </Button>
           </>
@@ -486,7 +399,7 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
           description={`Your document was kept on the server as revision ${state.conflict.saved_revision}; the current version is revision ${state.conflict.head_revision}. Nothing has been discarded.`}
           action={
             <Space orientation="vertical">
-              <Button size="small" type="primary" onClick={() => void keepMineAsCopy(state.conflict.saved_revision)}>
+              <Button size="small" type="primary" onClick={() => void copyRevision(state.conflict.saved_revision, "conflict")}>
                 Keep mine as a copy
               </Button>
               <Button
@@ -509,14 +422,14 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
         />
       )}
 
-      <div className="draft-body">{editorPane}</div>
+      <div className="draft-body" inert={!!recovery}>{editorPane}</div>
 
       <PanelSlot name="sources">
         <SourcesPanel code={code} links={links} />
         <AuthoritiesPanel
           code={code}
           draftId={id}
-          revision={baseRef.current}
+          revision={saving.base}
           format="docx"
           insertBlocked="Word drafts: copy the table instead"
           onInserted={onReload}
@@ -528,8 +441,9 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
           code={code}
           draftId={id}
           format="docx"
+          canReopen={!unsaved && !loading && !recovery && !initial.read_only}
           onReopen={(_text, n) => void reopenRevision(n)}
-          onCopy={(n) => void keepMineAsCopy(n)}
+          onCopy={(n) => void copyRevision(n)}
         />
       </PanelSlot>
       <PanelSlot name="details">
@@ -580,7 +494,7 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
           const copy = await draftsApi.cleanCopy(code, id, rev, comments);
           queryClient.invalidateQueries({ queryKey: ["drafts", code] });
           message.success(`Clean copy created: ${copy.title}`);
-          navigate(`/c/${code}/drafts/${copy.id}`);
+          if (saving.canLeaveAfterCopy()) navigate(`/c/${code}/drafts/${copy.id}`);
         }}
       />
     </div>
@@ -639,48 +553,4 @@ function CleanCopyModal({
       {error && <Alert type="error" title={error} style={{ marginTop: 12 }} />}
     </Modal>
   );
-}
-
-function SaveStatus({ state }: { state: SaveState }) {
-  let text: string;
-  let type: "secondary" | "success" | "danger" | "warning" | undefined = "secondary";
-  switch (state.kind) {
-    case "clean":
-      text = `Saved (rev ${state.rev}, ${fmtTime(state.at)})`;
-      break;
-    case "saved":
-      text = `Saved (rev ${state.rev}, ${fmtTime(state.at)})`;
-      type = "success";
-      break;
-    case "dirty":
-      text = "Unsaved changes…";
-      break;
-    case "saving":
-      text = "Saving…";
-      break;
-    case "failed":
-      text = "Save failed — your changes are kept";
-      type = "danger";
-      break;
-    case "conflict":
-      text = `Not saved as current — kept as rev ${state.conflict.saved_revision}`;
-      type = "warning";
-      break;
-  }
-  return (
-    <Typography.Text type={type} role="status" aria-live="polite" className="num" style={{ whiteSpace: "nowrap" }}>
-      {text}
-      {state.kind === "failed" && (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {" "}
-          ({state.message})
-        </Typography.Text>
-      )}
-    </Typography.Text>
-  );
-}
-
-function fmtTime(iso: string): string {
-  const sameDay = formatDate(iso) === formatDate(Date.now());
-  return sameDay ? formatTime(iso, { seconds: true }) : formatDateTime(iso, { seconds: true });
 }

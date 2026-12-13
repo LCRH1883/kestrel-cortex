@@ -19,6 +19,9 @@ export interface MessageRow {
   thread_count: number;
   parse_status: ParseStatus | "";
   derived: boolean;
+  in_evidence?: boolean;
+  /** "outgoing" when you sent it. */
+  direction?: string;
 }
 
 export interface MessagePage {
@@ -119,6 +122,14 @@ export interface MessageDetail {
   date_precision: string;
   tz_offset_minutes: number | null;
   received_at: string | null;
+  deemed_received_date?: string | null;
+  deemed_received_note?: string;
+  deemed_received_rolled?: boolean;
+  /** The day it was sent, in the receipt settings' time zone. */
+  sent_date?: string | null;
+  in_evidence?: boolean;
+  /** Evidence copies made by Mark as evidence (EV-), newest first. */
+  evidence_copies?: string[];
   direction: string;
   custodian: string;
   message_id: string;

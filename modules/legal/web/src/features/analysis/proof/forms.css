@@ -156,14 +156,6 @@
 .pfi-review b {
   font-weight: 600;
 }
-.pfi-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
 /* Long option labels must never widen the right panel. */
 .pfi-inspector {
   min-width: 0;

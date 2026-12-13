@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Checkbox, Input, Modal, Radio, Segmented, Select, Upload } from "antd";
 import type { UploadFile } from "antd";
 import { useEffect, useState } from "react";
-import { api, csrfHeader, type EvidenceRow, type ImportResponse } from "@caseorg/api-client/api";
+import { api, type EvidenceRow } from "@caseorg/api-client/api";
+import { uploadCourtFile } from "./courtFileUpload";
 import { addRegisterVersion } from "./api";
+import { amendedTitle } from "./amendedTitle";
 import type { RegisterFamilyDetail } from "./types";
 
 const ROLES = [
@@ -19,6 +21,11 @@ const ROLES = [
     hint: "Registry-stamped copy, served copy, OCR scan, or duplicate received by email.",
   },
   {
+    value: "correction",
+    label: "Add a corrected version",
+    hint: "Fixes a mistake in a filed version. The filed one stays on the record as it was.",
+  },
+  {
     value: "supplement",
     label: "Add a supplement or correction",
     hint: "Particulars, supplementary schedule, errata, or corrected page.",
@@ -30,35 +37,28 @@ const ROLES = [
   },
 ];
 
-async function uploadFile(file: File, proceeding: string, title: string): Promise<ImportResponse> {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("proceeding", proceeding);
-  form.append("request_id", crypto.randomUUID().replace(/-/g, ""));
-  form.append("method", "filed");
-  if (title.trim()) form.append("title", title.trim());
-  const res = await fetch("/api/imports", {
-    method: "POST",
-    headers: { "X-CSRFToken": csrfHeader() },
-    body: form,
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.detail ?? `Upload failed (${res.status})`);
-  return body as ImportResponse;
-}
-
 interface Props {
   code: string;
   family: RegisterFamilyDetail;
   open: boolean;
   onClose: () => void;
   onSaved: (updated: RegisterFamilyDetail) => void;
+  /** A file dropped on the screen while this is open, or that opened it. */
+  droppedFile?: File | null;
+  /** The kind of version to start with (default: amended). */
+  initialRole?: string;
 }
 
-export function AddVersionModal({ code, family, open, onClose, onSaved }: Props) {
+/** The title a new version of this kind starts with; the user can change it. */
+function titleFor(role: string, current: string): string {
+  return role === "amended" ? amendedTitle(current) : current;
+}
+
+export function AddVersionModal({ code, family, open, onClose, onSaved, droppedFile, initialRole }: Props) {
   const queryClient = useQueryClient();
   const [role, setRole] = useState("amended");
-  const [sourceMode, setSourceMode] = useState<"upload" | "existing" | "paper">("upload");
+  const [sourceMode, setSourceMode] = useState<"upload" | "existing" | "draft" | "paper">("upload");
+  const [draftId, setDraftId] = useState<number | null>(null);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [evidenceLabel, setEvidenceLabel] = useState("");
   const [corrLabel, setCorrLabel] = useState("");
@@ -67,30 +67,45 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
   const [status, setStatus] = useState("active");
   const [makeCurrent, setMakeCurrent] = useState(true);
   const [summary, setSummary] = useState("");
+  const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // The modal stays mounted between uses (and across families), so start each opening fresh.
   useEffect(() => {
     if (!open) return;
-    setRole("amended");
+    const start = initialRole ?? "amended";
+    setRole(start);
     setSourceMode("upload");
+    setDraftId(null);
     setFileList([]);
     setEvidenceLabel("");
     setCorrLabel("");
     setMeaningfulDate("");
     setDateKind("filed");
     setStatus("active");
-    setMakeCurrent(true);
+    setMakeCurrent(start !== "proposed" && start !== "stamped_copy");
     setSummary("");
+    setTitle(titleFor(start, family.display_label));
     setError(null);
-  }, [open, family.id]);
+  }, [open, family.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || !droppedFile) return;
+    setSourceMode("upload");
+    setFileList([
+      { uid: `drop-${Date.now()}`, name: droppedFile.name, size: droppedFile.size, type: droppedFile.type,
+        originFileObj: droppedFile as UploadFile["originFileObj"] },
+    ]);
+  }, [open, droppedFile]);
 
   const evidence = useQuery({
-    queryKey: ["evidence", code],
-    queryFn: () => api<EvidenceRow[]>(`proceedings/${code}/evidence`),
+    queryKey: ["evidence", code, "all"],
+    queryFn: () => api<EvidenceRow[]>(`proceedings/${code}/evidence?area=all`),
     enabled: open && sourceMode === "existing",
   });
+
+  const drafts = family.drafts ?? [];
 
   async function submit() {
     setError(null);
@@ -98,6 +113,16 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
     try {
       let evLabel = sourceMode === "existing" ? evidenceLabel.trim() : "";
       let evVer: number | undefined;
+      if (sourceMode === "draft") {
+        const d = drafts.find((x) => x.id === draftId);
+        if (!d) {
+          setError("Choose the draft to use.");
+          setBusy(false);
+          return;
+        }
+        evLabel = d.file.label;
+        evVer = d.file.version ?? undefined;
+      }
       if (sourceMode === "upload") {
         const first = fileList[0]?.originFileObj as File | undefined;
         if (!first) {
@@ -105,7 +130,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
           setBusy(false);
           return;
         }
-        const up = await uploadFile(first, code, `${family.display_label} (${role})`);
+        const up = await uploadCourtFile(first, code, title.trim() || `${family.display_label} (${role})`);
         evLabel = up.label;
         evVer = up.version.number;
       }
@@ -119,8 +144,10 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
         status: role === "proposed" ? "proposed" : status,
         make_current: role === "proposed" ? false : makeCurrent,
         summary,
+        display_label: title.trim() || undefined,
       });
       queryClient.invalidateQueries({ queryKey: ["register", code] });
+      void queryClient.invalidateQueries({ queryKey: ["pleadings", code] });
       queryClient.invalidateQueries({ queryKey: ["court-timeline", code] });
       onSaved(updated);
       setFileList([]);
@@ -154,7 +181,9 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
             onChange={(e) => {
               const r = e.target.value;
               setRole(r);
-              setMakeCurrent(r === "amended" || r === "supplement");
+              setMakeCurrent(r === "amended" || r === "supplement" || r === "correction");
+              // Keep a title the user typed; otherwise follow the kind ("Amended …" only for an amendment).
+              if (title === titleFor(role, family.display_label)) setTitle(titleFor(r, family.display_label));
             }}
             style={{ display: "grid", gap: 6 }}
           >
@@ -168,13 +197,15 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
         </div>
 
         <Segmented
+          aria-label="Document source"
           block
           size="small"
           value={sourceMode}
-          onChange={(v) => setSourceMode(v as "upload" | "existing" | "paper")}
+          onChange={(v) => setSourceMode(v as "upload" | "existing" | "draft" | "paper")}
           options={[
             { value: "upload", label: "Upload file" },
             { value: "existing", label: "Existing / attachment" },
+            ...(drafts.length ? [{ value: "draft", label: "A draft" }] : []),
             { value: "paper", label: "Paper only" },
           ]}
         />
@@ -192,6 +223,20 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
             </p>
           </Upload.Dragger>
           </div>
+        )}
+
+        {sourceMode === "draft" && (
+          <Select
+            aria-label="Draft to use"
+            value={draftId ?? undefined}
+            onChange={(id: number) => {
+              setDraftId(id);
+              const d = drafts.find((x) => x.id === id);
+              if (d && title === titleFor(role, family.display_label)) setTitle(d.title);
+            }}
+            placeholder="Choose a draft kept with this document…"
+            options={drafts.map((d) => ({ value: d.id, label: `${d.title} · ${d.file.original_name}` }))}
+          />
         )}
 
         {sourceMode === "existing" && (
@@ -241,7 +286,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
           </div>
           <div className="reg-field">
             <span className="reg-field-label">Received in correspondence (optional)</span>
-            <Input value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="e.g. EV-0024" />
+            <Input value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
           </div>
         </div>
 
@@ -252,12 +297,35 @@ export function AddVersionModal({ code, family, open, onClose, onSaved }: Props)
         )}
 
         <div className="reg-field">
+          <label className="reg-field-label" htmlFor="add-version-title">
+            Title of this version
+          </label>
+          <Input
+            id="add-version-title"
+            value={title}
+            maxLength={300}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={family.display_label}
+          />
+          {role === "amended" && title === titleFor("amended", family.display_label) && (
+            <span className="muted" style={{ fontSize: 12 }}>
+              Filled in from “{family.display_label}”. Type over it to use another title.
+            </span>
+          )}
+          {makeCurrent && role !== "proposed" && (
+            <span className="muted" style={{ fontSize: 12 }}>
+              The current version names the document; “{family.display_label}” stays findable as an earlier name.
+            </span>
+          )}
+        </div>
+
+        <div className="reg-field">
           <span className="reg-field-label">What changed / summary</span>
           <Input.TextArea
             autoSize={{ minRows: 2, maxRows: 4 }}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
-            placeholder="e.g. Added ¶14–16 and revised relief sought; served by email."
+            placeholder="Summarise the changes and service details"
           />
         </div>
       </div>

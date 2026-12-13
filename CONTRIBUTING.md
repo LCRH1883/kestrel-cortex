@@ -18,6 +18,9 @@
 
 ## Running checks
 
+CI runs these and more on every pull request; [docs/operations/ci.md](docs/operations/ci.md) shows how to run
+exactly what CI runs, including the upgrade test (`tests/upgrade/run.sh`).
+
 - **Backend tests:**
   ```sh
   docker compose -f apps/legal/server/compose.yaml run --rm --no-deps -e TEST_DB_NAME=test_dev app python -m pytest -q -p no:logging

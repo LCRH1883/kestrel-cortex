@@ -1,15 +1,16 @@
+import { refreshPassageLinks } from "./passageLinks";
 import { CloseOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Form, Input, Modal, Radio, Segmented, Skeleton, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
 import { useInlineForms } from "./inline";
-import { claimTarget, LinkTargetSelect, targetBody, type LinkTarget } from "./LinkTargetSelect";
+import { claimTarget, LinkTargetSelect, targetBody, usePassageTargets, type LinkTarget } from "./LinkTargetSelect";
 import {
   allegationReady,
   createAllegation,
   emptyAllegation,
-  ensureParty,
+  partyForAllegation,
   NewAllegationFields,
   titleFromText,
   type NewAllegationValue,
@@ -41,6 +42,8 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
   const [explanation, setExplanation] = useState("");
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [draft, setDraft] = useState<NewAllegationValue>(emptyAllegation());
+  const targets = usePassageTargets(code, open ? anchor : null, claim);
+  const canSave = !!anchor && (mode === "existing" ? !!targets.selected : allegationReady(draft));
   const claims = useQuery({
     queryKey: ["claims", code],
     queryFn: () => api<ClaimRow[]>(`proceedings/${code}/claims`),
@@ -66,20 +69,29 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
 
   const save = useMutation({
     mutationFn: async () => {
-      let target = claim!;
+      let target = targets.selected!;
       if (mode === "new") {
-        const partyId = await ensureParty(code, draft);
+        const partyId = await partyForAllegation(code, draft);
         const created = await createAllegation(code, draft.title, partyId);
         target = `claim:${created.local_id}`;
       }
-      return createUse(code, { ...targetBody(target), anchor_id: anchor!.id, direction, explanation });
+      try {
+        return await createUse(code, { ...targetBody(target), anchor_id: anchor!.id, direction, explanation });
+      } catch (error) {
+        // Retrying a failed link should reuse any allegation just created.
+        if (mode === "new") {
+          setClaim(target);
+          setMode("existing");
+          qc.invalidateQueries({ queryKey: ["claims", code] });
+          qc.invalidateQueries({ queryKey: ["proceedings"] });
+        }
+        qc.invalidateQueries({ queryKey: ["uses", code] });
+        throw error;
+      }
     },
     onSuccess: (use) => {
       qc.invalidateQueries({ queryKey: ["proceedings"] });
-      qc.invalidateQueries({ queryKey: ["brief", code, use.claim] });
-      qc.invalidateQueries({ queryKey: ["matrix", code] });
-      qc.invalidateQueries({ queryKey: ["claims", code] });
-      qc.invalidateQueries({ queryKey: ["uses", code] });
+      void refreshPassageLinks(qc, code, use);
       onLinked?.(use);
       onClose();
     },
@@ -120,6 +132,7 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
     <Form layout="vertical" requiredMark={false} className={docked ? "pdf-dock__form" : undefined}>
       <Form.Item label="Allegation or proposition" style={{ marginBottom: docked ? 8 : 12 }}>
         <Segmented
+          aria-label="Allegation or proposition"
           size="small"
           value={mode}
           onChange={(v) => setMode(v as "existing" | "new")}
@@ -130,9 +143,9 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
           style={{ marginBottom: 8 }}
         />
         {mode === "existing" ? (
-          <LinkTargetSelect code={code} value={claim} onChange={setClaim} enabled={open} />
+          <LinkTargetSelect targets={targets} onChange={setClaim} />
         ) : (
-          <NewAllegationFields code={code} value={draft} onChange={setDraft} size={docked ? "small" : undefined} />
+          <NewAllegationFields code={code} value={draft} onChange={setDraft} size={docked ? "small" : undefined} allowLater />
         )}
       </Form.Item>
       <Form.Item label="How it bears on it" style={{ marginBottom: docked ? 8 : 12 }}>
@@ -150,7 +163,7 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
           autoSize={{ minRows: 2, maxRows: 6 }}
           value={explanation}
           onChange={(e) => setExplanation(e.target.value)}
-          placeholder="Why this passage matters for the allegation"
+          placeholder="Why this passage matters"
         />
       </Form.Item>
     </Form>
@@ -161,9 +174,9 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
   if (docked) {
     if (!open) return null;
     return (
-      <section className="pdf-dock" aria-label={`Link passage to an allegation in ${code}`}>
+      <section className="pdf-dock" aria-label="Link a passage">
         <div className="pdf-dock__head">
-          <span className="pdf-dock__title">Link passage to an allegation</span>
+          <span className="pdf-dock__title">Link a passage</span>
           <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Cancel linking" onClick={onClose} />
         </div>
         <div className="pdf-dock__body">
@@ -174,7 +187,7 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
             <Button
               type="primary"
               size="small"
-              disabled={!anchor || (mode === "existing" ? !claim : !allegationReady(draft))}
+              disabled={!canSave}
               loading={save.isPending}
               onClick={() => save.mutate()}
             >
@@ -192,10 +205,10 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
   return (
     <Modal
       open={open}
-      title={`Link passage to an allegation in ${code}`}
+      title="Link a passage"
       okText={mode === "new" ? "Create and link" : "Link passage"}
       onOk={() => save.mutate()}
-      okButtonProps={{ disabled: !anchor || (mode === "existing" ? !claim : !allegationReady(draft)), loading: save.isPending }}
+      okButtonProps={{ disabled: !canSave, loading: save.isPending }}
       onCancel={onClose}
       destroyOnHidden
       width={620}

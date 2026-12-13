@@ -44,7 +44,7 @@ export function PrintIndex({ code, editionId }: { code: string; editionId: numbe
         {binder.title}, edition <span className="num">{edition.number}</span>
       </h1>
       <p style={{ margin: "0 0 4px" }}>
-        {proceeding.code} · {proceeding.title} · {proceeding.court_file_number}
+        {[proceeding.code, proceeding.title, proceeding.court_file_number || "Not filed"].filter(Boolean).join(" · ")}
       </p>
       <p style={{ margin: "0 0 4px", fontSize: 13 }}>
         {binder.hearing && <>Hearing: {binder.hearing} · </>}

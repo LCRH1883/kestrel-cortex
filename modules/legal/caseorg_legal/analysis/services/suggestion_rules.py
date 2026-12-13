@@ -22,14 +22,17 @@ Rules read only what the proceeding may see now (chronology.View, arguments Sour
 from __future__ import annotations
 
 from collections import defaultdict
-from itertools import combinations
+from itertools import combinations, islice
 
 from caseorg_core.cases.models import Proceeding
+
+from . import receipt_review
 
 RULES = (
     ("shared_passage", "Shared passage"),
     ("origin_candidates", "Possible common origin"),
     ("undated_with_wording", "Undated event with date wording"),
+    ("invoice_receipt", "Possible invoice receipt discrepancy (latest 240 attributed accounts)"),
 )
 SHARED_QUESTION = "What connects these events, if anything?"
 MAX_PER_RULE = 200
@@ -126,7 +129,7 @@ def origin_candidates(proceeding: Proceeding) -> list[dict]:
             "rationale": c["message"],
             "unresolved_questions": ["Do these items share one origin, or are they independent?"],
             "citations": [],
-            "idempotency_key": f"rule:origin_candidates:{c['key']}",
+            "idempotency_key": f"{origins.RULE_PREFIX}{c['key']}",
         })
     return out
 
@@ -167,9 +170,15 @@ GENERATORS = {
 }
 
 
-def candidates(proceeding: Proceeding) -> dict[str, list[dict]]:
+def _candidates(name, proceeding, user):
+    if name == "invoice_receipt":
+        return list(islice(receipt_review.candidates(proceeding, user), MAX_PER_RULE)) if user else []
+    return GENERATORS[name](proceeding)[:MAX_PER_RULE]
+
+
+def candidates(proceeding: Proceeding, user=None) -> dict[str, list[dict]]:
     """Every rule's candidates (bounded per rule), without storing anything."""
-    return {name: GENERATORS[name](proceeding)[:MAX_PER_RULE] for name, _ in RULES}
+    return {name: _candidates(name, proceeding, user) for name, _ in RULES}
 
 
 def run(proceeding: Proceeding, user) -> dict:
@@ -179,7 +188,7 @@ def run(proceeding: Proceeding, user) -> dict:
     out = []
     for name, label in RULES:
         created = existing = 0
-        for candidate in GENERATORS[name](proceeding)[:MAX_PER_RULE]:
+        for candidate in _candidates(name, proceeding, user):
             _, new = propose(proceeding, user, candidate, origin="rule", rule=name, destination="ui")
             if new:
                 created += 1

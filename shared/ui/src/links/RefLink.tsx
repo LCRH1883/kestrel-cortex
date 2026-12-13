@@ -12,18 +12,22 @@ export function RefLink({
   children,
   title,
   className,
+  newTab,
   onClick,
 }: {
   to: string;
   children: ReactNode;
   title?: string;
   className?: string;
+  newTab?: boolean;
   onClick?: () => void;
 }) {
   return (
     <Link
       to={to}
       title={title}
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener noreferrer" : undefined}
       className={`ref-link${className ? ` ${className}` : ""}`}
       onClick={(e) => {
         e.stopPropagation(); // a reference inside a clickable row opens the reference, not the row

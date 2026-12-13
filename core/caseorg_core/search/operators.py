@@ -292,7 +292,7 @@ def listing(user, proceeding, sc, keys: set[str], wanted: set[str]) -> list[dict
     """Result rows for ``keys`` in the shapes search.service and the providers use, in a stable order."""
     from caseorg_legal.analysis.models import FactualProposition, Incident, InferenceStep
     from caseorg_legal.arguments.models import Argument
-    from caseorg_core.cases.models import ClaimIssue, PleadingParagraph
+    from caseorg_core.cases.models import ClaimIssue
     from caseorg_core.chronology.models import Event
 
     from . import service

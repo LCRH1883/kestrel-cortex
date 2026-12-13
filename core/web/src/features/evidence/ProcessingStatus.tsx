@@ -19,12 +19,14 @@ export function ProcessingStatus({
   label,
   version,
   compact = false,
+  readOnly = false,
 }: {
   run: RunSummary | null;
   code: string;
   label: string;
   version: number;
   compact?: boolean;
+  readOnly?: boolean;
 }) {
   const queryClient = useQueryClient();
   const { message } = App.useApp();
@@ -42,10 +44,13 @@ export function ProcessingStatus({
 
   const detail =
     run.status === "ready"
-      ? `${run.page_count ?? 0} page(s)${run.ocr_pages.length ? `, OCR on page ${run.ocr_pages.join(", ")}` : ""}`
+      ? [
+          run.page_count ? `${run.page_count} ${run.page_count === 1 ? "page" : "pages"}` : "",
+          run.ocr_pages.length ? `OCR on page ${run.ocr_pages.join(", ")}` : "",
+        ].filter(Boolean).join(", ")
       : run.error;
 
-  const retryButton = run.can_retry && (
+  const retryButton = !readOnly && run.can_retry && (
     <Button
       type="link"
       size="small"

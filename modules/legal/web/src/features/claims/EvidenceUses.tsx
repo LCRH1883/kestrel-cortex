@@ -6,9 +6,10 @@ import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { readerUrl } from "@caseorg/ui/links/urls";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
-import { DIRECTIONS } from "@caseorg/viewers/pdf/types";
+import { refreshPassageLinks } from "@caseorg/viewers/pdf/passageLinks";
+import { deleteUse, DIRECTIONS } from "@caseorg/viewers/pdf/types";
 import { evidenceUseItems } from "./claimMenus";
-import { apiDelete, type UseWithPaper } from "./legalApi";
+import type { UseWithPaper } from "./legalApi";
 import { useMenuKit } from "./menuKit";
 import { Dot, PaperLine, TextAction } from "./ui";
 
@@ -25,7 +26,7 @@ export function locatorOf(u: { locator_label?: string; page_start: number | null
 }
 
 /** Evidence tab: linked passages grouped Supports / Contradicts / Context, one dense row each. */
-export function EvidenceUses({ code, localId, uses }: Props) {
+export function EvidenceUses({ code, uses }: Props) {
   const src = useSourceParams();
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
@@ -35,11 +36,9 @@ export function EvidenceUses({ code, localId, uses }: Props) {
   const openHere = (u: UseWithPaper) =>
     src.open({ label: u.label, v: u.version, page: u.page_start ?? 1, anchor: u.anchor_id });
   const remove = useMutation({
-    mutationFn: (id: number) => apiDelete(`proceedings/${code}/evidence-uses/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["brief", code, localId] });
-      qc.invalidateQueries({ queryKey: ["claims", code] });
-      qc.invalidateQueries({ queryKey: ["uses", code] });
+    mutationFn: (use: UseWithPaper) => deleteUse(code, use.id),
+    onSuccess: async (_, use) => {
+      await refreshPassageLinks(qc, code, use);
       message.success("Link removed");
     },
     onError: (e: Error) => message.error(e.message),
@@ -77,7 +76,7 @@ export function EvidenceUses({ code, localId, uses }: Props) {
                       evidenceUseItems(kit, code, u, {
                         openHere: () => openHere(u),
                         openReader: () => navigate(readerUrl(code, u.label, u.version, u.page_start, { anchor: u.anchor_id })),
-                        remove: () => remove.mutate(u.id),
+                        remove: () => remove.mutate(u),
                       }),
                     )}
                   >
@@ -109,7 +108,7 @@ export function EvidenceUses({ code, localId, uses }: Props) {
                             title="Remove this link?"
                             description="The passage stays in the source; only the link to this allegation is removed."
                             okText="Remove"
-                            onConfirm={() => remove.mutate(u.id)}
+                            onConfirm={() => remove.mutate(u)}
                           >
                             <TextAction icon={<DeleteOutlined />} aria-label="Remove link" />
                           </Popconfirm>

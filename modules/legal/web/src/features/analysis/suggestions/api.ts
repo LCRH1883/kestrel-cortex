@@ -1,7 +1,7 @@
 // Calls for the suggestions review queue: suggestions, review actions, rules, AI runs and search terms.
 // Endpoints: server/analysis/api_suggestions.py, api_search_terms.py, api_suggestion_runs.py. Shapes: ./types.ts.
 
-import { api, ApiError, csrfHeader } from "@caseorg/api-client/api";
+import { api, apiDelete, ApiError } from "@caseorg/api-client/api";
 import type {
   ReviewRequest,
   RuleRunResult,
@@ -16,26 +16,6 @@ import type {
 const P = (code: string) => `proceedings/${encodeURIComponent(code)}/analysis`;
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 const enc = encodeURIComponent;
-
-/** DELETE that tolerates an empty 204 and keeps the server's reason on refusal. */
-async function del(path: string): Promise<void> {
-  const res = await fetch(`/api/${path}`, {
-    method: "DELETE",
-    credentials: "same-origin",
-    headers: { "X-CSRFToken": csrfHeader(), Accept: "application/json" },
-  });
-  if (!res.ok) {
-    let detail = res.statusText;
-    let data: Record<string, unknown> | undefined;
-    try {
-      data = await res.json();
-      detail = (data?.detail as string) ?? detail;
-    } catch {
-      /* no body */
-    }
-    throw new ApiError(res.status, detail, data);
-  }
-}
 
 export type StatusFilter = SuggestionStatus | "all";
 export type RunScopeKind = "claim" | "incident" | "event";
@@ -79,13 +59,22 @@ export const sgApi = {
   runRules: (code: string) => api<RuleRunResult>(`${P(code)}/suggestions/rules`, json("POST", {})),
 
   runs: async (code: string) => rows<SuggestionRun>(await api<unknown>(`${P(code)}/suggestion-runs`)),
-  startRun: (code: string, body: { profile_id?: number; scope: { kind: RunScopeKind; id: string | number }; instructions?: string }) =>
-    api<SuggestionRun>(`${P(code)}/suggestion-runs`, json("POST", body)),
+  startRun: (
+    code: string,
+    body: {
+      profile_id?: number;
+      model_id?: string;
+      reasoning_effort?: string;
+      fast_mode?: boolean;
+      scope: { kind: RunScopeKind; id: string | number };
+      instructions?: string;
+    },
+  ) => api<SuggestionRun>(`${P(code)}/suggestion-runs`, json("POST", body)),
 
   terms: async (code: string) => rows<SearchTermRow>(await api<unknown>(`${P(code)}/search-terms`)),
   addTerm: (code: string, body: { term: string; kind: TermKind; target: string; note?: string }) =>
     api<SearchTermRow>(`${P(code)}/search-terms`, json("POST", body)),
-  deleteTerm: (code: string, id: number) => del(`${P(code)}/search-terms/${id}`),
+  deleteTerm: (code: string, id: number) => apiDelete(`${P(code)}/search-terms/${id}`),
 };
 
 /** Lists come back as a bare array or as `{results}`. */

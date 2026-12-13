@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
 import { plural } from "../format";
 import { errorText, useDeleteView, useSaveView, useTimelineSearch, useTimelineViews } from "./api";
+import { alsoIn } from "./GridRows";
 import { clock, dateLabel } from "./rows";
 import type { SearchHit, TimelineView, TimelineViewInput } from "./types";
 
@@ -146,7 +147,7 @@ export function SearchSection({
   titles: string[];
   tz: string;
   selected?: string;
-  onHit: (hit: SearchHit) => void;
+  onHit: (hit: Pick<SearchHit, "id" | "col" | "seq" | "at">) => void;
 }) {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
@@ -154,6 +155,7 @@ export function SearchSection({
   useEffect(() => setQ(""), [key]); // other chats: the old hits no longer apply
   const search = useTimelineSearch(code, sources, q);
   const hits = search.data?.hits ?? [];
+  const voice = search.data?.transcript_hits ?? [];
   const { message } = AntApp.useApp();
   const { bind, menu } = useContextMenuAt();
   return (
@@ -172,6 +174,32 @@ export function SearchSection({
       {search.isFetching && <Spin size="small" style={{ display: "block", margin: 12 }} />}
       {search.isError && <Alert type="error" showIcon title={errorText(search.error)} style={{ margin: "0 12px" }} />}
       {search.data && !hits.length && <p className="muted chat-side-pad">No messages match.</p>}
+      {voice.length > 0 && (
+        <div role="list" aria-label="Voice-note transcripts containing the words" className="ctl-hits">
+          <p className="muted chat-side-pad">In {plural(voice.length, "voice-note transcript")} (not message text):</p>
+          {voice.map((h) => {
+            const ms = Date.parse(h.at);
+            return (
+              <div role="listitem" key={`t${h.transcript}`}>
+                <ListRow
+                  selected={h.id === selected}
+                  title={h.snippet}
+                  onClick={() => onHit(h)}
+                  secondary={
+                    <span className="chat-source-meta">
+                      <span className="num">
+                        {dateLabel(ms, tz)} {clock(ms, tz)}
+                      </span>
+                      <span>in the transcript of {h.name}</span>
+                      <span className="muted">{titles[h.col] ?? `Chat ${h.col + 1}`}</span>
+                    </span>
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
       {search.data && search.data.total > hits.length && (
         <p className="muted chat-side-pad">Showing the first {hits.length} of {search.data.total.toLocaleString()}.</p>
       )}
@@ -204,8 +232,10 @@ export function SearchSection({
                     <span className="num">
                       {dateLabel(ms, tz)} {clock(ms, tz)}
                     </span>
-                    <span>{h.sender}</span>
+                    <span>{h.name || h.sender}</span>
                     <span className="muted">{titles[h.col] ?? `Chat ${h.col + 1}`}</span>
+                    {h.conflict && <strong>Conflicting Teams ID</strong>}
+                    {h.duplicate_of && <span className="muted">{alsoIn(h.duplicate_of, titles)}</span>}
                   </span>
                 }
               />

@@ -4,6 +4,7 @@ from datetime import date
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from caseorg_core.cases.models import Proceeding, ProceedingParty
 
@@ -72,6 +73,40 @@ class Application(models.Model):
     def __str__(self) -> str:
         return f"{self.proceeding.code} · {self.title}"
 
+
+
+class ApplicationRespondent(models.Model):
+    """Who an application is against: a party, or a group whose members are covered as they change.
+
+    ``Application.respondents`` is kept as the expanded list (services.set_respondents), so code that reads
+    it, such as each respondent's positions, keeps working.
+    """
+
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="respondent_links")
+    party = models.ForeignKey(
+        ProceedingParty, null=True, blank=True, on_delete=models.PROTECT, related_name="application_links"
+    )
+    group = models.ForeignKey(
+        "cases.PartyGroup", null=True, blank=True, on_delete=models.PROTECT, related_name="application_links"
+    )
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+
+    class Meta:
+        verbose_name = "application respondent"
+        ordering = ["application", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(party__isnull=False) & Q(group__isnull=True))
+                | (Q(party__isnull=True) & Q(group__isnull=False)),
+                name="application_respondent_one_target",
+            ),
+            models.UniqueConstraint(
+                fields=["application", "party"], condition=Q(party__isnull=False), name="uniq_application_party"
+            ),
+            models.UniqueConstraint(
+                fields=["application", "group"], condition=Q(group__isnull=False), name="uniq_application_group"
+            ),
+        ]
 
 class ApplicationRequest(models.Model):
     class Disposition(models.TextChoices):

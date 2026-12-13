@@ -1,0 +1,114 @@
+/* Details share one inset and scroll below the panel header. Size by the splitter
+   (or drawer), independent of the window and of the left navigation. */
+.ws-inspector {
+  container: inspector / inline-size;
+  --inspector-gutter: 16px;
+}
+
+.ws-inspector .ws-head,
+.ws-inspector .ws-tabs > .ant-tabs-nav,
+.ws-tabs.ws-inspector > .ant-tabs-nav {
+  padding-inline-start: var(--inspector-gutter);
+}
+
+.ws-inspector .ws-head-extra {
+  gap: 8px;
+}
+
+.ws-inspector .ws-body {
+  scroll-padding-block: 12px;
+}
+
+.ws-inspector .ps-head {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px var(--inspector-gutter);
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ws-inspector .ps-toggle {
+  flex: 1 1 max-content;
+  min-height: 28px;
+  height: auto;
+  padding: 0;
+  color: var(--c-text);
+}
+
+.ws-inspector .ps-toggle:hover {
+  color: var(--c-accent);
+}
+
+/* Keep the section title on the same left edge as its contents. */
+.ws-inspector .ps-toggle > .anticon {
+  order: 1;
+  flex: none;
+}
+
+.ws-inspector .ps-title {
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ws-inspector .ps-count {
+  font-size: 13px;
+}
+
+.ws-inspector .ps-extra {
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-inspector .ps-extra .ant-btn {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 28px;
+}
+
+/* Flush lists already inset their own rows. */
+.ws-inspector .ps-body:not(.flush):not(:has(> .lr:first-child)) {
+  padding: 0 var(--inspector-gutter) 16px;
+  overflow-wrap: anywhere;
+}
+
+.ws-inspector .props {
+  grid-template-columns: min(var(--prop-label-width), 38%) minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: baseline;
+}
+
+.ws-inspector .props dt {
+  line-height: 20px;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.ws-inspector .props dd {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+@container inspector (width < 336px) {
+  .ws-head, .ant-tabs-nav, .ws-body, .ant-tabs-body-holder {
+    --inspector-gutter: 12px;
+  }
+
+  .ws-inspector .props {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .ws-inspector .props dt:not(:first-child) {
+    margin-top: 10px;
+  }
+
+  .ws-inspector .props dt {
+    font-weight: 500;
+  }
+}

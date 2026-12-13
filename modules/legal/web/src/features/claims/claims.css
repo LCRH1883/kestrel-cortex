@@ -444,16 +444,38 @@
 }
 .cl-vlist {
   display: grid;
-  gap: 2px;
+  gap: 12px;
 }
 .cl-vrow {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(70px, 20%);
   align-items: baseline;
-  gap: 8px;
-  min-height: 24px;
+  gap: 4px 12px;
   line-height: 20px;
 }
-.cl-vrow > :first-child {
-  flex: 1;
-  min-width: 0;
+.cl-vrow .cl-meta {
+  text-align: right;
+}
+@container inspector (width < 440px) {
+  .cl-vrow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cl-vrow > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Relief tab: remedies linked to the claim. */
+.cl-relief {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px;
+}
+.cl-relief li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.cl-relief-wording {
+  margin: 2px 0 4px;
 }

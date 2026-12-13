@@ -4,6 +4,8 @@ import { Popover, Segmented, Select, Tooltip } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, type Proceeding } from "@caseorg/api-client/api";
+import { linkedCasesApi, linkedCasesKey } from "@caseorg/api-client/linkedCases";
+import { proceedingName } from "@caseorg/ui/cases/proceedingName";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { copyLinkItem, useMenuKit } from "../claims/menuKit";
 
@@ -30,7 +32,12 @@ export function CompareControl({ code, enabled }: { code: string; enabled: boole
     .filter(Boolean);
   const mode: "union" | "strict" = params.get("mode") === "strict" ? "strict" : "union";
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
-  const otherCases = (proceedings.data ?? []).filter((p) => p.code !== code);
+  const links = useQuery({ queryKey: linkedCasesKey(code), queryFn: () => linkedCasesApi.list(code) });
+  const linkedCodes = new Set((links.data ?? []).map((l) => l.case.code));
+  // Linked cases first, then the rest in their usual order.
+  const otherCases = (proceedings.data ?? [])
+    .filter((p) => p.code !== code)
+    .sort((a, b) => Number(linkedCodes.has(b.code)) - Number(linkedCodes.has(a.code)));
   const kit = useMenuKit();
   const { bind, menu } = useContextMenuAt();
   // Right-click: the popover's choices without opening it (only where comparison applies).
@@ -121,7 +128,10 @@ export function CompareControl({ code, enabled }: { code: string; enabled: boole
               value={compare}
               loading={proceedings.isPending}
               notFoundContent="No other cases"
-              options={otherCases.map((c) => ({ value: c.code, label: `${c.code} · ${c.title}` }))}
+              options={otherCases.map((c) => ({
+                value: c.code,
+                label: `${c.code} · ${proceedingName(c)}${linkedCodes.has(c.code) ? " (linked)" : ""}`,
+              }))}
               onChange={(v: string[]) => change({ compare: v })}
             />
             <span className="cl-meta" id="an-compare-mode-label">

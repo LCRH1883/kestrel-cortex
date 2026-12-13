@@ -70,7 +70,7 @@ def test_meta_is_anonymous_and_has_no_secrets(settings):
     assert resp.status_code == 200
     body = resp.json()
     assert body["version"] == version.APP_VERSION and re.fullmatch(r"\d+\.\d+\.\d+.*", body["version"])
-    assert body["api_version"] == 1 and body["sync_protocol"] == 0
+    assert body["api_version"] == 1 and body["sync_protocol"] == version.SYNC_PROTOCOL
     assert body["schema"]["status"] == "up_to_date"
     text = json.dumps(body).lower()
     assert settings.SECRET_KEY.lower() not in text
@@ -158,8 +158,30 @@ def test_restore_point_manifest_and_success(monkeypatch, settings, tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_failed_upgrade_stops_without_writing_or_restoring(monkeypatch, settings, tmp_path):
+    settings.RESTORE_POINT_DIR = tmp_path / "rp"
+    _pretend_upgrade_needed(monkeypatch)
+
+    def broken_migrate():
+        raise RuntimeError("synthetic migration failure")
+
+    monkeypatch.setattr(upgrade, "run_migrate", broken_migrate)
+    monkeypatch.setattr(upgrade, "restore", lambda *_: pytest.fail("unexpected restore"))
+    monkeypatch.setattr(upgrade, "_record", lambda *_: pytest.fail("unexpected database write"))
+
+    assert _exit_code("upgrade") == upgrade.UPGRADE_FAILED == 6
+    folder, = settings.RESTORE_POINT_DIR.iterdir()
+    assert (folder / "db.dump").stat().st_size > 0
+    assert (folder / "manifest.json").is_file()
+    result = json.loads((folder / "result.json").read_text())
+    assert result["code"] == 6 and result["status"] == "failed"
+    assert result["steps"][-1]["step"] == "migrate" and not result["steps"][-1]["ok"]
+
+
+@pytest.mark.django_db(transaction=True)
 def test_failed_upgrade_restores_database(monkeypatch, settings, tmp_path):
     assert connection.settings_dict["NAME"].startswith("test_")
+    settings.UPGRADE_RESTORE_ON_FAILURE = True
     settings.RESTORE_POINT_DIR = tmp_path / "rp"
     User = get_user_model()
     User.objects.create_user("before-upgrade", password="a-long-test-password")
@@ -214,3 +236,14 @@ def test_verify_vault_quick_skips_hashing(tmp_path):
     blob.path.chmod(0o644)
     blob.path.unlink()
     assert _exit_code("verify_vault", "--quick", "--quiet") == 1
+
+
+@pytest.mark.django_db
+def test_updates_status_counts_unapplied_migrations(monkeypatch):
+    _pretend_upgrade_needed(monkeypatch)
+    user = get_user_model().objects.create_superuser("upd-check", "", "x")
+    client = APIClient()
+    client.force_authenticate(user)
+    resp = client.get("/api/settings/updates")
+    assert resp.status_code == 200
+    assert resp.json()["schema"]["pending_count"] == 1

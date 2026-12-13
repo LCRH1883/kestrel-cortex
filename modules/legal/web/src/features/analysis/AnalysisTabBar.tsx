@@ -1,5 +1,5 @@
 import { PrinterOutlined } from "@ant-design/icons";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CompareControl } from "./CompareControl";
 import { CoverageNote, CoverageReportProvider, type ReportedCoverage } from "./insights/CoverageNote";
@@ -15,7 +15,7 @@ export type AnalysisTab =
   | "proof"
   | "key-events"
   | "gaps"
-  | "suggestions";
+  | "documents" | "suggestions";
 
 const TABS: { value: AnalysisTab; label: string }[] = [
   { value: "overview", label: "Overview" },
@@ -26,6 +26,7 @@ const TABS: { value: AnalysisTab; label: string }[] = [
   { value: "proof", label: "Proof" },
   { value: "key-events", label: "Key events" },
   { value: "gaps", label: "Gaps" },
+  { value: "documents", label: "Documents" },
   { value: "suggestions", label: "Suggestions" },
 ];
 
@@ -52,6 +53,13 @@ export function AnalysisTabBar({ coverage }: { coverage?: ReportedCoverage | nul
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const current = tabFor(pathname);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const reveal = () => nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [current]);
   const ctx = sharedContext(params);
   // The incident workspace keeps its incident in the path (/incidents/INC-1), not the query.
   const withIncident = localId && !ctx.incident ? { ...ctx, incident: localId } : ctx;
@@ -62,7 +70,7 @@ export function AnalysisTabBar({ coverage }: { coverage?: ReportedCoverage | nul
   if (incident) present.set("incident", incident);
   const onExports = current === "exports";
   return (
-    <nav className="an-tabbar" aria-label="Analysis views">
+    <nav ref={nav} className="an-tabbar" aria-label="Analysis views">
       <span className="an-tabbar-label" aria-hidden>
         Analysis
       </span>

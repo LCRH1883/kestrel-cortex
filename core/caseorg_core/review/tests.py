@@ -222,10 +222,28 @@ def test_inbox_filters(client, user, cases, family):
     # Only the email itself: its attachment keeps its own (unreviewed) tag.
     assert family["email"].label in labels
     assert family["invoice"].label not in labels and family["independent"].label not in labels
+    by_label = {r["label"]: r for r in client.get("/api/inbox").json()["results"]}
+    for key in ("email", "invoice", "independent"):
+        item = family[key]
+        assert by_label[item.label]["flags"] == policy.flags_for(None, item)
     dup = {r["label"] for r in client.get("/api/inbox?duplicates=1").json()["results"]}
     assert dup == {family["invoice"].label, family["independent"].label}
     assert client.get("/api/inbox?q=supplier").json()["total"] == 1
     assert client.get("/api/inbox?status=deferred").json()["total"] == 0
+    c1_labels = {r["label"] for r in client.get("/api/inbox?proceeding=C1").json()["results"]}
+    c2_before = {r["label"] for r in client.get("/api/inbox?proceeding=C2").json()["results"]}
+    assert {family["email"].label, family["invoice"].label, family["independent"].label} <= c1_labels
+    assert family["email"].label not in c2_before
+    resp = client.post(
+        f"/api/inbox/{family['email'].acquisitions.first().id}/assign",
+        {"proceeding": "C2"},
+        format="json",
+    )
+    assert resp.status_code == 200
+    assert {r["label"] for r in client.get("/api/inbox?proceeding=C2").json()["results"]} == c2_before | {
+        family["email"].label
+    }
+    assert family["email"].label not in {r["label"] for r in client.get("/api/inbox?proceeding=C3").json()["results"]}
 
 
 def test_inbox_requires_sign_in(db):
@@ -264,6 +282,18 @@ def test_privileged_email_does_not_block_its_attachment(user, cases, family):
 
     # Independently acquired copy of the same bytes: no family notice at all.
     assert scope.flags_for(c1, family["independent"]) == []
+
+
+def test_batched_badges_match_independent_policy_for_protected_families(client, user, cases, family):
+    case = cases["C1"]
+    services.record_assessment(item=family["invoice"], user=user, state="asserted", grounds=["litigation"])
+    Restriction.objects.create(acquisition=family["email_acq"], category="private", created_by=user)
+    items = list(scope.visible_items(case))
+    expected = {item.pk: scope.flags_for(case, item) for item in items}
+    assert not expected[family["independent"].pk]
+    assert {f["code"] for f in expected[family["email"].pk]} == {"family_hold", "restricted"}
+    rows = client.get("/api/proceedings/C1/evidence").json()
+    assert {row["id"]: row["flags"] for row in rows} == expected
 
 
 def test_privileged_attachment_does_not_block_its_email(user, cases, family):
@@ -399,6 +429,8 @@ def test_sealed_restriction_hides_from_case_work_except_review_mode(client, user
     resp = client.post("/api/restrictions", {"label": label, "category": "sealed", "basis": "Order of Mar 3"},
                        format="json")
     assert resp.status_code == 201, resp.content
+    assert resp.json()["latest_change"]["action"] == "created"
+    assert resp.json()["latest_change"]["reason"] == "Order of Mar 3"
     assert_invisible(client, "C1", label)
     d = policy.decide(user, cases["C1"], item=item, destination=policy.UI)
     assert (d.allowed, d.reason_code) == (False, policy.SEALED)
@@ -408,9 +440,59 @@ def test_sealed_restriction_hides_from_case_work_except_review_mode(client, user
     assert policy.decide(user, cases["C1"], item=item, destination=policy.REVIEW).allowed
     assert client.get(f"/api/items/{label}/review?proceeding=C1").status_code == 200
 
-    client.post(f"/api/restrictions/{resp.json()['id']}/lift", {"reason": "Order varied"}, format="json")
+    lifted = client.post(f"/api/restrictions/{resp.json()['id']}/lift", {"reason": "Order varied"}, format="json")
+    assert lifted.status_code == 200
+    assert lifted.json()["latest_change"]["action"] == "lifted"
+    assert lifted.json()["latest_change"]["reason"] == "Order varied"
     assert_visible(client, "C1", label)
-    assert Restriction.objects.get().lift_reason == "Order varied"
+    r = Restriction.objects.get()
+    assert r.lift_reason == "Order varied"
+    assert [(c.action, c.reason) for c in r.changes.order_by("id")] == [
+        ("created", "Order of Mar 3"), ("lifted", "Order varied"),
+    ]
+
+
+def test_restriction_service_changes_audit_and_append_only_guard(user, cases):
+    from django.db import IntegrityError, connection, transaction
+    from caseorg_core.audit import actions
+    from caseorg_core.audit.models import AuditEvent
+    from caseorg_core.review import restrictions as restriction_service
+    from caseorg_core.review.models import RestrictionChange
+
+    res = imp(user, pdf("Restricted memo (synthetic)"), cases["C1"], "memo.pdf")
+    item = res.acquisition.evidence_item
+    r = restriction_service.create_restriction(
+        item=item, category=Restriction.Category.SEALED, proceedings=[cases["C1"]],
+        basis="Protective order", user=user,
+    )
+    created = restriction_service.latest_change(r)
+    assert created is not None
+    assert (created.action, created.reason, created.changed_by) == ("created", "Protective order", user)
+    assert AuditEvent.objects.filter(action=actions.RESTRICTION_ADDED, detail__restriction=r.id).exists()
+
+    r = restriction_service.lift_restriction(r, reason="Order expired", user=user)
+    assert not r.active and r.lifted_by == user and r.lifted_at and r.lift_reason == "Order expired"
+    lifted = restriction_service.latest_change(r)
+    assert (lifted.action, lifted.reason, lifted.changed_by) == ("lifted", "Order expired", user)
+    assert AuditEvent.objects.filter(action=actions.RESTRICTION_LIFTED, detail__restriction=r.id).exists()
+
+    with pytest.raises(ValueError, match="already lifted"):
+        restriction_service.lift_restriction(r, reason="again", user=user)
+
+    # Append-only at ORM and PostgreSQL trigger levels.
+    lifted.reason = "edited"
+    with pytest.raises(ValueError, match="append-only"):
+        lifted.save()
+    with pytest.raises(ValueError, match="append-only"):
+        lifted.delete()
+    for sql in (
+        "UPDATE review_restrictionchange SET reason = 'edited' WHERE id = %s",
+        "DELETE FROM review_restrictionchange WHERE id = %s",
+    ):
+        with pytest.raises(IntegrityError, match="append-only"), transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute(sql, [lifted.pk])
+    assert RestrictionChange.objects.filter(pk=lifted.pk, reason="Order expired").exists()
 
 
 def test_seal_scoped_to_one_proceeding_and_one_copy(client, user, cases):
@@ -500,12 +582,29 @@ def test_processing_jobs_list_and_retry(client, user, cases, monkeypatch):
     assert by_name["note.md"]["status"] == "queued"
     assert [r["original_name"] for r in client.get("/api/processing-jobs?status=failed").json()] == ["broken.pdf"]
     assert client.get("/api/inbox?has_failed_jobs=1").json()["total"] == 1
+    assert client.get("/api/inbox?has_failed_jobs=1&count_only=1").json() == {"total": 1}
 
     monkeypatch.setattr(jobs, "_enqueue", lambda run_id: None)
     resp = client.post(f"/api/processing-jobs/{run.id}/retry")
     assert resp.status_code == 202 and resp.json()["status"] == "queued"
     assert client.post(f"/api/processing-jobs/{run.id}/retry").status_code == 409, "older generation"
     assert ExtractionRun.objects.filter(version=res.version).count() == 2
+
+
+def test_processing_jobs_scoped_by_proceeding_and_no_case(client, user, cases):
+    imp(user, pdf("C1 file"), cases["C1"], "c1.pdf")
+    imp(user, pdf("C2 file"), cases["C2"], "c2.pdf")
+    imp(user, pdf("Unassigned file"), None, "inbox.pdf")
+
+    c1_names = [r["original_name"] for r in client.get("/api/processing-jobs?proceeding=C1").json()]
+    c2_names = [r["original_name"] for r in client.get("/api/processing-jobs?proceeding=C2").json()]
+    unassigned_names = [r["original_name"] for r in client.get("/api/processing-jobs?no_case=1").json()]
+    all_names = [r["original_name"] for r in client.get("/api/processing-jobs").json()]
+
+    assert c1_names == ["c1.pdf"]
+    assert c2_names == ["c2.pdf"]
+    assert unassigned_names == ["inbox.pdf"]
+    assert set(all_names) == {"c1.pdf", "c2.pdf", "inbox.pdf"}
 
 
 # ---------------------------------------------------------------- review endpoint, tags
@@ -581,3 +680,35 @@ def test_seed_and_remove_synthetic(user, cases):
     assert review_seed.remove_synthetic() > 0
     documents_seed.remove_synthetic()
     assert not InboxEntry.objects.exists() and not PrivilegeAssessment.objects.exists()
+
+
+def test_policy_privilege_override_only_applies_to_hosted_ai_and_never_sealed_or_ungranted(user, cases, family):
+    c1 = cases["C1"]
+    c2 = cases["C2"]
+    item = family["email"]
+    services.record_assessment(item=item, user=user, state="asserted", private_rationale="Solicitor-client")
+
+    # Default hosted_ai denied; with override_item_ids allowed (flags preserved)
+    assert not policy.decide(user, c1, item=item, destination=policy.HOSTED_AI).allowed
+    dec = policy.decide(
+        user, c1, item=item, destination=policy.HOSTED_AI, override_item_ids={item.id}
+    )
+    assert dec.allowed is True
+    assert policy.PRIVILEGE_ASSERTED in dec.flags
+
+    # Override never applies to export_shared
+    assert not policy.decide(
+        user, c1, item=item, destination=policy.EXPORT_SHARED, override_item_ids={item.id}
+    ).allowed
+
+    # Override never applies when proceeding has no grant
+    assert policy.decide(
+        user, c2, item=item, destination=policy.HOSTED_AI, override_item_ids={item.id}
+    ).reason_code == policy.NO_GRANT
+
+    # Sealing overrides everything: even with override_item_ids, sealed is denied
+    Restriction.objects.create(item=item, category="sealed", created_by=user)
+    dec_sealed = policy.decide(
+        user, c1, item=item, destination=policy.HOSTED_AI, override_item_ids={item.id}
+    )
+    assert dec_sealed.allowed is False and dec_sealed.reason_code == policy.SEALED

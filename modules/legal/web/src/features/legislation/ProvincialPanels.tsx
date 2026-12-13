@@ -306,7 +306,7 @@ export function Catalogue({
             allowClear
             size="small"
             aria-label={`Search ${j.name} laws by title or citation`}
-            placeholder={jur === "on" ? "Title or citation, e.g. Limitations Act, R.R.O. 1990, Reg. 194" : "Title or citation, e.g. Limitation Act"}
+            placeholder="Title or citation"
             defaultValue={cq}
             onSearch={(v) => update({ cq: v.trim() || undefined, cp: undefined }, true)}
           />
@@ -556,6 +556,7 @@ export function UploadSavedPage({ code, defaultJurisdiction }: { code: string; d
           <label className="lg-field">
             <span>Kind</span>
             <Segmented
+              aria-label="Kind"
               size="small"
               value={kind}
               onChange={(v) => setKind(v as "act" | "regulation")}
@@ -571,7 +572,7 @@ export function UploadSavedPage({ code, defaultJurisdiction }: { code: string; d
           </label>
           <label className="lg-field">
             <span>Citation</span>
-            <Input size="small" value={citation} onChange={(e) => setCitation(e.target.value)} placeholder="SA 1996, c L-12" />
+            <Input size="small" value={citation} onChange={(e) => setCitation(e.target.value)} placeholder="Statute citation" />
           </label>
           <label className="lg-field">
             <span>Official URL</span>

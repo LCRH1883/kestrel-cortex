@@ -15,7 +15,9 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
-from caseorg_core.platform import upgrade, version
+from caseorg_core import audit
+from caseorg_core.audit import actions
+from caseorg_core.platform import tools, upgrade, version
 from caseorg_core.platform.models import BackupRecord, BackupSchedule
 
 SCHEDULE_NAME = "platform-auto-backup"
@@ -24,6 +26,21 @@ SCHEDULE_FUNC = "caseorg_core.platform.backups.run_scheduled_backup"
 
 class BackupError(Exception):
     """Raised when creating a backup archive fails."""
+
+
+class BackupProtectedError(BackupError):
+    """Raised when deleting a backup would leave drive files with no verified backup copy."""
+
+    def __init__(self, uncovered_count: int, drives: list[str]):
+        self.uncovered_count = uncovered_count
+        self.drives = drives
+        drive_list = ", ".join(f'"{d}"' for d in drives)
+        noun = "file" if uncovered_count == 1 else "files"
+        drive_noun = "drive" if len(drives) == 1 else "drives"
+        super().__init__(
+            f"Deleting this backup would leave {uncovered_count} {noun} on {drive_noun} {drive_list} "
+            f"with no verified backup copy (the drive would become the only copy)."
+        )
 
 
 def default_backup_root() -> Path:
@@ -46,10 +63,17 @@ def validate_backup_dir(raw_path: str) -> Path:
     return p
 
 
-def backup_root(cfg: BackupSchedule | None = None) -> Path:
+def configured_root(cfg: BackupSchedule | None = None) -> Path:
+    """The backup folder chosen in Settings (or the default), without creating it: it may be on a drive that is
+    not plugged in."""
     sched = cfg or BackupSchedule.load()
     raw = (sched.backup_dir or "").strip()
-    root = Path(raw) if raw else default_backup_root()
+    return Path(raw) if raw else default_backup_root()
+
+
+def backup_root(cfg: BackupSchedule | None = None) -> Path:
+    """The backup folder, created if needed (for writing a backup)."""
+    root = configured_root(cfg)
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -80,7 +104,7 @@ def resolve_archive_path(record: BackupRecord) -> Path | None:
     roots: list[Path] = []
     if record.directory:
         roots.append(Path(record.directory))
-    roots.append(backup_root())
+    roots.append(configured_root())
     roots.append(default_backup_root())
     for r in roots:
         try:
@@ -93,14 +117,87 @@ def resolve_archive_path(record: BackupRecord) -> Path | None:
     return None
 
 
+def _archive_blobs_dir(tf: tarfile.TarFile, blobs_dir: Path, seen: set[str]) -> int:
+    """Add every regular file under ``blobs_dir`` into ``tf`` as ``blobs/...``, skipping duplicates."""
+    if not blobs_dir.is_dir():
+        return 0
+    added = 0
+    for entry in sorted(blobs_dir.rglob("*")):
+        if entry.is_symlink() or not entry.is_file():
+            continue
+        arcname = f"blobs/{entry.relative_to(blobs_dir).as_posix()}"
+        if arcname in seen:
+            continue
+        tf.add(entry, arcname=arcname, recursive=False)
+        seen.add(arcname)
+        added += 1
+    return added
+
+
+def _offline_drives_warning(offline_drives: list[dict]) -> str:
+    with_files = [d for d in offline_drives if d.get("blob_count", 0) > 0]
+    if not with_files:
+        return ""
+    parts = [
+        f'{d["label"]} ({d["blob_count"]} {"file" if d["blob_count"] == 1 else "files"})'
+        for d in with_files
+    ]
+    noun = "Drive" if len(with_files) == 1 else "Drives"
+    return f"{noun} not connected during backup (files not copied): {', '.join(parts)}."
+
+
+def _dump_database(db_dump: Path) -> None:
+    export_socket = os.environ.get("BACKUP_EXPORT_SOCKET")
+    if export_socket:
+        from caseorg_core.platform.backup_export import receive
+
+        try:
+            receive(export_socket, db_dump, upgrade.db_params()["dbname"])
+        except (OSError, ValueError) as exc:
+            raise BackupError(f"Database backup service failed: {exc}") from exc
+        return
+
+    try:
+        pg_dump = tools.require("pg_dump")
+    except tools.ToolMissing as exc:
+        raise BackupError(f"Cannot back up the database: {exc}") from exc
+    cmd = [
+        pg_dump,
+        "-Fc",
+        "--no-password",
+        *upgrade._pg_args(),
+        "-d",
+        upgrade.db_params()["dbname"],
+        "-f",
+        str(db_dump),
+    ]
+    proc = subprocess.run(
+        cmd,
+        env=upgrade._pg_env(),
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    if proc.returncode != 0:
+        lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+        if "row-level security" in proc.stderr:
+            raise BackupError("Database role cannot export all rows. Check the production backup service.")
+        raise BackupError(f"pg_dump failed: {lines[0] if lines else 'unknown error'}")
+
+
 def create_backup(
     *,
     trigger: str = BackupRecord.Trigger.MANUAL,
     include_vault: bool = True,
     user=None,
+    output_dir: Path | str | None = None,
 ) -> BackupRecord:
-    """Create a self-contained .tar.gz backup (db.dump + optional vault.tar + manifest.json)."""
-    root = backup_root()
+    """Create a self-contained .tar.gz backup (db.dump + vault.tar with vault & connected drives + manifest.json)."""
+    from caseorg_core.documents import volumes
+    from caseorg_core.documents.models import Blob
+
+    # Keep the include_vault keyword for older callers. Backups always include all evidence.
+    root = validate_backup_dir(str(Path(output_dir).resolve())) if output_dir else backup_root()
     stamp = _unique_stamp()
     filename = f"cortex-case-backup-{stamp}.tar.gz"
     target = root / filename
@@ -111,33 +208,14 @@ def create_backup(
             work = Path(td)
             db_dump = work / "db.dump"
 
-            cmd = [
-                "pg_dump",
-                "-Fc",
-                "--no-password",
-                *upgrade._pg_args(),
-                "-d",
-                upgrade.db_params()["dbname"],
-                "-f",
-                str(db_dump),
-            ]
-            proc = subprocess.run(
-                cmd,
-                env=upgrade._pg_env(),
-                capture_output=True,
-                text=True,
-                timeout=600,
-            )
-            if proc.returncode != 0:
-                tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:] or ["unknown error"]
-                raise BackupError(f"pg_dump failed: {tail[0]}")
+            _dump_database(db_dump)
 
             manifest: dict = {
                 "created_at": datetime.now(dt_timezone.utc).isoformat(),
                 "stamp": stamp,
                 "version": version.APP_VERSION,
                 "edition": version.EDITION,
-                "include_vault": bool(include_vault),
+                "include_vault": True,
                 "files": {
                     "db.dump": {
                         "size_bytes": db_dump.stat().st_size,
@@ -150,42 +228,73 @@ def create_backup(
             except Exception:  # noqa: BLE001
                 manifest["schema"] = None
 
-            vault_tar: Path | None = None
-            if include_vault:
-                blobs_dir = Path(settings.VAULT_DIR) / "blobs"
-                vault_tar = work / "vault.tar"
-                with tarfile.open(vault_tar, "w") as tf:
-                    if blobs_dir.is_dir():
-                        tf.add(blobs_dir, arcname="blobs")
-                manifest["files"]["vault.tar"] = {
-                    "size_bytes": vault_tar.stat().st_size,
-                    "sha256": _sha256_file(vault_tar),
-                }
+            included_drives: list[dict] = []
+            offline_drives: list[dict] = []
+            seen_members: set[str] = set()
+
+            # Rediscover any connected drive whose mount path changed before archiving.
+            detected_volumes = sorted(volumes.find_volumes(), key=lambda v: v.label)
+
+            vault_tar = work / "vault.tar"
+            with tarfile.open(vault_tar, "w") as tf:
+                _archive_blobs_dir(tf, Path(settings.VAULT_DIR) / "blobs", seen_members)
+                for vol in detected_volumes:
+                    try:
+                        vol_root = volumes.root_of(vol)
+                    except volumes.VolumeOffline:
+                        offline_drives.append(
+                            {
+                                "label": vol.label,
+                                "volume_id": vol.volume_id,
+                                "blob_count": Blob.objects.filter(volume=vol).count(),
+                            }
+                        )
+                        continue
+                    count = _archive_blobs_dir(tf, vol_root / "blobs", seen_members)
+                    included_drives.append(
+                        {
+                            "label": vol.label,
+                            "volume_id": vol.volume_id,
+                            "blob_files": count,
+                        }
+                    )
+
+            manifest["files"]["vault.tar"] = {
+                "size_bytes": vault_tar.stat().st_size,
+                "sha256": _sha256_file(vault_tar),
+            }
+            manifest["drives"] = {
+                "included": included_drives,
+                "offline": offline_drives,
+            }
 
             manifest_path = work / "manifest.json"
             manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
             with tarfile.open(tmp_archive, "w:gz") as gz:
                 gz.add(db_dump, arcname="db.dump")
-                if vault_tar is not None:
-                    gz.add(vault_tar, arcname="vault.tar")
+                gz.add(vault_tar, arcname="vault.tar")
                 gz.add(manifest_path, arcname="manifest.json")
 
             os.replace(tmp_archive, target)
             size_bytes = target.stat().st_size
             digest = _sha256_file(target)
 
+        warning = _offline_drives_warning(offline_drives)
         record = BackupRecord.objects.create(
             stamp=stamp,
             trigger=trigger,
             status=BackupRecord.Status.OK,
-            include_vault=bool(include_vault),
+            include_vault=True,
             size_bytes=size_bytes,
             sha256=digest,
             filename=filename,
             directory=str(root),
+            detail=warning,
             created_by=user if (user is not None and getattr(user, "is_authenticated", False)) else None,
         )
+        audit.record(user, actions.BACKUP_MADE, target=("backup", record.id, filename),
+                     detail={"trigger": trigger, "size_bytes": size_bytes, "offline_drives": len(offline_drives)})
         cfg = BackupSchedule.load()
         prune_old_backups(cfg.retention_count)
         return record
@@ -196,40 +305,60 @@ def create_backup(
             stamp=stamp,
             trigger=trigger,
             status=BackupRecord.Status.FAILED,
-            include_vault=bool(include_vault),
+            include_vault=True,
             detail=str(exc),
             created_by=user if (user is not None and getattr(user, "is_authenticated", False)) else None,
         )
+        audit.record(user, actions.BACKUP_FAILED, target=("backup", record.id, stamp),
+                     detail={"trigger": trigger, "error": str(exc)[:200]})
         if isinstance(exc, BackupError):
             raise
         raise BackupError(str(exc)) from exc
 
 
 def prune_old_backups(retention_count: int) -> int:
-    """Keep the newest ``retention_count`` completed backups; delete older archives and rows."""
+    """Keep the newest ``retention_count`` completed backups; delete older archives and rows.
+
+    Never prunes a backup that is the sole remaining verified backup covering files on an
+    evidence drive (for example when that drive was offline during newer backups).
+    """
+    from caseorg_core.platform.backup_index import sole_covered_drive_blobs
+
     keep = max(1, int(retention_count))
-    ok_ids = list(
-        BackupRecord.objects.filter(status=BackupRecord.Status.OK)
-        .order_by("-created_at", "-id")
-        .values_list("id", flat=True)
+    ok_records = list(
+        BackupRecord.objects.filter(status=BackupRecord.Status.OK).order_by("-created_at", "-id")
     )
-    stale_ids = ok_ids[keep:]
-    if not stale_ids:
+    candidates = list(reversed(ok_records[keep:]))  # oldest first so newer covering backups are preferred
+    if not candidates:
         return 0
     removed = 0
-    for rec in BackupRecord.objects.filter(id__in=stale_ids):
+    removed_ids: set[int] = set()
+    members_cache: dict[int, dict[str, int] | None] = {}
+    for rec in candidates:
+        if sole_covered_drive_blobs(rec, exclude_ids=removed_ids, members_cache=members_cache):
+            continue
         path = resolve_archive_path(rec)
         if path is not None:
             path.unlink(missing_ok=True)
+        removed_ids.add(rec.id)
         rec.delete()
         removed += 1
     return removed
 
 
-def delete_backup(record: BackupRecord) -> None:
+def delete_backup(record: BackupRecord, *, force: bool = False, user=None) -> None:
+    if not force:
+        from caseorg_core.platform.backup_index import sole_covered_drive_blobs
+
+        uncovered = sole_covered_drive_blobs(record)
+        if uncovered:
+            drives = sorted({b.volume.label for b in uncovered if b.volume_id})
+            raise BackupProtectedError(len(uncovered), drives)
     path = resolve_archive_path(record)
     if path is not None:
         path.unlink(missing_ok=True)
+    audit.record(user, actions.BACKUP_DELETED, target=("backup", record.id, record.filename),
+                 detail={"forced": force})
     record.delete()
 
 
@@ -270,7 +399,7 @@ def run_scheduled_backup() -> str:
         return "skipped: auto-backups disabled"
     rec = create_backup(
         trigger=BackupRecord.Trigger.SCHEDULED,
-        include_vault=cfg.include_vault,
+        include_vault=True,
     )
     return f"ok: {rec.filename} ({rec.size_bytes} bytes)"
 
@@ -301,7 +430,7 @@ def serialize_schedule(cfg: BackupSchedule) -> dict:
         "enabled": cfg.enabled,
         "frequency": cfg.frequency,
         "retention_count": cfg.retention_count,
-        "include_vault": cfg.include_vault,
+        "include_vault": True,
         "backup_dir": cfg.backup_dir,
         "next_run": sched.next_run.isoformat() if (sched and sched.next_run) else None,
         "updated_at": cfg.updated_at.isoformat() if cfg.updated_at else None,
@@ -309,17 +438,54 @@ def serialize_schedule(cfg: BackupSchedule) -> dict:
 
 
 def backups_overview() -> dict:
+    from django.db.models import Count, Sum
+    from caseorg_core.documents import volumes
+    from caseorg_core.documents.models import Blob, StorageVolume
+
     cfg = BackupSchedule.load()
-    root = backup_root(cfg)
+    root = configured_root(cfg)  # only looked at: a drive that is not plugged in must not break Settings
     try:
         free_gb = round(shutil.disk_usage(root).free / 1e9, 1)
     except OSError:
         free_gb = None
+    try:
+        available = root.is_dir()
+    except OSError:
+        available = False
     records = BackupRecord.objects.select_related("created_by").all()[:50]
+    drives_summary = []
+    for vol in StorageVolume.objects.all().order_by("label"):
+        volumes.refresh(vol)
+        stats = Blob.objects.filter(volume=vol).aggregate(n=Count("id"), size=Sum("size"))
+        drives_summary.append(
+            {
+                "id": vol.id,
+                "label": vol.label,
+                "status": vol.status,
+                "status_label": vol.get_status_display(),
+                "blob_count": stats["n"],
+                "blob_bytes": stats["size"] or 0,
+            }
+        )
     return {
         "schedule": serialize_schedule(cfg),
         "backups": [serialize_record(r) for r in records],
+        "drives": drives_summary,
         "storage_dir": str(root),
+        "storage_dir_available": available,
         "default_storage_dir": str(default_backup_root()),
         "free_gb": free_gb,
     }
+
+
+def restore_backup(
+    source: Path | str,
+    *,
+    yes: bool = False,
+    force: bool = False,
+    user=None,
+) -> dict:
+    """Verify and optionally restore a backup archive (.tar.gz) or backup directory."""
+    from caseorg_core.platform.restore import restore_backup as _restore_backup
+
+    return _restore_backup(source, yes=yes, force=force, user=user)

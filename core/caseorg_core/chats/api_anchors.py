@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from caseorg_core.citations import services as citations
 from caseorg_core.extraction.models import ExtractionRun
 
-from .api import _source
+from .api import _positive_id, _source
 from .models import ChatSource
 from .services import anchors as chat_anchors
 
@@ -43,9 +43,7 @@ def _gen_param(request: Request) -> int | None:
     gen = request.query_params.get("gen")
     if gen is None or gen == "":
         return None
-    if not gen.isdigit():
-        raise Http404("No such parse")
-    return int(gen)
+    return _positive_id(gen, "parse")
 
 
 @api_view(["POST"])
@@ -77,7 +75,7 @@ def chat_annotations(request: Request, code: str, label: str) -> Response:
     run = _run_for(source, _gen_param(request))
     raw = request.query_params.get("anchors", "")
     ids = [p for p in raw.split(",") if p.strip()]
-    if any(not p.strip().isdigit() for p in ids):
+    if any(not p.strip().isascii() or not p.strip().isdecimal() or len(p.strip()) > 18 for p in ids):
         return Response({"detail": "anchors must be a comma-separated list of ids."}, status=400)
     if len(ids) > MAX_INCLUDE:
         return Response({"detail": f"Ask for at most {MAX_INCLUDE} anchors at a time."}, status=400)

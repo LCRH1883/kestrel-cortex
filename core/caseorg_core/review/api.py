@@ -13,7 +13,8 @@ import re
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Case, F, IntegerField, Prefetch, ProtectedError, Q, Value, When
+from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Prefetch, ProtectedError, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce, Lower, NullIf
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -23,15 +24,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.correspondence.models import Correspondence, CorrespondenceParticipant
+from caseorg_core.correspondence.services import sorting
+from caseorg_core.correspondence.services.inbox_folders import folder_labels
 from caseorg_core.documents import scope
 from caseorg_core.documents.detect import UnsupportedFile
-from caseorg_core.documents.intake import ImportMeta, import_file
-from caseorg_core.documents.models import Acquisition, DocumentVersion, EvidenceItem, UseGrant
+from caseorg_core.documents.intake import CORRESPONDENCE, MAIL_AREAS, ImportMeta, import_file
+from caseorg_core.documents.models import Acquisition, DocumentVersion, EvidenceItem, FamilyLink, UseGrant
 from caseorg_core.documents.vault import UploadTooLarge
+from caseorg_core.sync.labels import NoLabelBlock
 from caseorg_core.extraction import jobs
 from caseorg_core.extraction.models import ExtractionRun
 
-from . import policy, services
+from . import policy, restrictions as restriction_service, services
+from .grants import change_json, latest_change
 from .models import (
     ImportBatch,
     InboxEntry,
@@ -120,6 +126,7 @@ def _inbox_rows(acquisitions) -> list[dict]:
     same_blob: dict[int, list[tuple[int, str]]] = {}
     for other in Acquisition.objects.filter(blob_id__in=blob_ids).select_related("evidence_item"):
         same_blob.setdefault(other.blob_id, []).append((other.id, other.evidence_item.label))
+    flags_by_item = policy.private_review_flags([a.evidence_item for a in acquisitions])
 
     rows = []
     for a in acquisitions:
@@ -130,12 +137,13 @@ def _inbox_rows(acquisitions) -> list[dict]:
             entry = services.entry_for(a)
         grants = [g for g in a.grants.all()]
         version = versions.get((a.evidence_item_id, a.blob_id))
-        flags = policy.flags_for(None, item)
+        flags = flags_by_item.get(item.pk, [])
         codes = {f["code"] for f in flags}
         rows.append(
             {
                 "id": a.id,
                 "label": item.label,
+                "area": item.area,
                 "title": item.title,
                 "is_synthetic": item.is_synthetic,
                 "original_filename": a.original_filename,
@@ -146,6 +154,11 @@ def _inbox_rows(acquisitions) -> list[dict]:
                 "origin_proceeding": a.origin_proceeding.code if a.origin_proceeding else None,
                 "conditions": a.conditions,
                 "created_at": a.created_at,
+                "sent_at": getattr(a, "_sent_at", None),
+                "sender_name": getattr(a, "_sender_name", None),
+                "sender_address": getattr(a, "_sender_address", None),
+                "direction": getattr(a, "_direction", None) or "",
+                "has_attachments": getattr(a, "_has_attachments", False),
                 "kind": version.kind if version else None,
                 "version": version.number if version else None,
                 "size": a.blob.size,
@@ -188,8 +201,10 @@ def _inbox_queryset():
 
 @api_view(["GET"])
 def inbox(request: Request) -> Response:
-    """?status=a,b &source=<method> &received_from= &batch= &q= &kind= &age=1d|7d|30d|older30
-    &has_failed_jobs=1 &needs_privilege_review=1 &no_case=1 &duplicates=1"""
+    """?status=a,b &source=<method> &received_from= &batch= &proceeding= &q= &kind= &age=1d|7d|30d|older30
+    &has_failed_jobs=1 &needs_privilege_review=1 &no_case=1 &duplicates=1
+    Correspondence (&correspondence=1): emails and letters only (attachments are inside their email), &sorted=1 for
+    those in a case, &direction=sent|received, and sort_counts {unsorted, sorted, all}."""
     # Work still to do first: not reviewed, in review, set aside; then sorted / out of scope.
     order = Case(
         When(inbox_entry__isnull=True, then=Value(0)),
@@ -201,6 +216,57 @@ def inbox(request: Request) -> Response:
     )
     qs = _inbox_queryset().annotate(_order=order).order_by("_order", "-created_at")
     p = request.query_params
+    correspondence = _flag(request, "correspondence")
+    outlook_labels = None
+    if correspondence:
+        sender = CorrespondenceParticipant.objects.filter(
+            correspondence__evidence_item_id=OuterRef("evidence_item_id"),
+            role__in=[CorrespondenceParticipant.Role.FROM, CorrespondenceParticipant.Role.SENDER],
+        ).order_by("role", "position", "pk")
+        qs = qs.filter(evidence_item__area="correspondence").annotate(
+            _sent_at=F("evidence_item__correspondence__sent_at"),
+            _direction=F("evidence_item__correspondence__direction"),
+            _sender_name=Subquery(sender.values("display_name")[:1]),
+            _sender_address=Subquery(sender.values("address")[:1]),
+            _has_attachments=Exists(FamilyLink.objects.filter(
+                parent_version__evidence_item_id=OuterRef("evidence_item_id"),
+                parent_version__blob_id=OuterRef("blob_id"), child_version__isnull=False,
+                child_item__trashed_at__isnull=True,
+                role__in=[FamilyLink.Role.ATTACHMENT, FamilyLink.Role.EMBEDDED_MESSAGE],
+            )),
+        )
+        sort = p.get("sort", "-sent")
+        columns = {
+            "sent": F("_sent_at"),
+            "subject": Lower("evidence_item__title"),
+            "label": F("evidence_item__label"),
+            "added": F("created_at"),
+            "from": Lower(Coalesce(NullIf("_sender_name", Value("")), NullIf("_sender_address", Value("")))),
+        }
+        column = columns.get(sort.removeprefix("-"))
+        if column is None:
+            raise serializers.ValidationError({"sort": "Choose from, sent, subject, label or added."})
+        direction = column.desc if sort.startswith("-") else column.asc
+        qs = qs.order_by(direction(nulls_last=True), "-pk")
+        if p.get("mail_account") or p.get("mail_folder"):
+            account_id = serializers.IntegerField(min_value=1).run_validation(p.get("mail_account"))
+            folder = serializers.CharField(max_length=200).run_validation(p.get("mail_folder"))
+            outlook_labels = folder_labels(request.user, account_id, folder)
+            qs = qs.filter(evidence_item__label__in=outlook_labels)
+        if p.get("direction") == "sent":
+            qs = qs.filter(_direction=Correspondence.Direction.OUTGOING)
+        elif p.get("direction") == "received":
+            qs = qs.exclude(_direction=Correspondence.Direction.OUTGOING)
+        # An email's attachments are listed inside it and sorted with it, never on their own rows.
+        qs = qs.exclude(sorting.is_part())
+        in_a_case = Exists(UseGrant.objects.filter(acquisition_id=OuterRef("pk"), status=UseGrant.Status.APPROVED))
+        sort_counts = qs.aggregate(
+            all=Count("pk", distinct=True),
+            sorted=Count("pk", distinct=True, filter=in_a_case),
+        )
+        sort_counts["unsorted"] = sort_counts["all"] - sort_counts["sorted"]
+        if _flag(request, "sorted"):
+            qs = qs.filter(in_a_case)
     if status := p.get("status"):
         statuses = status.split(",")
         cond = Q(inbox_entry__intake_status__in=statuses)
@@ -213,6 +279,10 @@ def inbox(request: Request) -> Response:
         qs = qs.filter(received_from__icontains=received_from)
     if batch := p.get("batch"):
         qs = qs.filter(inbox_entry__batch_id=batch)
+    proc = p.get("proceeding", "").strip()
+    no_case = _flag(request, "no_case")
+    if proc:
+        qs = qs.filter(grants__proceeding__code=proc, grants__status=UseGrant.Status.APPROVED).distinct()
     if q := p.get("q", "").strip():
         qs = qs.filter(
             Q(evidence_item__label__icontains=q)
@@ -229,26 +299,55 @@ def inbox(request: Request) -> Response:
             qs = qs.filter(created_at__gte=now - timedelta(days=days))
         elif age == "older30":
             qs = qs.filter(created_at__lt=now - timedelta(days=30))
-    if _flag(request, "no_case"):
+    if no_case:
         qs = qs.exclude(grants__status=UseGrant.Status.APPROVED)
 
-    rows = _inbox_rows(qs[:1000])
     if _flag(request, "has_failed_jobs"):
-        rows = [r for r in rows if r["processing"] and r["processing"]["status"] in {"failed", "partial", "blocked"}]
+        latest = ExtractionRun.objects.filter(
+            version__evidence_item_id=OuterRef("evidence_item_id"), version__blob_id=OuterRef("blob_id"),
+        ).order_by("version_id", "-generation")
+        qs = qs.alias(_job_status=Subquery(latest.values("status")[:1])).filter(
+            _job_status__in=[ExtractionRun.Status.FAILED, ExtractionRun.Status.NEEDS_REVIEW, ExtractionRun.Status.UNSUPPORTED],
+        )
+        if _flag(request, "count_only"):
+            return Response({"total": qs.count()})
+
+    rows = _inbox_rows(qs[:1000])
     if _flag(request, "needs_privilege_review"):
         rows = [r for r in rows if r["needs_privilege_review"]]
     if _flag(request, "duplicates"):
         rows = [r for r in rows if r["duplicates"]]
 
+    scope_entries = InboxEntry.objects.all()
+    if correspondence:
+        scope_entries = scope_entries.filter(acquisition__evidence_item__area="correspondence")
+        if outlook_labels is not None:
+            scope_entries = scope_entries.filter(acquisition__evidence_item__label__in=outlook_labels)
+    if proc:
+        scope_entries = scope_entries.filter(
+            acquisition__grants__proceeding__code=proc,
+            acquisition__grants__status=UseGrant.Status.APPROVED,
+        ).distinct()
+    elif no_case:
+        scope_entries = scope_entries.exclude(acquisition__grants__status=UseGrant.Status.APPROVED)
+
+    batch_qs = ImportBatch.objects.all()
+    if proc or no_case or correspondence:
+        batch_ids = scope_entries.exclude(batch_id__isnull=True).values_list("batch_id", flat=True).distinct()
+        batch_qs = batch_qs.filter(id__in=batch_ids)
+
     batches = [
         {"id": b.id, "label": str(b), "source_type": b.source_type, "status": b.status, "counts": b.counts,
          "created_at": b.created_at}
-        for b in ImportBatch.objects.all()[:200]
+        for b in batch_qs[:200]
     ]
     counts = {
-        s: InboxEntry.objects.filter(intake_status=s).count() for s in InboxEntry.Status.values
+        s: scope_entries.filter(intake_status=s).count() for s in InboxEntry.Status.values
     }
-    return Response({"results": rows, "total": len(rows), "batches": batches, "status_counts": counts})
+    body = {"results": rows, "total": len(rows), "batches": batches, "status_counts": counts}
+    if correspondence:
+        body["sort_counts"] = sort_counts  # Unsorted (in no case yet), Sorted (in a case), All
+    return Response(body)
 
 
 class AssignForm(serializers.Serializer):
@@ -262,16 +361,27 @@ class AssignForm(serializers.Serializer):
     rationale = serializers.CharField(required=False, allow_blank=True, default="")
 
 
-def _do_assign(request: Request, acquisitions: list[Acquisition], data: dict) -> Response:
-    proceeding = get_object_or_404(Proceeding, code=data["proceeding"])
+def _assignment(request: Request, acquisitions: list[Acquisition], proceeding: Proceeding, data: dict) -> dict:
     if _flag(request, "dry_run"):
         plan = services.plan_assign(acquisitions, proceeding, data["purpose"], data["audience"])
-        return Response({"dry_run": True, "proceeding": proceeding.code, "items": plan, "count": len(plan)})
-    plan = services.assign(
-        acquisitions, proceeding, purpose=data["purpose"], audience=data["audience"], user=request.user,
-        basis=data["basis"], relevance=data["relevance"], rationale=data["rationale"],
-    )
-    return Response({"dry_run": False, "proceeding": proceeding.code, "items": plan, "count": len(plan)})
+    else:
+        plan = services.assign(
+            acquisitions, proceeding, purpose=data["purpose"], audience=data["audience"], user=request.user,
+            basis=data["basis"], relevance=data["relevance"], rationale=data["rationale"],
+        )
+    return {"proceeding": proceeding.code, "items": plan, "count": len(plan)}
+
+
+def _do_assign(request: Request, acquisitions: list[Acquisition], data: dict) -> Response:
+    if codes := data.get("proceedings"):
+        cases = Proceeding.objects.in_bulk(codes, field_name="code")
+        if len(cases) != len(codes):
+            return Response({"detail": "One or more selected cases no longer exist."}, status=404)
+        with transaction.atomic():
+            results = [_assignment(request, acquisitions, cases[code], data) for code in codes]
+        return Response({"dry_run": _flag(request, "dry_run"), "cases": results, "count": len(acquisitions)})
+    proceeding = get_object_or_404(Proceeding, code=data["proceeding"])
+    return Response({"dry_run": _flag(request, "dry_run"), **_assignment(request, acquisitions, proceeding, data)})
 
 
 @api_view(["POST"])
@@ -301,6 +411,7 @@ class BulkForm(serializers.Serializer):
     ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=500)
     action = serializers.ChoiceField(["assign", "status"])
     proceeding = serializers.SlugField(required=False)
+    proceedings = serializers.ListField(child=serializers.SlugField(), min_length=1, max_length=20, required=False)
     purpose = serializers.ChoiceField(UseGrant.Purpose.choices, default=UseGrant.Purpose.LITIGATION)
     audience = serializers.ChoiceField(UseGrant.Audience.choices, default=UseGrant.Audience.PRIVATE)
     basis = serializers.CharField(required=False, allow_blank=True, default="")
@@ -311,8 +422,11 @@ class BulkForm(serializers.Serializer):
     status = serializers.ChoiceField(InboxEntry.Status.choices, required=False)
 
     def validate(self, attrs):
-        if attrs["action"] == "assign" and not attrs.get("proceeding"):
-            raise serializers.ValidationError({"proceeding": "Choose a proceeding"})
+        if attrs["action"] == "assign":
+            if bool(attrs.get("proceeding")) == bool(attrs.get("proceedings")):
+                raise serializers.ValidationError({"proceedings": "Choose one or more cases in a single selection."})
+            if "proceedings" in attrs:
+                attrs["proceedings"] = list(dict.fromkeys(attrs["proceedings"]))
         if attrs["action"] == "status" and not attrs.get("status"):
             raise serializers.ValidationError({"status": "Choose a status"})
         return attrs
@@ -324,7 +438,7 @@ def inbox_bulk(request: Request) -> Response:
     form = BulkForm(data=request.data)
     form.is_valid(raise_exception=True)
     data = form.validated_data
-    acqs = list(_inbox_queryset().filter(pk__in=data["ids"]).order_by("created_at"))
+    acqs = list(_inbox_queryset().filter(pk__in=data["ids"]).order_by("created_at", "pk"))
     missing = set(data["ids"]) - {a.id for a in acqs}
     if missing:
         return Response({"detail": f"Unknown inbox entries: {sorted(missing)}"}, status=404)
@@ -351,12 +465,16 @@ class InboxImportForm(serializers.Serializer):
     method = serializers.ChoiceField(Acquisition.Method.choices, default=Acquisition.Method.OTHER)
     received_from = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
     received_on = serializers.DateField(required=False, allow_null=True, default=None)
+    # "correspondence": every file goes to the correspondence inbox (a PDF or Word file is filed as a letter).
+    # Otherwise emails and mailboxes still go there, and other files to the evidence inbox.
+    placed_in = serializers.ChoiceField(["", CORRESPONDENCE], required=False, default="")
 
 
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def inbox_import(request: Request) -> Response:
     """Add files to the inbox without assigning a proceeding (one batch, idempotent per request_id)."""
+    from caseorg_core.correspondence.services import ingest
     form = InboxImportForm(data={**request.data.dict(), "files": request.FILES.getlist("files")})
     form.is_valid(raise_exception=True)
     data = form.validated_data
@@ -377,11 +495,15 @@ def inbox_import(request: Request) -> Response:
                 request_id=f"{data['request_id'][:56]}-{i}", batch=batch,
                 meta=ImportMeta(method=data["method"], received_from=data["received_from"],
                                 received_on=data["received_on"]),
+                area=data["placed_in"], area_by_kind=None if data["placed_in"] else MAIL_AREAS,
             )
+            item = res.acquisition.evidence_item
+            if item.area == CORRESPONDENCE and res.version.kind not in MAIL_AREAS:
+                ingest.file_as_letter(item)
             results.append({"name": upload.name, "label": res.acquisition.evidence_item.label,
                             "acquisition_id": res.acquisition.id, "replayed": res.replayed,
                             "duplicate_elsewhere": res.duplicate_elsewhere})
-        except (UnsupportedFile, UploadTooLarge) as exc:
+        except (UnsupportedFile, UploadTooLarge, NoLabelBlock) as exc:
             failed.append({"name": upload.name, "detail": str(exc)})
     batch.counts = {**batch.counts, "imported": batch.entries.count(), "failed": len(failed)}
     batch.status = (
@@ -397,8 +519,19 @@ def inbox_import(request: Request) -> Response:
 
 @api_view(["GET"])
 def processing_jobs(request: Request) -> Response:
-    """?status=queued|running|succeeded|partial|failed|blocked (comma list) &all=1 includes older generations."""
+    """?status=queued|running|succeeded|partial|failed|blocked (comma list) &all=1 includes older generations
+    &proceeding=<code> &no_case=1 scopes jobs to one case or unassigned items."""
     runs = ExtractionRun.objects.select_related("version__evidence_item").order_by("-queued_at", "-id")
+    proc = (request.query_params.get("proceeding") or "").strip()
+    if proc:
+        runs = runs.filter(
+            version__evidence_item__acquisitions__grants__proceeding__code=proc,
+            version__evidence_item__acquisitions__grants__status=UseGrant.Status.APPROVED,
+        ).distinct()
+    elif _flag(request, "no_case"):
+        runs = runs.exclude(
+            version__evidence_item__acquisitions__grants__status=UseGrant.Status.APPROVED
+        ).distinct()
     if not _flag(request, "all"):
         latest = {}
         for run_id, version_id in runs.order_by("version_id", "-generation").values_list("id", "version_id"):
@@ -616,6 +749,7 @@ def _restriction_json(r: Restriction) -> dict:
         "lifted_at": r.lifted_at,
         "lifted_by": _user(r.lifted_by),
         "lift_reason": r.lift_reason,
+        "latest_change": restriction_service.change_json(restriction_service.latest_change(r)),
     }
 
 
@@ -630,24 +764,18 @@ def restrictions(request: Request) -> Response:
     else:
         acquisition = get_object_or_404(Acquisition, pk=d["acquisition"])
     proceedings = [get_object_or_404(Proceeding, code=c) for c in d["proceedings"]]
-    with transaction.atomic():
-        r = Restriction.objects.create(
-            item=item, acquisition=acquisition, category=d["category"], audience=d["audience"],
-            basis=d["basis"], other_text=d["other_text"], effective_from=d["effective_from"],
-            effective_to=d["effective_to"], created_by=request.user,
-        )
-        r.proceedings.set(proceedings)
+    r = restriction_service.create_restriction(
+        item=item, acquisition=acquisition, category=d["category"], proceedings=proceedings,
+        audience=d["audience"], basis=d["basis"], other_text=d["other_text"],
+        effective_from=d["effective_from"], effective_to=d["effective_to"], user=request.user,
+    )
     return Response(_restriction_json(r), status=201)
 
 
 @api_view(["POST"])
 def restriction_lift(request: Request, restriction_id: int) -> Response:
     r = get_object_or_404(Restriction, pk=restriction_id, active=True)
-    r.active = False
-    r.lifted_at = timezone.now()
-    r.lifted_by = request.user
-    r.lift_reason = str(request.data.get("reason", ""))[:2000]
-    r.save()
+    r = restriction_service.lift_restriction(r, reason=request.data.get("reason", ""), user=request.user)
     return Response(_restriction_json(r))
 
 
@@ -710,8 +838,8 @@ def item_review(request: Request, label: str) -> Response:
                     "received_from": a.received_from,
                     "intake_status": services.entry_for(a).intake_status,
                     "grants": [
-                        {"proceeding": g.proceeding.code, "purpose": g.purpose, "audience": g.audience,
-                         "status": g.status}
+                        {"id": g.id, "proceeding": g.proceeding.code, "purpose": g.purpose, "audience": g.audience,
+                         "status": g.status, "latest_change": change_json(latest_change(g))}
                         for g in a.grants.all()
                         if proceeding is None or g.proceeding_id == proceeding.id
                     ],
@@ -776,7 +904,7 @@ def tag_detail(request: Request, tag_id: int) -> Response:
         try:
             tag.delete()
         except ProtectedError:
-            return Response({"detail": "This tag is still applied to items; remove it from them first."}, status=409)
+            return Response({"detail": "This tag is still applied to items or passages; remove it from them first."}, status=409)
         return Response(status=204)
     form = TagForm(tag, data=request.data, partial=True)
     form.is_valid(raise_exception=True)

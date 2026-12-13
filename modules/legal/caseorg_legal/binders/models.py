@@ -210,3 +210,6 @@ class CourtExhibit(models.Model):
                 fields=["proceeding", "hearing", "designation"], name="uniq_exhibit_designation"
             ),
         ]
+
+
+from .exhibit_models import ChatExhibit, ChatExhibitSource  # noqa: E402,F401

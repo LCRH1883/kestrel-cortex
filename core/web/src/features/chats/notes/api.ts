@@ -1,3 +1,4 @@
+import { loadAnnotations } from "./loadAnnotations";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "@caseorg/api-client/api";
@@ -34,9 +35,20 @@ export interface ChatAnnotation {
   to_seq: number;
   quote: string;
   comments: ChatNoteComment[];
+  /** Tags on these messages in this case. */
+  tags: ChatPassageTag[];
+  /** Chronology events in this case with an account citing these messages. */
+  events: { id: number; description: string; date_label: string }[];
 }
 
 export type ChatAnchor = Anchor & { from_seq: number; to_seq: number };
+
+export interface ChatPassageTag {
+  id: number;
+  tag_id: number;
+  name: string;
+  color: string;
+}
 
 const enc = encodeURIComponent;
 
@@ -76,14 +88,15 @@ export function useManyChatNotes(chats: NoteChat[]): ChatNotes[] {
   const uses = useQueries({
     queries: chats.map((c) => ({ queryKey: noteKeys.uses(c), queryFn: () => sourceUses(c.code, c.label, c.version) })),
   });
-  const ids = uses.map((u) => [...new Set((u.data ?? []).map((x) => x.anchor_id))].sort((a, b) => a - b).slice(0, 500).join(","));
+  const ids = uses.map((u) => [...new Set((u.data ?? []).map((x) => x.anchor_id))].sort((a, b) => a - b).join(","));
   const anns = useQueries({
     queries: chats.map((c, i) => ({
       queryKey: [...noteKeys.annotations(c), ids[i]],
-      queryFn: () =>
+      queryFn: () => loadAnnotations(ids[i], anchors =>
         api<ChatAnnotation[]>(
-          `proceedings/${c.code}/chats/${enc(c.label)}/annotations${qs({ v: c.version, gen: c.generation, anchors: ids[i] })}`,
+          `proceedings/${c.code}/chats/${enc(c.label)}/annotations${qs({ v: c.version, gen: c.generation, anchors })}`,
         ),
+      ),
       enabled: !uses[i].isPending,
     })),
   });
@@ -109,20 +122,34 @@ export function useChatNotes(c: NoteChat | null): ChatNotes {
 export interface SeqMarks {
   notes: number;
   uses: number;
+  events: number;
+  /** Names of the tags on passages covering the message. */
+  tags: string[];
+  /** Ids of the "not for court" marks on the message (marks/marks.ts adds them). */
+  court?: number[];
 }
 
-/** Per seq: notes (comments on anchors covering it) and evidence uses (on anchors covering it). */
+/** Per seq: notes (comments on anchors covering it), evidence uses and events (on anchors covering it). */
 export function buildIndex(annotations: ChatAnnotation[], uses: EvidenceUse[]) {
   const out = new Map<number, SeqMarks>();
   const byAnchor = new Map(annotations.map((a) => [a.anchor_id, a]));
-  const add = (a: ChatAnnotation, key: keyof SeqMarks, n: number) => {
+  const add = (a: ChatAnnotation, key: "notes" | "uses" | "events", n: number) => {
     for (let s = a.from_seq; s <= a.to_seq; s++) {
-      const m = out.get(s) ?? { notes: 0, uses: 0 };
+      const m = out.get(s) ?? { notes: 0, uses: 0, events: 0, tags: [] };
       m[key] += n;
       out.set(s, m);
     }
   };
-  for (const a of annotations) if (a.comments.length) add(a, "notes", a.comments.length);
+  for (const a of annotations) {
+    if (a.comments.length) add(a, "notes", a.comments.length);
+    if (a.events?.length) add(a, "events", a.events.length);
+    for (const t of a.tags ?? [])
+      for (let s = a.from_seq; s <= a.to_seq; s++) {
+        const m = out.get(s) ?? { notes: 0, uses: 0, events: 0, tags: [] };
+        if (!m.tags.includes(t.name)) m.tags.push(t.name);
+        out.set(s, m);
+      }
+  }
   for (const u of uses) {
     const a = byAnchor.get(u.anchor_id);
     if (a) add(a, "uses", 1);
@@ -159,4 +186,32 @@ export function useNoteActions(c: NoteChat) {
     onSuccess: invalidate,
   });
   return { patch, remove };
+}
+
+/** Tag messages: anchor the range, then add each tag (an existing one by id, or a new one by name). */
+export function useAddTags(c: NoteChat) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ range, tags }: { range: SeqRange; tags: (number | string)[] }) => {
+      const a = await anchorRange(c, range);
+      for (const t of tags)
+        await api<ChatPassageTag>(`proceedings/${c.code}/anchors/${a.id}/tags`, {
+          method: "POST",
+          body: JSON.stringify(typeof t === "number" ? { tag: t } : { name: t }),
+        });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["comments", c.code, c.label, c.version] });
+      qc.invalidateQueries({ queryKey: ["tags"] });
+    },
+  });
+}
+
+/** Remove a tag from a passage (this case only). */
+export function useRemoveTag(c: NoteChat) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`proceedings/${c.code}/anchor-tags/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["comments", c.code, c.label, c.version] }),
+  });
 }

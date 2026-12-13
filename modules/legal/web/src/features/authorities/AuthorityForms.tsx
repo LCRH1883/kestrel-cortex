@@ -135,7 +135,7 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
           size="small"
           value={paste}
           onChange={(e) => setPaste(e.target.value)}
-          placeholder="https://www.canlii.org/… or 2008 SCC 8"
+          placeholder="CanLII link or neutral citation"
           enterButton="Read"
           maxLength={2000}
           loading={read.isPending}
@@ -233,14 +233,14 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
           <Input />
         </Form.Item>
         <Form.Item name="style_of_cause" label="Style of cause" rules={[{ required: true, message: "Required" }]}>
-          <Input placeholder="Smith v. Jones" />
+          <Input placeholder="Case name" />
         </Form.Item>
         <div style={{ display: "flex", gap: 8 }}>
           <Form.Item name="neutral_citation" label="Neutral citation" style={{ flex: 1 }}>
-            <Input placeholder="2008 SCC 8" />
+            <Input placeholder="Neutral citation" />
           </Form.Item>
           <Form.Item name="reporter_citation" label="Reporter citation" style={{ flex: 1 }}>
-            <Input placeholder="[2008] 1 S.C.R. 157" />
+            <Input placeholder="Reported citation" />
           </Form.Item>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
@@ -282,7 +282,7 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
           label="Imported copy (evidence label, optional)"
           extra={`Must be a source permitted in ${code}. It stays subject to that source's permissions.`}
         >
-          <Input placeholder="EV-0123" style={{ width: 140 }} />
+          <Input placeholder="Evidence label" style={{ width: 140 }} />
         </Form.Item>
         <Form.Item
           name="notes"
@@ -333,7 +333,7 @@ export function NewPinpointForm({ code, authorityId, onDone }: { code: string; a
   return (
     <Form form={form} layout="vertical" className="u5-form" initialValues={{ kind: "para" }} onFinish={(v) => save.mutate(v)}>
       <Form.Item name="kind" label="By">
-        <Segmented options={[{ value: "para", label: "Paragraph" }, { value: "page", label: "Page" }]} />
+        <Segmented aria-label="Pinpoint by" options={[{ value: "para", label: "Paragraph" }, { value: "page", label: "Page" }]} />
       </Form.Item>
       <div style={{ display: "flex", gap: 8 }}>
         <Form.Item name="start" label="From" rules={[{ required: true, message: "Required" }]}>

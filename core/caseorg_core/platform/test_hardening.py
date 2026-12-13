@@ -18,6 +18,7 @@ from caseorg_core.platform.rls import (
     SENSITIVE_TABLES,
     apply_rls,
     clear_rls_context,
+    rls_context,
     rls_status,
     set_rls_context,
 )
@@ -176,3 +177,47 @@ def test_health_endpoint_includes_database_security_check():
     assert sec["rls_enabled"] == 5
     assert sec["rls_total"] == 5
     assert "RLS enabled on 5/5 sensitive tables" in sec["detail"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_non_superuser_role_can_setval_sequence_and_use_rls_context():
+    User = get_user_model()
+    user = User.objects.create_user(username=f"rls_seq_{uuid.uuid4().hex[:8]}", password=PASSWORD)
+    item = EvidenceItem.objects.create(
+        label=f"SEQ-{uuid.uuid4().hex[:8]}",
+        title="Synthetic sequence test",
+        created_by=user,
+        is_synthetic=True,
+    )
+    assessment = PrivilegeAssessment.objects.create(
+        item=item,
+        state=PrivilegeAssessment.State.ASSERTED,
+        grounds=[PrivilegeAssessment.Ground.SOLICITOR_CLIENT],
+        private_rationale="Synthetic rationale",
+        reviewer=user,
+        reviewed_at=timezone.now(),
+    )
+
+    role_name = f"caseorg_seq_test_{uuid.uuid4().hex[:10]}"
+    try:
+        apply_rls(connection, app_role=role_name)
+        with transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role_name)))
+                cur.execute("SELECT last_value FROM evidence_label_seq")
+                current_val = cur.fetchone()[0]
+                cur.execute("SELECT setval('evidence_label_seq', %s)", [current_val])
+
+                clear_rls_context(cur, local=False)
+                cur.execute("SELECT id FROM review_privilegeassessment WHERE id = %s", [assessment.id])
+                assert cur.fetchall() == []
+
+                with rls_context(actor_id=user.id):
+                    cur.execute("SELECT id FROM review_privilegeassessment WHERE id = %s", [assessment.id])
+                    assert cur.fetchall() == [(assessment.id,)]
+
+                # Exiting rls_context restores the cleared state.
+                cur.execute("SELECT id FROM review_privilegeassessment WHERE id = %s", [assessment.id])
+                assert cur.fetchall() == []
+    finally:
+        _cleanup_role(role_name)

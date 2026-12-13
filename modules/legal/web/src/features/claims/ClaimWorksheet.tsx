@@ -20,11 +20,13 @@ import { TurnIntoTaskModal } from "@caseorg/core-web/features/tasks/TurnIntoTask
 import { ArgumentsTab } from "./ArgumentsTab";
 import { ClaimAuthorities } from "./ClaimAuthorities";
 import { ClaimChronology } from "./ClaimChronology";
+import { ClaimRelief, claimReliefQuery } from "./ClaimRelief";
 import { EvidenceUses } from "./EvidenceUses";
 import type { LegalBrief, RegisterPleaded } from "./legalApi";
+import { sideSummary } from "../case/parties/sides";
 import { Dot, StanceDot, TextAction } from "./ui";
 
-const TABS = ["evidence", "arguments", "chronology", "authorities"] as const;
+const TABS = ["evidence", "arguments", "chronology", "authorities", "relief"] as const;
 type TabKey = (typeof TABS)[number];
 
 interface Props {
@@ -46,6 +48,7 @@ export function ClaimWorksheet({ code, localId, claims }: Props) {
   const tab: TabKey = tabParam && TABS.includes(tabParam) ? tabParam : "evidence";
   const [taskOpen, setTaskOpen] = useState(false);
   const brief = useQuery(briefQuery(code, localId));
+  const relief = useQuery(claimReliefQuery(code, localId));
 
   function selectTab(key: string) {
     // Kept in the URL (with any open source) so returning to the claim restores it.
@@ -126,7 +129,8 @@ export function ClaimWorksheet({ code, localId, claims }: Props) {
           </span>
         </div>
         <span className="cl-by">
-          Advanced by {b.advanced_by.name} ({b.advanced_by.role_label})
+          {sideSummary(b.sides.advanced_by) ? `Brought by ${sideSummary(b.sides.advanced_by)}` : "No party chosen yet"}
+          {sideSummary(b.sides.against) && ` · against ${sideSummary(b.sides.against)}`}
         </span>
         <div className="cl-actions">
           <Button size="small" icon={<CheckSquareOutlined />} onClick={() => setTaskOpen(true)}>
@@ -243,6 +247,11 @@ export function ClaimWorksheet({ code, localId, claims }: Props) {
             key: "authorities",
             label: <>Authorities{count(b.authorities.length)}</>,
             children: <ClaimAuthorities code={code} localId={localId} uses={b.authorities} />,
+          },
+          {
+            key: "relief",
+            label: <>Relief{count(relief.data?.length ?? 0)}</>,
+            children: <ClaimRelief code={code} localId={localId} items={relief.data ?? []} />,
           },
         ]}
       />

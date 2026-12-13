@@ -1,10 +1,17 @@
 import type { KeyboardEvent } from "react";
+import { RefLink } from "@caseorg/ui/links/RefLink";
+import { chronologyEventUrl } from "@caseorg/ui/links/urls";
 import type { Dimension, TimelineGroup, TimelineItem } from "./api";
 import { withMenu } from "../../claims/menuKit";
 import { describesText, isRelationTag, itemTags } from "./adapter";
 import type { TimelineMenu } from "./timelineMenus";
+import { factSection, type PendingFactRow } from "./factRows";
 
 interface Props {
+  code: string;
+  facts: PendingFactRow[];
+  from: string;
+  to: string;
   placed: TimelineItem[];
   earlier: TimelineItem[];
   later: TimelineItem[];
@@ -15,6 +22,30 @@ interface Props {
   linked: Set<string>;
   onSelect: (id: string) => void;
   menu?: TimelineMenu;
+}
+
+function FactRow({ fact, code }: { fact: PendingFactRow; code: string }) {
+  return <tr>
+    <td>{fact.date.written || "Undated"}</td>
+    <td>
+      <RefLink to={`/c/${encodeURIComponent(code)}/analysis/suggestions?status=all&sel=${encodeURIComponent(fact.id)}`}>
+        {fact.label}: {fact.action}
+      </RefLink>
+      {fact.attribution && <div className="cl-meta">{fact.attribution}</div>}
+    </td>
+    <td>Pending review</td>
+    <td>
+      {fact.date.precision === "unplaced" && fact.date.written && <div>Not placed: date uncertain.</div>}
+      {fact.date.precision === "month" && <div>Month only.</div>}
+      {fact.possible_duplicates.length > 0 && <div>
+        Same date, check for duplicates:{" "}
+        {fact.possible_duplicates.map((event, index) => <span key={event.id}>
+          {index > 0 && "; "}<RefLink to={chronologyEventUrl(code, event.id)}>{event.label}</RefLink>
+        </span>)}
+      </div>}
+    </td>
+    <td>{code}</td>
+  </tr>;
 }
 
 function rowKeys(id: string, onSelect: (id: string) => void) {
@@ -41,10 +72,17 @@ export function TimelineTable(p: Props) {
   ];
   return (
     <div className="mp-table tl-table">
-      {sections.map((s) => (
+      {sections.map((s, sectionIndex) => {
+        const rows = [
+          ...s.rows.map((item) => ({ sort: item.start ?? "", item, fact: undefined })),
+          ...p.facts.filter((fact) => factSection(fact, p.from, p.to) === sectionIndex)
+            .map((fact) => ({ sort: fact.date.sort ?? "", item: undefined, fact })),
+        ];
+        if (rows.some((r) => r.fact) && sectionIndex !== 3) rows.sort((a, b) => a.sort.localeCompare(b.sort));
+        return (
         <table key={s.title} aria-label={s.title}>
           <caption>
-            {s.title} · {s.rows.length}
+            {s.title} · {rows.length}
           </caption>
           <thead>
             <tr>
@@ -56,12 +94,12 @@ export function TimelineTable(p: Props) {
             </tr>
           </thead>
           <tbody>
-            {s.rows.length === 0 && (
+            {rows.length === 0 && (
               <tr className="tl-table-none">
                 <td colSpan={5}>None.</td>
               </tr>
             )}
-            {s.rows.map((it) => (
+            {rows.map(({ item: it, fact }) => fact ? <FactRow key={`fact:${fact.id}`} code={p.code} fact={fact} /> : it && (
               <tr
                 key={it.id}
                 aria-selected={p.selected === it.id}
@@ -88,7 +126,8 @@ export function TimelineTable(p: Props) {
             ))}
           </tbody>
         </table>
-      ))}
+        );
+      })}
     </div>
   );
 }

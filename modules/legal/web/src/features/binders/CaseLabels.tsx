@@ -159,7 +159,7 @@ export function AliasForm({ code }: { code: string }) {
           <Input id="al-label" size="small" className="mono" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={`${code}-D017`} maxLength={40} />
         </Field>
         <Field label="Evidence label" htmlFor="al-ev">
-          <Input id="al-ev" size="small" className="mono" value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="EV-0042" maxLength={30} />
+          <Input id="al-ev" size="small" className="mono" value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="Evidence label" maxLength={30} />
         </Field>
         <Field label="Series" htmlFor="al-ns">
           <Input id="al-ns" size="small" className="mono" value={namespace} onChange={(e) => setNamespace(e.target.value)} placeholder="D" maxLength={40} />
@@ -220,10 +220,10 @@ export function ExhibitForm({ code }: { code: string }) {
     >
       <div className="u4-grid">
         <Field label="Exhibit" htmlFor="ex-des">
-          <Input id="ex-des" size="small" value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Exhibit 12" maxLength={40} />
+          <Input id="ex-des" size="small" value={designation} onChange={(e) => setDesignation(e.target.value)} placeholder="Exhibit designation" maxLength={40} />
         </Field>
         <Field label="Evidence label" htmlFor="ex-ev">
-          <Input id="ex-ev" size="small" className="mono" value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="EV-0042" maxLength={30} />
+          <Input id="ex-ev" size="small" className="mono" value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="Evidence label" maxLength={30} />
         </Field>
         <Field label="Version" htmlFor="ex-ver">
           <InputNumber id="ex-ver" size="small" className="num" min={1} value={version} onChange={setVersion} placeholder="all" style={{ width: "100%" }} />

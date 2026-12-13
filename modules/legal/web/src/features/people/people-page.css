@@ -1,0 +1,170 @@
+/* People across cases. Rows and tables, no cards; state is always in words. */
+.pw-left {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.pw-filters {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+.pw-field {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.pw-field label {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.pw-count {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.pw-linkbtn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pw-linkbtn:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+.pw-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.pw-empty {
+  color: var(--c-text-3);
+  margin: 0;
+  padding: 4px 12px;
+}
+.pw-body .pw-empty {
+  padding: 4px 0;
+}
+.pw-centre {
+  height: 100%;
+  overflow: auto;
+}
+.pw-body {
+  max-width: 920px;
+  padding: 16px 20px 32px;
+}
+.pw-detail {
+  padding: 4px 14px 16px;
+}
+.pw-title {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  margin: 0;
+}
+.pw-sub {
+  color: var(--c-text-2);
+  margin: 2px 0 16px;
+}
+.pw-h {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  margin: 20px 0 4px;
+}
+.pw-note {
+  color: var(--c-text-2);
+  margin: 0 0 8px;
+}
+.pw-sum {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.pw-scroll {
+  overflow-x: auto;
+}
+.pw-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pw-table th,
+.pw-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.pw-table th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.pw-chats,
+.pw-senders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pw-chats > li {
+  padding: 6px 0 8px;
+}
+.pw-chats > li + li {
+  border-top: 1px solid var(--c-line);
+}
+.pw-chat-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.pw-chat-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.pw-chat-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.pw-senders {
+  color: var(--c-text-2);
+}
+.pw-months {
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.pw-months caption {
+  text-align: left;
+  color: var(--c-text-3);
+}
+.pw-months th {
+  font-weight: 400;
+  text-align: left;
+  padding: 0 12px 0 0;
+  white-space: nowrap;
+}
+.pw-months td {
+  padding: 0 8px 0 0;
+  text-align: right;
+}
+.pw-months td:last-child {
+  width: 160px;
+  text-align: left;
+}
+/* The bar only repeats the number beside it. */
+.pw-bar {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--c-text-3);
+}

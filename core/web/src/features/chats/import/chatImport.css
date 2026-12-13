@@ -167,6 +167,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A Purview export folder: the row opens it, the button beside it selects it for import. */
+.chat-imp-entry-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.chat-imp-entry-row .chat-imp-entry {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
 .chat-imp-entry-note {
   padding: 6px 10px;
   font-size: 13px;
@@ -316,4 +330,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---- Purview export results ---- */
+
+.chat-imp-pv-table {
+  margin-top: 8px;
+  table-layout: auto;
+}
+
+.chat-imp-pv-table td,
+.chat-imp-pv-table th {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.chat-imp-pv-conv {
+  font-weight: 600;
 }

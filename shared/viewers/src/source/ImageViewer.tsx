@@ -138,7 +138,7 @@ export function ImageViewer({ code, model, focus, uses, defaultClaim }: Props) {
     const seen = new Set<string>();
     const groups = groupUses(uses, defaultClaim).sort((a, b) => Number(b.linked) - Number(a.linked));
     for (const g of groups) {
-      if (g.anchorId === focus?.id) continue;
+      if (g.uses.some((u) => u.anchor_id === focus?.id)) continue;
       const cls = groupMods(g).map((m) => `pdf-hl--${m}`).join(" ");
       g.lead.segments.forEach((s, si) =>
         s.rects.forEach((r, ri) => {

@@ -12,13 +12,14 @@ tabs and editions and exercise ambiguity. Only synthetic items are touched.
 """
 
 from django.db import transaction
+from django.db.models import Q
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import EvidenceItem
 
 from . import services
-from .models import Binder, BinderEdition, BinderLeaf, CaseAlias, CourtExhibit
+from .models import Binder, BinderEdition, BinderLeaf, CaseAlias, ChatExhibit, CourtExhibit
 
 ALIASES = [
     ("C1", "EV-0042", "C1-D017", "D", "Plaintiff's list of documents"),
@@ -142,4 +143,11 @@ def remove_synthetic() -> int:
     )
     count += exhibits.count()
     exhibits.delete()
+    # Exhibit copies of chats: the record goes with its demo case or its synthetic PDF or source chat.
+    copies = ChatExhibit.objects.filter(
+        Q(proceeding__is_synthetic=True) | Q(evidence_item__in=synthetic_items)
+        | Q(source_rows__source_version__evidence_item__in=synthetic_items))
+    copies = ChatExhibit.objects.filter(id__in=copies.values("id"))
+    count += copies.count()
+    copies.delete()
     return count

@@ -15,18 +15,31 @@ x-server: &server
     VAULT_DIR: /vault
     BACKUP_DIR: /backups
     CHAT_IMPORT_DIRS: /imports
+    SPEECH_MODELS_DIR: /models  # speech models downloaded on request; outside the vault
+    AGENT_DATA_DIR: /agent-data  # AI agents' homes, caches and scratch; never inside the vault
+    AGENT_MCP_URL: http://app:8000/mcp  # external HTTP MCP endpoint reached by sandboxed CLI runs
+    # `web` publishes strictly on 127.0.0.1 and proxies over the Docker bridge; set 0 if exposing web externally.
+    CASEORG_SETUP_ALLOW_REMOTE: ${CASEORG_SETUP_ALLOW_REMOTE:-1}
     PYTHONPATH: /app/apps/legal/backend:/app/core:/app/modules/legal
     DJANGO_SETTINGS_MODULE: config.settings
   volumes:
     - ../../../pyproject.toml:/app/pyproject.toml:ro
     - ../../../core:/app/core
     - ../../../modules/legal:/app/modules/legal
+    # The folder, not single files: a release replaces VERSION with a new file, and a single-file mount keeps
+    # showing the old one (or none) until the container is recreated. Read-only; only backend/ is writable.
+    - ../../../apps/legal:/app/apps/legal:ro
     - ../../../apps/legal/backend:/app/apps/legal/backend
-    - ../../../apps/legal/VERSION:/app/apps/legal/VERSION:ro
-    - ../../../apps/legal/product.toml:/app/apps/legal/product.toml:ro
     - vault:/vault
+    - speech_models:/models
+    - agent_data:/agent-data
     - ${BACKUP_HOST_DIR:-../../../backups}:/backups
     - ${CHAT_IMPORT_HOST_DIR:-../../../imports}:/imports:ro
+  # The desktop and web apps are not the server's. Their build output (gitignored; a bundled Python, node_modules)
+  # stays out of the container behind empty read-only folders.
+  tmpfs:
+    - /app/apps/legal/desktop:ro
+    - /app/apps/legal/web:ro
   depends_on:
     db:
       condition: service_healthy
@@ -81,4 +94,6 @@ services:
 volumes:
   pgdata:
   vault:
+  speech_models:
+  agent_data:
   web_node_modules:

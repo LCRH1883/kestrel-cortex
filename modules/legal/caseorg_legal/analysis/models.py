@@ -873,3 +873,7 @@ class PatternMember(models.Model):
                 fields=["pattern", "incident"], condition=Q(incident__isnull=False), name="uniq_pattern_member_incident"
             ),
         ]
+
+from .document_models import DocumentJob, DocumentJobItem, DocumentRow, TransactionDecision  # noqa: E402,F401
+from .reconciliation_models import PaymentAllocation, ReviewedInvoice  # noqa: E402,F401
+from .mention_models import MentionDecision, MentionRow  # noqa: E402,F401

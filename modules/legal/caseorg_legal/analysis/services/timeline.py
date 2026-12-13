@@ -28,6 +28,7 @@ from caseorg_core.cases.models import ClaimIssue, Party, Proceeding, ProceedingP
 from caseorg_core.chronology.models import ClaimEvent, EventAccount, EventRole, Precision, RangeMeaning, format_date
 from caseorg_core.chronology.services import PRECISION_RANK, View, _events_qs, event_payload
 
+from ...people.models import CaseRole
 from ..models import Incident, IncidentEvent
 from .common import AnalysisError
 
@@ -411,9 +412,7 @@ def build(
             g = _party_groups(party_obj.id, p)
             if g is not None:
                 involved[eid] = g
-        is_party = ProceedingParty.objects.filter(
-            party=party_obj, proceeding_id__in=[pv.proceeding.id] if strict else [v.proceeding.id for v in views]
-        ).exists()
+        is_party = in_case(party_obj, [pv.proceeding.id] if strict else [v.proceeding.id for v in views])
         if not involved and not is_party:
             raise not_found()  # a person the scope has no visible record of
         labels = dict(EventRole.Role.choices)
@@ -572,3 +571,9 @@ def build(
         "context": {"earlier": out["earlier"], "later": out["later"], "undated": out["undated"]},
         "truncated": truncated,
     }
+
+
+def in_case(party: Party, proceeding_ids: list[int]) -> bool:
+    """Whether the person is a party to the claim or has a case role (a witness, say) in one of these cases."""
+    return (ProceedingParty.objects.filter(party=party, proceeding_id__in=proceeding_ids).exists()
+            or CaseRole.objects.filter(party=party, proceeding_id__in=proceeding_ids).exists())

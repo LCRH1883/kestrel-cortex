@@ -219,7 +219,7 @@ function Legislation({ code }: { code: string }) {
               allowClear
               size="small"
               aria-label="Search legislation"
-              placeholder="Words in a section, e.g. sentencing principles"
+              placeholder="Words in a section"
               defaultValue={q}
               onSearch={(v) => update({ q: v.trim() || undefined, page: undefined, section: undefined, inst: undefined })}
             />
@@ -271,7 +271,7 @@ function Legislation({ code }: { code: string }) {
                 allowClear
                 size="small"
                 aria-label="Filter instruments by title"
-                placeholder={federal ? "Title or chapter, e.g. Criminal Code, C-46" : "Title or citation"}
+                placeholder={federal ? "Title or chapter" : "Title or citation"}
                 defaultValue={iq}
                 onSearch={(v) => update({ iq: v.trim() || undefined, ip: undefined }, true)}
               />

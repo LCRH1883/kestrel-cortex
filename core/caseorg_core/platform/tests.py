@@ -260,7 +260,11 @@ def test_settings_account_change_username_and_password():
     )
     assert r.status_code == 200
     assert r.json()["username"] == "alice_new"
-    assert client.get("/api/auth/session").json() == {"authenticated": True, "username": "alice_new"}
+    assert client.get("/api/auth/session").json() == {
+        "authenticated": True,
+        "username": "alice_new",
+        "needs_setup": False,
+    }
 
     # Password change rejects wrong current password, mismatch, and identical password.
     assert client.post(
@@ -287,7 +291,11 @@ def test_settings_account_change_username_and_password():
         format="json",
     )
     assert r.status_code == 200
-    assert client.get("/api/auth/session").json() == {"authenticated": True, "username": "alice_new"}
+    assert client.get("/api/auth/session").json() == {
+        "authenticated": True,
+        "username": "alice_new",
+        "needs_setup": False,
+    }
 
     # Old credentials fail; new credentials sign in cleanly.
     client.post("/api/auth/logout")
@@ -323,7 +331,7 @@ def test_settings_backups_schedule_run_download_and_delete(tmp_path, settings):
     ).status_code == 400
     r = client.patch(
         "/api/settings/backups/schedule",
-        {"enabled": True, "frequency": "daily", "retention_count": 2, "include_vault": True, "backup_dir": str(custom_dir)},
+        {"enabled": True, "frequency": "daily", "retention_count": 2, "backup_dir": str(custom_dir)},
         format="json",
     )
     assert r.status_code == 200
@@ -332,9 +340,10 @@ def test_settings_backups_schedule_run_download_and_delete(tmp_path, settings):
     assert Schedule.objects.filter(name=SCHEDULE_NAME).exists()
 
     # Run manual backup -> creates valid .tar.gz inside custom_dir.
-    r = client.post("/api/settings/backups/run", {"include_vault": True}, format="json")
+    r = client.post("/api/settings/backups/run")
     assert r.status_code == 201
     rec = r.json()["backup"]
+    assert rec["include_vault"] is True
     assert rec["status"] == "ok" and rec["available"] is True and rec["size_bytes"] > 0
     assert (custom_dir / rec["filename"]).is_file()
 
@@ -365,4 +374,141 @@ def test_settings_backups_schedule_run_download_and_delete(tmp_path, settings):
     assert isinstance(body["history"], list)
 
 
+@pytest.mark.django_db(transaction=True)
+def test_backups_include_connected_drive_files_and_warn_when_offline(tmp_path, settings, monkeypatch):
+    import tarfile
+    from pathlib import Path
+    from caseorg_core.documents import moves, volumes
+    from caseorg_core.platform import backups
 
+    settings.BACKUP_DIR = tmp_path / "backups"
+    mounts = tmp_path / "mounts"
+    mounts.mkdir()
+    monkeypatch.setattr(volumes, "mount_roots", lambda: [(mounts, 2)])
+
+    drive = volumes.add_volume("Evidence-02", str(mounts / "disk2" / "cortex"))
+    main_blob = store(b"main vault exhibit bytes")
+    drive_blob = store(b"moved drive exhibit bytes")
+
+    # Initial backup covers both blobs so move_blob removes the old copy from main vault.
+    rec0 = backups.create_backup(include_vault=False)  # include_vault is always enforced True
+    assert rec0.include_vault is True
+    outcome = moves.move_blob(drive_blob, drive)
+    assert outcome.old_copy == "removed"
+    assert not (Path(settings.VAULT_DIR) / drive_blob.relative_path).exists()
+
+    # Backup while drive is connected: vault.tar holds both main and drive blobs; manifest records drive.
+    rec1 = backups.create_backup()
+    assert rec1.detail == ""
+    with tarfile.open(backups.resolve_archive_path(rec1), "r:gz") as gz:
+        manifest = json.loads(gz.extractfile("manifest.json").read().decode("utf-8"))
+        assert manifest["include_vault"] is True
+        assert [d["label"] for d in manifest["drives"]["included"]] == ["Evidence-02"]
+        assert manifest["drives"]["offline"] == []
+        with tarfile.open(fileobj=gz.extractfile("vault.tar"), mode="r:") as vt:
+            names = {m.name for m in vt.getmembers() if m.isfile()}
+            assert main_blob.relative_path in names
+            assert drive_blob.relative_path in names
+
+    # Unplug drive and run backup: succeeds with offline warning in detail and manifest.
+    away = tmp_path / "unplugged"
+    away.mkdir()
+    disk = Path(drive.mount_path).parent
+    moved_disk = disk.rename(away / disk.name)
+
+    rec2 = backups.create_backup()
+    assert rec2.status == "ok"
+    assert "Evidence-02" in rec2.detail
+    with tarfile.open(backups.resolve_archive_path(rec2), "r:gz") as gz:
+        manifest = json.loads(gz.extractfile("manifest.json").read().decode("utf-8"))
+        assert manifest["drives"]["offline"] == [
+            {"label": "Evidence-02", "volume_id": drive.volume_id, "blob_count": 1}
+        ]
+        with tarfile.open(fileobj=gz.extractfile("vault.tar"), mode="r:") as vt:
+            names = {m.name for m in vt.getmembers() if m.isfile()}
+            assert main_blob.relative_path in names
+            assert drive_blob.relative_path not in names
+
+    # Overview reports offline drive status and blob count.
+    ov = backups.backups_overview()
+    assert len(ov["drives"]) == 1
+    assert ov["drives"][0]["label"] == "Evidence-02"
+    assert ov["drives"][0]["status"] == "offline"
+    assert ov["drives"][0]["blob_count"] == 1
+
+    # Reconnect drive at a DIFFERENT mount path: create_backup rediscovers and archives it.
+    moved_disk.rename(mounts / "disk2-remounted")
+    rec3 = backups.create_backup()
+    assert rec3.detail == ""
+    with tarfile.open(backups.resolve_archive_path(rec3), "r:gz") as gz:
+        manifest = json.loads(gz.extractfile("manifest.json").read().decode("utf-8"))
+        assert [d["label"] for d in manifest["drives"]["included"]] == ["Evidence-02"]
+        with tarfile.open(fileobj=gz.extractfile("vault.tar"), mode="r:") as vt:
+            names = {m.name for m in vt.getmembers() if m.isfile()}
+            assert drive_blob.relative_path in names
+
+
+@pytest.mark.django_db(transaction=True)
+def test_backups_protect_sole_drive_backup_from_prune_and_delete(tmp_path, settings, monkeypatch):
+    from pathlib import Path
+    from caseorg_core.documents import moves, volumes
+    from caseorg_core.platform import backups
+    from caseorg_core.platform.models import BackupRecord
+
+    settings.BACKUP_DIR = tmp_path / "backups"
+    mounts = tmp_path / "mounts"
+    mounts.mkdir()
+    monkeypatch.setattr(volumes, "mount_roots", lambda: [(mounts, 2)])
+
+    User = get_user_model()
+    User.objects.create_user(username="backup_guard", password=PASSWORD)
+    client = APIClient()
+    assert client.post("/api/auth/login", {"username": "backup_guard", "password": PASSWORD}, format="json").status_code == 200
+
+    # Retention count is configurable and include_vault cannot be turned off.
+    r = client.patch(
+        "/api/settings/backups/schedule",
+        {"retention_count": 1, "include_vault": False},
+        format="json",
+    )
+    assert r.status_code == 200
+    assert r.json()["schedule"]["retention_count"] == 1
+    assert r.json()["schedule"]["include_vault"] is True
+
+    drive = volumes.add_volume("Evidence-02", str(mounts / "disk2" / "cortex"))
+    drive_blob = store(b"drive-only evidence file")
+
+    # Backup 1 covers drive_blob; move it to the drive (old copy removed).
+    b1 = backups.create_backup()
+    outcome = moves.move_blob(drive_blob, drive)
+    assert outcome.old_copy == "removed"
+
+    # Unplug drive, then create Backup 2 (does NOT cover drive_blob).
+    away = tmp_path / "unplugged"
+    away.mkdir()
+    disk = Path(drive.mount_path).parent
+    moved_disk = disk.rename(away / disk.name)
+
+    b2 = backups.create_backup()
+    # Even though retention_count is 1, Backup 1 is NOT pruned because it is the sole backup covering drive_blob.
+    assert set(BackupRecord.objects.values_list("id", flat=True)) == {b1.id, b2.id}
+
+    # Manual delete of Backup 1 is blocked with 409 sole_drive_backup unless forced.
+    resp = client.delete(f"/api/settings/backups/{b1.id}")
+    assert resp.status_code == 409
+    body = resp.json()
+    assert body["code"] == "sole_drive_backup"
+    assert body["uncovered_count"] == 1
+    assert body["drives"] == ["Evidence-02"]
+    assert BackupRecord.objects.filter(id=b1.id).exists()
+
+    # Reconnect drive and create Backup 3: now Backup 3 covers drive_blob, so Backup 1 & 2 are pruned.
+    moved_disk.rename(disk)
+    b3 = backups.create_backup()
+    assert list(BackupRecord.objects.values_list("id", flat=True)) == [b3.id]
+
+    # Deleting Backup 3 (now the sole backup) is blocked without force, and succeeds with ?force=1.
+    assert client.delete(f"/api/settings/backups/{b3.id}").status_code == 409
+    forced = client.delete(f"/api/settings/backups/{b3.id}?force=1")
+    assert forced.status_code == 200
+    assert forced.json()["backups"] == []

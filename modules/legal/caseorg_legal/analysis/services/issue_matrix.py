@@ -25,6 +25,7 @@ from collections import defaultdict
 from caseorg_legal.arguments.services import paper_for, use_payload, visible_uses
 from caseorg_legal.arguments.sources import SourceScope
 from caseorg_core.cases.api import ParagraphRefSerializer, PositionSerializer, ProceedingPartySerializer
+from caseorg_core.cases.groups import claim_side_texts
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 
 from ..models import ElementProposition, FactualProposition, LegalElement, ReviewStatus
@@ -242,7 +243,9 @@ def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | Non
             "local_id": claim.local_id,
             "title": claim.title,
             "status": claim.status,
-            "advanced_by": ProceedingPartySerializer(claim.advanced_by).data,
+            "advanced_by": ProceedingPartySerializer(claim.advanced_by).data if claim.advanced_by_id else None,
+            # Both sides as chosen (groups by name), and how the parties against are joined.
+            **claim_side_texts(claim),
             "pleaded": ParagraphRefSerializer([p for p in paragraphs if p.version.is_current], many=True).data,
             "positions": PositionSerializer(claim.positions.all(), many=True).data,
             "evidence": _evidence(direct, paper, user),

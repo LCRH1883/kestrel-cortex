@@ -40,7 +40,7 @@ export function LookupBox({ code, query, onQuery }: { code: string; query: strin
         className="mono"
         allowClear
         prefix={<SearchOutlined aria-hidden className="muted" />}
-        placeholder="C1-D017 p 5 · vol 2 tab 7 leaf 143"
+        placeholder="Document and page, or volume, tab and leaf"
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -129,7 +129,7 @@ export function FieldLookup({ code, onQuery }: { code: string; onQuery: (q: stri
         <div className="u4-sub">By evidence label</div>
         <div className="u4-grid">
           <Field label={`Evidence label, ${code} case label or exhibit`} htmlFor="ev-label" wide>
-            <Input id="ev-label" size="small" className="mono" placeholder="EV-0042, a case label, or Exhibit 12" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <Input id="ev-label" size="small" className="mono" placeholder="Evidence label, case label or exhibit" value={label} onChange={(e) => setLabel(e.target.value)} />
           </Field>
           <Field label="PDF page (optional)" htmlFor="ev-page">
             <InputNumber id="ev-page" size="small" className="num" min={1} value={page} onChange={setPage} style={{ width: "100%" }} />

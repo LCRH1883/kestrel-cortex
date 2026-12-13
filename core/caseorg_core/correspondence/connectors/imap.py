@@ -14,7 +14,15 @@ from email.header import decode_header, make_header
 
 from imapclient import IMAPClient
 
-from .base import ConnectorError, FetchedMessage, MessagePreview, resolve_secret
+from .base import (
+    ConnectorError,
+    FetchedMessage,
+    MailFolder,
+    MessagePreview,
+    matches_tags,
+    normalize_tags,
+    resolve_secret,
+)
 
 MAX_PREVIEW_LIMIT = 200
 
@@ -84,6 +92,22 @@ def _has_attachments(bodystructure) -> bool:
     return False
 
 
+def _extract_tags(data: dict) -> list[str]:
+    """Extract custom IMAP keywords (non-system FLAGS) and Gmail labels if present."""
+    raw_items: list = []
+    for key in (b"FLAGS", "FLAGS", b"X-GM-LABELS", "X-GM-LABELS"):
+        val = data.get(key)
+        if val:
+            raw_items.extend(val if isinstance(val, (list, tuple, set)) else [val])
+    tags: list[str] = []
+    for item in raw_items:
+        text = _decode_str(item).strip().strip('"')
+        if not text or text.startswith("\\"):
+            continue
+        tags.append(text)
+    return normalize_tags(tags)
+
+
 def _envelope_to_preview(uid: int, folder: str, data: dict) -> MessagePreview:
     env = data.get(b"ENVELOPE") or data.get("ENVELOPE")
     size = data.get(b"RFC822.SIZE") or data.get("RFC822.SIZE")
@@ -125,6 +149,7 @@ def _envelope_to_preview(uid: int, folder: str, data: dict) -> MessagePreview:
         size=int(size) if size is not None else None,
         has_attachments=_has_attachments(bs),
         message_id_header=message_id,
+        tags=_extract_tags(data),
     )
 
 
@@ -177,44 +202,160 @@ def _safe_logout(client) -> None:
         pass
 
 
+def _has_gmail_ext(client) -> bool:
+    try:
+        return bool(client.has_capability(b"X-GM-EXT-1"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _gmail_label_criteria(tags: list[str], mode: str) -> list:
+    """Build Gmail X-GM-RAW label search criteria when the server supports X-GM-EXT-1."""
+    if not tags:
+        return []
+    clauses = []
+    for tag in tags:
+        safe = tag.replace('"', "").strip()
+        if safe:
+            clauses.append(f'label:"{safe}"')
+    if not clauses:
+        return []
+    expr = " ".join(clauses) if mode == "all" else f"({' OR '.join(clauses)})"
+    return ["X-GM-RAW", expr]
+
+
+def _keyword_criteria(tags: list[str], mode: str) -> list:
+    """Build IMAP KEYWORD search criteria for tags that are valid IMAP keyword atoms."""
+    atoms = [t for t in tags if t and not any(ch.isspace() or ch in '()"\\' for ch in t)]
+    if not atoms:
+        return []
+    if mode == "all" or len(atoms) == 1:
+        out: list = []
+        for tag in atoms:
+            out.extend(["KEYWORD", tag])
+        return out
+    # Binary prefix OR chain: ["OR", ["KEYWORD", a], ["OR", ["KEYWORD", b], ["KEYWORD", c]]]
+    expr: list = ["KEYWORD", atoms[-1]]
+    for tag in reversed(atoms[:-1]):
+        expr = ["OR", ["KEYWORD", tag], expr]
+    return expr
+
+
+def list_folders(account, *, shared_mailbox: str | None = None) -> list[MailFolder]:
+    """List IMAP folders (including shared/other-user namespaces) strictly read-only."""
+    effective_shared = (
+        shared_mailbox if shared_mailbox is not None else getattr(account, "shared_mailbox", "") or ""
+    ).strip()
+    client = _connect(account)
+    try:
+        shared_prefixes: list[str] = []
+        if effective_shared:
+            shared_prefixes.append(effective_shared.casefold())
+        try:
+            ns = client.namespace()
+            if isinstance(ns, (tuple, list)) and len(ns) >= 3:
+                for group in (ns[1], ns[2]):  # other_users, shared
+                    for entry in group or ():
+                        if isinstance(entry, (tuple, list)) and entry:
+                            prefix = _decode_str(entry[0]).strip()
+                            if prefix:
+                                shared_prefixes.append(prefix.casefold())
+        except Exception:  # noqa: BLE001
+            pass
+
+        raw_folders = client.list_folders()
+        results: list[MailFolder] = []
+        for entry in raw_folders:
+            if not isinstance(entry, (tuple, list)) or len(entry) < 3:
+                continue
+            flags, _delim, raw_name = entry[0], entry[1], entry[2]
+            name = _decode_str(raw_name).strip()
+            if not name:
+                continue
+            lower_name = name.casefold()
+            flag_strs = {_decode_str(f).casefold() for f in (flags or ())}
+            is_shared = (
+                any(lower_name.startswith(p) for p in shared_prefixes)
+                or lower_name.startswith("shared/")
+                or lower_name.startswith("shared.")
+                or lower_name.startswith("other users/")
+                or lower_name.startswith("other users.")
+                or "\\shared" in flag_strs
+            )
+            results.append(MailFolder(id=name, name=name, path=name, shared=is_shared,
+                                      special="sent" if "\\sent" in flag_strs else ""))
+        return results
+    except ConnectorError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise ConnectorError(f"IMAP folder list failed ({type(exc).__name__}).", status_code=502) from exc
+    finally:
+        _safe_logout(client)
+
+
 def preview(
     account,
     *,
     folder: str | None = None,
+    shared_mailbox: str | None = None,
     query: str = "",
     since: str | None = None,
+    tags: list[str] | None = None,
+    tag_match_mode: str = "any",
     limit: int = 50,
 ) -> dict:
     """Search and preview message headers in a folder without marking anything \\Seen."""
     resolved_folder = (folder or account.default_folder or "INBOX").strip() or "INBOX"
     limit = max(1, min(int(limit or 50), MAX_PREVIEW_LIMIT))
     since_date = _parse_since(since)
+    req_tags = normalize_tags(tags)
 
     client = _connect(account)
     try:
         select_info = client.select_folder(resolved_folder, readonly=True)
         uidvalidity = _extract_uidvalidity(select_info)
 
-        criteria: list = []
+        gmail_ext = _has_gmail_ext(client)
+        base_criteria: list = []
         if since_date is not None:
-            criteria.extend(["SINCE", since_date])
+            base_criteria.extend(["SINCE", since_date])
         q = (query or "").strip()
         if q:
-            criteria.extend(["TEXT", q])
-        if not criteria:
-            criteria = ["ALL"]
+            base_criteria.extend(["TEXT", q])
 
-        uids = list(client.search(criteria))
-        selected_uids = sorted((int(u) for u in uids), reverse=True)[:limit]
+        tag_criteria = (
+            _gmail_label_criteria(req_tags, tag_match_mode)
+            if gmail_ext
+            else _keyword_criteria(req_tags, tag_match_mode)
+        )
+        search_criteria = [*base_criteria, *tag_criteria] if tag_criteria else (base_criteria or ["ALL"])
+
+        try:
+            uids = list(client.search(search_criteria))
+        except Exception:  # noqa: BLE001
+            if not tag_criteria:
+                raise
+            uids = list(client.search(base_criteria or ["ALL"]))
+
+        fetch_cap = max(limit, MAX_PREVIEW_LIMIT) if req_tags else limit
+        selected_uids = sorted((int(u) for u in uids), reverse=True)[:fetch_cap]
         if not selected_uids:
             return {"folder": resolved_folder, "uidvalidity": uidvalidity, "messages": []}
 
-        fetched = client.fetch(selected_uids, ["ENVELOPE", "RFC822.SIZE", "BODYSTRUCTURE"])
-        previews = [
-            _envelope_to_preview(uid, resolved_folder, fetched[uid])
-            for uid in selected_uids
-            if uid in fetched
-        ]
+        fetch_parts = ["ENVELOPE", "RFC822.SIZE", "BODYSTRUCTURE", "FLAGS"]
+        if gmail_ext:
+            fetch_parts.append("X-GM-LABELS")
+        fetched = client.fetch(selected_uids, fetch_parts)
+        previews: list[MessagePreview] = []
+        for uid in selected_uids:
+            if uid not in fetched:
+                continue
+            item = _envelope_to_preview(uid, resolved_folder, fetched[uid])
+            if req_tags and not matches_tags(item.tags, req_tags, tag_match_mode):
+                continue
+            previews.append(item)
+            if len(previews) >= limit:
+                break
         return {"folder": resolved_folder, "uidvalidity": uidvalidity, "messages": previews}
     except ConnectorError:
         raise
@@ -244,9 +385,13 @@ def fetch_messages_with_meta(
 
     client = _connect(account)
     try:
+        gmail_ext = _has_gmail_ext(client)
         select_info = client.select_folder(resolved_folder, readonly=True)
         uidvalidity = _extract_uidvalidity(select_info)
-        fetched = client.fetch(uids, ["ENVELOPE", "RFC822.SIZE", "BODYSTRUCTURE", "BODY.PEEK[]"])
+        fetch_parts = ["ENVELOPE", "RFC822.SIZE", "BODYSTRUCTURE", "FLAGS", "BODY.PEEK[]"]
+        if gmail_ext:
+            fetch_parts.append("X-GM-LABELS")
+        fetched = client.fetch(uids, fetch_parts)
         results: list[FetchedMessage] = []
         for uid in uids:
             data = fetched.get(uid)

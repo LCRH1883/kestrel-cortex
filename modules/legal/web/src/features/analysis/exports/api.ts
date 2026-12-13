@@ -2,7 +2,7 @@
 // Shapes: ./types.ts. Scope pickers reuse existing list endpoints (claims, incidents, arguments, saved views) and the
 // binder list (server/binders/api.py) for FROZEN editions.
 
-import { api, ApiError, csrfHeader } from "@caseorg/api-client/api";
+import { api, apiDelete, ApiError } from "@caseorg/api-client/api";
 import type { BinderRow } from "../../binders/types";
 import type { Audience, ExportDetail, ExportFormat, ExportKind, ExportRequest, ExportSummary } from "./types";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
@@ -17,27 +17,7 @@ function rows<T>(data: unknown): T[] {
   return Array.isArray(r) ? r : [];
 }
 
-async function del(path: string): Promise<void> {
-  const res = await fetch(`/api/${path}`, {
-    method: "DELETE",
-    credentials: "same-origin",
-    headers: { "X-CSRFToken": csrfHeader(), Accept: "application/json" },
-  });
-  if (!res.ok) {
-    let detail = res.statusText;
-    let data: Record<string, unknown> | undefined;
-    try {
-      data = await res.json();
-      detail = (data?.detail as string) ?? detail;
-    } catch {
-      /* no body */
-    }
-    throw new ApiError(res.status, detail, data);
-  }
-}
-
 export const exKeys = {
-  all: (code: string) => ["analysis-exports", code] as const,
   list: (code: string) => ["analysis-exports", code, "list"] as const,
   detail: (code: string, localId: string) => ["analysis-exports", code, "detail", localId] as const,
   editions: (code: string) => ["analysis-exports", code, "editions"] as const,
@@ -52,7 +32,7 @@ export const exApi = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  remove: (code: string, localId: string) => del(`${P(code)}/exports/${enc(localId)}`),
+  remove: (code: string, localId: string) => apiDelete(`${P(code)}/exports/${enc(localId)}`),
 };
 
 /** The exports page with one export selected, keeping the other choices in the current query (kind, scope…). */

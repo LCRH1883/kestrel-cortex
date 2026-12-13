@@ -23,7 +23,7 @@ from datetime import date, timedelta
 
 from django.db.models import Q
 
-from caseorg_core.cases.models import Party, Proceeding, ProceedingParty
+from caseorg_core.cases.models import Party, Proceeding
 from caseorg_core.chronology.models import EventRelation, EventRole
 from caseorg_core.chronology.services import View, _events_qs, event_payload
 
@@ -156,9 +156,7 @@ def _party_focus(primary, views, pv, strict, ident) -> Focus:
         g = tl._party_groups(party.id, p)
         if g is not None:
             involved[eid] = g[1] or ["account"]
-    is_party = ProceedingParty.objects.filter(
-        party=party, proceeding_id__in=[pv.proceeding.id] if strict else ids
-    ).exists()
+    is_party = tl.in_case(party, [pv.proceeding.id] if strict else ids)
     if not involved and not is_party:
         raise tl.not_found()
     f = Focus("party", party.id, party.name)

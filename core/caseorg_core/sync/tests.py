@@ -38,12 +38,58 @@ def test_registry_uses_known_classes_only():
     assert set(registry.REGISTRY.values()) <= set(registry.CLASSES)
 
 
+def test_safety_and_append_only_log_classifications():
+    assert registry.REGISTRY["chats.ChatPrivilegeMark"] == registry.SAFETY
+    assert registry.REGISTRY["chats.ChatPrivilegeMarkLog"] == registry.IMMUTABLE
+    assert registry.REGISTRY["review.Restriction"] == registry.SAFETY
+    assert registry.REGISTRY["review.RestrictionChange"] == registry.IMMUTABLE
+    assert registry.REGISTRY["documents.UseGrant"] == registry.SAFETY
+    assert registry.REGISTRY["documents.UseGrantChange"] == registry.IMMUTABLE
+
+
 def test_local_and_rebuilt_tables_get_no_triggers(db):
     covered = {m._meta.db_table for m in registry.identity_models()}
     assert "cases_proceeding" in covered and "documents_blob" in covered
     assert "correspondence_mailaccount" not in covered  # local: secrets
     assert "ai_passageembedding" not in covered  # rebuilt
+    assert "search_chunkembedding" not in covered  # rebuilt
     assert "sync_identity" not in covered
+
+
+def test_every_per_machine_field_is_declared():
+    missing = registry.undeclared_local_fields()
+    assert not missing, (
+        "These fields of synced models point at a model that belongs to one installation only. A sync must neither "
+        "send nor overwrite them: add each to LOCAL_FIELDS in sync/registry.py (and make it nullable), or classify "
+        f"the model it points at as synced: {', '.join(missing)}"
+    )
+
+
+def test_declared_per_machine_fields_exist_are_nullable_and_point_at_local_models():
+    from django.apps import apps
+
+    found = registry.local_references()
+    for label, names in registry.LOCAL_FIELDS.items():
+        model = apps.get_model(label)
+        assert registry.classify(model) in registry.IDENTITY_CLASSES, f"{label} is not synced: nothing to declare"
+        for name in names:
+            field = model._meta.get_field(name)
+            assert name in found.get(label, set()), f"{label}.{name} does not point at a local model"
+            assert field.null, f"{label}.{name} must be nullable: a row from another machine arrives without it"
+            assert registry.is_local_field(model, name)
+    assert not registry.is_local_field(apps.get_model("documents.Blob"), "sha256")
+
+
+def test_an_undeclared_per_machine_field_is_caught():
+    from caseorg_core.documents.models import Blob, StorageVolume
+
+    # The real case, as if nobody had declared it.
+    assert "documents.Blob.volume" in registry.undeclared_local_fields(declared={})
+    assert "documents.Blob.volume" not in registry.undeclared_local_fields()
+    # Only for synced models, and never for a reference to a user (mapped between replicas, not per machine).
+    assert registry.undeclared_local_fields(models=[StorageVolume], declared={}) == []
+    assert not any(name.endswith((".created_by", ".user")) for name in registry.undeclared_local_fields(declared={}))
+    assert registry.undeclared_local_fields(models=[Blob], declared={}) == ["documents.Blob.volume"]
 
 
 # --------------------------------------------------------------------------- identity map

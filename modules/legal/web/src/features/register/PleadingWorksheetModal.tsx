@@ -4,16 +4,15 @@ import {
   CloseOutlined,
   LinkOutlined,
   PlusOutlined,
+  RobotOutlined,
   ScanOutlined,
 } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Checkbox, Input, Modal, Segmented, Select, Tabs } from "antd";
+import { Alert, App as AntApp, Button, Input, Modal, Segmented, Select, Tabs } from "antd";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type ClaimRow, type ProceedingParty } from "@caseorg/api-client/api";
-import { RefLink } from "@caseorg/ui/links/RefLink";
-import { claimUrl } from "@caseorg/ui/links/urls";
-import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import {
   allegationReady,
   emptyAllegation,
@@ -24,14 +23,18 @@ import {
 } from "@caseorg/viewers/pdf/NewAllegation";
 import { SourceViewer } from "@caseorg/viewers/source/SourceViewer";
 import {
-  addVersionParagraph,
   detectVersionParagraphs,
   linkParagraphsToClaim,
   listVersionParagraphs,
   matchResponseToParagraphs,
+  paragraphEdits,
   suggestVersionMatches,
 } from "./api";
 import { useMenuKit } from "../claims/menuKit";
+import { AddParagraphForm } from "./paragraphs/AddParagraphForm";
+import { addSelectionAsParagraph, type PdfSelection } from "./paragraphs/selectionToParagraph";
+import { ParagraphList } from "./paragraphs/ParagraphList";
+import { useParagraphEdits } from "./paragraphs/useParagraphEdits";
 import { paragraphMenu } from "./registerMenus";
 import type { MatchSuggestion, RegisterFamilyDetail, RegisterVersion } from "./types";
 
@@ -76,14 +79,9 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
   const { message } = AntApp.useApp();
   const [tab, setTab] = useState("paragraphs");
   const [addOpen, setAddOpen] = useState(false);
-  const [anchorId, setAnchorId] = useState<number | null>(null);
   const [detecting, setDetecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [part, setPart] = useState("Part 1");
-  const [label, setLabel] = useState("");
-  const [page, setPage] = useState<string>("");
   const [sourcePage, setSourcePage] = useState(1);
-  const [text, setText] = useState("");
   const [claimMode, setClaimMode] = useState<"each" | "one" | "existing">("each");
   const [claimLocalId, setClaimLocalId] = useState<string>("");
   const [draft, setDraft] = useState<NewAllegationValue>(emptyAllegation("", family.party?.id ?? null));
@@ -126,19 +124,15 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
   });
 
   const paragraphs = paraQuery.data?.paragraphs ?? [];
+  const edits = useParagraphEdits(code, family.id, version.id);
 
   const navigate = useNavigate();
-  const rowMenu = useContextMenuAt();
   const kit = useMenuKit();
   /** Tick only this paragraph and open a tab for it (from the paragraph's context menu). */
   const onlyThen = (id: number, then: () => void) => {
     setSelectedIds([id]);
     then();
   };
-
-  function toggle(id: number) {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }
 
   async function handleSuggestMatches() {
     setError(null);
@@ -198,6 +192,7 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
       queryClient.invalidateQueries({ queryKey: ["register-paragraphs", code, family.id, version.id] });
       queryClient.invalidateQueries({ queryKey: ["claims", code] });
       queryClient.invalidateQueries({ queryKey: ["register", code] });
+      void queryClient.invalidateQueries({ queryKey: ["pleadings", code] });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -212,6 +207,7 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
       const res = await detectVersionParagraphs(code, family.id, version.id);
       queryClient.setQueryData(["register-paragraphs", code, family.id, version.id], res);
       queryClient.invalidateQueries({ queryKey: ["register", code] });
+      void queryClient.invalidateQueries({ queryKey: ["pleadings", code] });
       message.success(
         res.created
           ? `Added ${res.created} paragraph${res.created === 1 ? "" : "s"}${res.skipped ? ` (${res.skipped} already recorded)` : ""}. Check them against the PDF.`
@@ -224,43 +220,18 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
     }
   }
 
-  // "Add as paragraph" on a PDF selection: prefill the form from the selected wording.
-  function useSelection(sel: { page: number; text: string; anchorId: number | null }) {
-    const m = sel.text.match(/^\s*(\d{1,3}(?:\([a-z0-9]{1,4}\))*)\s?\.\s+/i);
-    if (m) setLabel(m[1]);
-    setText(m ? sel.text.slice(m[0].length) : sel.text.trim());
-    setPage(String(sel.page));
-    setAnchorId(sel.anchorId);
-    setAddOpen(true);
+  // "Add as paragraph" on a PDF selection: placed by where it sits in the PDF, numbered automatically.
+  // A printed label at the start ("9.", "(c)") is read off and kept as the printed number.
+  async function addFromSelection(sel: PdfSelection) {
     setTab("paragraphs");
+    const note = await addSelectionAsParagraph(paragraphs, sel, (call) => edits.send(call));
+    if (note) (note.ok ? message.success : message.info)(note.text);
   }
 
-  async function handleAddParagraph() {
-    if (!label.trim()) {
-      setError("Enter the printed paragraph label (e.g. ¶8 or ¶8(b)).");
-      return;
-    }
-    setError(null);
-    setBusy(true);
-    try {
-      await addVersionParagraph(code, family.id, version.id, {
-        part: part.trim(),
-        label: label.trim(),
-        text,
-        page: page ? Number(page) : null,
-        anchor_id: anchorId,
-      });
-      setLabel("");
-      setText("");
-      setAnchorId(null);
-      setAddOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["register-paragraphs", code, family.id, version.id] });
-      queryClient.invalidateQueries({ queryKey: ["register", code] });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  async function handleAddParagraph(body: Record<string, unknown>): Promise<boolean> {
+    const res = await edits.send(paragraphEdits.add(body), { done: "Paragraph added." });
+    if (res) setAddOpen(false);
+    return !!res;
   }
 
   async function handleLinkClaim() {
@@ -350,6 +321,7 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
     <Modal
       open={open}
       onCancel={onClose}
+      maskClosable={false}
       footer={null}
       width="92vw"
       style={{ top: 24, maxWidth: 1280 }}
@@ -367,8 +339,25 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
           >
             Suggest matches
           </Button>
+          {version.evidence?.label && (
+            <Button
+              size="small"
+              icon={<RobotOutlined />}
+              onClick={() => {
+                const ev = version.evidence!;
+                const prompt =
+                  `Review ${family.display_label} (${ev.label} v${ev.version}): ` +
+                  `check the extracted text and numbered paragraphs across all pages, ` +
+                  `flag any missing or mis-numbered paragraphs, and summarize the key material facts and claims with page citations.`;
+                onClose();
+                navigate(`/c/${encodeURIComponent(code)}/ai?tab=runs&prompt=${encodeURIComponent(prompt)}`);
+              }}
+            >
+              Check with AI
+            </Button>
+          )}
           <span className="muted" style={{ fontSize: 12 }}>
-            Offline local rule matcher · proposals stay unconfirmed until applied
+            Offline local rule matcher · or open sandboxed AI agent for full document review
           </span>
         </div>
         {suggestionsOpen && (
@@ -497,7 +486,7 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
               kind={version.evidence.kind ?? "pdf"}
               page={sourcePage}
               onPageChange={setSourcePage}
-              selectionAction={{ label: "Add as paragraph", icon: <PlusOutlined />, onSelect: useSelection }}
+              selectionAction={{ label: "Add as paragraph", icon: <PlusOutlined />, onSelect: addFromSelection }}
             />
           ) : (
             <div style={{ padding: 16 }} className="muted">
@@ -550,39 +539,7 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
                         )}
                       </div>
                       {addOpen && (
-                      <div
-                        style={{
-                          padding: 10,
-                          border: "1px solid var(--c-line-soft)",
-                          borderRadius: 4,
-                          marginBottom: 10,
-                          background: "var(--c-panel)",
-                        }}
-                        className="reg-form-grid"
-                      >
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 80px", gap: 6 }}>
-                          <Input size="small" value={part} onChange={(e) => setPart(e.target.value)} placeholder="Part 1" />
-                          <Input
-                            size="small"
-                            value={label}
-                            onChange={(e) => setLabel(e.target.value)}
-                            placeholder="Printed ¶ (e.g. ¶8(b))"
-                          />
-                          <Input size="small" value={page} onChange={(e) => setPage(e.target.value)} placeholder="Page" />
-                        </div>
-                        <Input.TextArea
-                          size="small"
-                          autoSize={{ minRows: 2, maxRows: 4 }}
-                          value={text}
-                          onChange={(e) => setText(e.target.value)}
-                          placeholder="Paragraph text (exact printed wording)"
-                        />
-                        <div>
-                          <Button size="small" type="primary" icon={<PlusOutlined />} loading={busy} onClick={handleAddParagraph}>
-                            Add paragraph
-                          </Button>
-                        </div>
-                      </div>
+                        <AddParagraphForm paragraphs={paragraphs} busy={edits.busy} onAdd={handleAddParagraph} />
                       )}
 
                       {paragraphs.length === 0 ? (
@@ -594,99 +551,33 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
                           Then tick paragraphs to link them to claims or record a response.
                         </p>
                       ) : (
-                        paragraphs.map((p, i) => {
-                          const checked = selectedIds.includes(p.id);
-                          const newPart = i === 0 || paragraphs[i - 1].part !== p.part;
-                          const partIds = newPart ? paragraphs.filter((q) => q.part === p.part).map((q) => q.id) : [];
-                          const allTicked = partIds.length > 0 && partIds.every((id) => selectedIds.includes(id));
-                          return (
-                            <div key={p.id}>
-                            {newPart && (
-                              <div className="reg-part-head">
-                                <strong>{p.part || "No part"}</strong>
-                                <span className="muted num">{partIds.length}</span>
-                                <Button
-                                  size="small"
-                                  type="link"
-                                  onClick={() =>
-                                    setSelectedIds((prev) =>
-                                      allTicked
-                                        ? prev.filter((id) => !partIds.includes(id))
-                                        : [...new Set([...prev, ...partIds])],
-                                    )
-                                  }
-                                >
-                                  {allTicked ? "Untick all" : "Tick all"}
-                                </Button>
-                              </div>
-                            )}
-                            <div
-                              className={`reg-para-item${checked ? " is-selected" : ""}`}
-                              {...rowMenu.bind(() =>
-                                paragraphMenu(kit, code, (path) => { onClose(); navigate(path); }, family.display_label, p, {
-                                  ticked: checked,
-                                  toggle: () => toggle(p.id),
-                                  showPage: setSourcePage,
-                                  createAllegation: () =>
-                                    onlyThen(p.id, () => {
-                                      setClaimMode("each");
-                                      setTab("link-claim");
-                                    }),
-                                  addToExisting: () =>
-                                    onlyThen(p.id, () => {
-                                      setClaimMode("existing");
-                                      setTab("link-claim");
-                                    }),
-                                  recordResponse: () => onlyThen(p.id, () => setTab("match-response")),
+                        <ParagraphList
+                          code={code}
+                          paragraphs={paragraphs}
+                          styles={paraQuery.data?.paragraph_styles ?? {}}
+                          selectedIds={selectedIds}
+                          setSelectedIds={setSelectedIds}
+                          showPage={setSourcePage}
+                          send={edits.send}
+                          baseMenu={(p, ticked, toggleIt) =>
+                            paragraphMenu(kit, code, (path) => { onClose(); navigate(path); }, family.display_label, p, {
+                              ticked,
+                              toggle: toggleIt,
+                              showPage: setSourcePage,
+                              createAllegation: () =>
+                                onlyThen(p.id, () => {
+                                  setClaimMode("each");
+                                  setTab("link-claim");
                                 }),
-                              )}
-                            >
-                              <div className="reg-para-head">
-                                <Checkbox checked={checked} onChange={() => toggle(p.id)}>
-                                  <span className="reg-para-num" aria-label={`Paragraph ${p.label}`}>
-                                    <span className="reg-para-sym" aria-hidden>
-                                      ¶
-                                    </span>
-                                    {p.label}
-                                  </span>
-                                </Checkbox>
-                                {p.page ? (
-                                  <Button
-                                    size="small"
-                                    type="link"
-                                    style={{ padding: 0, height: "auto" }}
-                                    onClick={() => setSourcePage(p.page!)}
-                                    aria-label={`Show page ${p.page}`}
-                                  >
-                                    page {p.page}
-                                  </Button>
-                                ) : null}
-                                <div className="reg-badges">
-                                  {p.claims.map((c) => (
-                                    <RefLink key={c.id} to={claimUrl(code, c.local_id)} title={c.title}>
-                                      <span className="mono">{c.local_id}</span> ({c.role_label})
-                                    </RefLink>
-                                  ))}
-                                </div>
-                              </div>
-                              {p.text && <div className="reg-para-text">{p.text}</div>}
-                              {p.responses.length > 0 && (
-                                <div style={{ marginTop: 6, display: "grid", gap: 3 }}>
-                                  {p.responses.map((r) => (
-                                    <div key={r.id} style={{ fontSize: 12 }}>
-                                      <span className="reg-pill">
-                                        {r.responding_party}: <strong>{r.stance_label}</strong> ({r.basis_kind_label}
-                                        {r.rule_reference ? ` · ${r.rule_reference}` : ""})
-                                      </span>
-                                      {r.summary && <span className="muted"> — {r.summary}</span>}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                            </div>
-                          );
-                        })
+                              addToExisting: () =>
+                                onlyThen(p.id, () => {
+                                  setClaimMode("existing");
+                                  setTab("link-claim");
+                                }),
+                              recordResponse: () => onlyThen(p.id, () => setTab("match-response")),
+                            })
+                          }
+                        />
                       )}
                     </div>
                   ),
@@ -705,6 +596,7 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
                         />
                       )}
                       <Segmented
+                        aria-label="Make allegations"
                         block
                         size="small"
                         value={claimMode}
@@ -787,10 +679,12 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
                       <div className="reg-form-row2">
                         <div className="reg-field">
                           <span className="reg-field-label">Responding party</span>
-                          <Select
-                            value={respPartyId ?? undefined}
+                          <PartySelect
+                            label="Responding party"
+                            allowClear={false}
+                            parties={parties}
+                            value={respPartyId}
                             onChange={setRespPartyId}
-                            options={parties.map((p) => ({ value: p.id, label: `${p.name} (${p.role_label})` }))}
                           />
                         </div>
                         <div className="reg-field">
@@ -836,7 +730,6 @@ export function PleadingWorksheetModal({ code, family, version, parties, open, o
           </div>
         </div>
       </div>
-      {rowMenu.menu}
     </Modal>
   );
 }

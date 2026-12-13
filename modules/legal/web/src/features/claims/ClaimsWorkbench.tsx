@@ -9,6 +9,7 @@ import { lastKeys, writeLast } from "../lastOpened";
 import { ClaimDetails } from "./ClaimDetails";
 import { ClaimList } from "./ClaimList";
 import { ClaimWorksheet } from "./ClaimWorksheet";
+import { NewAllegationButton } from "./NewAllegationButton";
 import { PanelFormContext, type PanelForm } from "./ui";
 
 type RightTab = "source" | "details" | "form";
@@ -99,6 +100,7 @@ export function ClaimsWorkbench() {
         left={{
           label: "Allegations",
           title: `Allegations${claims.data ? ` · ${claims.data.length}` : ""}`,
+          extra: <NewAllegationButton code={code} />,
           content: (
             <ClaimList
               proceeding={proceeding}
@@ -118,7 +120,15 @@ export function ClaimsWorkbench() {
         }}
       >
         <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-          {localId ? <ClaimWorksheet code={code} localId={localId} claims={claims.data} /> : null}
+          {localId ? (
+            <ClaimWorksheet code={code} localId={localId} claims={claims.data} />
+          ) : claims.data?.length === 0 ? (
+            // A new case: say how allegations start instead of showing an empty page.
+            <div className="pad" style={{ maxWidth: 560 }}>
+              <p>No allegations yet. Add one here, or select a passage in a piece of evidence and choose Link to claim.</p>
+              <NewAllegationButton code={code} primary />
+            </div>
+          ) : null}
         </div>
       </Workspace>
     </PanelFormContext.Provider>

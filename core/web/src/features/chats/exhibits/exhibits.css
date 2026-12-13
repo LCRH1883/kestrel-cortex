@@ -1,0 +1,22 @@
+/* Sources and copies of an exhibit copy, in the evidence view. */
+.exhibit-links,
+.exhibit-warnings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.exhibit-warnings {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--c-line);
+  border-left: 3px solid var(--m-warn, #b26a00);
+  border-radius: 4px;
+  background: var(--c-centre, var(--c-paper));
+}
+
+.exhibit-links .exhibit-warnings {
+  margin-bottom: 0;
+}

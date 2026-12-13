@@ -9,7 +9,7 @@ import type { ProceedingParty } from "@caseorg/api-client/api";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
 import { paperLabel, type PaperPlace, type UseWithPaper } from "../../claims/legalApi";
 import { Dot, StanceDot } from "../../claims/ui";
-import type { ElementRow, EvidenceGroups, Gap, LinkRow, MatrixClaim, SourceCounts } from "../api";
+import { claimSidesText, type ElementRow, type EvidenceGroups, type Gap, type LinkRow, type MatrixClaim, type SourceCounts } from "../api";
 import { useMenuKit, withMenu } from "../../claims/menuKit";
 import type { Mode } from "./Inspector";
 import { claimRowItems, elementItems, propositionItems, usePropositionActions } from "./matrixMenus";
@@ -223,7 +223,7 @@ export function IssueMatrix({ claim, hasBinders, selected, onSelect, emphasis, o
               <b>
                 Linked directly to <RefLink to={claimUrl(code, claim.local_id)}>{claim.local_id}</RefLink>
               </b>
-              <span className="cl-meta">Advanced by {short(claim.advanced_by)}</span>
+              {claimSidesText(claim, short) && <span className="cl-meta">{claimSidesText(claim, short)}</span>}
             </div>
           );
         if (r.kind === "group") return <span className="an-group">{r.label}</span>;

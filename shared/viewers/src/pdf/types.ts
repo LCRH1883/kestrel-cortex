@@ -1,7 +1,7 @@
 // Types and calls for anchors, evidence uses and stored page text
 // (server/citations, server/arguments, server/documents version_text).
 
-import { api, ApiError } from "@caseorg/api-client/api";
+import { api, ApiError, type RunSummary } from "@caseorg/api-client/api";
 
 export type Direction = "supports" | "contradicts" | "context";
 
@@ -65,6 +65,8 @@ export interface Anchor {
   /** e.g. "PDF p. 5", "fixed PDF p. 2", "lines 3–4 (§ Notes)", "image region". */
   locator_label?: string;
   alignment?: AnchorAlignment;
+  /** The reading (parse) the anchor's text is from; chat anchors pin one. */
+  run?: { id: number; generation: number } | null;
 }
 
 export interface EvidenceUse {
@@ -107,10 +109,13 @@ export interface PageBlock {
   text: string;
   words: Word[] | null;
   rotation: number;
+  /** When true, the stored rectangles measure whole detected lines, not individual words. */
+  line_geometry?: boolean;
 }
 
 export interface PageText {
-  run: { status: string; page_count: number | null; has_reading_copy: boolean } | null;
+  historical?: boolean;
+  run: RunSummary | null;
   blocks: PageBlock[];
 }
 
@@ -124,14 +129,31 @@ export interface PendingSelection {
 
 const enc = encodeURIComponent;
 
-export function pageText(code: string, label: string, v: number, page: number) {
-  return api<PageText>(`proceedings/${code}/evidence/${enc(label)}/versions/${v}/text?page=${page}&words=1`);
+export function pageText(
+  code: string, label: string, v: number, page: number, anchor?: number, init?: Pick<RequestInit, "signal" | "cache">,
+  reading?: number,
+) {
+  const pin = reading ? `&reading=${reading}` : anchor ? `&anchor=${anchor}` : "";
+  return api<PageText>(
+    `proceedings/${code}/evidence/${enc(label)}/versions/${v}/text?page=${page}&words=1${pin}`,
+    init,
+  );
 }
 
-export function createAnchor(code: string, label: string, v: number, sel: PendingSelection) {
+/** The page, find panel and reader controls must agree on the pinned reading. */
+export function pageTextQuery(code: string, label: string, v: number, page: number, anchor?: number, reading?: number) {
+  const key = ["pageText", code, label, v, page];
+  return {
+    queryKey: reading ? [...key, { reading }] : anchor ? [...key, anchor] : key,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      pageText(code, label, v, page, anchor, reading ? { signal, cache: "no-store" } : { signal }, reading),
+  };
+}
+
+export function createAnchor(code: string, label: string, v: number, sel: PendingSelection, runId: number) {
   return api<Anchor>(`proceedings/${code}/anchors`, {
     method: "POST",
-    body: JSON.stringify({ label, version: v, page: sel.page, start: sel.start, end: sel.end }),
+    body: JSON.stringify({ label, version: v, run_id: runId, page: sel.page, start: sel.start, end: sel.end }),
   });
 }
 
@@ -144,8 +166,8 @@ export function getAnchor(code: string, id: number) {
   return api<Anchor>(`proceedings/${code}/anchors/${id}`);
 }
 
-export function sourceUses(code: string, label: string, v: number) {
-  return api<EvidenceUse[]>(`proceedings/${code}/evidence-uses?label=${enc(label)}&v=${v}`);
+export function sourceUses(code: string, label: string, v?: number) {
+  return api<EvidenceUse[]>(`proceedings/${code}/evidence-uses?label=${enc(label)}${v == null ? "" : `&v=${v}`}`);
 }
 
 /** Where a use's target lives: the claim worksheet, or the proposition in the evidence matrix. */
@@ -167,19 +189,8 @@ export function createUse(
   return api<EvidenceUse>(`proceedings/${code}/evidence-uses`, { method: "POST", body: JSON.stringify(body) });
 }
 
-export async function deleteUse(code: string, id: number) {
-  const res = await fetch(`/api/proceedings/${code}/evidence-uses/${id}`, {
-    method: "DELETE",
-    credentials: "same-origin",
-    headers: { "X-CSRFToken": csrf() },
-  });
-  if (!res.ok)
-    throw new ApiError(res.status, res.status === 403 ? "Only the author can remove this link." : res.statusText);
-}
-
-function csrf() {
-  const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-  return m ? decodeURIComponent(m[1]) : "";
+export function deleteUse(code: string, id: number) {
+  return api<void>(`proceedings/${code}/evidence-uses/${id}`, { method: "DELETE" });
 }
 
 export interface BinderSummary {

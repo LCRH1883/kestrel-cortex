@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import { argumentUrl, readerUrl } from "@caseorg/ui/links/urls";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
 import { DIRECTIONS } from "@caseorg/viewers/pdf/types";
@@ -340,7 +341,7 @@ function NewArgumentForm({
           <Input autoFocus />
         </Form.Item>
         <Form.Item name="party_id" label="Advanced by">
-          <Select allowClear options={parties.map((p) => ({ value: p.id, label: `${p.name} (${p.role_label})` }))} />
+          <PartySelect label="Advanced by" placeholder="No party" parties={parties} />
         </Form.Item>
         <Form.Item name="text" label="Reasoning" extra="Say which parts are allegations, which are inferences, and whose.">
           <Input.TextArea autoSize={{ minRows: 4, maxRows: 12 }} />
@@ -349,7 +350,7 @@ function NewArgumentForm({
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} />
         </Form.Item>
         <Form.Item name="status" label="Status">
-          <Segmented options={[{ value: "draft", label: "Draft" }, { value: "final", label: "Final" }]} />
+          <Segmented aria-label="Status" options={[{ value: "draft", label: "Draft" }, { value: "final", label: "Final" }]} />
         </Form.Item>
         <div className="cl-form-actions">
           <Button type="primary" htmlType="submit" loading={save.isPending}>

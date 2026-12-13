@@ -477,7 +477,7 @@ function TreatmentList({
             inputMode="numeric"
             maxLength={4}
             aria-label="From year"
-            placeholder="e.g. 2015"
+            placeholder="Year"
             style={{ width: 80 }}
             value={year}
             onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))}
@@ -699,7 +699,7 @@ function ReviewForm({
             maxLength={20000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. para 40: applied the test to an employment contract"
+            placeholder="Paragraph and how the decision was applied"
           />
           {error && <Alert type="error" showIcon title={researchError(error)} style={{ marginTop: 12 }} />}
           <div className="u5-form-actions" style={{ marginTop: 12 }}>

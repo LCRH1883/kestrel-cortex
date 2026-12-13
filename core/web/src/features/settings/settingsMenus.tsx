@@ -1,4 +1,5 @@
 import { CopyOutlined, DeleteOutlined, DownloadOutlined, ExportOutlined, FolderOpenOutlined, LinkOutlined } from "@ant-design/icons";
+import { apiUrl } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 
 type Copy = (text: string, what: string) => void;
@@ -26,7 +27,7 @@ export function backupMenuItems(
       icon: <DownloadOutlined />,
       disabled: !!blocked,
       reason: blocked,
-      onSelect: () => download(`/api/settings/backups/${b.id}/download`, b.filename),
+      onSelect: () => download(apiUrl(`settings/backups/${b.id}/download`), b.filename),
     },
     { type: "divider" },
     { key: "copy-name", label: "Copy file name", icon: <CopyOutlined />, onSelect: () => a.copy(b.filename, "File name") },

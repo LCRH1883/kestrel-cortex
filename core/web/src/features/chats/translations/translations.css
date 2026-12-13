@@ -1,0 +1,41 @@
+/* A translation is a separate layer: set apart from the original by a rule and a label in words, never colour alone. */
+.chat-translation {
+  margin-top: 2px;
+  padding-left: 8px;
+  border-left: 2px solid var(--c-line);
+}
+
+.chat-translation-label {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.chat-translation-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-translation-text.is-rejected {
+  color: var(--c-text-2);
+  text-decoration: line-through;
+}
+
+.chat-translation-actions {
+  margin: 6px 0;
+}
+
+.chat-translation-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The note under the "Approve all" question: what it covers and what it leaves. */
+.chat-popconfirm-note {
+  display: block;
+  max-width: 36ch;
+}

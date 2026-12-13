@@ -8,16 +8,6 @@ import "./dense.css";
  */
 export type Tone = "ok" | "warn" | "err" | "neutral" | "privileged" | "running" | "pending";
 
-export const TONE_COLOR: Record<Tone, string> = {
-  ok: "var(--c-ok)",
-  warn: "var(--c-warn)",
-  err: "var(--c-error)",
-  neutral: "var(--c-text-3)",
-  privileged: "var(--c-privileged)",
-  running: "var(--c-accent)",
-  pending: "var(--c-text-3)",
-};
-
 /** The shell.css class that gives each tone its shape. Neutral stays a plain grey dot. */
 export const TONE_CLASS: Record<Tone, string> = {
   ok: "m-ok",

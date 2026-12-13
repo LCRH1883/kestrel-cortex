@@ -1,17 +1,22 @@
-import { BranchesOutlined, MailOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { BranchesOutlined, MailOutlined, PaperClipOutlined, SendOutlined } from "@ant-design/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Alert, App as AntApp, Button, Checkbox, DatePicker, Input, Select, Spin, Tooltip } from "antd";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "@caseorg/api-client/api";
+import { RefLink } from "@caseorg/ui/links/RefLink";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import { EvidenceDetailDrawer } from "../evidence/EvidenceDetailDrawer";
 import { ReviewPanel } from "../inbox/ReviewPanel";
-import { TurnIntoTaskModal } from "../tasks/TurnIntoTaskModal";
 import { messageMenuItems } from "./corrMenus";
+import { useCorrActions } from "./useCorrActions";
+import { useCorrespondenceExtension } from "./extension";
 import { MailAccountsModal } from "./MailAccountsModal";
+import { useRemoveFromCase } from "./MoveToCase";
+import { useSendTo } from "./sendTo";
+import { LetterDetail } from "./LetterDetail";
 import { MessageDetail } from "./MessageDetail";
 import { MessageInspector } from "./MessageInspector";
 import { MessageThread } from "./MessageThread";
@@ -27,9 +32,13 @@ interface Filters {
   has_attachment: boolean;
   privilege: string;
   type: string;
+  /** "sent": mail you sent; "received": everything else. */
+  direction: string;
 }
 
-const EMPTY: Filters = { q: "", from: "", to: "", after: "", before: "", has_attachment: false, privilege: "", type: "" };
+const EMPTY: Filters = {
+  q: "", from: "", to: "", after: "", before: "", has_attachment: false, privilege: "", type: "", direction: "",
+};
 
 /** Correspondence workbench: filters + messages · message · thread, details, review. */
 export function CorrespondencePage() {
@@ -39,20 +48,8 @@ export function CorrespondencePage() {
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [evidence, setEvidence] = useState<string>();
   const [tab, setTab] = useState("thread");
-  // A task started from a row's context menu (the same dialog as the message's Task button).
-  const [taskFor, setTaskFor] = useState<MessageRow>();
-  // Memoised: the dialog refills its fields whenever `defaults` changes identity.
-  const taskDefaults = useMemo(
-    () =>
-      taskFor && {
-        title: `Follow up: ${taskFor.subject || taskFor.label}`,
-        source_kind: "correspondence" as const,
-        source_label: taskFor.label,
-        source_url: `/c/${code}/correspondence/${taskFor.label}`,
-        correspondence_label: taskFor.label,
-      },
-    [taskFor, code],
-  );
+  // Send to ▸ on a row's context menu: court documents, calendar, task, evidence.
+  const send = useSendTo(code);
 
   const params = useMemo(() => {
     const p = new URLSearchParams();
@@ -65,7 +62,7 @@ export function CorrespondencePage() {
 
   const list = useQuery({
     queryKey: ["correspondence", code, "list", params],
-    queryFn: () => api<MessagePage>(`proceedings/${code}/correspondence${params ? `?${params}` : ""}`),
+    queryFn: ({ signal }) => api<MessagePage>(`proceedings/${code}/correspondence${params ? `?${params}` : ""}`, { signal }),
     placeholderData: keepPreviousData,
   });
   const rows = list.data?.results ?? [];
@@ -92,14 +89,18 @@ export function CorrespondencePage() {
   }, [label, code, firstPage, tailOffset, tail.data, navigate]);
 
   const open = (l: string) => navigate(`/c/${code}/correspondence/${l}`);
+  // Letters written in the app (the legal app's addition): listed here too, opened in the centre.
+  const ext = useCorrespondenceExtension(code, (key) => navigate(`/c/${code}/correspondence${key ? `/${key}` : ""}`));
+  const extDetail = label && ext ? ext.detail(label) : null;
   const none = <p className="muted corr-side-pad">Select a message.</p>;
+  const msgLabel = extDetail ? undefined : label;
 
   return (
     <Workspace
       id="correspondence"
       left={{
         label: "Messages",
-        title: "Correspondence",
+        title: "Case correspondence",
         extra: (
           /* Icon only so the panel title keeps its room; mail is imported from the header's Import menu. */
           <Tooltip title="Mail accounts">
@@ -108,16 +109,37 @@ export function CorrespondencePage() {
         ),
         content: (
           <>
+            <div className="corr-side-pad" style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", alignItems: "center" }}>
+              {ext?.actions}
+              <RefLink to="/correspondence/inbox">Correspondence inbox</RefLink>
+            </div>
+            {ext && ext.rows.length > 0 && (
+              <PanelSection title={ext.title} count={ext.rows.length}>
+                <div className="corr-list" role="list" aria-label={ext.title}>
+                  {ext.rows.map((r) => (
+                    <div role="listitem" key={r.key}>
+                      <ListRow
+                        selected={r.key === label}
+                        onClick={() => open(r.key)}
+                        title={r.title || "(no subject)"}
+                        meta={<span className="num">{r.date ?? "No date"}</span>}
+                        secondary={<span className="corr-subject">{r.secondary}</span>}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </PanelSection>
+            )}
             <FilterSection filters={filters} onChange={setFilters} />
             <PanelSection title="Messages" count={list.data?.count}>
               <MessageList
                 rows={rows}
                 loading={list.isPending}
                 error={list.error?.message}
-                selected={label}
+                selected={msgLabel}
                 onSelect={open}
                 code={code}
-                onTask={setTaskFor}
+                sendTo={send.submenu}
               />
             </PanelSection>
           </>
@@ -131,19 +153,19 @@ export function CorrespondencePage() {
           {
             key: "thread",
             label: "Thread",
-            children: label ? <MessageThread key={label} code={code} label={label} /> : none,
+            children: msgLabel ? <MessageThread key={msgLabel} code={code} label={msgLabel} /> : none,
           },
           {
             key: "details",
             label: "Details",
-            children: label ? <MessageInspector key={label} code={code} label={label} active={tab === "details"} /> : none,
+            children: msgLabel ? <MessageInspector key={msgLabel} code={code} label={msgLabel} active={tab === "details"} /> : none,
           },
           {
             key: "review",
             label: "Review",
-            children: label ? (
+            children: msgLabel ? (
               <div className="corr-side-pad">
-                <ReviewPanel key={label} label={label} proceeding={code} />
+                <ReviewPanel key={msgLabel} label={msgLabel} proceeding={code} />
               </div>
             ) : (
               none
@@ -152,7 +174,11 @@ export function CorrespondencePage() {
         ],
       }}
     >
-      {label ? (
+      {extDetail ? (
+        extDetail
+      ) : label && rows.find((r) => r.label === label && r.type !== "email") ? (
+        <LetterDetail key={label} code={code} label={label} />
+      ) : label ? (
         <MessageDetail key={label} code={code} label={label} onOpenEvidence={setEvidence} />
       ) : (
         <p className="muted" style={{ padding: "12px 16px", margin: 0 }}>
@@ -160,14 +186,10 @@ export function CorrespondencePage() {
           Select a message on the left.
         </p>
       )}
+      {ext?.nodes}
       <MailAccountsModal code={code} open={accountsOpen} onClose={() => setAccountsOpen(false)} />
       <EvidenceDetailDrawer code={code} label={evidence} onClose={() => setEvidence(undefined)} />
-      <TurnIntoTaskModal
-        code={code}
-        open={!!taskFor}
-        onClose={() => setTaskFor(undefined)}
-        defaults={taskDefaults}
-      />
+      {send.node}
     </Workspace>
   );
 }
@@ -247,6 +269,17 @@ function FilterSection({ filters, onChange }: { filters: Filters; onChange: (f: 
             { value: "other", label: "Other" },
           ]}
         />
+        <label htmlFor="corr-direction">Sent / received</label>
+        <Select
+          id="corr-direction"
+          value={filters.direction}
+          onChange={(direction) => set({ direction })}
+          options={[
+            { value: "", label: "All" },
+            { value: "received", label: "Received" },
+            { value: "sent", label: "Sent by you" },
+          ]}
+        />
         <label htmlFor="corr-priv">Privilege</label>
         <Select
           id="corr-priv"
@@ -291,7 +324,7 @@ function MessageList({
   selected,
   onSelect,
   code,
-  onTask,
+  sendTo,
 }: {
   rows: MessageRow[];
   loading: boolean;
@@ -299,11 +332,16 @@ function MessageList({
   selected?: string;
   onSelect: (label: string) => void;
   code: string;
-  onTask: (row: MessageRow) => void;
+  sendTo: ReturnType<typeof useSendTo>["submenu"];
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
   const { bind, menu } = useContextMenuAt();
+  const navigate = useNavigate();
+  const remove = useRemoveFromCase();
+  const actions = useCorrActions(code, (l) => {
+    if (l === selected) navigate(`/c/${code}/correspondence`);
+  });
   const index = rows.findIndex((r) => r.label === selected);
   const focusIndex = index < 0 ? 0 : index;
 
@@ -327,13 +365,39 @@ function MessageList({
       {loading && <Spin size="small" style={{ display: "block", margin: 16 }} />}
       {!loading && rows.length === 0 && <p className="muted corr-empty">No messages match.</p>}
       {rows.map((r, i) => {
-        const from = r.from.map(personText).join(", ") || "(no sender)";
+        const sent = r.direction === "outgoing";
+        const from = sent
+          ? `To ${r.to.map(personText).join(", ") || "(no recipient)"}`
+          : r.from.map(personText).join(", ") || "(no sender)";
         const date = reportedDate(r.sent_at_reported, r.sent_at_raw);
         return (
           <div
             role="listitem"
             key={r.label}
-            {...bind(() => messageMenuItems(code, r, { onOpen: () => onSelect(r.label), onTask: () => onTask(r), message }))}
+            {...bind(() =>
+              messageMenuItems(code, r, {
+                onOpen: () => onSelect(r.label),
+                sendTo: sendTo({
+                  label: r.label,
+                  title: r.subject || r.label,
+                  emailLabel: r.type === "email" ? r.label : undefined,
+                  isEmail: r.type === "email",
+                  attachmentCount: r.attachment_count,
+                }),
+                onRemove: () =>
+                  modal.confirm({
+                    title: `Remove ${r.label} from ${code}?`,
+                    content: "It goes back to the Correspondence inbox (Unsorted) unless another case has it. Its attachments go with it.",
+                    okText: "Remove",
+                    onOk: () =>
+                      remove.mutateAsync({ code, label: r.label }).then(() => {
+                        if (r.label === selected) navigate(`/c/${code}/correspondence`);
+                      }),
+                  }),
+                onDelete: () => actions.deleteItem(r.label, "The email"),
+                message,
+              }),
+            )}
           >
             <ListRow
               data-label={r.label}
@@ -353,6 +417,11 @@ function MessageList({
                 <>
                   <span className="corr-subject">{r.subject || <span className="muted">(no subject)</span>}</span>
                   <span className="corr-extra">
+                    {sent && (
+                      <span title="Sent by you">
+                        <SendOutlined aria-hidden /> sent
+                      </span>
+                    )}
                     {r.attachment_count > 0 && (
                       <span className="num" title={`${r.attachment_count} attachment(s)`}>
                         <PaperClipOutlined aria-hidden /> {r.attachment_count}

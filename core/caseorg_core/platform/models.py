@@ -63,6 +63,7 @@ class BackupRecord(models.Model):
     class Trigger(models.TextChoices):
         MANUAL = "manual", "Manual"
         SCHEDULED = "scheduled", "Scheduled"
+        BEFORE_ERASE = "before_erase", "Before erasing a case"
 
     class Status(models.TextChoices):
         OK = "ok", "Completed"

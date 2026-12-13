@@ -66,9 +66,18 @@ export function overlapScore(words: Word[], start: number, end: number, selectio
   return total;
 }
 
+/** A printed paragraph number at the start of a selection: "9.", "10A.", "12)", "(a)", "(iv)", "b." */
+const LEADING_LABEL = /^\s*(?:\d{1,3}[A-Za-z]?[.):]|\([0-9A-Za-z]{1,5}\)|[a-z]{1,4}[.)])\s+/;
+
 export function align(stored: string, words: Word[], selected: string, selectionRects: Rect[]): Alignment {
   if (!selected.trim()) return { ok: false, reason: "Nothing selected." };
-  const found = findOccurrences(stored, selected);
+  let found = findOccurrences(stored, selected);
+  if (found.length === 0) {
+    // Text extraction often loses list numbering that is drawn on the page, so a selection
+    // starting with "9." can still match the stored text without it.
+    const bare = selected.replace(LEADING_LABEL, "");
+    if (bare !== selected && bare.trim()) found = findOccurrences(stored, bare);
+  }
   if (found.length === 0) {
     return {
       ok: false,

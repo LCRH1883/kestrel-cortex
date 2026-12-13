@@ -6,18 +6,6 @@
 
 import { normalizeWithMap } from "../pdf/align";
 
-/** Code-point offset -> UTF-16 offset in `text`. */
-export function cpToUtf16(text: string, cp: number): number {
-  let units = 0;
-  let i = 0;
-  for (const ch of text) {
-    if (i === cp) return units;
-    units += ch.length; // 2 for astral characters
-    i += 1;
-  }
-  return units;
-}
-
 /** UTF-16 offset -> code-point offset; null when the offset splits a surrogate pair. */
 export function utf16ToCp(text: string, units: number): number | null {
   let u = 0;

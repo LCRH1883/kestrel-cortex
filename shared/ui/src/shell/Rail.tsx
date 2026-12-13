@@ -13,15 +13,18 @@ import {
   ReadOutlined,
   MailOutlined,
   MessageOutlined,
+  ProfileOutlined,
   RobotOutlined,
+  SendOutlined,
   SettingOutlined,
+  TeamOutlined,
   UnorderedListOutlined,
 } from "@ant-design/icons";
 import { Tooltip } from "antd";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-type NavItem = { label: string; icon: ReactNode; to: (code: string) => string; match: RegExp };
+type NavItem = { label: string; icon: ReactNode; to: string | ((code: string) => string); match: RegExp };
 
 /**
  * Main navigation: a fixed 44px icon rail outside the panels, so a collapsed panel can always be reached.
@@ -30,8 +33,26 @@ type NavItem = { label: string; icon: ReactNode; to: (code: string) => string; m
  */
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
+    label: "Correspondence",
+    items: [
+      {
+        label: "Correspondence inbox",
+        icon: <MailOutlined />,
+        to: "/correspondence/inbox",
+        match: /^\/correspondence\/inbox\/?$/,
+      },
+      {
+        label: "Case correspondence",
+        icon: <SendOutlined />,
+        to: (c) => `/c/${c}/correspondence`,
+        match: /^\/c\/[^/]+\/(correspondence|letters)(\/|$)/,
+      },
+    ],
+  },
+  {
     label: "Case",
     items: [
+      { label: "Case page", icon: <ProfileOutlined />, to: (c) => `/c/${c}/case`, match: /^\/c\/[^/]+\/case(\/|$)/ },
       {
         label: "Case documents",
         icon: <FileTextOutlined />,
@@ -42,20 +63,15 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { label: "Applications", icon: <AuditOutlined />, to: (c) => `/c/${c}/applications`, match: /^\/c\/[^/]+\/applications/ },
       { label: "Chronology", icon: <FieldTimeOutlined />, to: (c) => `/c/${c}/chronology`, match: /^\/c\/[^/]+\/chronology/ },
       { label: "Analysis", icon: <ApartmentOutlined />, to: (c) => `/c/${c}/analysis/matrix`, match: /^\/c\/[^/]+\/analysis/ },
+      { label: "People", icon: <TeamOutlined />, to: (c) => `/c/${c}/people`, match: /^\/(c\/[^/]+\/)?people/ },
     ],
   },
   {
     label: "Sources",
     items: [
       { label: "Evidence", icon: <FolderOpenOutlined />, to: (c) => `/c/${c}/evidence`, match: /^\/c\/[^/]+\/(evidence|read)/ },
-      {
-        label: "Correspondence",
-        icon: <MailOutlined />,
-        to: (c) => `/c/${c}/correspondence`,
-        match: /^\/c\/[^/]+\/correspondence/,
-      },
       { label: "Chats", icon: <MessageOutlined />, to: (c) => `/c/${c}/chats`, match: /^\/c\/[^/]+\/chats/ },
-      { label: "Inbox", icon: <InboxOutlined />, to: () => "/inbox", match: /^\/inbox/ },
+      { label: "Inbox", icon: <InboxOutlined />, to: (c) => (c ? `/c/${c}/inbox` : "/inbox"), match: /^\/(c\/[^/]+\/)?inbox/ },
     ],
   },
   {
@@ -95,7 +111,9 @@ export function Rail({ code }: { code?: string }) {
       {GROUPS.map((g, i) => (
         <div key={g.label} className="rail-group" role="group" aria-label={g.label}>
           {i > 0 && <span className="rail-rule" aria-hidden />}
-          {g.items.map((n) => item(n.label, n.icon, code ? n.to(code) : "/", n.match.test(location.pathname)))}
+          {g.items.map((n) => item(
+            n.label, n.icon, typeof n.to === "string" ? n.to : code ? n.to(code) : "/", n.match.test(location.pathname),
+          ))}
         </div>
       ))}
       <span className="rail-spacer" />

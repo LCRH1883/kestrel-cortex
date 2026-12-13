@@ -44,8 +44,8 @@ export function FromSourceModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const evidence = useQuery({
-    queryKey: ["evidence", code],
-    queryFn: () => api<EvidenceRow[]>(`proceedings/${encodeURIComponent(code)}/evidence`),
+    queryKey: ["evidence", code, "all"],
+    queryFn: () => api<EvidenceRow[]>(`proceedings/${encodeURIComponent(code)}/evidence?area=all`),
     enabled: open,
   });
   const label = Form.useWatch("label", form);

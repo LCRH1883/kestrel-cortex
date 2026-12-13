@@ -53,6 +53,7 @@
   grid-template-areas: "top top" "rail main";
   background: var(--c-ground);
   color: var(--c-text);
+  overflow: hidden;
 }
 
 .app-top {
@@ -63,6 +64,7 @@
   padding: 0 12px 0 10px;
   background: var(--c-ground);
   min-width: 0;
+  overflow: hidden;
 }
 
 .app-brand {
@@ -89,12 +91,20 @@
 
 .rail {
   grid-area: rail;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   padding: 2px 0 8px;
   background: var(--c-ground);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
 }
 
 .rail-spacer {
@@ -302,21 +312,28 @@
   border-bottom-color: var(--c-line) !important;
 }
 
-.ws-tabs > .ant-tabs-content-holder {
+/* Ant Design 6 gives each tab its own content element. Keep its scroll position
+   when switching tabs, and let full-height viewers size to the space below the nav. */
+.ws-tabs > .ant-tabs-body-holder {
   flex: 1;
   min-height: 0;
-  overflow: auto;
 }
 
-.ws-tabs > .ant-tabs-content-holder > .ant-tabs-content,
-.ws-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
+.ws-tabs > .ant-tabs-body-holder > .ant-tabs-body,
+.ws-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content {
   height: 100%;
+}
+
+.ws-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content {
+  overflow: auto;
+  scroll-padding-block: 12px;
 }
 
 /* The centre: one white surface inset on the ground, 8px corners, a hairline edge. */
 .ws-centre {
   height: calc(100% - 6px);
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   margin: 0 3px 6px;
@@ -324,7 +341,8 @@
   border: 1px solid var(--c-line);
   border-radius: 8px;
   box-shadow: 0 1px 2px rgba(28, 30, 33, 0.04);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .ws-split > .ant-splitter-panel:last-child > .ws-centre {
@@ -364,6 +382,9 @@
 
 .tb {
   flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -444,6 +465,7 @@
 
 .props {
   display: grid;
+  grid-template-columns: var(--prop-label-width) minmax(0, 1fr);
   column-gap: 12px;
   row-gap: 0;
   margin: 0;

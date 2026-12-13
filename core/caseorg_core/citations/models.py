@@ -83,3 +83,48 @@ class SourceComment(models.Model):
 
     def __str__(self) -> str:
         return f"SourceComment {self.id} on Anchor {self.anchor_id}"
+
+
+class AnchorTag(models.Model):
+    """A descriptive tag (review.Tag) on a passage, within one proceeding. Tags on whole items are review.ItemTag."""
+
+    proceeding = models.ForeignKey("cases.Proceeding", on_delete=models.PROTECT, related_name="+")
+    anchor = models.ForeignKey(Anchor, on_delete=models.PROTECT, related_name="tags")
+    tag = models.ForeignKey("review.Tag", on_delete=models.PROTECT, related_name="anchor_tags")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["tag__name", "id"]
+        constraints = [models.UniqueConstraint(fields=["anchor", "tag", "proceeding"], name="uniq_anchor_tag")]
+
+    def __str__(self) -> str:
+        return f"AnchorTag {self.tag_id} on Anchor {self.anchor_id}"
+
+
+class AnchorCarry(models.Model):
+    """What happened to a passage when its item's file was replaced (``citations.carry``).
+
+    MOVED: the same text was found in the new version; ``new_anchor`` pins it there and the passage's notes, tags
+    and links were moved onto it. NOT_FOUND / REGION: it stays on the earlier version and is flagged for a person to
+    check. Written once per passage and new version; never changed."""
+
+    class Status(models.TextChoices):
+        MOVED = "moved", "Moved to the new version"
+        NOT_FOUND = "not_found", "Text not found in the new version"
+        REGION = "region", "Picture area: check by hand"
+
+    old_anchor = models.ForeignKey(Anchor, on_delete=models.PROTECT, related_name="carries")
+    version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, related_name="anchor_carries",
+                                help_text="The new version the passage was looked for in")
+    new_anchor = models.ForeignKey(Anchor, null=True, blank=True, on_delete=models.PROTECT, related_name="carried_from")
+    status = models.CharField(max_length=10, choices=Status.choices)
+    moved = models.JSONField(default=dict, blank=True, help_text="{kind: count} of records moved onto new_anchor")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["version", "id"]
+        constraints = [models.UniqueConstraint(fields=["old_anchor", "version"], name="uniq_anchor_carry")]
+
+    def __str__(self) -> str:
+        return f"Anchor {self.old_anchor_id} → {self.version}: {self.status}"

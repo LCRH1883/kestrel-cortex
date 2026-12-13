@@ -29,6 +29,18 @@ class EventIn(DatesIn):
     claim_role = serializers.ChoiceField(ClaimEvent.Role.choices, required=False)
 
 
+class SourceIn(serializers.Serializer):
+    """The passage a new event is taken from: saved as its first account (the original record)."""
+
+    anchor_id = serializers.IntegerField(min_value=1)
+    source_text = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    wording = serializers.CharField(max_length=10000, required=False, allow_blank=True)
+
+
+class EventCreateIn(EventIn):
+    source = SourceIn(required=False)
+
+
 class AccountIn(DatesIn):
     relation = serializers.ChoiceField(EventAccount.Relation.choices, required=False)
     party_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
@@ -75,7 +87,7 @@ def _one(proceeding: Proceeding, event_id: int) -> dict:
 
 @api_view(["GET"])
 def chronology(request: Request, code: str) -> Response:
-    """GET ?claim=A12&party=<party id>&kind=core|context&compare=C2,C3&mode=all|strict
+    """GET ?claim=A12&party=<party id>&party_group=<group id>&kind=core|context&compare=C2,C3&mode=all|strict
 
     compare adds other proceedings; each row lists the cases it is visible in.
     mode=all (default): everything each compared case may see. mode=strict: only what
@@ -90,22 +102,24 @@ def chronology(request: Request, code: str) -> Response:
     if params.get("compare"):
         codes = [c.strip() for c in params["compare"].split(",") if c.strip()]
         compare = list(Proceeding.objects.filter(code__in=codes))
-    party = params.get("party")
-    if party is not None and not party.isdigit():
-        return Response({"detail": "party must be an id."}, status=400)
+    parties = params.getlist("party")
+    groups = params.getlist("party_group")
+    if any(not raw.isascii() or not raw.isdigit() for raw in parties + groups):
+        return Response({"detail": "Party and group filters must be IDs."}, status=400)
     kind = params.get("kind") if params.get("kind") in Event.Kind.values else None
     mode = params.get("mode", "all")
     if mode not in ("all", "strict"):
         return Response({"detail": "mode must be all or strict."}, status=400)
     return Response(services.timeline(
-        proceeding, compare=compare, claim=claim, party_id=int(party) if party else None, kind=kind, mode=mode,
+        proceeding, compare=compare, claim=claim, party_ids=[int(raw) for raw in parties],
+        group_ids=[int(raw) for raw in groups], kind=kind, mode=mode,
     ))
 
 
 @api_view(["POST"])
 def events(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
-    form = EventIn(data=request.data)
+    form = EventCreateIn(data=request.data)
     form.is_valid(raise_exception=True)
     data = form.validated_data
     claim = None
@@ -115,7 +129,7 @@ def events(request: Request, code: str) -> Response:
         event = services.create_event(
             proceeding=proceeding, user=request.user, description=data["description"],
             kind=data.get("kind") or Event.Kind.CORE, dates=data, claim=claim,
-            claim_role=data.get("claim_role") or ClaimEvent.Role.CORE,
+            claim_role=data.get("claim_role") or ClaimEvent.Role.CORE, source=data.get("source"),
         )
     except services.ChronologyError as exc:
         return _error(exc)

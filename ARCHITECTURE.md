@@ -24,4 +24,6 @@ apps/<product>  ──►  modules/<product>  ──►  core  ──►  (third
 core           ✗──►  modules/*, apps/*
 ```
 
-Allowlisted exceptions are declared in `pyproject.toml` and `scripts/check-boundaries.py`.
+The boundary check and import-linter share the exact Python import pairs in `pyproject.toml`.
+Web exceptions in `scripts/check-boundaries.py` pair a source file with a specific module.
+Run `python3 scripts/check-boundaries.py` and `python3 scripts/ci/test_boundaries.py` after changing imports.

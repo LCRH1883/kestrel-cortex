@@ -2,12 +2,32 @@
 
 import { api, type RunSummary } from "@caseorg/api-client/api";
 
+export interface CsvOptions {
+  encoding: "auto" | "utf-8" | "utf-16" | "cp949" | "cp1252";
+  delimiter: "auto" | "," | ";" | "\t" | "|";
+  quoting?: "double" | "single" | "none";
+}
+
+export type SheetPin = { anchor: number } | { row: number };
+export type HiddenGroup = "rows" | "columns" | "sheets" | "very_hidden";
+export type WorkbookCounts = Record<HiddenGroup, number>;
+
+export interface CellNote {
+  hidden?: boolean;
+  merged?: string;
+  error?: boolean;
+  cached?: string;
+  cache_state?: "missing" | "unverified" | "error";
+}
+
 export interface SectionBlock {
   id: number;
   key: string;
   type: string;
   text: string;
   heading_path: string[];
+  cells?: [number, number][];
+  cell_notes?: Record<string, CellNote>;
   line_start: number | null;
   line_end: number | null;
   page_hint: number | null;
@@ -15,6 +35,8 @@ export interface SectionBlock {
 }
 
 export interface ReaderModel {
+  /** An earlier generation pinned by an existing link. */
+  historical?: boolean;
   label: string;
   version: number;
   kind: string;
@@ -29,10 +51,15 @@ export interface ReaderModel {
     status: string;
     profile: string;
     page_count: number | null;
+    workbook_counts?: WorkbookCounts | null;
     details: Record<string, unknown> & {
       tracked_changes?: { deleted_runs: number; inserted_runs: number; hidden_runs: number; rendered_as_markup: boolean } | null;
       rendering?: Record<string, unknown>;
       encoding?: string;
+      delimiter?: CsvOptions["delimiter"];
+      csv_options?: CsvOptions;
+      epoch?: string;
+      included_hidden?: HiddenGroup[];
       line_endings?: string;
     };
     tool_versions: Record<string, string>;
@@ -61,8 +88,21 @@ export interface ReaderModel {
   } | null;
 }
 
-export function readerModel(code: string, label: string, v: number) {
-  return api<ReaderModel>(`proceedings/${code}/evidence/${encodeURIComponent(label)}/versions/${v}/reader`);
+type ReaderPin = SheetPin | { reading: number };
+
+export function readerModel(code: string, label: string, v: number, pin?: ReaderPin) {
+  const suffix = !pin ? "" : "reading" in pin ? `?reading=${pin.reading}` : "anchor" in pin ? `?anchor=${pin.anchor}` : `?row=${pin.row}`;
+  return api<ReaderModel>(`proceedings/${code}/evidence/${encodeURIComponent(label)}/versions/${v}/reader${suffix}`);
+}
+
+/** The main reader and the embedded viewer must share the same pinned generation. */
+export function readerQuery(code: string, label: string, v: number, kind?: string, anchor?: number, row?: number, reading?: number) {
+  const sheet = kind === "xlsx" || kind === "csv";
+  const pin: ReaderPin | undefined = reading ? { reading } : !sheet ? undefined : anchor ? { anchor } : row ? { row } : undefined;
+  return {
+    queryKey: pin ? ["reader", code, label, v, pin] : ["reader", code, label, v],
+    queryFn: () => readerModel(code, label, v, pin),
+  };
 }
 
 /** A passage chosen in a section or OCR-text pane, ready to become an anchor. */

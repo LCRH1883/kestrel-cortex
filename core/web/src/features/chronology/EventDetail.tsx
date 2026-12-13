@@ -7,7 +7,7 @@ import type { Proceeding } from "@caseorg/api-client/api";
 import { targetHref } from "@caseorg/viewers/pdf/types";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import "./chronology.css";
-import { relationState, type AccountRelation, type ChronEvent, type EventAccount, type SourceRef } from "./types";
+import { relationState, sourceWhere, type AccountRelation, type ChronEvent, type EventAccount, type SourceRef } from "./types";
 
 const RELATION_DOT: Record<AccountRelation, string> = {
   original: "u5-dot-core",
@@ -230,10 +230,10 @@ function AccountRow({
             size="small"
             className="chr-locator"
             icon={<FilePdfOutlined />}
-            aria-label={`Open ${a.source.label} at page ${a.source.page_start}`}
+            aria-label={`Open ${a.source.label}, ${sourceWhere(a.source)}`}
             onClick={() => onOpenSource(a.source!, a.visible_in.includes(code) ? code : a.visible_in[0])}
           >
-            {a.source.label} p.{a.source.page_start}
+            {a.source.label} {sourceWhere(a.source)}
           </Button>
         )}
       </div>

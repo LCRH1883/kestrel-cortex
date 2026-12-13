@@ -122,3 +122,38 @@ urlpatterns += [
     path(f"{P}/analysis/pattern-members/<int:member_id>", api_patterns.member_detail),
     path(f"{P}/analysis/storyline", api_patterns.storyline),
 ]
+
+from . import api_documents, api_facts, api_mention_reviews, api_mentions, api_transactions  # noqa: E402
+from . import api_reconciliation, api_reference_review, api_timeline_review  # noqa: E402
+
+JOBS = f"{P}/intelligence/jobs"
+urlpatterns += [
+    path(f"{P}/intelligence/facts", api_facts.facts),
+    path(f"{P}/intelligence/facts/chronology", api_facts.chronology),
+    path(f"{P}/intelligence/facts/<str:local_id>/chronology", api_facts.chronology_proposal),
+    path(f"{P}/intelligence/transactions", api_transactions.transactions),
+    path(f"{P}/intelligence/transactions/csv", api_transactions.export_transactions),
+    path(f"{P}/intelligence/reconciliation", api_reconciliation.invoices),
+    path(f"{P}/intelligence/reconciliation/<int:invoice_id>", api_reconciliation.invoice_detail),
+    path(f"{P}/intelligence/reconciliation/<int:invoice_id>/preview", api_reconciliation.preview_allocations),
+    path(f"{P}/intelligence/reconciliation/<int:invoice_id>/<int:allocation_id>/undo", api_reconciliation.undo),
+    path(f"{P}/intelligence/references/<int:anchor_id>", api_reference_review.references),
+    path(f"{P}/intelligence/references/<int:anchor_id>/leads", api_reference_review.reference_leads),
+    path(f"{P}/intelligence/event-links/<int:event_id>", api_timeline_review.event_links),
+    path(f"{P}/intelligence/name-rejections", api_mentions.name_rejections),
+    path(JOBS, api_documents.documents),
+    path(f"{JOBS}/history", api_documents.document_history),
+    path(f"{JOBS}/<uuid:pk>", api_documents.document_job),
+    path(f"{JOBS}/<uuid:pk>/layout/<int:item_id>", api_documents.layout),
+    path(f"{JOBS}/<uuid:pk>/results", api_documents.results),
+    path(f"{JOBS}/<uuid:pk>/results/<int:row_id>/review", api_documents.review_row),
+    # Names and dates. Every route sits above the catch-all, which would otherwise answer with the job status.
+    path(f"{JOBS}/<uuid:pk>/mentions", api_mentions.mentions),
+    path(f"{JOBS}/<uuid:pk>/mentions/groups", api_mentions.groups),
+    path(f"{JOBS}/<uuid:pk>/mentions/next", api_mentions.next_mention),
+    path(f"{JOBS}/<uuid:pk>/mentions/identifiers", api_mentions.identifiers),
+    path(f"{JOBS}/<uuid:pk>/mentions/bulk", api_mention_reviews.bulk),
+    path(f"{JOBS}/<uuid:pk>/mentions/<int:mid>/review", api_mention_reviews.review),
+    path(f"{JOBS}/<uuid:pk>/name-rejections/withdraw", api_mention_reviews.withdraw),
+    path(f"{JOBS}/<uuid:pk>/<str:action>", api_documents.document_job),
+]

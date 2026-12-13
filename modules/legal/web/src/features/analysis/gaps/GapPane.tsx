@@ -197,7 +197,7 @@ function TaskForm({ code, gap, onChanged }: { code: string; gap: GapRow; onChang
             aria-describedby={error ? ids.err : undefined}
             value={rationale}
             onChange={(e) => setRationale(e.target.value)}
-            placeholder={action === "not_pursued" ? "e.g. Covered by the witness statement; no further search planned." : "e.g. Waiting for disclosure."}
+            placeholder={action === "not_pursued" ? "Why no further search is planned" : "Reason for deferral"}
           />
         </label>
       )}

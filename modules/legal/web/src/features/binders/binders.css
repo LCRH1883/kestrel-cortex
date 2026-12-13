@@ -405,3 +405,38 @@
   padding: 0 12px 0 30px;
   font-size: 12px;
 }
+
+/* ---------------------------------------------------------------- exhibit copies of chats */
+.u4-copies.ant-table-wrapper .ant-table-tbody > tr > td {
+  vertical-align: top;
+}
+
+.u4-copy-sources,
+.u4-copy-warnings {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.u4-copy-warnings {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--c-line);
+  border-left: 3px solid var(--m-warn, #b26a00);
+  border-radius: 4px;
+}
+
+/* The warning triangle and the words carry the meaning; the colour only backs them up. */
+.u4-copy-changed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.u4-copy-changed .anticon,
+.u4-copy-warnings .anticon {
+  color: var(--m-warn, #b26a00);
+}
