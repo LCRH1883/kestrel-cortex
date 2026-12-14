@@ -1,0 +1,15 @@
+[product]
+id = "legal"
+display_name = "Cortex Case"
+tauri_identifier = "com.kestrelcortex.case"
+executable = "cortex-case"
+compose_project = "caseorg-legal"
+server_db = "caseorg_legal"
+release_tag_prefix = "legal/v"
+update_channels = ["legal-stable", "legal-beta"]
+update_manifest_base = "https://github.com/lcrh1883/kestrel-cortex/releases/latest/download"
+
+[modules]
+core = "core"
+shared = ["shared/api-client", "shared/ui", "shared/viewers"]
+product_modules = ["modules/legal"]

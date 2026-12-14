@@ -1,0 +1,84 @@
+/* Right panel "Authorities": cited cases and legislation, table of authorities actions. */
+
+.toa {
+  padding: 4px 12px 12px;
+}
+
+.toa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.toa-label {
+  flex-basis: 100%;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.toa-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.toa-alert {
+  margin-top: 8px;
+}
+
+.toa-group {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.toa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.toa-list > li {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.toa-meta {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.toa-href {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toa-warnings {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.toa-warnings > li {
+  display: flex; /* one warning per line (.warn-line is inline) */
+}
+
+.toa-warn {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.toa-empty p {
+  margin: 0 0 6px;
+}

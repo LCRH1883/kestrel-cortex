@@ -1,0 +1,65 @@
+/* People editors: contact details, addresses, links, and the person picker. */
+.people-similar {
+  border-top: 1px solid var(--c-line);
+  padding-top: 6px;
+}
+.people-similar ul,
+.people-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.people-similar li,
+.people-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+.people-list li + li {
+  border-top: 1px solid var(--c-line);
+}
+.people-item-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.people-item-meta {
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.people-empty {
+  color: var(--c-text-3);
+  margin: 0;
+}
+.person-merge,
+.person-merge-form,
+.person-merge-preview {
+  display: grid;
+  gap: 6px;
+}
+.person-merge > .ant-btn {
+  justify-self: start;
+}
+.person-merge-preview p {
+  margin: 0;
+}
+.person-merge-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.person-merge-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 0;
+}
+.person-merge-history li + li {
+  border-top: 1px solid var(--c-line);
+}
+.person-merge-history .muted {
+  color: var(--c-text-3);
+  font-size: 12px;
+}

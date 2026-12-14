@@ -1,0 +1,218 @@
+/* Storyline. Builds on shell.css tokens, analysis.css and timeline.css (.tl-canvas, .tl-item, .tl-tag…).
+   Colour tokens only; translucency via color-mix so dark mode follows the tokens. Text 12px or larger. */
+
+.sl-body {
+  display: flex;
+  flex-direction: column;
+}
+.sl-notices {
+  padding: 4px 12px 0;
+}
+.sl-notices:empty {
+  display: none;
+}
+.sl-notice {
+  margin: 2px 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.sl-canvas-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+/* The canvas grows with its lanes (vis-timeline minHeight/maxHeight), so short storylines leave room for the lists. */
+.tl-canvas.sl-canvas {
+  flex: none;
+  min-height: 200px;
+}
+.sl-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.sl-link path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c-text-2) 55%, transparent);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+.sl-link--active path {
+  stroke: var(--c-accent);
+  stroke-width: 2.25;
+  stroke-dasharray: none;
+}
+.sl-arrow {
+  fill: var(--c-text-2);
+}
+.sl-link text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--c-text);
+  paint-order: stroke;
+  stroke: var(--c-centre);
+  stroke-width: 4px;
+}
+
+/* No text under 12px on this page (the timeline's tags are 11px). */
+.sl-canvas .tl-tag {
+  font-size: 12px;
+  line-height: 16px;
+}
+.sl-lane {
+  display: block;
+  max-width: 200px;
+}
+.sl-lane-note {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+/* Counterexample: a heavy dotted border plus its "Counterexample" text tag. */
+.sl-canvas .vis-item.vis-box.sl-counter,
+.sl-canvas .vis-item.vis-range.sl-counter {
+  border-style: dotted;
+  border-width: 2.5px;
+}
+.sl-tag--counter {
+  border-style: dotted;
+  border-width: 1.5px;
+  color: var(--c-text);
+}
+
+/* ---- lists under the line */
+.sl-lists {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 4px 8px 12px;
+  border-top: 1px solid var(--c-line);
+}
+.sl-sec {
+  min-width: 0;
+}
+.sl-sec--links {
+  grid-column: 1 / -1;
+}
+.sl-sec .tl-ctx-head,
+.sl-sec .tl-ctx-note,
+.sl-sec .tl-ctx-none {
+  font-size: 12px;
+}
+.sl-table {
+  padding: 0 4px;
+}
+.sl-table td {
+  padding: 4px 6px;
+}
+.sl-table tbody tr {
+  cursor: default;
+}
+.sl-item-sel {
+  font-weight: 600;
+}
+.sl-date {
+  color: var(--c-text-2);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.sl-changes {
+  margin: 0;
+  padding: 0 4px 0 24px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.sl-back {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+/* ---- left panel */
+.sl-pat-note {
+  margin: 0;
+}
+.sl-patterns .lr-secondary {
+  font-size: 12px;
+}
+.sl-form {
+  display: grid;
+  gap: 6px;
+}
+.sl-fields {
+  justify-items: stretch;
+}
+.sl-form-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* ---- pattern tab */
+.sl-pre {
+  white-space: pre-wrap;
+}
+.sl-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.sl-members {
+  padding: 4px 8px 8px;
+}
+.sl-members table {
+  table-layout: fixed;
+}
+.sl-members td {
+  padding: 5px 6px;
+  overflow-wrap: anywhere;
+}
+.sl-rel {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.sl-rel--reviewed {
+  border-width: 2px;
+}
+.sl-rel--counterexample {
+  border-style: dotted;
+  border-width: 2px;
+}
+.sl-rel--context {
+  border-style: dashed;
+  color: var(--c-text-2);
+}
+.sl-row-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+}
+.sl-tr-form > td {
+  background: var(--c-paper);
+  cursor: default;
+}
+.sl-tr-form .sl-form {
+  padding: 4px 0;
+}
+.sl-danger {
+  border-top: 1px solid var(--c-line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.sl-changes .sl-date {
+  display: block;
+  font-weight: 600;
+}
+.sl-members .sl-date,
+.sl-changes .sl-date {
+  white-space: normal;
+}

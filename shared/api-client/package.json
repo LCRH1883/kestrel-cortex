@@ -1,0 +1,10 @@
+{
+  "name": "@caseorg/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./api": "./src/api.ts",
+    "./*": "./src/*"
+  }
+}

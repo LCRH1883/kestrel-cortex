@@ -1,0 +1,22 @@
+/* Shared analysis insight parts (overview, key events, gaps). Tokens from shared/shell/shell.css. */
+
+/* "Coverage incomplete": a quiet warning (mark plus words) in the analysis tab bar; the notes open in a popover. */
+.an-coverage.warn-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text);
+}
+.an-coverage > .dot {
+  flex: none;
+}
+.an-coverage-pop {
+  max-width: 360px;
+}
+.an-coverage-pop ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.an-coverage-pop li + li {
+  margin-top: 4px;
+}

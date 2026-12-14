@@ -1,0 +1,36 @@
+[package]
+name = "cortex-case"
+version = "0.9.26"
+description = "Cortex Case desktop shell (Tauri 2)"
+authors = ["Kestrel Cortex contributors"]
+license = "AGPL-3.0-or-later"
+edition = "2021"
+default-run = "cortex-case"
+
+[lib]
+name = "cortex_case_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "cortex-case"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "6"
+getrandom = "0.3"
+# Share the updater's HTTP client to restrict redirects and optional private CAs.
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+ureq = { version = "3", default-features = false }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"

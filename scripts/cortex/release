@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Offline release tools. Each publisher owns its keys, no hosted service required.
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+keys=${CORTEX_KEYS:-"$HOME/.config/cortex-release"}
+out=${CORTEX_OUTPUT:-"$root/dist/cortex"}
+kit() {
+    local folder="$out/Server Updater"
+    mkdir -p "$folder"
+    if [[ -e "$folder/publisher.pem" ]] && ! cmp -s "$keys/publisher.pem" "$folder/publisher.pem"; then
+      echo 'This folder trusts a different publisher. Choose another output directory.'
+      exit 1
+    fi
+    cp "$here/"{installer.py,server_agent.py,enable_settings.py,nas_connection.py,package.py,installer.html,nas.sh} "$keys/publisher.pem" "$folder/"
+    install -m 700 "$here/launcher.command" "$out/Open Server Updater.command"
+    echo "Double-click Open Server Updater.command in $out and choose your .cortex file."
+}
+case "${1:-}" in
+  kit) kit ;;
+  docker-kit)
+    version=$(cat "$root/apps/legal/VERSION")
+    dir="$out/Docker setup"
+    [[ ! -e "$dir" && -s "$keys/publisher.pem" ]]
+    mkdir -p "$dir"
+    docker buildx build --load --platform linux/amd64 -t "cortex-case/updater:$version" -f "$here/Dockerfile.updater" "$here"
+    docker save --platform linux/amd64 "cortex-case/updater:$version" | gzip -1 >"$dir/updater.tar.gz"
+    sed "s|cortex-case/updater:.*|cortex-case/updater:$version|" "$here/updates.compose.yaml" >"$dir/updates.compose.yaml"
+    cp "$keys/publisher.pem" "$dir/"
+    ;;
+  server)
+    if [[ ! -e "$keys/signing.pem" && ! -e "$keys/publisher.pem" ]]; then
+      python3 "$here/package.py" keygen "$keys"
+    fi
+    python3 "$here/package.py" build "$out" --keys "$keys" --engine "${CORTEX_ENGINE:-docker}"
+    kit
+    ;;
+  web)
+    shift
+    exec python3 "$here/installer.py" --key "$keys/publisher.pem" "$@"
+    ;;
+  verify|images)
+    exec python3 "$here/package.py" "$1" "${2:?choose a .cortex file}" --keys "$keys"
+    ;;
+  desktop-install)
+    [[ $(uname -s) == Darwin ]] || { echo 'Build the Mac desktop on macOS.'; exit 1; }
+    cd "$root"
+    if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
+      echo 'Commit your changes before packaging.'
+      exit 1
+    fi
+    export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
+    npm ci --no-audit --no-fund
+    npm --prefix apps/legal/desktop ci --no-audit --no-fund
+    mkdir -p "$keys"
+    if [[ ! -f "$keys/desktop.key" && ! -f "$keys/desktop.key.pub" ]]; then
+      apps/legal/desktop/node_modules/.bin/tauri signer generate --ci -w "$keys/desktop.key" >/dev/null
+    fi
+    export TAURI_UPDATER_PUBKEY="$(cat "$keys/desktop.key.pub")"
+    export GIT_COMMIT="$(git rev-parse HEAD)"
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/apps/legal/desktop/src-tauri/target}"
+    scripts/stage-desktop-resources.sh
+    npm --prefix apps/legal/desktop run tauri -- build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+    exec "$here/desktop-package.sh" "$CARGO_TARGET_DIR/release/bundle/macos/Cortex Case.app" "$out" "$keys"
+    ;;
+  *) echo 'Usage: scripts/cortex/release {server | kit | web | images FILE | verify FILE | desktop-install}'; exit 2 ;;
+esac

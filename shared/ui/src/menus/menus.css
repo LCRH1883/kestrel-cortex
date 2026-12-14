@@ -1,0 +1,52 @@
+/* Context menus: the item carries a "⋯" button that shows on hover and focus, and always on
+   touch screens, so the menu never depends on a right click. */
+
+.cm-target {
+  position: relative;
+}
+
+.cm-more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 1;
+  display: none;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+  background: var(--c-paper, #fff);
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 14px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.cm-target:hover > .cm-more,
+.cm-target:focus-within > .cm-more,
+.cm-target.is-open > .cm-more {
+  display: block;
+}
+
+.cm-more:hover,
+.cm-more:focus-visible {
+  color: var(--c-text);
+  border-color: var(--c-line-strong);
+}
+
+@media (hover: none) {
+  .cm-more {
+    display: block;
+  }
+}
+
+.cm-more-bottom > .cm-more {
+  top: auto;
+  bottom: 2px;
+}
+
+.cm-disabled {
+  display: inline-block;
+}

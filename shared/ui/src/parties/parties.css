@@ -1,0 +1,35 @@
+/* Party picker: groups and parties as a checkbox tree. */
+.pp-tree,
+.pp-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pp-tree ul {
+  padding-left: 24px;
+}
+.pp-group,
+.pp-party {
+  padding: 2px 0;
+}
+.pp-muted {
+  color: var(--c-text-2);
+  font-weight: normal;
+}
+.pp-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+.pp-offer-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pp-summary {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

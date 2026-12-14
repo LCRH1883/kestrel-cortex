@@ -1,0 +1,51 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["tests.py", "test_*.py"]
+pythonpath = ["apps/legal/backend", "core", "modules/legal"]
+testpaths = ["core/caseorg_core", "modules/legal/caseorg_legal"]
+addopts = ["-p", "caseorg_core.testing.fixtures"]
+
+[tool.importlinter]
+root_packages = ["caseorg_core", "caseorg_legal"]
+
+[[tool.importlinter.contracts]]
+name = "Core must not import product modules"
+type = "forbidden"
+source_modules = ["caseorg_core"]
+forbidden_modules = ["caseorg_legal"]
+# Temporary exceptions, to be removed when modules register through extension points:
+ignore_imports = [
+    "caseorg_core.ai.services.tools -> caseorg_legal.analysis.ai_tools",
+    "caseorg_core.ai.services.tools -> caseorg_legal.arguments.services",
+    "caseorg_core.ai.services.tools -> caseorg_legal.authorities.services",
+    "caseorg_core.ai.services.tools -> caseorg_legal.binders.services",
+    "caseorg_core.ai.services.tools -> caseorg_legal.legislation.ai_tools",
+    "caseorg_core.ai.services.tools -> caseorg_legal.research.ai_tools",
+    "caseorg_core.ai.test_agent_runs -> caseorg_legal.arguments.legal_fixtures",
+    "caseorg_core.ai.test_mcp_http -> caseorg_legal.arguments.legal_fixtures",
+    "caseorg_core.ai.test_proposals -> caseorg_legal.arguments.legal_fixtures",
+    "caseorg_core.ai.test_proposals -> caseorg_legal.arguments.models",
+    "caseorg_core.ai.tests -> caseorg_legal.arguments.legal_fixtures",
+    "caseorg_core.cases.api -> caseorg_legal.arguments.services",
+    "caseorg_core.cases.api -> caseorg_legal.arguments.sources",
+    "caseorg_core.cases.api -> caseorg_legal.authorities.services",
+    "caseorg_core.cases.api -> caseorg_legal.register.claim_paragraphs",
+    "caseorg_core.cases.tests -> caseorg_legal.authorities.models",
+    "caseorg_core.cases.tests -> caseorg_legal.research.models",
+    "caseorg_core.chronology.services -> caseorg_legal.arguments.services",
+    "caseorg_core.chronology.services -> caseorg_legal.arguments.sources",
+    "caseorg_core.chronology.tests -> caseorg_legal.arguments.legal_fixtures",
+    "caseorg_core.chronology.tests -> caseorg_legal.arguments.models",
+    "caseorg_core.correspondence.api -> caseorg_legal.binders.services",
+    "caseorg_core.correspondence.tests.test_reading_copy_search -> caseorg_legal.binders.models",
+    "caseorg_core.search.operators -> caseorg_legal.analysis.models",
+    "caseorg_core.search.operators -> caseorg_legal.analysis.services.gaps",
+    "caseorg_core.search.operators -> caseorg_legal.analysis.services.inference_search",
+    "caseorg_core.search.operators -> caseorg_legal.arguments.models",
+    "caseorg_core.search.service -> caseorg_legal.binders.services",
+    "caseorg_core.search.test_operators -> caseorg_legal.analysis.models",
+    "caseorg_core.search.test_operators -> caseorg_legal.analysis.test_ai_tools",
+    "caseorg_core.search.test_operators -> caseorg_legal.arguments.models",
+    "caseorg_core.sync.tests -> caseorg_legal.analysis.models",
+    "caseorg_core.tasks.tests -> caseorg_legal.arguments.legal_fixtures",
+]

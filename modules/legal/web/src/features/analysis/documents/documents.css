@@ -1,0 +1,42 @@
+.di-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; min-width: 0; max-height: 68dvh; overflow: auto; padding: 2px 8px 2px 2px; }
+.di-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); align-items: start; }
+.di-fields > button { align-self: end; }
+.di-fields label { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.di-fields .ant-input-number, .di-fields .ant-select { width: 100%; }
+.di-sample { max-height: 210px; overflow: auto; border: 1px solid var(--c-line); }
+.di-sample table { width: 100%; text-align: left; font-size: 12px; border-collapse: collapse; }
+.di-sample th, .di-sample td { white-space: pre; padding: 3px 8px; border-bottom: 1px solid var(--c-line); }
+.di-sample tr[aria-selected="true"] { background-color: var(--c-selected); font-weight: 600; }
+.di-sample-page th { background: var(--c-ground); }
+.di-sample td strong { color: var(--c-warn); }
+.di-balance { margin-block: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.di-decision { margin: 0; }
+.di-review-stamp { display: block; overflow-wrap: anywhere; color: var(--c-text-3); }
+.di-decision > div { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 8px; padding-block: 4px; }
+.di-decision dt { color: var(--c-text-3); }
+.di-decision dt::first-letter, .di-decision dd::first-letter { text-transform: uppercase; }
+.di-decision dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.di-ledger { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.di-ledger th, .di-ledger td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--c-line); }
+.di-ledger th { position: sticky; top: 0; background: var(--c-centre); font-size: 13px; color: var(--c-text-2); }
+.di-ledger td { overflow-wrap: anywhere; white-space: pre-wrap; }
+.di-ledger td:first-child { white-space: nowrap; }
+.di-ledger small { display: block; color: var(--c-text-3); font-size: 12px; }
+.di-ledger strong { display: block; color: var(--c-privileged); }
+.di-ledger tr:hover { background: var(--c-hover); }
+@media (max-width: 767px) {
+  .di-ledger thead { position: absolute; clip-path: inset(50%); }
+  .di-ledger tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--c-line); }
+  .di-ledger td { display: block; padding: 3px 12px 3px 104px; position: relative; border: 0; }
+  .di-ledger td::before { content: attr(data-label); position: absolute; left: 12px; color: var(--c-text-3); font-size: 13px; }
+}
+.di-nav-links { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.di-source-card { padding: 6px 12px; }
+.di-mention-pane { padding: 12px; overflow: auto; height: 100%; }
+.di-mention-meta { color: var(--c-text-2); font-size: 13px; }
+.di-mention-prior { display: grid; gap: 4px; }
+.di-snippet { padding: 10px 12px; background: var(--c-paper); border: 1px solid var(--c-line); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; }
+.di-snippet mark { background: var(--c-selected); color: var(--c-text); padding: 0 3px; border-radius: 2px; font-weight: 600; }
+.di-candidate-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.di-bulk-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--c-line); background: var(--c-side); }
+.di-pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-left: 10px; gap: 4px; }

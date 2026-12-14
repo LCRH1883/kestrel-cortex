@@ -1,0 +1,61 @@
+/* Evidence matrix (antd Table). Builds on ../analysis.css (.an-matrix) and shell tokens. */
+
+/* The table is wider than the centre: keep its horizontal scrollbar visible (overlay scrollbars hide it),
+   with the issue column fixed on the left. */
+.an-matrix .ant-table-body::-webkit-scrollbar,
+.an-matrix .ant-table-content::-webkit-scrollbar {
+  height: 10px;
+}
+.an-matrix .ant-table-body::-webkit-scrollbar-thumb,
+.an-matrix .ant-table-content::-webkit-scrollbar-thumb {
+  background: var(--c-line-strong);
+  border: 2px solid var(--c-centre);
+  border-radius: 6px;
+}
+.an-matrix .ant-table-body::-webkit-scrollbar-thumb:hover,
+.an-matrix .ant-table-content::-webkit-scrollbar-thumb:hover {
+  background: var(--c-text-3);
+}
+.an-matrix .ant-table-body::-webkit-scrollbar-track,
+.an-matrix .ant-table-content::-webkit-scrollbar-track {
+  background: var(--c-line-soft);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .an-matrix .ant-table-body,
+  .an-matrix .ant-table-content {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-line-strong) var(--c-line-soft);
+  }
+}
+
+/* antd sets scrollbar-color on the body, which makes Chrome ignore the ::-webkit-scrollbar styles above. */
+@supports selector(::-webkit-scrollbar) {
+  .an-matrix.ant-table-wrapper .ant-table .ant-table-body,
+  .an-matrix.ant-table-wrapper .ant-table .ant-table-content {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+}
+
+/* "Element" kind label: 12px sentence case (no capitals, no 11px text). */
+.an-matrix .an-kind {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* More columns to the right: a soft edge shadow (antd marks the table while it can scroll further). */
+.an-matrix .ant-table-container {
+  position: relative;
+}
+.an-matrix .ant-table.ant-table-fix-end-shadow-show .ant-table-container::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(to left, color-mix(in srgb, var(--c-text) 14%, transparent), transparent);
+}

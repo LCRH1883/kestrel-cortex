@@ -1,0 +1,28 @@
+/* Sides of a claim or relief item: who brings or seeks it, and who it is against. */
+.side + .side {
+  margin-top: 8px;
+}
+.side-label {
+  font-weight: 600;
+}
+.side-list,
+.side-list ul {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.side-list ul {
+  padding-left: 16px;
+}
+.side-list li {
+  padding: 1px 0;
+  overflow-wrap: anywhere;
+}
+.side-flag {
+  color: var(--c-text-2);
+  font-style: italic;
+}
+.side-edit + .side-edit {
+  border-top: 1px solid var(--c-line);
+  padding-top: 8px;
+}

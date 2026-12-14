@@ -1,0 +1,4 @@
+# Optional macOS worker: CPU PP-OCRv5 detection and Korean/English recognition.
+paddleocr==3.8.0
+paddlepaddle==3.3.1
+pypdfium2==5.15.2

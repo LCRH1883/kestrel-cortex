@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs any local pre-push guard stored in .git/hooks/pre-push.
+LOCAL_HOOK="$(git rev-parse --git-dir)/hooks/pre-push"
+if [ -x "$LOCAL_HOOK" ]; then
+  exec "$LOCAL_HOOK" "$@"
+fi

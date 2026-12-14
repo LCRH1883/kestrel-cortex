@@ -1,0 +1,41 @@
+.ev-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.ev-overview-heading {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ev-overview ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-overview .ref-link {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 0;
+}
+
+.ev-overview .ref-link:focus-visible {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ev-overview summary {
+  color: var(--c-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ev-overview details[open] summary span:first-child,
+.ev-overview details:not([open]) summary span:last-child {
+  display: none;
+}

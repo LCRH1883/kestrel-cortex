@@ -1,0 +1,132 @@
+# Checks on every push and pull request to main. GitHub-hosted runners only; no secrets.
+# How to run the same checks locally: docs/operations/ci.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The image the dev stack uses (apps/legal/server/compose.yaml); compose runs it without rebuilding.
+  APP_IMAGE: caseorg-legal-server:dev
+  SHARDS: 4
+
+jobs:
+  guards:
+    name: Guards (agent files, boundaries, test shards)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check-no-agent-files.sh
+      - run: python3 scripts/check-boundaries.py
+      - run: python3 scripts/ci/test_boundaries.py
+      - run: python3 scripts/ci/test_parser_runtime.py
+      - run: python3 scripts/ci/test_release_manifest.py
+      - run: python3 scripts/ci/test-shards.py "$SHARDS" --check
+
+  web:
+    name: Web (typecheck, unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:web
+
+  image:
+    name: Build app image (fills the layer cache)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: build/legal/Dockerfile
+          tags: ${{ env.APP_IMAGE }}
+          cache-from: type=gha,scope=app-image
+          cache-to: type=gha,scope=app-image,mode=max
+
+  backend:
+    name: Backend tests (shard ${{ matrix.shard }})
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4] # keep in step with env.SHARDS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: build/legal/Dockerfile
+          tags: ${{ env.APP_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=app-image
+      - run: scripts/ci/write-env.sh
+      - name: pytest (this shard's packages, against compose's PostgreSQL)
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          paths=$(python3 scripts/ci/test-shards.py "$SHARDS" "$SHARD")
+          echo "packages: $paths"
+          # shellcheck disable=SC2086 # $paths is a space-separated list of package paths
+          docker compose -f apps/legal/server/compose.yaml run --rm -T -e TEST_DB_NAME=test_ci app \
+            python -m pytest -q -p no:logging -p no:cacheprovider --create-db $paths
+      - if: always()
+        run: docker compose -f apps/legal/server/compose.yaml down -v
+
+  upgrade:
+    name: Migrations check and upgrade test
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the upgrade test checks out the previous version (latest v* tag or fixed base commit)
+          fetch-tags: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: build/legal/Dockerfile
+          tags: ${{ env.APP_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=app-image
+      - run: scripts/ci/write-env.sh
+      - name: makemigrations --check
+        run: |
+          docker compose -f apps/legal/server/compose.yaml run --rm -T app \
+            python manage.py makemigrations --check --dry-run
+          docker compose -f apps/legal/server/compose.yaml down -v
+      - name: Upgrade test (previous version's demo data, success and failure cases)
+        run: tests/upgrade/run.sh

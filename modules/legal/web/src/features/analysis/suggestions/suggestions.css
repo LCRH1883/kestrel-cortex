@@ -1,0 +1,313 @@
+/* Suggestions review queue. Builds on ../analysis.css (.mp-table, .an-*) and shell tokens. No cards: blocks are
+   separated by rules. State is shown in words plus a shaped mark (.dot m-ok / m-warn …), never by colour alone. */
+
+.sg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sg-intro {
+  margin: 8px 16px 0;
+}
+.sg-empty {
+  padding: 16px;
+}
+
+/* Table: fixed layout (widths in the colgroup) so it never overflows its pane. */
+.sg-table table {
+  table-layout: fixed;
+}
+.sg-table td.sg-id {
+  white-space: nowrap;
+}
+.sg-table .sg-kind,
+.sg-table td.sg-origin {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.sg-table td.sg-origin {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sg-table .sg-cites {
+  white-space: normal;
+}
+.sg-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.sg-cites {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.sg-cites-bad {
+  font-weight: 600;
+}
+.sg-status-proposed {
+  font-style: italic;
+}
+.sg-status-accepted {
+  font-weight: 600;
+}
+.sg-status-rejected {
+  color: var(--c-text-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* Left panel. */
+.sg-block + .sg-block {
+  border-top: 1px solid var(--c-line-soft);
+  padding-top: 8px;
+}
+.sg-sub {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--c-text-2);
+  margin: 4px 0 2px;
+}
+.sg-rule-result,
+.sg-runs,
+.sg-problems,
+.sg-history,
+.sg-citations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sg-rule-result {
+  margin-top: 6px;
+}
+.sg-rule-result li {
+  display: grid;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.sg-ask {
+  display: grid;
+  gap: 8px;
+}
+.sg-ask .ant-segmented {
+  justify-self: start;
+}
+.sg-disabled .ant-btn {
+  margin-top: 4px;
+}
+.sg-runs li {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Right panel. */
+.sg-pane {
+  font-size: 14px;
+  line-height: 20px;
+}
+.sg-title,
+.sg-text {
+  margin: 0 0 8px;
+}
+.sg-questions {
+  margin: 0;
+  padding-left: 18px;
+}
+.sg-cite {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.sg-cite-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.sg-role {
+  font-weight: 600;
+}
+.sg-ref,
+.sg-key {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+.sg-quote {
+  margin: 6px 0 2px;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--c-line-strong);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--c-text);
+  white-space: pre-wrap;
+}
+.sg-open.ant-btn {
+  padding-inline: 0;
+}
+.sg-cite-problem {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.sg-cite-bad {
+  box-shadow: inset 3px 0 0 var(--c-warn);
+}
+.sg-problems li {
+  padding: 4px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.sg-history li {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sg-note {
+  color: var(--c-text-2);
+  margin-top: 2px;
+}
+.sg-review {
+  display: grid;
+  gap: 8px;
+}
+.sg-review > .ant-segmented {
+  justify-self: start;
+}
+.sg-review .an-actions {
+  margin-top: 0;
+}
+.sg-statement {
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--c-accent);
+  background: var(--c-side);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sg-blocked {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sg-done {
+  margin: 0 0 4px;
+}
+.sg-divider {
+  border-top: 1px solid var(--c-line-soft);
+}
+.sg-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.sg-json textarea,
+textarea.sg-json {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.sg-error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--c-error);
+}
+.sg-error::before {
+  content: "⚠ ";
+}
+
+/* Search terms. */
+.sg-terms {
+  padding: 4px 12px 8px;
+}
+.sg-terms tbody tr {
+  cursor: default;
+}
+.sg-term-act {
+  width: 32px;
+  text-align: right;
+}
+
+/* Citation editor. */
+.sg-cite-edit {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+.sg-cite-edit legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.sg-cite-edit-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sg-cite-edit-row .ant-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.sg-cite-edit .sg-open {
+  justify-self: start;
+}
+
+/* Reference editor (reasoning-step suggestions): one row per conclusion / premise, as the citation editor. */
+/* A fieldset is min-content wide by default; long record labels must not widen the panel. */
+.sg-refs-edit {
+  min-width: 0;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sg-refs-edit .an-note {
+  margin: 0;
+}
+.sg-refs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sg-ref-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 6px 0 6px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sg-ref-now,
+.sg-ref-problem {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sg-ref-pick {
+  min-width: 0;
+}
+.sg-ref-pick .ant-select {
+  flex-shrink: 0;
+}
+.sg-ref-pick .sg-ref-select {
+  flex: 1 1 0;
+  min-width: 0;
+}

@@ -1,0 +1,41 @@
+# Pinned top-level dependencies. Resolved set (incl. dev tools): requirements.lock
+cryptography==51.0.1  # Encrypts locally stored Microsoft OAuth credentials with Fernet (already pinned in the lock).
+msal==1.40.0  # Microsoft's MIT-licensed library for Outlook sign-in and token renewal.
+requests==2.34.2  # MSAL's HTTP transport and transport exception types.
+Django==5.2.20
+djangorestframework==3.18.3
+django-q2==1.11.1
+psycopg[binary]==3.3.9
+pdfplumber==0.11.11
+pdfminer.six==20260107  # MIT: use pdfplumber's existing font manager for embedded character maps.
+openpyxl==3.1.5  # MIT: read XLSX cells and stored formula results without executing the workbook
+defusedxml==0.7.1  # PSF: block unsafe XML declarations in uploaded workbooks
+python-magic==0.4.27
+gunicorn==27.0.1
+ocrmypdf==17.15.1
+nh3==0.3.8
+lxml==6.2.1
+markdown-it-py==4.3.0
+extract-msg==0.58.3  # GPL-3.0: approved by owner 2026-12-06 for private, non-distributed use
+python-docx==1.2.0
+fpdf2==2.9.0  # imported directly (PDF exports); also an ocrmypdf dependency
+openai>=1.68.0,<3
+anthropic>=0.49.0,<1
+IMAPClient>=3.0.1,<4
+regex==2026.11.19  # Apache-2.0: per-match timeouts for chat format-profile patterns
+tzdata==2026.6  # Apache-2.0: IANA zones for zoneinfo where the OS has none (Windows desktop)
+networkx==3.6.1  # BSD-3-Clause: structural indicators on the eligible analysis projection
+pillow-heif==1.9.0  # BSD-3-Clause (bundles LGPL libheif/libde265, GPL-2.0+ x265): previews of iPhone HEIC photos in chats
+# Local speech-to-text for voice notes in chats (approved by owner 2026-12-08). Sound never leaves the machine;
+# models are downloaded on request (Settings > Local AI > Speech), never shipped and never fetched by themselves.
+faster-whisper==1.2.1  # MIT: runs Whisper models (weights MIT) on the CPU; imported only when a transcript is made
+ctranslate2==4.9.2  # MIT: the inference engine faster-whisper runs on
+av==18.1.1  # BSD-3-Clause (wheels bundle FFmpeg, LGPL): decodes .opus/.m4a/video sound, no system ffmpeg. Not 19: faster-whisper 1.2.1 passes an argument PyAV 19 removed
+onnxruntime==1.32.0  # MIT: faster-whisper's voice-activity filter (skips silence)
+tokenizers==0.23.3  # Apache-2.0: the model's tokenizer
+huggingface-hub==2.6.0  # Apache-2.0: imported by faster-whisper; the app downloads models with its own small HTTPS client
+# Language of each chat message (approved by owner 2026-12-08). Runs on this machine; text never leaves it.
+lingua-language-detector==2.2.0  # Apache-2.0: tells Korean, English and other set languages apart per message; imported only when a chat is looked at; no dependencies of its own (large wheel, about 170 MB: its language models are inside)
+# Desktop mode standalone serving (without Nginx or Gunicorn)
+whitenoise==6.12.0  # MIT (AGPL-3.0 compatible): serves built SPA static files directly from Django in desktop mode without Nginx
+waitress==3.0.2  # ZPL-2.1 (AGPL-3.0 compatible): cross-platform pure-Python WSGI server for desktop mode (Gunicorn is Unix-only)

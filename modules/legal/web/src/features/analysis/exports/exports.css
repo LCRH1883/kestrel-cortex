@@ -1,0 +1,292 @@
+/* Prepare presentation. Builds on ../analysis.css (.mp-table, .an-*) and shell tokens. No cards: blocks are
+   separated by rules. State is shown in words plus a shaped mark (.dot m-ok / m-err …), never by colour alone. */
+
+.ex-intro {
+  margin: 8px 16px 0;
+}
+.ex-empty {
+  padding: 16px;
+}
+
+/* Centre table. */
+.ex-list-table td.ex-id {
+  width: 52px;
+  white-space: nowrap;
+}
+.ex-list-table td.ex-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  max-width: 120px;
+}
+.ex-list-table td.ex-title {
+  min-width: 160px;
+}
+.ex-list-table td.ex-st {
+  white-space: nowrap;
+}
+.ex-list-table td.ex-when {
+  white-space: nowrap;
+}
+.ex-aud-shareable {
+  font-weight: 600;
+}
+
+/* Left form. */
+.ex-form {
+  font-size: 14px;
+  line-height: 20px;
+}
+.ex-choices.ant-radio-group {
+  display: grid;
+  gap: 6px;
+}
+.ex-choices .ant-radio-wrapper {
+  align-items: flex-start;
+  margin-inline-end: 0;
+}
+.ex-choices .ant-radio-wrapper .ant-radio {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.ex-choices .ant-radio-wrapper > span:last-child {
+  display: grid;
+  gap: 0;
+}
+.ex-choice-label {
+  font-weight: 500;
+}
+.ex-choice-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.ex-choices .ant-radio-wrapper-disabled .ex-choice-label {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.ex-fields {
+  display: grid;
+  gap: 4px;
+}
+.ex-fields > label,
+.ex-dates label,
+.ex-formats legend {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  margin-top: 4px;
+}
+.ex-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 8px;
+}
+.ex-dates > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ex-formats {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ex-formats legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.ex-formats .ant-checkbox-group {
+  display: grid;
+  gap: 2px;
+}
+.ex-formats .ant-checkbox-wrapper {
+  align-items: flex-start;
+  margin-inline-end: 0;
+}
+.ex-formats .ant-checkbox-wrapper .ant-checkbox {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.ex-formats .ant-checkbox-wrapper > span:last-child {
+  display: grid;
+  gap: 0;
+}
+.ex-formats .ant-checkbox-wrapper-disabled .ex-choice-label {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.ex-submit {
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line-soft);
+}
+.ex-error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Right panel. */
+.ex-pane {
+  font-size: 14px;
+  line-height: 20px;
+}
+.ex-status {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.ex-omitted {
+  margin: 8px 0 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--c-line-strong);
+  background: var(--c-side);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ex-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ex-files li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+}
+.ex-file {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ex-hash {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ex-hash-full {
+  word-break: break-all;
+}
+.ex-notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-style: italic;
+}
+.ex-legend {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.ex-legend > div {
+  display: flex;
+  gap: 6px;
+}
+.ex-legend dt {
+  font-weight: 600;
+  flex: none;
+}
+.ex-legend dd {
+  margin: 0;
+  color: var(--c-text-2);
+}
+.ex-group {
+  padding: 6px 0 4px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.ex-group-title {
+  padding: 0 12px;
+  font-weight: 600;
+}
+.ex-text {
+  margin: 2px 12px 4px;
+}
+.ex-table {
+  padding: 4px 12px 8px;
+  overflow-x: auto;
+}
+.ex-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+}
+.ex-table caption {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 0;
+  color: var(--c-text-2);
+}
+.ex-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--c-text-2);
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--c-line-strong);
+}
+.ex-table td {
+  vertical-align: top;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.ex-ref,
+.ex-refs {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ex-refs {
+  white-space: normal;
+}
+.ex-date {
+  white-space: nowrap;
+}
+.ex-dispute {
+  font-size: 12px;
+  font-weight: 600;
+}
+.ex-dispute::before {
+  content: "◆ ";
+}
+.ex-rel {
+  font-style: italic;
+  color: var(--c-text-2);
+}
+.ex-paper {
+  white-space: nowrap;
+  width: 1%;
+}
+.ex-nopaper {
+  font-style: italic;
+  color: var(--c-text-2);
+  white-space: normal;
+}
+.ex-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ex-quote {
+  margin: 4px 0 2px;
+  padding: 0 0 0 8px;
+  border-left: 3px solid var(--c-line-strong);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+.ex-list {
+  margin: 2px 0 4px;
+  padding: 0 12px 0 30px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.ex-delete {
+  border-top: 1px solid var(--c-line-soft);
+  padding-top: 8px;
+}

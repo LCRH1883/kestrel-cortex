@@ -1,0 +1,9 @@
+/* Argdown import dialog. Plain rows, no cards. */
+.ad-dialog { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px; }
+.ad-label { font-weight: 500; }
+.ad-text textarea, textarea.ad-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.ad-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ad-h { font-size: 14px; font-weight: 600; margin: 8px 0 4px; }
+.ad-preview { display: flex; flex-direction: column; gap: 6px; }
+.ad-list { margin: 0; padding-left: 18px; max-height: 200px; overflow: auto; }
+.ad-list code { white-space: pre-wrap; word-break: break-word; }

@@ -1,0 +1,264 @@
+/* Timeline. Builds on shell.css tokens, analysis.css (.mp-table, .mp-legend…) and chronology.css. */
+
+.tl-body {
+  display: flex;
+  flex-direction: column;
+}
+.tl-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tl-main[hidden] {
+  display: none;
+}
+.tl-canvas {
+  flex: 1 1 60%;
+  min-height: 300px;
+  background: var(--c-centre);
+}
+
+/* ---- vis-timeline, in the workbench's type and colours */
+.tl-canvas .vis-timeline {
+  border: 0;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+}
+.tl-canvas .vis-panel.vis-center,
+.tl-canvas .vis-panel.vis-left,
+.tl-canvas .vis-panel.vis-top,
+.tl-canvas .vis-panel.vis-bottom {
+  border-color: var(--c-line);
+}
+.tl-canvas .vis-time-axis .vis-text {
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.tl-canvas .vis-time-axis .vis-grid.vis-minor {
+  border-color: var(--c-line-soft);
+}
+.tl-canvas .vis-time-axis .vis-grid.vis-major {
+  border-color: var(--c-line-strong);
+}
+.tl-canvas .vis-labelset .vis-label {
+  color: var(--c-text-2);
+  border-bottom-color: var(--c-line);
+}
+.tl-group {
+  display: inline-block;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 180px;
+  white-space: normal;
+}
+.tl-canvas .vis-foreground .vis-group {
+  border-bottom-color: var(--c-line);
+}
+
+/* Items: event = filled box with a solid border. */
+.tl-canvas .vis-item.vis-box.tl-item,
+.tl-canvas .vis-item.vis-range.tl-item {
+  background: var(--c-paper);
+  border: 1.5px solid var(--c-text-2);
+  border-radius: 4px;
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+/* One line per item keeps lanes compact; the full text is in the tooltip, the lists and the table. */
+.tl-canvas .vis-item.tl-item .vis-item-content {
+  padding: 1px 6px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-canvas .vis-item.vis-range.tl-item .vis-item-content {
+  max-width: none;
+}
+.tl-canvas .vis-item.vis-line.tl-item {
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+}
+.tl-canvas .vis-item.vis-dot.tl-item {
+  border-color: var(--c-text-2);
+}
+.tl-canvas .vis-item.vis-line.tl-item {
+  border-color: var(--c-line-strong);
+}
+.tl-canvas .vis-item.vis-line.tl-selected,
+.tl-canvas .vis-item.vis-dot.tl-selected {
+  border-color: var(--c-accent);
+}
+
+/* Later account: white with an outline, the "Later account" tag says what it is. */
+.tl-canvas .vis-item.vis-box.tl-account,
+.tl-canvas .vis-item.vis-range.tl-account {
+  background: var(--c-centre);
+  border: 2px solid var(--c-accent);
+  border-radius: 10px;
+}
+
+/* Uncertain dates: hatching plus the month/year/between tag. */
+.tl-canvas .vis-item.vis-box.tl-uncertain,
+.tl-canvas .vis-item.vis-range.tl-uncertain {
+  background-color: var(--c-paper);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--c-text-2) 16%, transparent) 6px 8px);
+  border-style: dashed;
+}
+.tl-canvas .vis-item.vis-range.tl-account.tl-uncertain {
+  background-color: var(--c-centre);
+}
+
+/* Disputed: a heavier left edge plus the "Disputed" text tag. */
+.tl-canvas .vis-item.vis-box.tl-disputed,
+.tl-canvas .vis-item.vis-range.tl-disputed {
+  border-left-width: 5px;
+  border-left-style: double;
+}
+
+/* Linked to the selection (the event's later accounts, or an account's event). */
+.tl-canvas .vis-item.vis-box.tl-linked,
+.tl-canvas .vis-item.vis-range.tl-linked {
+  outline: 2px dashed var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* Selected: selected fill, accent border and semibold text. */
+.tl-canvas .vis-item.vis-box.tl-item.vis-selected,
+.tl-canvas .vis-item.vis-box.tl-item.tl-selected,
+.tl-canvas .vis-item.vis-range.tl-item.vis-selected,
+.tl-canvas .vis-item.vis-range.tl-item.tl-selected {
+  background-color: var(--c-selected);
+  border-color: var(--c-accent);
+  border-width: 3px;
+  font-weight: 600;
+  z-index: 2;
+}
+
+.tl-c {
+  display: inline;
+}
+.tl-tag {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  background: var(--c-centre);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+.tl-tag--disputed {
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}
+.tl-tb-lens {
+  flex: 1 1 0;
+}
+.tl-describes {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+/* ---- context lists under the line */
+.tl-context {
+  flex: 0 1 auto;
+  max-height: 40%;
+  min-height: 120px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 12px;
+  padding: 4px 4px 8px;
+  border-top: 1px solid var(--c-line);
+}
+/* Rows run to the column edges so their text lines up with the headings and notes above them. */
+.tl-ctx-rows {
+  margin-left: -6px;
+}
+.tl-ctx {
+  min-width: 0;
+}
+.tl-ctx-head {
+  margin: 4px 12px 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.tl-ctx-count {
+  font-weight: 400;
+  color: var(--c-text-3);
+}
+.tl-ctx-note,
+.tl-ctx-none {
+  margin: 0 12px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.tl-row-date {
+  color: var(--c-text-2);
+  margin-right: 2px;
+}
+.tl-row--account .lr-title::before {
+  content: "↳ ";
+  color: var(--c-text-3);
+}
+.tl-row--linked {
+  outline: 2px dashed var(--c-accent);
+  outline-offset: -2px;
+}
+
+/* ---- table */
+.tl-table tbody tr.tl-tr-linked > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-line-strong);
+}
+.tl-table tbody tr.tl-table-none {
+  cursor: default;
+}
+.tl-table tbody tr.tl-table-none > td {
+  color: var(--c-text-3);
+}
+
+/* ---- left and right panels */
+/* One date per line: two side by side clip the date ("yyyy-mm-d") in a 280px panel. */
+.tl-window {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  justify-self: stretch;
+}
+.tl-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 8px;
+}
+.tl-describes-line {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.tl-linked-list {
+  margin: 8px -12px 0;
+}
+.tl-linked-list .cl-meta {
+  padding: 0 12px;
+}
+.tl-lens .mp-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tl-lens .ant-select {
+  min-width: 0;
+  max-width: 100%;
+}

@@ -1,0 +1,97 @@
+/* Files of a chat export, under the message that sent them and in the Media tab. */
+.chat-media {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chat-media-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+
+.chat-media-thumb {
+  display: block;
+  max-width: min(100%, 240px);
+  max-height: 180px;
+  border: 1px solid var(--c-line);
+}
+
+.chat-media-audio {
+  width: 320px;
+  max-width: 100%;
+  height: 32px;
+}
+
+.chat-media-video {
+  max-width: min(100%, 320px);
+  max-height: 240px;
+  background: #000;
+}
+
+.chat-media-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.chat-media-how {
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.chat-media-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chat-media-note,
+.chat-media-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--c-text-2);
+}
+
+.chat-media-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chat-media-list > li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.chat-media-list > li:last-child {
+  border-bottom: 0;
+}
+
+.chat-media-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.chat-media-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-media-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}

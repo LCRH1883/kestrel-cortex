@@ -1,0 +1,57 @@
+/* A transcript is a separate layer under the voice note: set apart by a rule and a label in words, never colour alone. */
+.chat-transcript {
+  padding-left: 8px;
+  border-left: 2px solid var(--c-line);
+}
+
+.chat-transcript-label {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.chat-transcript-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* One timed piece of the model's text: a plain button that plays the sound from that moment. */
+.chat-transcript-segment {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-transcript-segment:hover,
+.chat-transcript-segment:focus-visible {
+  text-decoration: underline;
+}
+
+.chat-transcript-time {
+  margin-right: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+
+.chat-transcript-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chat-transcript-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}

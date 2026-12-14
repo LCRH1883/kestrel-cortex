@@ -1,0 +1,231 @@
+/* Proof and argument map. Builds on shell.css tokens and analysis.css (.mp-*). Diagram boxes on the canvas are
+   not cards: each kind has its own outline, and every state is written in words as well. */
+
+.pf-canvas {
+  --pf-edge-colour: var(--c-text-2);
+  flex: 1;
+  min-height: 360px;
+  position: relative;
+  background: var(--c-centre);
+}
+.pf-canvas .react-flow {
+  --xy-background-color: var(--c-centre);
+  font-family: inherit;
+}
+
+/* ---- nodes ---- */
+.pf-node {
+  box-sizing: border-box;
+  padding: 5px 9px 6px;
+  background: var(--c-paper);
+  border: 1.5px solid var(--c-text-2);
+  border-radius: 4px;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pf-head {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pf-kind {
+  font-weight: 600;
+}
+.pf-id {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.pf-tag {
+  padding: 0 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  background: var(--c-centre);
+}
+.pf-pinned {
+  color: var(--c-text-3);
+}
+.pf-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pf-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 1px;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--c-warn);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: var(--c-centre);
+}
+
+/* Shapes per kind. */
+.pf-source {
+  /* passage: folded top-right corner */
+  border-radius: 2px 14px 2px 2px;
+  border-left-width: 4px;
+  border-left-style: double;
+}
+.pf-prop {
+  border-radius: 2px;
+}
+.pf-inference {
+  /* reasoning step: double outline, cut corners */
+  border: 4px double var(--c-text);
+  border-radius: 14px 2px 14px 2px;
+  background: var(--c-centre);
+}
+.pf-element {
+  border-width: 3px 1px;
+  border-radius: 10px;
+}
+.pf-claim {
+  border-width: 3px;
+  border-color: var(--c-text);
+  border-radius: 6px;
+}
+.pf-argument,
+.pf-argument-opp {
+  border-left-width: 6px;
+}
+.pf-argument-opp {
+  border-style: dashed;
+  border-left-style: solid;
+}
+.pf-challenge {
+  border-style: dashed;
+  border-width: 2px;
+  border-radius: 10px;
+}
+.pf-node.pf-pin {
+  border-right-width: 5px;
+  border-right-style: double;
+}
+
+/* Selection: fill, thick accent outline and bold label (never colour alone). */
+.pf-node.is-sel {
+  background: var(--c-selected);
+  outline: 3px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.pf-node.is-sel .pf-label {
+  font-weight: 600;
+}
+.pf-node.is-related:not(.is-sel) {
+  outline: 2px dashed var(--c-warn);
+  outline-offset: 2px;
+}
+.react-flow__node:focus-visible > .pf-node {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+}
+.pf-handle.react-flow__handle {
+  width: 9px;
+  height: 9px;
+  background: var(--c-centre);
+  border: 1.5px solid var(--c-text-2);
+}
+.pf-handle.react-flow__handle:hover {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+/* ---- edges ---- */
+.pf-edge {
+  stroke: var(--pf-edge-colour);
+}
+.pf-edge.pf-e-concl {
+  stroke: var(--c-text);
+}
+.pf-edge.is-sel {
+  stroke: var(--c-accent);
+}
+.pf-elabel {
+  position: absolute;
+  pointer-events: all;
+  padding: 0 4px;
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+  color: var(--c-text-2);
+  background: color-mix(in srgb, var(--c-centre) 92%, transparent);
+  border-radius: 3px;
+}
+.pf-elabel.pf-e-concl {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.pf-elabel.pf-e-joint,
+.pf-elabel.pf-e-alt {
+  font-weight: 600;
+}
+.pf-elabel.pf-e-alt {
+  border: 1px dashed var(--c-line-strong);
+}
+.pf-elabel.pf-e-context {
+  border: 1px dotted var(--c-line-strong);
+  font-style: italic;
+}
+.pf-elabel.pf-e-chal {
+  border: 1px dashed var(--c-text-3);
+}
+.pf-elabel.is-sel {
+  color: var(--c-accent);
+  font-weight: 600;
+  outline: 1px solid var(--c-accent);
+}
+
+/* ---- table ---- */
+.pf-flaglist {
+  margin: 0;
+  padding-left: 16px;
+}
+
+/* Collapsed premise step (past the chain depth) and its Expand action. */
+.pf-node.pf-collapsed {
+  border-style: double dashed;
+}
+.pf-expand {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pf-expand:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+/* Edges named by the selected step's review prompts: "review ·" prefix plus a dashed outline. */
+.pf-elabel.is-related {
+  outline: 1.5px dashed var(--c-warn);
+  color: var(--c-text);
+}

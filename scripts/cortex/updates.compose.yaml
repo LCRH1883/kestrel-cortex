@@ -1,0 +1,13 @@
+# Independent lifecycle. Only this service controls the Docker daemon.
+services:
+  updates:
+    image: cortex-case/updater:0.9.26
+    restart: unless-stopped
+    network_mode: none
+    environment:
+      CORTEX_PROJECT: ${CORTEX_PROJECT:?Name of existing Cortex Compose project}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/site
+      - ${DATA_ROOT:?Missing data directory}/backups:/backups
+      - ./publisher.pem:/opt/update/publisher.pem:ro

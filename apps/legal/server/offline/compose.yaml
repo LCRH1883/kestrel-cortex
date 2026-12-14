@@ -1,0 +1,130 @@
+# Fresh installs only. Pre-pull exact images. No source checkout, build or pull on start.
+x-django: &django
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set a unique private key}
+  DJANGO_DEBUG: "0"
+  PUBLIC_URL: ${PUBLIC_URL:?Set the public HTTPS origin}
+  CASEORG_MODE: server
+  CASEORG_EDITION: server
+  CASEORG_SETUP_ALLOW_REMOTE: "0"
+  CASEORG_DOCUMENT_INTELLIGENCE_DISABLED: ${CASEORG_DOCUMENT_INTELLIGENCE_DISABLED:-}
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:?Set the database name}
+  VAULT_DIR: /vault
+x-owner: &owner
+  POSTGRES_USER: ${POSTGRES_USER:?Set the database owner}
+  POSTGRES_DB: ${POSTGRES_DB:?Set the database name}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database password}
+x-vault: &vault
+  type: bind
+  source: ${DATA_ROOT:?Missing data root}/vault
+  target: /vault
+  bind:
+    create_host_path: false
+x-api: &api
+  image: ${SERVER_IMAGE:?Missing server image reference}
+  pull_policy: never
+  restart: unless-stopped
+  environment:
+    <<: *django
+    POSTGRES_USER: ${POSTGRES_APP_USER:?Set the runtime database role}
+    POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set the runtime database password}
+    BACKUP_DIR: /backups
+    BACKUP_EXPORT_SOCKET: /run/case-backup/export.sock
+    SPEECH_MODELS_DIR: /models
+    AGENT_DATA_DIR: /agent-data
+    CHAT_IMPORT_DIRS: /imports
+    AGENT_MCP_URL: http://app:8000/mcp
+  volumes:
+    - *vault
+    - type: bind
+      source: ${DATA_ROOT}/backups
+      target: /backups
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${DATA_ROOT}/imports
+      target: /imports
+      read_only: true
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${DATA_ROOT}/agent-data
+      target: /agent-data
+      bind: {create_host_path: false}
+    - type: bind
+      source: ${DATA_ROOT}/models
+      target: /models
+      bind: {create_host_path: false}
+    - backup_socket:/run/case-backup:ro
+  depends_on: &runtime-deps
+    db: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+    backup-export: {condition: service_healthy}
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:?Missing pgvector PostgreSQL 17 image reference}
+    pull_policy: never
+    restart: unless-stopped
+    environment: *owner
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT}/postgres
+        target: /var/lib/postgresql/data
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  migrate:
+    image: ${SERVER_IMAGE}
+    pull_policy: never
+    restart: "no"
+    environment:
+      <<: [*django, *owner]
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    volumes: [*vault]
+    depends_on:
+      db: {condition: service_healthy}
+    command: ["python", "manage.py", "upgrade"]
+  backup-export:
+    image: ${SERVER_IMAGE}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *owner
+      POSTGRES_HOST: db
+      BACKUP_EXPORT_SOCKET: /run/case-backup/export.sock
+    volumes: [backup_socket:/run/case-backup]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    command: ["python", "-m", "caseorg_core.platform.backup_export"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /run/case-backup/export.sock"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    <<: *api
+    command: [gunicorn, config.wsgi:application, --bind, "0.0.0.0:8000", --workers, "3", --timeout, "300"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  worker:
+    <<: *api
+    depends_on:
+      <<: *runtime-deps
+      app: {condition: service_healthy}
+    command: ["python", "manage.py", "qcluster"]
+  web:
+    image: ${WEB_IMAGE:?Missing web image reference}
+    pull_policy: never
+    restart: unless-stopped
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-18173}:80"]
+    depends_on:
+      app: {condition: service_healthy}
+
+volumes:
+  backup_socket:

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="sitemap.xsl"?>
+
+<urlset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:law="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.ontario.ca/laws/statute/92c06</loc>
+    <lastmod>2021-06-22</lastmod>
+    <law:state>current</law:state>
+    <law:title>Class Proceedings Act, 1992, S.O. 1992, c. 6</law:title>
+    <law:act>Class Proceedings Act, 1992</law:act>
+    <law:year>1992</law:year>
+    <law:chapter>6</law:chapter>
+    <law:datefrom>2021-06-03</law:datefrom>
+  </url>
+<url>
+    <loc>https://www.ontario.ca/laws/statute/90v01</loc>
+    <lastmod>2017-10-05</lastmod>
+    <law:state>current</law:state>
+    <law:title>Variation of Trusts Act, R.S.O. 1990, c. V.1</law:title>
+    <law:act>Variation of Trusts Act</law:act>
+    <law:year>1990</law:year>
+    <law:chapter>1</law:chapter>
+    <law:datefrom>2006-06-22</law:datefrom>
+  </url>
+<url>
+    <loc>https://www.ontario.ca/laws/statute/16a29</loc>
+    <lastmod>2016-12-13</lastmod>
+    <law:state>current</law:state>
+    <law:title>Albanian Heritage Month Act, 2016, S.O. 2016, c. 29</law:title>
+    <law:act>Albanian Heritage Month Act, 2016</law:act>
+    <law:year>2016</law:year>
+    <law:chapter>29</law:chapter>
+    <law:datefrom>2016-12-08</law:datefrom>
+  </url>
+<url>
+    <loc>https://www.ontario.ca/laws/statute/10e01</loc>
+    <lastmod>2019-07-17</lastmod>
+    <law:state>current</law:state>
+    <law:title>Electronic Land Registration Services Act, 2010, S.O. 2010, c. 1, Sched. 6</law:title>
+    <law:act>Electronic Land Registration Services Act, 2010</law:act>
+    <law:year>2010</law:year>
+    <law:chapter>1</law:chapter>
+    <law:datefrom>2019-07-01</law:datefrom>
+  </url>
+  <url>
+    <loc>https://www.ontario.ca/laws/statute/02l24</loc>
+    <lastmod>2024-12-24</lastmod>
+    <law:state>current</law:state>
+    <law:title>Limitations Act, 2002, S.O. 2002, c. 24, Sched. B</law:title>
+    <law:act>Limitations Act, 2002</law:act>
+    <law:year>2002</law:year>
+    <law:chapter>24</law:chapter>
+    <law:datefrom>2024-12-04</law:datefrom>
+  </url>
+  <url>
+    <loc>https://evil.example/laws/statute/zz</loc>
+    <law:title>Not Ontario</law:title>
+  </url>
+</urlset>

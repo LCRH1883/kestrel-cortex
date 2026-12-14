@@ -1,0 +1,149 @@
+/* Citation picker (step 8): dense Inter 14/20, no cards, state shown with words as well as colour. */
+.cite-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font: 14px/20px var(--font-sans);
+}
+.cite-searchbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cite-searchbar .ant-input-affix-wrapper {
+  flex: 1;
+}
+.cite-list {
+  height: 280px;
+  overflow: auto;
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+}
+.cite-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-side);
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+  border-bottom: 1px solid var(--c-line);
+}
+.cite-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+.cite-row.is-pin {
+  padding-left: 30px;
+}
+.cite-row:hover {
+  background: var(--c-hover);
+}
+.cite-row.is-active {
+  background: var(--c-selected);
+  border-left-color: var(--c-accent);
+}
+.cite-row.is-active .cite-label {
+  font-weight: 600;
+}
+.cite-twisty {
+  flex: none;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.cite-kind {
+  flex: none;
+  width: 76px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.cite-main {
+  min-width: 0;
+  flex: 1;
+}
+.cite-sub {
+  color: var(--c-text-2);
+}
+.cite-snippet {
+  display: block;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cite-empty,
+.cite-muted {
+  color: var(--c-text-3);
+  padding: 6px 8px;
+}
+.cite-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.cite-short {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cite-preview {
+  border-top: 1px solid var(--c-line);
+  padding-top: 6px;
+  min-height: 64px;
+}
+.cite-preview-label {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.cite-preview-text {
+  padding: 2px 0;
+}
+.cite-preview-text.is-stale {
+  color: var(--c-text-3);
+}
+.cite-warnings {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.cite-warn {
+  color: var(--c-warn);
+}
+.cite-warn-word {
+  font-weight: 600;
+}
+.cite-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.cite-keys {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.md-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.md-wrap > .draft-editor-cm {
+  flex: 1;
+  min-height: 0;
+}

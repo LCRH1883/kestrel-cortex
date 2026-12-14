@@ -1,0 +1,51 @@
+.record-links { display: inline-flex; vertical-align: middle; }
+.record-links > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 26px;
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-accent);
+  font: 600 12px/18px var(--font-sans);
+  cursor: pointer;
+}
+.record-links .anticon { font-size: 15px; }
+.record-links > button:is(:hover, :focus-visible, [aria-expanded=true]) {
+  border-color: var(--c-accent);
+  background: var(--c-centre);
+}
+.record-links-card {
+  width: min(310px, 78vw);
+  max-height: min(460px, 62vh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.record-links-card section + section { border-top: 1px solid var(--c-line); padding-top: 8px; margin-top: 8px; }
+.record-links-card strong { font-size: 12px; color: var(--c-text-2); }
+.record-links-card a.ref-link {
+  display: block;
+  padding: 6px 4px;
+  color: var(--c-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: normal;
+}
+.record-links-card a.ref-link:hover { background: var(--c-selected); }
+.record-links-card small { font-size: 12px; color: var(--c-text-2); margin-left: 8px; }
+.record-links { flex-shrink: 0; }
+.record-links-card:empty { display: none; }
+.record-links-card + .record-manage { margin: 8px 0 0; padding-inline: 0; }
+.record-manager { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.record-manager p { margin: 0; color: var(--c-text-2); }
+.record-search { display: grid; grid-template-columns: minmax(135px, 38%) 1fr; gap: 8px; }
+.record-options { max-height: min(240px, 28vh); overflow: auto; }
+.record-options:empty { display: none; }
+.record-option { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 4px; }
+.record-option + .record-option { border-top: 1px solid var(--c-line); }
+.record-option small { color: var(--c-text-2); font-size: 12px; }
+.record-option .ref-link { white-space: normal; color: var(--c-accent); text-decoration: underline; }
+@media (max-width: 480px) { .record-search { grid-template-columns: 1fr; } }

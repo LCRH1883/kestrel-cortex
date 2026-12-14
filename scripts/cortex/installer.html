@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Server update · Cortex Case</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --blue:#075fe8; --ink:#15191f; --muted:#515968; --line:#d6dae2; --green:#13704c; }
+  * { box-sizing:border-box }
+  [hidden] { display:none!important }
+  body {
+    margin:0; background:#f8f7f6; color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+    overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+  }
+  main { width:min(720px,94%); margin:clamp(16px,4vh,36px) auto 36px }
+  header,.heading,.row,li,.steps,.notice,.actions { display:flex; align-items:center; gap:12px }
+  header,.heading,.row,.actions { justify-content:space-between }
+  header { margin:0 3%; border-radius:12px; background:white; padding:8px 18px; box-shadow:0 2px 6px #1423360c }
+  header strong, #siteBox { display:flex; align-items:center; gap:12px; font-size:17px }
+  header strong { flex-shrink:0; font-size:19px; letter-spacing:0 }
+  header img { width:38px; height:38px }
+  svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; flex:none }
+  .heading { flex-wrap:wrap; margin:clamp(26px,7.4vh,56px) 2.4% 30px; align-items:baseline; gap:6px }
+  h1,h2,p,ol,ul { margin:0; padding:0 }
+  h1 { font-size:clamp(30px,5.7vw,40px); letter-spacing:.002em; line-height:1.15 }
+  h2 { font-size:clamp(21px,3.8vw,27px); line-height:1.3; letter-spacing:.003em }
+  #installed { font-size:20px; color:var(--muted) }
+  .steps { margin:0 7% 30px; gap:14px; color:var(--muted); font-weight:500; font-size:19px }
+  .steps li { white-space:nowrap }
+  .steps li + li { flex:1 }
+  .steps li + li::before { content:""; height:1px; background:#bcc3cd; flex:1; margin-right:2px }
+  .steps span { width:34px; height:34px; border:1.5px solid #b7bec9; border-radius:50%; display:grid; place-items:center }
+  .steps [aria-current] { color:var(--blue); font-weight:600 }
+  .steps [aria-current] span { background:var(--blue); border-color:var(--blue); color:white }
+  .complete span { color:var(--green); border-color:var(--green) }
+  article { padding:5%; border-radius:16px; background:white; box-shadow:0 2px 4px #15192608,0 8px 20px #171b2610 }
+  #drop { text-align:center; padding:34px 12px; border:1.5px dashed #9aaeca; border-radius:18px; background:#f7f9fc }
+  #drop.over { border-color:var(--blue); background:#eaf2ff }
+  #drop svg { display:block; margin:0 auto 18px; width:68px; height:60px; stroke-width:1.3; color:var(--blue) }
+  button { cursor:pointer; padding:12px 25px; border:0; background:var(--blue); color:white; border-radius:10px;
+    font:inherit; font-weight:600; box-shadow:0 2px 4px #0c3b8d21 }
+  button:hover { background:#014dbc }
+  button:focus-visible { outline:3px solid #357ce5; outline-offset:4px }
+  button.secondary { background:#eef2f7; color:#24354b; box-shadow:none }
+  button.secondary:hover { background:#e2e8ef }
+  #browse { display:block; margin:22px auto 0; min-width:190px; font-size:20px }
+  .notice { margin:28px auto 0; justify-content:center; color:#343f50; font-size:17px; line-height:1.4 }
+  .notice svg { color:var(--blue); width:30px; height:32px }
+  #message,#fileName,#waiting,#revision { margin-top:8px; color:var(--muted) }
+  #revision { font-size:14px }
+  #warning { background:#fff6e4; color:#724308; border-radius:10px; padding:14px 16px; margin:20px 0 }
+  .row { margin-top:20px; padding:12px 0; border-block:1px solid var(--line); flex-wrap:wrap }
+  .row strong { font-size:21px }
+  .actions { flex-wrap:wrap; justify-content:flex-end }
+  progress { width:100%; accent-color:var(--blue); margin:18px 0 4px; height:14px; display:block }
+  #meter { font-size:14px; color:var(--muted) }
+  #log { list-style:none; margin-top:18px; max-height:36vh; overflow:auto; font-size:15px }
+  #log li { border-top:1px solid #eceef2; padding:8px 0; white-space:pre-wrap }
+  #log li::before { content:""; align-self:flex-start; margin-top:9px; width:6px; height:6px; border-radius:50%; background:#8894a4; flex:none }
+  #error { color:#991c23; margin-top:18px; white-space:pre-wrap }
+  #retry,#replace { margin-top:14px }
+  [data-phase=done] #title { color:var(--green) }
+  [data-phase=failed] #title { color:#991c23 }
+  @media(max-width:560px) {
+    header { margin:0; padding:10px; flex-wrap:wrap; gap:6px }
+    header strong,#siteBox { font-size:15px; gap:7px }
+    header img { width:30px; height:30px }
+    #siteBox svg { width:18px; height:18px }
+    .heading { margin:26px 1% 22px }
+    #installed { font-size:16px }
+    .steps { margin:0 1% 22px; font-size:14px; gap:4px }
+    li { gap:5px }
+    .steps span { width:24px; height:24px }
+    #browse { font-size:17px; min-width:152px }
+    .notice { font-size:14px; margin-top:20px }
+    .actions button { width:100% }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <strong><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20120%20120%22%3E%0A%20%20%3Ctitle%3ECase%20Organizer%20kestrel%20icon%3C/title%3E%0A%20%20%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%22116%22%20height%3D%22116%22%20rx%3D%2221%22%20fill%3D%22%23000000%22%20stroke%3D%22%238c8c8c%22%20stroke-width%3D%224%22/%3E%0A%20%20%3Cg%20fill%3D%22%23f7f5ef%22%20stroke%3D%22%23f7f5ef%22%20stroke-width%3D%2225%22%20stroke-linejoin%3D%22round%22%20transform%3D%22translate%287%20-0.5%29%20scale%28.092%29%22%3E%0A%20%20%20%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M%20325.625%20113.125%20C%20315.114%20165.678%2C%20369.094%20241.547%2C%20514.079%20378%20C%20523.137%20386.525%2C%20541.113%20403.451%2C%20554.024%20415.614%20C%20656.303%20511.962%2C%20678.623%20543.639%2C%20710.362%20637.500%20C%20732.481%20702.910%2C%20748.239%20726.557%2C%20780.500%20742.758%20C%20789.964%20747.511%2C%20810.244%20752.822%2C%20808.568%20750.109%20C%20808.190%20749.499%2C%20807.425%20749%2C%20806.866%20749%20C%20803.445%20749%2C%20785.728%20736.388%2C%20788.044%20735.601%20C%20788.845%20735.328%2C%20795.125%20733.095%2C%20802%20730.638%20C%20831.956%20719.930%2C%20855.897%20716.803%2C%20880%20720.449%20C%20900.909%20723.611%2C%20923.364%20733.838%2C%20927.866%20742.250%20L%20929.162%20744.672%20926.581%20748.476%20C%20925.162%20750.567%2C%20924%20753.151%2C%20924%20754.216%20L%20924%20756.154%20927.077%20753.077%20C%20930.811%20749.342%2C%20931.033%20749.331%2C%20936.021%20752.633%20C%20940.625%20755.680%2C%20941.170%20758.555%2C%20937.750%20761.760%20C%20935.683%20763.696%2C%20933.311%20764.352%2C%20912.729%20768.676%20C%20908.178%20769.632%2C%20908.558%20771%2C%20913.376%20771%20C%20923.841%20771%2C%20925.088%20773.614%2C%20916%20776.501%20C%20895.906%20782.885%2C%20880.997%20794.381%2C%20837.500%20837.033%20C%20788.845%20884.742%2C%20759.666%20900.933%2C%20687%20920.540%20C%20607.668%20941.946%2C%20572.661%20959.536%2C%20496%201016.511%20C%20480.325%201028.161%2C%20460.750%201042.533%2C%20452.500%201048.450%20L%20437.500%201059.207%20428.500%201058.550%20C%20413.346%201057.444%2C%20396.428%201051.805%2C%20388%201045.049%20L%20385.500%201043.045%20388.172%201040.773%20C%20416.396%201016.769%2C%20433.151%201003.698%2C%20466.020%20980.040%20C%20505.960%20951.295%2C%20514.695%20943.684%2C%20542.925%20913.039%20C%20576.217%20876.899%2C%20595.193%20860.644%2C%20622%20845.306%20C%20626.125%20842.946%2C%20629.050%20841.013%2C%20628.500%20841.011%20C%20627.950%20841.009%2C%20620.525%20842.320%2C%20612%20843.924%20C%20525.770%20860.146%2C%20460.909%20863.575%2C%20403.586%20854.940%20C%20388.269%20852.632%2C%20387.593%20852.826%2C%20397.198%20856.764%20C%20422.994%20867.340%2C%20442.527%20870.471%2C%20482.500%20870.434%20C%20512.956%20870.407%2C%20551.850%20866.993%2C%20574.406%20862.368%20L%20577.313%20861.772%20564.511%20874.136%20C%20557.470%20880.936%2C%20544.197%20895.050%2C%20535.016%20905.500%20C%20506.127%20938.378%2C%20500.095%20943.634%2C%20438.944%20989.218%20C%20365.543%201043.931%2C%20318.444%201091.099%2C%20294.063%201134.309%20C%20289.264%201142.815%2C%20290.705%201142.779%2C%20316.982%201133.744%20C%20370.519%201115.334%2C%20409.674%201092.110%2C%20492.225%201029.801%20C%20568.164%20972.483%2C%20603.136%20955.169%2C%20683.500%20935.109%20C%20765.526%20914.633%2C%20793.133%20898.551%2C%20850.200%20838%20C%20893.940%20791.591%2C%20912.209%20779.049%2C%20936.128%20779.012%20C%20944.558%20778.999%2C%20945.784%20779.708%2C%20946.919%20785.256%20C%20948.533%20793.150%2C%20953.500%20783.901%2C%20953.500%20773%20L%20953.500%20765.500%20950.805%20760.916%20C%20947.865%20755.915%2C%20941.801%20749.983%2C%20937.193%20747.600%20C%20935.229%20746.584%2C%20934.060%20745.049%2C%20933.635%20742.927%20C%20931.833%20733.915%2C%20910.163%20719.865%2C%20889.500%20714.311%20L%20879.500%20711.623%20858.500%20711.561%20L%20837.500%20711.500%20827%20713.735%20C%20821.225%20714.965%2C%20810.425%20717.847%2C%20803%20720.140%20C%20786.552%20725.220%2C%20784.725%20725.500%2C%20777.614%20724.024%20L%20771.991%20722.856%20767.270%20717.387%20C%20751.624%20699.265%2C%20741.405%20677.522%2C%20727.374%20632.500%20C%20697.285%20535.950%2C%20674.289%20504.429%2C%20545%20382.517%20C%20480.506%20321.703%2C%20419.505%20258.710%2C%20393.615%20226.189%20C%20361.980%20186.453%2C%20333.633%20137.262%2C%20328.532%20113.250%20C%20327.659%20109.141%2C%20326.432%20109.089%2C%20325.625%20113.125%0A%20%20%20%20M%20281.395%20199.500%20C%20282.810%20235.545%2C%20303.464%20277.305%2C%20339.759%20317.500%20C%20374.930%20356.451%2C%20410.780%20385.915%2C%20502%20450.840%20C%20561.889%20493.465%2C%20586.005%20511.669%2C%20609.314%20531.845%20C%20625.712%20546.039%2C%20623.109%20542.173%2C%20605.307%20525.893%20C%20572.670%20496.048%2C%20564.340%20489.253%2C%20489%20431.017%20C%20370.330%20339.286%2C%20315.781%20276.899%2C%20284.823%20197.500%20L%20280.924%20187.500%20281.395%20199.500%0A%20%20%20%20M%20263.312%20294.632%20C%20266.453%20348.604%2C%20297.375%20400.293%2C%20353.035%20444.609%20C%20386.882%20471.558%2C%20420.684%20492.390%2C%20494%20531.483%20C%20572.452%20573.316%2C%20603.218%20592.793%2C%20637.500%20622.333%20L%20644.500%20628.365%20636%20619.595%20C%20609.575%20592.333%2C%20571.400%20565.868%2C%20496%20522.542%20C%20354.638%20441.312%2C%20296.305%20383.785%2C%20267.822%20297.516%20C%20262.844%20282.438%2C%20262.594%20282.278%2C%20263.312%20294.632%0A%20%20%20%20M%20279.349%20430.750%20C%20279.614%20431.712%2C%20280.138%20434.750%2C%20280.512%20437.500%20C%20284.375%20465.897%2C%20304.213%20502.630%2C%20329.659%20528.507%20C%20365.301%20564.752%2C%20407.249%20587.503%2C%20502%20621.978%20C%20568.779%20646.275%2C%20591.379%20656.738%2C%20622.972%20677.981%20C%20644.605%20692.527%2C%20672.896%20718.509%2C%20686.962%20736.750%20C%20693.673%20745.454%2C%20695.292%20747.017%2C%20692.307%20741.911%20C%20683.012%20726.016%2C%20651.195%20693.213%2C%20628.838%20676.476%20C%20599.118%20654.226%2C%20573.746%20641.031%2C%20514.197%20616.852%20C%20378.820%20561.885%2C%20318.914%20515.035%2C%20283.948%20436.784%20C%20280.850%20429.851%2C%20278.106%20426.251%2C%20279.349%20430.750%0A%20%20%20%20M%20344%20570.774%20C%20344%20584.883%2C%20370.800%20627.002%2C%20394.145%20649.581%20C%20420.530%20675.100%2C%20451.018%20694.373%2C%20524.500%20731.985%20C%20545.822%20742.899%2C%20548.209%20744.350%2C%20543.469%20743.513%20C%20511.709%20737.906%2C%20475.156%20740.069%2C%20383.500%20752.981%20C%20288.380%20766.381%2C%20238.541%20768.715%2C%20203.601%20761.408%20C%20195.453%20759.704%2C%20194.938%20759.949%2C%20198.293%20763.937%20C%20212.799%20781.176%2C%20248.537%20798.977%2C%20282.560%20805.910%20C%20317.664%20813.064%2C%20348.059%20810.901%2C%20412.500%20796.664%20C%20470.614%20783.825%2C%20507.687%20778.669%2C%20529.458%20780.398%20C%20534.119%20780.768%2C%20535.596%20780.663%2C%20533.825%20780.085%20C%20520.306%20775.677%2C%20468.088%20779.010%2C%20424.749%20787.047%20C%20368.612%20797.458%2C%20354.583%20799.225%2C%20328%20799.237%20C%20292.573%20799.253%2C%20259.878%20792.120%2C%20233.043%20778.522%20C%20226.424%20775.168%2C%20226.544%20775.112%2C%20238%20776.238%20C%20267.622%20779.147%2C%20308.234%20775.694%2C%20398.500%20762.592%20C%20494.932%20748.594%2C%20539.336%20748.934%2C%20578.625%20763.970%20C%20598.384%20771.532%2C%20624.356%20792.513%2C%20638.150%20812.056%20C%20645.483%20822.446%2C%20646.191%20822.653%2C%20642.240%20813.250%20C%20627.982%20779.313%2C%20602.010%20758.928%2C%20509.500%20709.061%20C%20429.649%20666.017%2C%20383.064%20627.872%2C%20350.203%20578.620%20C%20343.953%20569.252%2C%20344%20569.312%2C%20344%20570.774%0A%20%20%20%20M%20885%20733.638%20C%20881.545%20734.245%2C%20865%20740.129%2C%20865%20740.752%20C%20865%20741.030%2C%20868.115%20740.951%2C%20871.923%20740.576%20L%20878.845%20739.894%20877.790%20743.333%20C%20876.276%20748.267%2C%20877.549%20753.321%2C%20881.206%20756.897%20C%20890.125%20765.617%2C%20906.430%20759.462%2C%20906.248%20747.444%20L%20906.183%20743.179%20909.592%20744.603%20C%20914.402%20746.612%2C%20913.822%20745.038%2C%20908.164%20740.723%20C%20900.611%20734.963%2C%20892.168%20732.381%2C%20885%20733.638%0A%20%20%20%20M%20846.594%20742.645%20C%20835.149%20746.159%2C%20828.747%20756.089%2C%20824.123%20777.500%20C%20821.498%20789.655%2C%20818.653%20796.870%2C%20813.390%20804.718%20C%20808.110%20812.592%2C%20808.082%20812.511%2C%20814.989%20809.228%20C%20828.450%20802.831%2C%20840.975%20784.970%2C%20844.521%20767.115%20C%20846.686%20756.218%2C%20848.958%20751.085%2C%20854.079%20745.530%20L%20858.255%20741%20854.877%20741.070%20C%20853.020%20741.108%2C%20849.292%20741.817%2C%20846.594%20742.645%0A%20%20%20%20M%20890.362%20742.500%20C%20889.486%20744.781%2C%20890.711%20747%2C%20892.846%20747%20C%20895.733%20747%2C%20897.565%20744.386%2C%20896%20742.500%20C%20895.315%20741.675%2C%20893.896%20741%2C%20892.846%20741%20C%20891.796%20741%2C%20890.678%20741.675%2C%20890.362%20742.500%0A%20%20%20%20M%20928.624%20755.538%20C%20927.980%20757.216%2C%20930.255%20758.578%2C%20931.952%20757.530%20C%20932.528%20757.173%2C%20933%20756.234%2C%20933%20755.441%20C%20933%20753.512%2C%20929.371%20753.592%2C%20928.624%20755.538%0A%20%20%20%20M%20536%20808.575%20C%20534.075%20808.798%2C%20527.550%20809.474%2C%20521.500%20810.076%20C%20508.443%20811.377%2C%20489.920%20814.677%2C%20468.260%20819.562%20C%20392.882%20836.563%2C%20360.905%20837.049%2C%20310.730%20821.956%20C%20295.138%20817.266%2C%20294.636%20817.385%2C%20304.387%20823.462%20C%20344.611%20848.533%2C%20384.079%20849.686%2C%20464.618%20828.146%20C%20512.728%20815.278%2C%20539.596%20810.698%2C%20567.685%20810.575%20C%20577.685%20810.531%2C%20583.956%20810.161%2C%20582.685%20809.689%20C%20580.342%20808.820%2C%20541.824%20807.901%2C%20536%20808.575%0A%20%20%20%20M%20362.860%201064.771%20C%20342.095%201086.080%2C%20315.735%201119%2C%20319.437%201119%20C%20327.273%201119%2C%20371.769%201099.413%2C%20396%201085.296%20C%20419.832%201071.412%2C%20421.647%201070%2C%20415.660%201070%20C%20406.576%201070%2C%20388.155%201063.221%2C%20379.022%201056.516%20L%20374.289%201053.042%20362.860%201064.771%22/%3E%0A%20%20%3C/g%3E%0A%3C/svg%3E%0A">Cortex Case</strong>
+    <div id="siteBox" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1" y="3" width="22" height="8" rx="2"/><rect x="1" y="14" width="22" height="8" rx="2"/><path d="M16 7h.1M19 7h.1M16 18h.1M19 18h.1"/></svg>
+      <span id="site"></span>
+    </div>
+  </header>
+  <div class="heading"><h1>Server update</h1><span id="installed"></span></div>
+  <ol class="steps" aria-label="Update progress">
+    <li aria-current="step"><span>1</span>Package</li>
+    <li><span>2</span>Review</li>
+    <li><span>3</span>Install</li>
+  </ol>
+  <article>
+    <noscript>Enable JavaScript and reopen the installer.</noscript>
+    <section id="package" hidden>
+      <div id="drop">
+        <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M14 17V1m-6 6 6-6 6 6M6 14H4a3 3 0 0 0-3 3v3a3 3 0 0 0 3 3h20a3 3 0 0 0 3-3v-3a3 3 0 0 0-3-3h-2"/></svg>
+        <h2>Drop a .cortex file here</h2>
+        <button id="browse">Choose file</button>
+      </div>
+      <p class="notice">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 5v6c0 5 4 9 9 11 5-2 9-6 9-11V5L12 2Z"/><path d="m8 12 3 3 5-6"/></svg>
+        Your package is verified before any changes are made.
+      </p>
+    </section>
+    <input hidden type="file" id="file" accept=".cortex">
+    <section id="details">
+      <div role="status">
+        <h2 id="title">Connecting to installer…</h2>
+        <p id="message"></p>
+      </div>
+      <p id="fileName" hidden></p>
+      <progress hidden aria-label="Upload progress"></progress>
+      <p id="meter" hidden></p>
+      <section id="review" hidden>
+        <div class="row"><span>New version</span><strong id="newVersion"></strong></div>
+        <p id="revision"></p>
+        <label><input id="enable" type="checkbox" checked> Enable future updates in Settings. This installs a background service on TrueNAS that starts at boot and trusts this publisher.</label>
+        <p id="warning">Save your work first. The installer will back up the server before applying the update. The site and sync will be unavailable during installation.</p>
+        <div class="actions">
+          <button class="secondary" id="change">Change package</button>
+          <button id="install">Back up and install</button>
+        </div>
+      </section>
+      <p id="waiting" hidden>Keep this page open while the update runs.</p>
+      <ul id="log" hidden aria-label="Update activity" aria-live="polite"></ul>
+    </section>
+    <p id="error" role="alert" hidden></p>
+    <button id="replace" hidden>Choose another package</button>
+    <button id="retry" class="secondary" hidden>Check status</button>
+  </article>
+</main>
+<script>
+(() => {
+  "use strict";
+  let session = location.hash.slice(1);
+  // Allow a refresh during a long transfer. The key stays in this tab.
+  try {
+    if (session) sessionStorage.setItem("session", session);
+    else session = sessionStorage.getItem("session") || "";
+  } catch {}
+  history.replaceState(null, "", location.pathname);
+  const get = id => document.getElementById(id);
+  const headers = { "X-Cortex-Session": session };
+  const progress = document.querySelector("progress");
+  let timer, phase, reviewed, installing = false;
+  const showText = (id, text) => {
+    const node = get(id);
+    if (node.textContent !== text) node.textContent = text;
+    node.hidden = !text;
+  };
+  function panel(next, title = "", message = "") {
+    clearTimeout(timer);
+    phase = next;
+    document.body.dataset.phase = next;
+    const step = installing || next === "done" ? 2 : next === "ready" ? 1 : 0;
+    document.querySelectorAll(".steps li").forEach((node, i) => {
+      if (i === step) node.setAttribute("aria-current", "step");
+      else node.removeAttribute("aria-current");
+      node.classList.toggle("complete", i < step);
+      node.firstChild.textContent = i < step ? "✓" : String(i + 1);
+    });
+    get("package").hidden = next !== "idle";
+    get("details").hidden = next === "idle";
+    get("review").hidden = next !== "ready";
+    get("waiting").hidden = next !== "installing";
+    get("retry").hidden = get("replace").hidden = true;
+    get("fileName").hidden = get("meter").hidden = next !== "uploading";
+    get("log").hidden = true;
+    progress.hidden = !["uploading","verifying","installing"].includes(next);
+    progress.removeAttribute("value");
+    progress.setAttribute("aria-label", title);
+    showText("error", "");
+    showText("title", title);
+    showText("message", message);
+  }
+  function problem(message, expired = false) {
+    panel("error", expired ? "Reopen the installer" : "Unable to confirm status");
+    showText("error", message);
+    get("retry").hidden = expired;
+  }
+  const reopen = () => problem("Open the local installer again to start a new session.", true);
+  const disconnected = () => problem("The installer did not respond. Check its status before trying again.");
+  function render(status, body) {
+    if (status === 401 || status === 403) return reopen();
+    if (status < 200 || status >= 300 || !body) return problem(body?.error || "Unable to read the installer response.");
+    const { phase: next, current, version, revision, package_id, message, steps, site } = body;
+    const titles = {
+      idle: "", receiving: "Receiving package…", verifying: "Verifying package…", ready: "Package verified",
+      installing: "Installing update…", done: "Update complete", failed: "Update stopped"
+    };
+    if (!Object.hasOwn(titles, next)) return disconnected();
+    if (next === "installing" || body.install_started) installing = true;
+    if (["idle","ready","receiving","verifying"].includes(next)) installing = false;
+    showText("site", site || "");
+    get("siteBox").hidden = !site;
+    showText("installed", current ? "Installed " + current : "");
+    panel(next, titles[next], message || "");
+    if (next === "ready") {
+      if (!current || !version || !package_id) return problem("The installer could not confirm both versions. Check the server connection.");
+      reviewed = package_id;
+      showText("newVersion", version);
+      showText("revision", revision ? "Revision " + revision.slice(0, 12) : "");
+    }
+    if (next === "failed") {
+      get("retry").hidden = !installing;
+      get("replace").hidden = installing;
+    }
+    const log = get("log");
+    if (steps?.length && !["idle","ready"].includes(next)) {
+      log.hidden = false;
+      const follow = log.scrollHeight - log.clientHeight - log.scrollTop < 24;
+      while (log.children.length > steps.length) log.lastChild.remove();
+      steps.forEach((step, index) => {
+        const li = log.children[index] || log.appendChild(document.createElement("li"));
+        if (li.textContent !== step) li.textContent = step;
+      });
+      if (follow) log.scrollTop = log.scrollHeight;
+    }
+    if (["receiving","verifying","installing"].includes(next)) timer = setTimeout(check, 1400);
+  }
+  async function request(path, options = {}) {
+    try {
+      const response = await fetch(path, {
+        headers: { ...headers, "Content-Type": "application/json" }, cache:"no-store",
+        redirect:"error", credentials:"omit", signal:AbortSignal.timeout(30000), ...options
+      });
+      const body = await response.json().catch(() => null);
+      render(response.status, body);
+    } catch { disconnected(); }
+  }
+  function check() {
+    get("retry").hidden = true;
+    request("/api/status");
+  }
+  function upload(files) {
+    if (!["idle","ready","failed"].includes(phase) || installing) return;
+    const file = files[0];
+    if (!file) return;
+    if (files.length !== 1 || !/\.cortex$/i.test(file.name) || !file.size) {
+      return showText("error", "Choose one nonempty .cortex file.");
+    }
+    reviewed = null;
+    panel("uploading", "Uploading package…");
+    showText("fileName", file.name);
+    const xhr = new XMLHttpRequest();
+    const size = n => (n / 1e6).toLocaleString(undefined, { maximumFractionDigits:1 }) + " MB";
+    const update = loaded => {
+      progress.max = file.size;
+      progress.value = loaded;
+      showText("meter", Math.floor(loaded * 100 / file.size) + "% · " + size(loaded) + " of " + size(file.size));
+    };
+    update(0);
+    xhr.upload.addEventListener("progress", e => update(e.loaded));
+    xhr.upload.addEventListener("load", () => showText("title", "Checking package…"));
+    xhr.addEventListener("load", () => render(xhr.status, xhr.response));
+    xhr.addEventListener("error", disconnected);
+    xhr.addEventListener("abort", disconnected);
+    xhr.open("POST", "/api/upload");
+    xhr.responseType = "json";
+    xhr.setRequestHeader("X-Cortex-Session", session);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.send(file);
+  }
+  get("install").addEventListener("click", () => {
+    if (phase !== "ready" || !reviewed) return;
+    installing = true;
+    panel("installing", "Starting backup…");
+    request("/api/install", { method:"POST", body:JSON.stringify({ package_id:reviewed, enable:get("enable").checked }) });
+  });
+  get("retry").addEventListener("click", check);
+  for (const id of ["browse", "change", "replace"]) get(id).addEventListener("click", () => get("file").click());
+  get("file").addEventListener("change", event => {
+    upload(event.target.files);
+    event.target.value = "";
+  });
+  document.addEventListener("dragover", event => event.preventDefault());
+  document.addEventListener("drop", event => event.preventDefault());
+  const drop = get("drop");
+  drop.addEventListener("dragover", () => drop.classList.add("over"));
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", event => {
+    drop.classList.remove("over");
+    upload(event.dataTransfer.files);
+  });
+  if (session) check();
+  else reopen();
+})();
+</script>
+</body>
+</html>
