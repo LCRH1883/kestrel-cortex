@@ -92,7 +92,7 @@ docker compose -f apps/legal/server/compose.yaml build app
 # backend: one shard, as CI runs it (shards 1-4); or drop the paths to run everything.
 # Use your own TEST_DB_NAME starting with test_. --no-deps uses the running dev database server.
 python3 scripts/ci/test-shards.py 4 --list
-docker compose -f apps/legal/server/compose.yaml run --rm --no-deps -T -e TEST_DB_NAME=test_mine app \
+docker compose -f apps/legal/server/compose.yaml run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e TEST_DB_NAME=test_mine app \
   python -m pytest -q -p no:logging -p no:cacheprovider --create-db $(python3 scripts/ci/test-shards.py 4 1)
 
 # migrations

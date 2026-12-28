@@ -145,6 +145,7 @@ pub fn build_support_bundle(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read;
     use tempfile::tempdir;
     use zip::ZipArchive;
 
@@ -179,8 +180,13 @@ mod tests {
         let mut archive = ZipArchive::new(archive_file).unwrap();
         let mut names = Vec::new();
         for i in 0..archive.len() {
-            names.push(archive.by_index(i).unwrap().name().to_string());
+            names.push(archive.by_index(i).unwrap().name().unwrap().into_owned());
         }
+        let mut log = archive.by_name("logs/desktop.log").unwrap();
+        assert_eq!(log.compression(), zip::CompressionMethod::Deflated);
+        let mut text = String::new();
+        log.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "startup ok\n");
         names.sort();
 
         assert_eq!(names, vec!["logs/desktop.log", "logs/django.log", "system.json"]);

@@ -14,6 +14,11 @@ On macOS, open **Kestrel Cortex OSINT** in your user's Applications folder. On m
 
 The installer builds the OSINT image, starts its database, web server and worker, and installs the runtime files. All three services run in the `kestrel-cortex-osint` Compose project. The only published port listens on the local loopback interface. Once installed, the checkout can be moved or closed. Docker must be running to use the app.
 
+The backend builds Pillow from a checksum-verified upstream revision containing the
+[ImageMath fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08).
+Docker needs access to GitHub and Debian packages for that step. The compiler and development headers
+are removed before the image runs.
+
 ## Data and startup
 
 | Item | Location |

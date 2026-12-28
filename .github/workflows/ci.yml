@@ -157,7 +157,7 @@ jobs:
           paths=$(python3 scripts/ci/test-shards.py "$SHARDS" "$SHARD")
           echo "packages: $paths"
           # shellcheck disable=SC2086 # $paths is a space-separated list of package paths
-          docker compose -f apps/legal/server/compose.yaml run --rm -T -e TEST_DB_NAME=test_ci app \
+          docker compose -f apps/legal/server/compose.yaml run --rm -T -v "$PWD/tests:/app/tests:ro" -e TEST_DB_NAME=test_ci app \
             python -m pytest -q -p no:logging -p no:cacheprovider --create-db $paths
       - if: always()
         run: docker compose -f apps/legal/server/compose.yaml down -v

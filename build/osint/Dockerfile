@@ -2,8 +2,17 @@ FROM python:3.13-slim-bookworm AS backend
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /opt/osint
 COPY apps/osint/backend/requirements.txt /tmp/osint-requirements.txt
-RUN pip install --no-cache-dir -r /tmp/osint-requirements.txt && useradd --create-home --uid 10001 osint
-RUN install -d -o osint -g osint -m 700 /var/lib/osint/vault /var/lib/osint/speech
+# Compile the pinned Pillow fix with image codecs, then remove the build tools.
+RUN set -eu; \
+    build_deps="gcc libc6-dev zlib1g-dev libjpeg62-turbo-dev libwebp-dev libtiff-dev libopenjp2-7-dev libfreetype6-dev liblcms2-dev"; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends $build_deps \
+        zlib1g libjpeg62-turbo libwebp7 libwebpdemux2 libwebpmux3 libtiff6 libopenjp2-7 libfreetype6 liblcms2-2; \
+    pip install --no-cache-dir -r /tmp/osint-requirements.txt; \
+    apt-get purge -y --auto-remove $build_deps; \
+    rm -rf /var/lib/apt/lists/*; \
+    python -c "from PIL import Image, ImageMath, ImageCms, ImageFont, WebPImagePlugin"; \
+    useradd --create-home --uid 10001 osint
 # On-demand recognition uses only the installed languages and the locally rendered page.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-eng tesseract-ocr-kor \

@@ -11,7 +11,8 @@ whitenoise==6.12.0
 pypdfium2==5.15.2
 fpdf2==2.9.0
 # Validate imported PNG screenshots locally. Already present through fpdf2.
-Pillow==13.0.0
+# GHSA-rr9w-vmjp-9cg9: upstream fix pending a patched PyPI wheel.
+Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05
 # Same pinned version as Cortex Case.
 pillow-heif==1.9.0  # BSD-3-Clause (bundles LGPL libheif/libde265, GPL-2.0+ x265): read iPhone HEIC photos
 # Strip executable markup and remote resource references from offline page replay.
