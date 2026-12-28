@@ -3,7 +3,7 @@
 Used by `tests/integration/qualify_deadlines.py`. Every name, place, number and date is made up. One message per file,
 with its attachments.
 
-## Limits, fixed on 2026-12-26 before the code was written
+## Acceptance criteria
 
 | What | Limit |
 |---|---|
@@ -54,11 +54,4 @@ ways, such as "2시" without 오전 or 오후); and a few words copied from the 
 - A date that was cancelled or replaced. The new date, when it is written, is one to find.
 - Dates of ordinary life: a delivery, a holiday, an invoice period, opening hours, a contract's term.
 
-| Set | Written by | Result | What followed |
-|---|---|---|---|
-| `practice-ko`, 36 messages | the author of the code | 26 Dec 2026, `qwen3.5:4b-q4_K_M`: 34 suggested, 34 right; 34 of 34 found | It says little: the author wrote both. The first rules, tried on the next set, found only 64 of 106. |
-| `practice-ko-2`, 90 messages | an AI writer that had not seen the code | 26 Dec 2026, last run before the blind set: 104 suggested, 101 right; 101 of 106 found; no wrong date or time; 2 of the 31 messages with nothing to find got a suggestion | The rules were changed with this set in view, so it is no proof. They now rule out only what is certain and leave the rest to the AI. |
-| `blind-ko`, 100 messages | an AI writer that had not seen the code or the other sets; a second one labelled the messages again and agreed on all 104 dates | 26 Dec 2026, run once, `qwen3.5:4b-q4_K_M` in a local Ollama: 92 suggested, 91 right (99%); 91 of 104 found (87%); no wrong date, time or word; 1 of the 38 messages with nothing to find got a suggestion | **Passed: switched on (`deadline_reading.KOREAN`), the rules not changed afterwards.** The one wrong suggestion was a hearing that "will not be held". The set has been used: another change needs a new one. |
-
-SHA-1 of the rules as measured: `deadline_words_ko.py` `5d83991585d0c49bcbd2089a9a95e72e3f201d47`, `deadline_dates_ko.py` `4eab6d8635310d9bda3076153d3abb26a5d48119`.
-What the set does not test: "tomorrow", "next Friday", midnight, and a hosted AI service.
+Use these examples for regression tests. Changes to the rules require a fresh independent evaluation.
