@@ -1,8 +1,11 @@
 """Word drafts: creation, save, fidelity round trip through python-docx and LibreOffice. Synthetic data only."""
 
 import io
+import os
 import re
+import subprocess
 import zipfile
+from pathlib import Path
 
 import docx
 import pdfplumber
@@ -11,14 +14,24 @@ from docx.enum.section import WD_SECTION
 from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls, qn
+from docx.opc.constants import CONTENT_TYPE as CT, RELATIONSHIP_TYPE as RT
+from docx.opc.packuri import PackURI
+from docx.opc.part import Part
+from lxml import etree
 
 from caseorg_core.drafts import services, wordfile
 from caseorg_core.drafts.models import WorkingDocument, WorkingRevision
 from caseorg_core.drafts.testing import block, client_for, seed_evidence, setup_proceedings
+from caseorg_core.platform import tools
 
 SENTENCE = "The approval request is still pending."
 KOREAN = "원고는 2024년 5월 3일 승인 요청이 보류 중이었다고 주장한다."
 DOCX_TYPE = wordfile.MEDIA_TYPE
+FOOTNOTES = (
+    "First section first footnote.",
+    "First section second footnote.",
+    "Second section first footnote.",
+)
 
 
 @pytest.fixture
@@ -59,6 +72,32 @@ def fetch(client, url) -> bytes:
 # ------------------------------------------------------------------ fixture
 
 
+def _add_footnotes(document, paragraphs) -> None:
+    notes = parse_xml(f'<w:footnotes {nsdecls("w")}/>')
+    for note_id, kind in ((-1, "separator"), (0, "continuationSeparator")):
+        notes.append(parse_xml(
+            f'<w:footnote {nsdecls("w")} w:type="{kind}" w:id="{note_id}">'
+            f'<w:p><w:r><w:{kind}/></w:r></w:p></w:footnote>'
+        ))
+    for note_id, (paragraph, note_text) in enumerate(zip(paragraphs, FOOTNOTES, strict=True), 1):
+        paragraph.add_run()._r.append(parse_xml(
+            f'<w:footnoteReference {nsdecls("w")} w:id="{note_id}"/>'
+        ))
+        notes.append(parse_xml(
+            f'<w:footnote {nsdecls("w")} w:id="{note_id}"><w:p><w:r><w:footnoteRef/></w:r>'
+            f'<w:r><w:t xml:space="preserve"> {note_text}</w:t></w:r></w:p></w:footnote>'
+        ))
+    part = Part(PackURI("/word/footnotes.xml"), CT.WML_FOOTNOTES, etree.tostring(notes), document.part.package)
+    document.part.relate_to(part, RT.FOOTNOTES)
+    document.settings.element.insert_element_before(
+        parse_xml(
+            f'<w:footnotePr {nsdecls("w")}><w:numRestart w:val="continuous"/>'
+            '<w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>'
+        ),
+        "w:endnotePr", "w:compat",
+    )
+
+
 def fidelity_fixture() -> bytes:
     """Invented legal-format document with the structures the importer handles (python-docx 1.2)."""
     d = docx.Document()
@@ -72,7 +111,7 @@ def fidelity_fixture() -> bytes:
     sec.footer.paragraphs[0].text = "FOOTER Private working draft"
 
     d.add_heading("Statement of facts (synthetic)", level=1)
-    d.add_paragraph("Background paragraph in a custom style.", style="Pleading Body")
+    first_note = d.add_paragraph("Background paragraph in a custom style.", style="Pleading Body")
     for text in ("Alpha item one", "Alpha item two", "Alpha item three"):
         d.add_paragraph(text, style="List Number")
 
@@ -93,7 +132,7 @@ def fidelity_fixture() -> bytes:
     table.cell(0, 0).text, table.cell(0, 1).text = "Date", "Event"
     table.cell(1, 0).text, table.cell(1, 1).text = "2024-05-03", "승인 요청 보류"
 
-    d.add_paragraph(KOREAN, style="Pleading Body")
+    second_note = d.add_paragraph(KOREAN, style="Pleading Body")
     commented = d.add_paragraph("Paragraph with a reviewer comment.", style="Pleading Body")
     d.add_comment(commented.runs, text="Check the date against EV-0042.", author="Reviewer", initials="RV")
 
@@ -109,7 +148,8 @@ def fidelity_fixture() -> bytes:
     ))
 
     d.add_section(WD_SECTION.NEW_PAGE)
-    d.add_paragraph("Second section after a section break.", style="Pleading Body")
+    third_note = d.add_paragraph("Second section after a section break.", style="Pleading Body")
+    _add_footnotes(d, (first_note, second_note, third_note))
     buf = io.BytesIO()
     d.save(buf)
     return buf.getvalue()
@@ -140,10 +180,39 @@ def assert_structure_survives(data: bytes) -> None:
     assert len(d.tables) == 1 and d.tables[0].cell(1, 1).text == "승인 요청 보류"
     assert len(d.sections) == 2
     assert any(KOREAN == p.text for p in d.paragraphs)
+    _assert_footnotes(d)
     # Comment and tracked changes are kept, not accepted.
     assert [c.text for c in d.comments] == ["Check the date against EV-0042."]
     xml = _xml(data)
     assert "<w:ins " in xml and "<w:del " in xml and "deleted words" in xml
+
+
+def _assert_footnotes(document) -> None:
+    notes = etree.fromstring(document.part.part_related_by(RT.FOOTNOTES).blob)
+    text_by_id = {
+        note.get(qn("w:id")): "".join(node.text or "" for node in note.iter(qn("w:t"))).strip()
+        for note in notes
+    }
+    linked = [
+        (paragraph.text, text_by_id[ref.get(qn("w:id"))])
+        for paragraph in document.paragraphs
+        for ref in paragraph._p.iter(qn("w:footnoteReference"))
+    ]
+    assert linked == [
+        ("Background paragraph in a custom style.", FOOTNOTES[0]),
+        (KOREAN, FOOTNOTES[1]),
+        ("Second section after a section break.", FOOTNOTES[2]),
+    ]
+
+
+def _assert_pdf_numbering(pages: list[str]) -> None:
+    assert re.search(r"(?m)^\s*1\.\s*Alpha item one", pages[0])
+    assert re.search(r"(?m)^\s*3\.\s*Alpha item three", pages[0])
+    assert re.search(r"(?m)^\s*1\.\s*Restart item one", pages[0])
+    assert re.search(r"(?m)^\s*2\.\s*Restart item two", pages[0])
+    assert re.search(r"(?m)^\s*1\s*First section first footnote\.", pages[0])
+    assert re.search(r"(?m)^\s*2\s*First section second footnote\.", pages[0])
+    assert re.search(r"(?m)^\s*3\s*Second section first footnote\.", pages[-1])
 
 
 # ------------------------------------------------------------------ tests
@@ -193,12 +262,39 @@ def test_fixture_round_trip_python_docx_and_libreoffice(client, word_draft):
     text = "\n".join(pages)
     assert len(pages) >= 2 and "Second section after a section break." in pages[-1]
     assert "HEADER Synthetic v Example (C1)" in pages[0] and "FOOTER Private working draft" in pages[0]
-    assert re.search(r"(?m)^\s*1\.\s*Alpha item one", text)
-    assert re.search(r"(?m)^\s*3\.\s*Alpha item three", text)
-    assert re.search(r"(?m)^\s*1\.\s*Restart item one", text), "numbering restarts"
-    assert re.search(r"(?m)^\s*2\.\s*Restart item two", text)
+    _assert_pdf_numbering(pages)
     assert "승인 요청 보류" in text and "보류 중이었다고" in text
     assert "2024-05-03" in text
+
+
+def test_libreoffice_docx_resave_retains_notes_and_numbering(tmp_path):
+    source = tmp_path / "source.docx"
+    # The browser acceptance check can feed its downloaded revision into this same round trip.
+    browser_export = os.environ.get("CASEORG_WORD_BROWSER_EXPORT")
+    source.write_bytes(Path(browser_export).read_bytes() if browser_export else fidelity_fixture())
+    out = tmp_path / "resaved"
+    out.mkdir()
+    result = subprocess.run(
+        [
+            tools.require("soffice"),
+            f"-env:UserInstallation={(tmp_path / 'libreoffice').as_uri()}",
+            "--headless", "--convert-to", "docx:Office Open XML Text",
+            "--outdir", str(out), str(source),
+        ],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    resaved = out / source.name
+    assert result.returncode == 0 and resaved.is_file(), (result.stdout, result.stderr)
+    reopened = resaved.read_bytes()
+    document = docx.Document(io.BytesIO(reopened))
+    if browser_export:
+        assert document.paragraphs[0].text == "Statement of facts (synthetic) (Browser edit)"
+    assert len(document.sections) == 2
+    _assert_footnotes(document)
+    with pdfplumber.open(io.BytesIO(wordfile.freeze_pdf(reopened))) as pdf:
+        pages = [page.extract_text() or "" for page in pdf.pages]
+    assert len(pages) >= 2 and "Second section after a section break." in pages[-1]
+    _assert_pdf_numbering(pages)
 
 
 def test_clean_copy_is_a_recorded_derivative_never_the_default(client, user, word_draft):

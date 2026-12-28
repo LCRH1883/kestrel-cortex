@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from django.db.models import Exists, OuterRef, QuerySet
 
 from caseorg_core.cases.models import Proceeding, ProceedingParty
+from caseorg_core.cases.roles import counted
 from caseorg_core.documents.models import Acquisition, DocumentVersion, UseGrant
 from caseorg_core.review import policy
 
@@ -98,7 +99,7 @@ class Context:
             for i in range(0, len(sources), SENDER_CHUNK):
                 people += matches.senders(sources[i:i + SENDER_CHUNK])
             parties = {}
-            for pp in proceeding.parties.exclude(status=ProceedingParty.Status.REMOVED).select_related("party"):
+            for pp in counted(proceeding.parties.exclude(status=ProceedingParty.Status.REMOVED)).select_related("party"):
                 parties.setdefault(_norm(pp.party.name), (pp.party.name.strip(), pp.get_role_display()))
             cases.append(_Case(proceeding, people, [v for k, v in parties.items() if len(k) >= 3]))
         return cls(cases)

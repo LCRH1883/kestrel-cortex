@@ -15,12 +15,12 @@ import type {
 
 export type LinkKind = "relations" | "sources" | "participants";
 export const LINK_KINDS: { value: LinkKind; label: string; help: string }[] = [
-  { value: "relations", label: "Recorded relations", help: "Two events joined by a relation you or a suggestion recorded." },
-  { value: "sources", label: "Shared source passages", help: "Two events whose accounts or uses cite the same passage." },
+  { value: "relations", label: "Recorded links", help: "Two events joined by a link you or a suggestion recorded." },
+  { value: "sources", label: "The same source passage", help: "Two events whose accounts or uses cite the same passage." },
   {
     value: "participants",
-    label: "Shared parties",
-    help: "Two events naming the same party. Off by default: one party in every event links everything.",
+    label: "The same person or organisation",
+    help: "Off by default: one party in every event links everything.",
   },
 ];
 export const DEFAULT_LINKS: LinkKind[] = ["relations", "sources"];
@@ -36,15 +36,15 @@ export interface KeyEventsRequest {
 
 /** Sort choices: one indicator at a time, never a combined ranking. */
 export const SORTS: { value: KeyEventSort; label: string }[] = [
-  { value: "degree", label: "Connected events (degree)" },
-  { value: "betweenness", label: "Betweenness" },
-  { value: "articulation", label: "Joins parts of the projection" },
-  { value: "issue_coverage", label: "Issue coverage" },
-  { value: "independent_sources", label: "Distinct origins" },
-  { value: "dispute", label: "Dispute" },
-  { value: "gaps", label: "Gaps" },
-  { value: "cross_case", label: "Cases" },
+  { value: "degree", label: "Connected events" },
+  { value: "issue_coverage", label: "Claims it touches" },
+  { value: "independent_sources", label: "Sources" },
   { value: "priority", label: "Your priority" },
+  { value: "dispute", label: "In dispute" },
+  { value: "gaps", label: "Gaps" },
+  { value: "betweenness", label: "Between other events" },
+  { value: "articulation", label: "Joins separate parts" },
+  { value: "cross_case", label: "Cases" },
   { value: "date", label: "Date" },
 ];
 const SORT_VALUES = new Set<string>(SORTS.map((s) => s.value));

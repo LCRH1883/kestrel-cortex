@@ -12,6 +12,8 @@ urlpatterns = [
     path(f"{P}/backlinks", api.backlinks),
     path(f"{P}/<int:draft_id>", api.draft_detail),
     path(f"{P}/<int:draft_id>/content", api.draft_content),
+    path(f"{P}/<int:draft_id>/citations", api.draft_citations),
+    path(f"{P}/<int:draft_id>/citations/fix", api.fix_citation),
     path(f"{P}/<int:draft_id>/archive", api.draft_archive),
     path(f"{P}/<int:draft_id>/restore", api.draft_restore),
     path(f"{P}/<int:draft_id>/block-links", api.block_links),

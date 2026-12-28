@@ -1,0 +1,55 @@
+# Synthetic follow-up, written after changes
+= e701 docx minutes
+@ 2026-10-14
+Harbour cooperative
+Meeting held on 9 October 2026
+The treasurer resigned.
+The members elected a new chair.
+Next meeting: 20 November 2026
+> 2026-10-09 | treasurer resigned
+> 2026-10-09 | elected a new chair
+
+= e702 pdf diary
+@ 2025-12-31
+Delivery diary
+17 November 2025
+The van broke down.
+I called the warehouse.
+19 November 2025
+The replacement arrived.
+> 2025-11-17 | van broke down
+> 2025-11-17 | called the warehouse
+> 2025-11-19 | replacement arrived
+
+= e703 docx receipt
+@ 2025-02-03
+Receipt 818
+Paid on: 29 January 2025
+Amount paid: $2,450.00
+Printed: 3 February 2025
+> 2025-01-29 | 2,450.00
+
+= e704 pdf notice
+@ 2026-03-28
+Proposed work schedule
+1 April 2026 - remove carpet
+2 April 2026 - install tiles
+3 April 2026 - final inspection
+
+= e705 docx table
+@ 2026-08-18
+| Date | Visitor | Notes |
+| 4 August 2026 | J. Pine | Inspected the heating system. |
+| 8 August 2026 | T. West | Repaired the pressure gauge. |
+| 25 August 2026 | J. Pine | Scheduled to return |
+> 2026-08-04 | Inspected the heating system
+> 2026-08-08 | Repaired the pressure gauge
+
+= e706 pdf statement
+@ 2026-04-06
+On 9 March 2026 I submitted
+my claim to the insurer.
+On 24 March 2026 I received
+the rejection letter.
+> 2026-03-09 | my claim
+> 2026-03-24 | rejection letter

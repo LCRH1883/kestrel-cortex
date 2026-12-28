@@ -1,14 +1,16 @@
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { chronologyEventUrl } from "@caseorg/ui/links/urls";
-import { FilePdfOutlined, PlusOutlined } from "@ant-design/icons";
+import { FilePdfOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Tooltip } from "antd";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
+import { AccountMark } from "@caseorg/core-web/features/chronology/AccountMark";
+import { dateMarkWords } from "@caseorg/core-web/features/chronology/accountMarkWords";
 import { AddAccountModal, NewEventModal } from "@caseorg/core-web/features/chronology/EventForms";
-import { relationState, timelineUrl, type ChronEvent, type EventAccount, type SourceRef, type Timeline } from "@caseorg/core-web/features/chronology/types";
+import { relationState, sourceWhere, timelineUrl, type ChronEvent, type EventAccount, type SourceRef, type Timeline } from "@caseorg/core-web/features/chronology/types";
 import { Dot, TextAction } from "./ui";
 
 interface Props {
@@ -43,7 +45,7 @@ export function ClaimChronology({ code, localId, events, claims }: Props) {
     <div>
       <div className="cl-tabbar">
         <span className="cl-hint">Later accounts and competing versions are listed under the event they describe.</span>
-        <Link to={`/c/${code}/chronology?view=claim&claim=${localId}`} style={{ whiteSpace: "nowrap" }}>
+        <Link to={`/c/${code}/chronology?view=claim&claim=${localId}`} className="nowrap">
           Full chronology
         </Link>
         <TextAction icon={<PlusOutlined />} onClick={() => setAdding(true)}>
@@ -146,29 +148,22 @@ function EventRow({
 
 function AccountLine({ a, onOpenSource }: { a: EventAccount; onOpenSource: (s: SourceRef) => void }) {
   return (
-    <div style={{ display: "grid", gap: 2 }}>
+    <div className="cl-stack">
       <div className="cl-line">
         <Dot kind={a.relation} />
         <span className="cl-meta">{a.relation_label}</span>
         <span className="mono">{a.date_label}</span>
-        {a.differs_from_event && (
-          <Tooltip title="This source dates the event differently">
-            <span className="cl-stance" tabIndex={0}>
-              <Dot kind="warn" />
-              Different date
-            </span>
-          </Tooltip>
-        )}
+        <AccountMark words={dateMarkWords(a.date_mark)} inline />
         <span className="cl-meta">
-          {[a.party?.name, a.source_text, a.recorded_on && `recorded ${a.recorded_on}`, a.this_case_only && "this case only"]
+          {[a.party?.name, a.source_text, a.recorded_on && `recorded ${formatDate(a.recorded_on)}`, a.this_case_only && "this case only"]
             .filter(Boolean)
             .join(" · ")}
         </span>
         {a.source && (
           <span className="cl-acts">
-            <TextAction icon={<FilePdfOutlined />} onClick={() => onOpenSource(a.source!)}>
+            <TextAction icon={<FilePdfOutlined aria-hidden="true" />} onClick={() => onOpenSource(a.source!)}>
               <span className="mono">
-                {a.source.label} p. {a.source.page_start}
+                {[a.source.label, sourceWhere(a.source)].filter(Boolean).join(" ")}
               </span>
             </TextAction>
           </span>

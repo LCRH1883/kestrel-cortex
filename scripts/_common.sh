@@ -56,3 +56,13 @@ running_services() { "${COMPOSE[@]}" ps --status running --services 2>/dev/null 
 vault_run() {
   "${COMPOSE[@]}" run --rm --no-deps -T --user 0 --entrypoint sh ${VAULT_RUN_ARGS[@]+"${VAULT_RUN_ARGS[@]}"} app -c "$1"
 }
+
+# Where the vault keeps evidence (core/caseorg_core/documents/vault.py): one folder per case, the Evidence Inbox, and
+# the older single folder. Everything else in the volume (tmp/, restore-points/) is not evidence.
+# vault_places CMD: sh code that runs CMD for each place that exists, as "$d", from inside /vault.
+vault_places() {
+  printf 'set -e; cd /vault; for d in blobs inbox/blobs cases/*/blobs; do if [ -d "$d" ]; then %s; fi; done' "$1"
+}
+
+# vault_file_count: how many evidence files the vault volume holds, in all places together.
+vault_file_count() { vault_run "$(vault_places 'find "$d" -type f')" | wc -l | tr -d ' '; }

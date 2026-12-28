@@ -45,7 +45,7 @@ def seed(user) -> list[str]:
     )
     out.append(f"{result.acquisition.evidence_item.label}: waiting in the Evidence Inbox, no proceeding")
 
-    ev42 = EvidenceItem.objects.filter(label="EV-0042").first()
+    ev42 = EvidenceItem.objects.filter(proceeding__code="C1", label="EV-0042").first()
     if ev42 and not PrivilegeAssessment.objects.filter(item=ev42).exists():
         PrivilegeAssessment.objects.create(
             item=ev42, state=PrivilegeAssessment.State.POTENTIAL, grounds=["settlement"],

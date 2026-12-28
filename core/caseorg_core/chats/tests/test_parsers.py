@@ -272,6 +272,37 @@ def test_sniff_rejects_prose():
         parse.sniff(prose.encode())
 
 
+@pytest.mark.parametrize("key,first,last", [
+    ("whatsapp-android", "1/27/25, 9:14 AM - Ana: Tasks", "1/27/25, 9:35 AM - Bo: Confirmed"),
+    ("whatsapp-ios", "[27/01/25, 09:14:01] Ana: Tasks", "[27/01/25, 09:35:00] Bo: Confirmed"),
+    ("kakao-ko", "지수 님과 카카오톡 대화\n저장한 날짜 : 2025-01-28 10:30:00\n"
+                 "--------------- 2025년 1월 27일 월요일 ---------------\n[지수] [오전 9:14] 업무",
+     "[수빈] [오전 9:35] 확인"),
+])
+def test_detect_chat_when_a_multiline_message_fills_the_first_400_lines(key, first, last):
+    text = first + "\r\n" + "한 줄 더\r\n" * 840 + last
+    for encoding in ("utf-8", "utf-16"):
+        raw = text.encode(encoding)
+        assert parse.sniff(raw)[0] == key
+        result = engine.parse(raw, profiles.get(key))
+        start, end = result.messages
+        assert start.line_end - start.line_start == 840
+        assert end.line_start == start.line_end + 1
+        assert raw[end.byte_start:end.byte_end].decode(result.encoding) == last
+
+
+@pytest.mark.parametrize("first,last", [
+    ("27/01/25, 9:14 AM - Ana: Index", "A conclusion in prose."),
+    ("Meeting minutes\n27/01/25, 9:14 AM - Ana: Index", "27/01/25, 9:35 AM - Bo: Confirmed"),
+    ("31/02/2025, 9:14 AM - Ana: Index", "31/02/2025, 9:35 AM - Bo: Confirmed"),
+    ("27/01/25, 9:14 AM - One entry", "27/01/25, 9:35 AM - Second entry"),
+    ("[Ana] [오전 9:14] Index", "[Bo] [오전 9:35] Confirmed"),
+])
+def test_sparse_chat_detection_needs_corroborating_headers_and_readable_dates(first, last):
+    with pytest.raises(parse.NotRecognised):
+        parse.sniff((first + "\n" + "Minutes continued\n" * 460 + last).encode())
+
+
 # ------------------------------------------------------------------ files and zips
 
 
@@ -421,6 +452,35 @@ def test_decide_order_ignores_a_malformed_date():
     assert [w["count"] for w in result.warnings if w["code"] == "unparsed_time"] == [1]
 
 
+def test_impossible_calendar_date_cannot_choose_the_order_for_every_message():
+    text = "[31/02/2024, 09:00:00] A: bad\n[02/09/2024, 10:00:00] A: ambiguous\n"
+    result = run(text, "whatsapp-ios")
+    assert result.date_decision.ambiguous
+    assert result.messages[0].sent_at is None
+    assert "unparsed_time" in {w["code"] for w in result.warnings}
+
+
+def test_nonbreaking_ampm_and_conflicting_clock_markers():
+    assert dates.parse_time("2:20 p.\u00a0m.") == (14, 20, None)
+    assert dates.parse_time("12:20 a.\u202fm.") == (0, 20, None)
+    with pytest.raises(dates.BadTimestamp):
+        dates.parse_time("오전 4:03 PM")
+    msg, = run("2024-02-15, 2:20 p.\u00a0m. - A: hi", "whatsapp-android").messages
+    assert msg.local == datetime(2024, 2, 15, 14, 20)
+
+
+@pytest.mark.parametrize("bom,codec", [(b"", "utf-8"), (codecs.BOM_UTF16_LE, "utf-16-le"),
+                                       (codecs.BOM_UTF16_BE, "utf-16-be")])
+def test_old_mac_breaks_and_mixed_breaks_preserve_byte_offsets(bom, codec):
+    one = "2025-06-04, 08:00 - Mo: 한글 📖\rnext"
+    two = "2025-06-04, 08:01 - Jay: notes"
+    raw = bom + (one + "\r\n" + two + "\r").encode(codec)
+    a, b = run(raw, "whatsapp-android").messages
+    assert (a.line_start, a.line_end, b.line_start) == (1, 2, 3)
+    assert raw[a.byte_start:a.byte_end] == one.encode(codec)
+    assert raw[b.byte_start:b.byte_end] == two.encode(codec)
+
+
 def test_decide_order_no_valid_date_at_all():
     decision = dates.decide_order([("99/99/99", "10:00")], hint="dmy")
     assert decision.order == "dmy" and decision.ambiguous
@@ -496,6 +556,29 @@ def test_kakao_message_before_any_day_line_has_no_time():
     assert any(w["code"] == "unparsed_time" for w in result.warnings)
 
 
+def test_kakao_dotted_weekdays_separate_messages_but_keep_quoted_days():
+    text = (
+        "2025. 5. 8. 목요일\n"
+        "2025. 5. 8. 오후 2:20, 가 : 메모\n"
+        "2025. 5. 1. 목요일\n"
+        "방문 완료\n\n"
+        "2025. 5. 9. 금요일\n"
+        "2025. 5. 9. 오전 9:10, 나 : 확인\n"
+    )
+    result = run(text, "kakao-mobile-ko")
+    one, two = result.messages
+    assert one.body == "메모\n2025. 5. 1. 목요일\n방문 완료"
+    assert (one.line_start, one.line_end, two.line_start) == (2, 4, 7)
+    assert two.local == datetime(2025, 5, 9, 9, 10)
+    assert not result.unrecognised
+
+
+def test_notices_respect_the_preview_size():
+    text = "--------------- 2024년 10월 9일 수요일 ---------------\n[가] [오후 3:15] 안녕\n나님이 나갔습니다.\n"
+    assert len(run(text, "kakao-ko").messages) == 2
+    assert len(run(text, "kakao-ko", limit=1).messages) == 1
+
+
 @pytest.mark.parametrize("text,key", [(S.KAKAO_EN, "kakao-en"), (S.KAKAO_KO, "kakao-ko")])
 def test_kakao_sniffed_and_spans_round_trip(text, key):
     assert parse.sniff(text.encode())[0] == key
@@ -548,3 +631,15 @@ def test_teams_sniffed_and_other_html_is_not():
     assert parse.sniff(S.TEAMS_TRANSCRIPT.encode())[0] == "teams-purview"
     with pytest.raises(parse.NotRecognised):
         parse.sniff(b"<html><body><p>Meeting notes</p></body></html>")
+
+
+@pytest.mark.parametrize("notice", [
+    "Fran changed the group icon", "You changed the group icon.", "Jin changed this group’s icon",
+])
+def test_marked_iphone_icon_notice_is_separate_from_someone_quoting_it(notice):
+    text = f"[18/06/24, 14:01:00] Club: \u200e{notice}\n[18/06/24, 14:02:00] Lee: {notice}"
+    system, quoted = run(text, "whatsapp-ios").messages
+    assert system.kind == "system" and system.sender == ""
+    assert system.body.lstrip("\u200e") == notice
+    assert text.encode()[system.byte_start:system.byte_end].decode().strip() == text.splitlines()[0]
+    assert (quoted.kind, quoted.sender, quoted.body) == ("text", "Lee", notice)

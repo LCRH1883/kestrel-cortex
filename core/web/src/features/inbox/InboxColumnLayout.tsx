@@ -2,75 +2,65 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { useState, type ThHTMLAttributes } from "react";
 import { api } from "@caseorg/api-client/api";
+import { useListSetting } from "@caseorg/ui/lists/useListSetting";
 import { ColumnResizeHandle } from "@caseorg/ui/shell/ColumnResizeHandle";
+import { fitInboxColumns, inboxColumnWidths, MAX_WIDTH, type DataColumn, type Widths } from "./inboxColumnWidths";
 import "./inboxColumns.css";
 
 const WIDTHS_ENDPOINT = "correspondence/inbox-columns";
 const WIDTHS_QUERY = ["correspondence-inbox-columns"] as const;
-export const INBOX_SELECTION_WIDTH = 32;
-
-const COLUMN_WIDTHS = {
-  from: { width: 174, min: 86 },
-  subject: { width: 330, min: 112 },
-  sent: { width: 114, min: 80 },
-  label: { width: 100, min: 76 },
-  kind: { width: 74, min: 60 },
-  status: { width: 142, min: 78 },
-  proceedings: { width: 114, min: 78 },
-  flags: { width: 64, min: 56 },
-  added: { width: 114, min: 80 },
-} as const;
-const MAX_WIDTH = 1200;
-
-type DataColumn = keyof typeof COLUMN_WIDTHS;
-type Widths = Record<DataColumn, number>;
+const FILE_WIDTHS_SETTING = "InboxPage:fileColumnWidths";
 type ResizeProps = Parameters<typeof ColumnResizeHandle>[0];
 
-function resolveWidths(saved: Partial<Widths>): Widths {
-  return Object.fromEntries(Object.entries(COLUMN_WIDTHS).map(([key, spec]) => {
-    const width = saved[key as DataColumn];
-    return [key, typeof width === "number" && Number.isFinite(width)
-      ? Math.round(Math.min(MAX_WIDTH, Math.max(spec.min, width))) : spec.width];
-  })) as Widths;
-}
-
-export function useInboxColumns(enabled: boolean) {
+export function useInboxColumns(correspondence: boolean) {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Partial<Widths>>({});
+  const [mailDraft, setMailDraft] = useState<Widths>({});
+  const [fileDraft, setFileDraft] = useState<Widths>({});
+  const [fileWidths, setFileWidths] = useListSetting<Widths>(FILE_WIDTHS_SETTING, {});
   const saved = useQuery({
     queryKey: WIDTHS_QUERY,
-    queryFn: () => api<{ widths: Partial<Widths> }>(WIDTHS_ENDPOINT),
-    enabled,
+    queryFn: () => api<{ widths: Widths }>(WIDTHS_ENDPOINT),
+    enabled: correspondence,
     staleTime: Infinity,
   });
   const save = useMutation({
     scope: { id: WIDTHS_ENDPOINT },
-    mutationFn: (change: { column: DataColumn; width: number }) => api<{ widths: Partial<Widths> }>(WIDTHS_ENDPOINT, {
+    mutationFn: (change: { column: DataColumn; width: number }) => api<{ widths: Widths }>(WIDTHS_ENDPOINT, {
       method: "PATCH",
       body: JSON.stringify(change),
     }),
     onSuccess: (prefs) => queryClient.setQueryData(WIDTHS_QUERY, prefs),
     onError: () => message.error("Could not save the column width. Resize again to retry."),
   });
-  const widths = resolveWidths({ ...saved.data?.widths, ...draft });
+  const persisted = correspondence ? saved.data?.widths : fileWidths;
+  const chosen = { ...persisted, ...(correspondence ? mailDraft : fileDraft) };
+  const { specs, widths } = inboxColumnWidths(correspondence, chosen);
 
   function update(column: DataColumn, width: number, commit: boolean) {
-    setDraft((previous) => previous[column] === width ? previous : { ...previous, [column]: width });
-    if (commit) save.mutate({ column, width });
+    if (correspondence) {
+      setMailDraft((previous) => previous[column] === width ? previous : { ...previous, [column]: width });
+      if (commit) save.mutate({ column, width });
+    } else if (commit) {
+      setFileWidths((previous) => ({ ...previous, [column]: width }));
+      setFileDraft({});
+    } else {
+      setFileDraft({ [column]: width });
+    }
   }
 
   return {
-    scrollWidth: enabled ? INBOX_SELECTION_WIDTH + Object.values(widths).reduce((sum, width) => sum + width, 0) : 700,
-    column(key: DataColumn, label: string) {
-      if (!enabled) return {};
-      const spec = COLUMN_WIDTHS[key];
+    fit: (keys: DataColumn[], available: number) => fitInboxColumns(correspondence, keys, chosen, available),
+    column(key: DataColumn, label: string, subject: number) {
+      const spec = specs[key];
+      const width = key === "subject" ? subject : widths[key];
+      if (!spec || width === undefined) return {};
       return {
-        width: widths[key],
+        width,
         onHeaderCell: () => ({
           className: "inbox-resizable-column",
           inboxResize: {
-            label, width: widths[key], min: spec.min, max: MAX_WIDTH, defaultWidth: spec.width,
+            label, width, min: spec.min, max: MAX_WIDTH, defaultWidth: spec.width,
             onResize: (width, commit) => update(key, width, commit),
           } satisfies ResizeProps,
         }),

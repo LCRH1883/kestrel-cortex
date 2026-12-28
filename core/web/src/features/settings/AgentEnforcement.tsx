@@ -1,4 +1,4 @@
-import { CheckCircleFilled, WarningFilled } from "@ant-design/icons";
+import { CheckCircleFilled, WarningFilled } from "@caseorg/ui/icons";
 import { type AgentEnforcementDto, type EnforcementDto, enforcementWords } from "./agentEnforcementWords";
 
 export type { AgentEnforcementDto };

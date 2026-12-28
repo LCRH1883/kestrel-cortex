@@ -59,6 +59,8 @@ def test_the_inbox_lists_emails_and_letters_with_attachments_inside_their_email(
     assert email in listed and letter in listed
     assert not parts & set(listed), "attachments are listed inside their email, not as rows"
     assert listed[email]["has_attachments"]
+    assert list(rows_by_label(inbox(client, item_id=listed[email]["id"]))) == [email]
+    assert inbox(client, sorted="1", item_id=listed[email]["id"])["results"] == []
     counts = body["sort_counts"]
     assert counts["unsorted"] == before["unsorted"] + 2 and counts["all"] == before["all"] + 2
     assert counts["sorted"] == before["sorted"]
@@ -95,8 +97,9 @@ def test_move_to_case_takes_the_attachments_and_remove_brings_them_back(client, 
     assert visible("C2", {email, *parts}) == set()
     assert email in rows_by_label(inbox(client, no_case="1"))
     for label in {email, *parts}:
-        entry = InboxEntry.objects.get(acquisition__evidence_item__label=label)
-        assert entry.intake_status == InboxEntry.Status.UNREVIEWED
+        entries = list(InboxEntry.objects.filter(acquisition__evidence_item__label=label))
+        assert len(entries) == 2
+        assert all(entry.intake_status == InboxEntry.Status.UNREVIEWED for entry in entries)
 
 
 @pytest.mark.django_db

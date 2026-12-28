@@ -8,7 +8,7 @@ import {
   PlusOutlined,
   PrinterOutlined,
   SearchOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { useNavigate } from "react-router-dom";
@@ -16,8 +16,9 @@ import { api } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { binderLocationUrl, readerUrl } from "@caseorg/ui/links/urls";
 import { absoluteUrl, openInNewTab, useCopy } from "../authorities/authorityMenus";
-import { location } from "./EditionPanel";
+import { location } from "./binderParts";
 import type { BinderRow, Candidate, EditionDetail, EditionSummary, IndexRow } from "./types";
+import { NEW_PLACE, OPEN_NEW } from "@caseorg/core-web/features/settings/newWindow";
 
 /** Frozen editions never change: every edit is shown disabled with this reason. */
 const FROZEN = "Frozen edition";
@@ -98,7 +99,7 @@ export function useBinderMenus(code: string, a: BinderDeskActions) {
     return [
       { key: "open", label: "Show leaf map", onSelect: () => a.showEdition(e.id) },
       { key: "details", label: "Edition details", onSelect: () => a.editionTab(e.id) },
-      { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(link) },
+      { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => openInNewTab(link) },
       { type: "divider" },
       { key: "map", label: "Map leaves…", icon: <PlusOutlined />, disabled: e.frozen, reason: FROZEN, onSelect: () => a.addTab(e.id) },
       {
@@ -155,7 +156,7 @@ export function useBinderMenus(code: string, a: BinderDeskActions) {
       ...(page
         ? [
             { key: "open", label: "Open page", icon: <FileSearchOutlined />, onSelect: () => navigate(page) },
-            { key: "tab", label: "Open page in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(page) },
+            { key: "tab", label: `Open page in new ${NEW_PLACE}`, icon: <ExportOutlined />, onSelect: () => openInNewTab(page) },
           ]
         : []),
       ...(label && r.source_page != null
@@ -198,7 +199,7 @@ export function useBinderMenus(code: string, a: BinderDeskActions) {
       ...(page
         ? [
             { key: "open", label: "Open page", icon: <FileSearchOutlined />, onSelect: () => navigate(page) },
-            { key: "tab", label: "Open page in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(page) },
+            { key: "tab", label: `Open page in new ${NEW_PLACE}`, icon: <ExportOutlined />, onSelect: () => openInNewTab(page) },
           ]
         : []),
       { type: "divider" },

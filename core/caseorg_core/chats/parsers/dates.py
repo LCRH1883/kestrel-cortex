@@ -10,15 +10,15 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .patterns import AMPM_WORDS
+from .patterns import AMPM, AMPM_WORDS
 
 DIGITS = re.compile(r"\d+")
+NAMED = re.compile(r"([A-Za-z]{3,9}\.?)\s(\d{1,2}),\s(\d{4})")  # "March 2, 2026": no order to decide
 ORDERS = ("ymd", "dmy", "mdy")
-_PM = sorted(AMPM_WORDS["pm"], key=len, reverse=True)
-_AM = sorted(AMPM_WORDS["am"], key=len, reverse=True)
+_CLOCK = re.compile(rf"({AMPM})? *(\d{{1,2}})[:.](\d{{2}})(?:[:.](\d{{2}}))? *({AMPM})?")
 
 
 class BadTimestamp(ValueError):
@@ -40,7 +40,7 @@ class DateDecision:
 
 def date_parts(raw: str) -> tuple[int, int, int]:
     parts = DIGITS.findall(raw or "")
-    if len(parts) != 3:
+    if len(parts) != 3 or any(len(p) > 4 for p in parts):
         raise BadTimestamp(f"Not a date: {raw!r}")
     return tuple(int(p) for p in parts)  # type: ignore[return-value]
 
@@ -64,6 +64,9 @@ def _year(n: int, digits: int) -> int:
 
 def to_date(raw: str, order: str) -> tuple[int, int, int]:
     """(year, month, day) for a raw date under an order."""
+    named = NAMED.fullmatch(raw or "")
+    if named:
+        return int(named[3]), month_number(named[1]), int(named[2])
     digits = [len(p) for p in DIGITS.findall(raw or "")]
     a, b, c = date_parts(raw)
     if order == "ymd":
@@ -74,24 +77,24 @@ def to_date(raw: str, order: str) -> tuple[int, int, int]:
         y, m, d = _year(c, digits[2]), a, b
     else:
         raise BadTimestamp(f"Unknown date order {order!r}")
-    if not (1 <= m <= 12 and 1 <= d <= 31):
-        raise BadTimestamp(f"{raw!r} is not a valid {order} date")
+    try:
+        date(y, m, d)
+    except ValueError as exc:
+        raise BadTimestamp(f"{raw!r} is not a valid {order} date") from exc
     return y, m, d
 
 
 def parse_time(raw: str) -> tuple[int, int, int | None]:
-    text = (raw or "").strip()
-    pm = any(w in text for w in _PM)
-    am = (not pm) and any(w in text for w in _AM)
-    nums = DIGITS.findall(text)
-    if len(nums) not in (2, 3):
+    match = _CLOCK.fullmatch(" ".join((raw or "").split()))
+    if not match or (match[1] and match[5]):
         raise BadTimestamp(f"Not a time: {raw!r}")
-    h, mi = int(nums[0]), int(nums[1])
-    s = int(nums[2]) if len(nums) == 3 else None
-    if pm or am:
+    h, mi = int(match[2]), int(match[3])
+    s = int(match[4]) if match[4] else None
+    marker = match[1] or match[5]
+    if marker:
         if not 1 <= h <= 12:
             raise BadTimestamp(f"{raw!r}: hour out of range for a 12-hour clock")
-        h = h % 12 + (12 if pm else 0)
+        h = h % 12 + (12 if marker in AMPM_WORDS["pm"] else 0)
     if not (0 <= h <= 23 and 0 <= mi <= 59 and (s is None or 0 <= s <= 59)):
         raise BadTimestamp(f"{raw!r} is not a valid time")
     return h, mi, s
@@ -132,6 +135,8 @@ def decide_order(samples: list[tuple[str, str]], hint: str = "dmy", forced: str 
         best = max(fits.values())
         winners = [o for o in ORDERS if fits[o] == best]
         return DateDecision(hint if hint in winners else winners[0], True, "no date order fits every date")
+    if all(NAMED.fullmatch(d) for d, _ in usable):
+        return DateDecision("ymd", False, "month written as a word")
     four_first = all(len(DIGITS.findall(d)[0]) == 4 for d, _ in usable)
     if four_first and "ymd" in candidates:
         return DateDecision("ymd", False, "year first")

@@ -1,21 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Form, Input, InputNumber, Segmented, Select } from "antd";
-import { useState, type ReactNode } from "react";
-import { api, type ClaimRow } from "@caseorg/api-client/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { App as AntApp, Button, Form, Input, InputNumber, Select } from "antd";
+import { useRef, useState, type ReactNode } from "react";
+import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { authorityUrl } from "@caseorg/ui/links/urls";
-import type { ArgumentRow } from "../claims/legalApi";
 import "@caseorg/core-web/features/chronology/chronology.css";
-import {
-  attachPinpoint,
-  duplicateOf,
-  parseReference,
-  PINPOINT_ROLES,
-  type AuthorityDetail,
-  type ParsedReferenceFields,
-  type ParseReferenceResult,
-  type PinpointRole,
-} from "./types";
+import { duplicateOf, parseReference, type AuthorityDetail, type ParsedReferenceFields, type ParseReferenceResult } from "./types";
 
 type FieldName = keyof ParsedReferenceFields;
 
@@ -54,31 +44,66 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
   const [conflicts, setConflicts] = useState<{ name: FieldName; label: string; value: string | number }[]>([]);
   const [duplicate, setDuplicate] = useState<{ id: number; detail: string } | null>(null);
 
+  const revision = useRef(0);
+  const automatic = useRef(new Map<FieldName, unknown>());
+
+  function clearPreview() {
+    revision.current++;
+    setDuplicate(null);
+    setParsed(null);
+    setConflicts([]);
+  }
+
+  function changePaste(text: string) {
+    clearPreview();
+    // Only roll back untouched suggestions. Keep the user's own edits.
+    if (automatic.current.size) {
+      const previous = [...automatic.current].map(([name, value]) => ({ name, value: value ?? (name === "year" ? null : "") }));
+      form.setFields(previous);
+    }
+    automatic.current.clear();
+    setPaste(text);
+  }
+
+  function applyReference(result: ParseReferenceResult) {
+    const fill: Record<string, unknown> = {};
+    for (const { name } of PARSED_FIELDS) {
+      const value = result.fields[name];
+      const current = form.getFieldValue(name);
+      if (isBlank(value) || String(current ?? "").trim() === String(value)) continue;
+      if (!automatic.current.has(name)) automatic.current.set(name, current);
+      fill[name] = value;
+    }
+    form.setFieldsValue(fill);
+    setConflicts([]);
+  }
+
   const read = useMutation({
-    mutationFn: (text: string) => parseReference(code, text),
-    onSuccess: (r) => {
+    mutationFn: ({ text }: { text: string; revision: number }) => parseReference(code, text),
+    onSuccess: (r, request) => {
+      if (request.revision !== revision.current) return;
       setParsed(r);
-      const fill: Record<string, unknown> = {};
+      if (r.kind === "unknown" || r.kind === "canlii_short_link") return;
       const differ: typeof conflicts = [];
       for (const { name, label } of PARSED_FIELDS) {
         const value = r.fields[name];
-        if (isBlank(value)) continue;
         const current = form.getFieldValue(name);
-        if (isBlank(current)) fill[name] = value;
-        else if (String(current).trim() !== String(value)) differ.push({ name, label, value: value as string | number });
+        if (!isBlank(value) && !isBlank(current) && String(current).trim() !== String(value))
+          differ.push({ name, label, value: value as string | number });
       }
-      form.setFieldsValue(fill);
-      setConflicts(differ);
+      // Never fill hidden identifiers from a different decision while a conflict is pending.
+      if (differ.length) setConflicts(differ);
+      else applyReference(r);
     },
-    onError: (e: Error) => message.error(e.message),
+    onError: (e: Error, request) => {
+      if (request.revision === revision.current) message.error(e.message);
+    },
   });
 
   function readPaste(text: string) {
-    const t = text.trim();
-    if (!t) return;
-    setParsed(null);
-    setConflicts([]);
-    read.mutate(t);
+    if (!text.trim()) return;
+    clearPreview();
+    read.mutate({ text: text.trim(), revision: revision.current });
   }
 
   const save = useMutation({
@@ -101,6 +126,7 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
       qc.invalidateQueries({ queryKey: ["authorities", code] });
       qc.invalidateQueries({ queryKey: ["authority", code] });
       if (!editing) {
+        automatic.current.clear();
         form.resetFields();
         setPaste("");
         setParsed(null);
@@ -132,11 +158,11 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
         </label>
         <Input.Search
           id={`au-paste-${authority?.id ?? "new"}`}
-          size="small"
           value={paste}
-          onChange={(e) => setPaste(e.target.value)}
+          disabled={save.isPending}
+          onChange={(e) => changePaste(e.target.value)}
           placeholder="CanLII link or neutral citation"
-          enterButton="Read"
+          enterButton={<Button type="primary" aria-label="Read" aria-busy={read.isPending} disabled={read.isPending}>Read</Button>}
           maxLength={2000}
           loading={read.isPending}
           onSearch={readPaste}
@@ -147,7 +173,7 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
             {parsed.url_derived && (
               <div className="u5-flag">
                 <span className="dot u5-dot-warn" aria-hidden />
-                Link built from the citation — check it opens
+                Link built from the citation. Check it opens.
               </div>
             )}
             {existing && (
@@ -176,10 +202,7 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
                   size="small"
                   type="link"
                   className="au-inline-btn"
-                  onClick={() => {
-                    form.setFieldsValue(Object.fromEntries(conflicts.map((c) => [c.name, c.value])));
-                    setConflicts([]);
-                  }}
+                  onClick={() => applyReference(parsed)}
                 >
                   Replace
                 </Button>
@@ -221,7 +244,15 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
               }
             : { language: "" }
         }
-        onFinish={(v) => save.mutate(v)}
+        onValuesChange={(changed) => {
+          for (const key of Object.keys(changed)) automatic.current.delete(key as FieldName);
+          if ("neutral_citation" in changed || "url" in changed) {
+            changePaste("");
+            // A manually changed identity must not keep a saved case's invisible identifiers.
+            form.setFieldsValue({ canlii_db: "", canlii_case_id: "" });
+          } else if (conflicts.length || read.isPending) clearPreview();
+        }}
+        onFinish={(v) => { if (!read.isPending) save.mutate(v); }}
       >
         <Form.Item name="canlii_db" hidden>
           <Input />
@@ -235,37 +266,37 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
         <Form.Item name="style_of_cause" label="Style of cause" rules={[{ required: true, message: "Required" }]}>
           <Input placeholder="Case name" />
         </Form.Item>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Form.Item name="neutral_citation" label="Neutral citation" style={{ flex: 1 }}>
+        <div className="au-form-row">
+          <Form.Item name="neutral_citation" label="Neutral citation" className="au-grow">
             <Input placeholder="Neutral citation" />
           </Form.Item>
-          <Form.Item name="reporter_citation" label="Reporter citation" style={{ flex: 1 }}>
+          <Form.Item name="reporter_citation" label="Reporter citation" className="au-grow">
             <Input placeholder="Reported citation" />
           </Form.Item>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Form.Item name="court" label="Court" style={{ flex: 1 }}>
+        <div className="au-form-row">
+          <Form.Item name="court" label="Court" className="au-grow">
             <Input />
           </Form.Item>
-          <Form.Item name="docket_number" label="Docket number" style={{ width: 140 }}>
+          <Form.Item name="docket_number" label="Docket number" className="au-w-date">
             <Input />
           </Form.Item>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="au-form-row">
           <Form.Item name="year" label="Year">
-            <InputNumber min={1600} max={2200} style={{ width: 80 }} />
+            <InputNumber min={1600} max={2200} className="au-w-year" />
           </Form.Item>
           <Form.Item name="decision_date" label="Decision date">
-            <Input type="date" style={{ width: 140 }} />
+            <Input type="date" className="au-w-date" />
           </Form.Item>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Form.Item name="jurisdiction" label="Jurisdiction" style={{ flex: 1 }}>
+        <div className="au-form-row">
+          <Form.Item name="jurisdiction" label="Jurisdiction" className="au-grow">
             <Input />
           </Form.Item>
           <Form.Item name="language" label="Language">
             <Select
-              style={{ width: 96 }}
+              className="au-w-lang"
               options={[
                 { value: "", label: "—" },
                 { value: "en", label: "English" },
@@ -282,12 +313,12 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
           label="Imported copy (evidence label, optional)"
           extra={`Must be a source permitted in ${code}. It stays subject to that source's permissions.`}
         >
-          <Input placeholder="Evidence label" style={{ width: 140 }} />
+          <Input placeholder="Evidence label" className="au-w-date" />
         </Form.Item>
         <Form.Item
           name="notes"
-          label="General notes — shared across all cases"
-          extra="Notes for one case go in “Notes for this case” on the authority's details."
+          label="General notes, shared across all cases"
+          extra="Notes for one case go in “Why it matters” on the authority's details."
         >
           <Input.TextArea rows={2} />
         </Form.Item>
@@ -301,150 +332,12 @@ export function AuthorityForm({ code, authority, onDone, onCancel, onOpenExistin
           </div>
         )}
         <div className="u5-form-actions">
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
+          <Button type="primary" htmlType="submit" disabled={read.isPending} loading={save.isPending}>
             {editing ? "Save" : "Add authority"}
           </Button>
           {onCancel && <Button onClick={onCancel}>Cancel</Button>}
         </div>
       </Form>
     </>
-  );
-}
-
-export function NewPinpointForm({ code, authorityId, onDone }: { code: string; authorityId: number; onDone?: () => void }) {
-  const qc = useQueryClient();
-  const { message } = AntApp.useApp();
-  const [form] = Form.useForm();
-  const save = useMutation({
-    mutationFn: (values: Record<string, unknown>) =>
-      api(`proceedings/${code}/authorities/${authorityId}/pinpoints`, {
-        method: "POST",
-        body: JSON.stringify({ ...values, verified_on: values.verified_on || null }),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["authority", code, authorityId] });
-      qc.invalidateQueries({ queryKey: ["authorities", code] });
-      form.resetFields();
-      message.success("Pinpoint added");
-      onDone?.();
-    },
-    onError: (e: Error) => message.error(e.message),
-  });
-  return (
-    <Form form={form} layout="vertical" className="u5-form" initialValues={{ kind: "para" }} onFinish={(v) => save.mutate(v)}>
-      <Form.Item name="kind" label="By">
-        <Segmented aria-label="Pinpoint by" options={[{ value: "para", label: "Paragraph" }, { value: "page", label: "Page" }]} />
-      </Form.Item>
-      <div style={{ display: "flex", gap: 8 }}>
-        <Form.Item name="start" label="From" rules={[{ required: true, message: "Required" }]}>
-          <Input style={{ width: 90 }} />
-        </Form.Item>
-        <Form.Item name="end" label="To (optional)">
-          <Input style={{ width: 90 }} />
-        </Form.Item>
-      </div>
-      <Form.Item name="verified_on" label="Checked against the text on">
-        <Input type="date" style={{ width: 150 }} />
-      </Form.Item>
-      <Form.Item
-        name="proposition"
-        label="What it stands for, in your own words"
-        rules={[{ required: true, message: "State the proposition" }]}
-      >
-        <Input.TextArea rows={3} />
-      </Form.Item>
-      <Form.Item name="quote" label="Short quotation (optional)">
-        <Input.TextArea rows={2} maxLength={1000} />
-      </Form.Item>
-      <div className="u5-form-actions">
-        <Button type="primary" htmlType="submit" loading={save.isPending}>
-          Add pinpoint
-        </Button>
-      </div>
-    </Form>
-  );
-}
-
-/** Cite one of the authority's pinpoints on an allegation or argument in this proceeding. */
-export function CitePinpointForm({ code, authority, pinpointId, onPinpoint, onDone }: {
-  code: string;
-  authority: AuthorityDetail;
-  pinpointId?: number;
-  onPinpoint: (id: number | undefined) => void;
-  onDone?: () => void;
-}) {
-  const qc = useQueryClient();
-  const { message } = AntApp.useApp();
-  const [claim, setClaim] = useState<string | undefined>();
-  const [argument, setArgument] = useState<number | undefined>();
-  const [role, setRole] = useState<PinpointRole>("supporting");
-  const [note, setNote] = useState("");
-  const claims = useQuery({
-    queryKey: ["claims", code],
-    queryFn: () => api<ClaimRow[]>(`proceedings/${code}/claims`),
-  });
-  const args = useQuery({
-    queryKey: ["arguments", code, claim],
-    queryFn: () => api<ArgumentRow[]>(`proceedings/${code}/arguments?claim=${claim}`),
-    enabled: !!claim,
-  });
-  const save = useMutation({
-    mutationFn: () => attachPinpoint(code, pinpointId!, { role, note, ...(argument ? { argument_id: argument } : { claim }) }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["authority", code] });
-      qc.invalidateQueries({ queryKey: ["authorities", code] });
-      qc.invalidateQueries({ queryKey: ["brief", code] });
-      message.success("Cited");
-      setNote("");
-      onDone?.();
-    },
-    onError: (e: Error) => message.error(e.message),
-  });
-  return (
-    <Form layout="vertical" className="u5-form" onFinish={() => pinpointId && claim && save.mutate()}>
-      <Form.Item label="Pinpoint" required>
-        <Select
-          aria-label="Pinpoint"
-          placeholder="Choose a pinpoint"
-          value={pinpointId}
-          onChange={onPinpoint}
-          options={authority.pinpoints.map((p) => ({ value: p.id, label: `${p.label} — ${p.proposition.slice(0, 80)}` }))}
-        />
-      </Form.Item>
-      <Form.Item label="Allegation" required>
-        <Select
-          showSearch
-          aria-label="Allegation"
-          optionFilterProp="label"
-          value={claim}
-          onChange={(v) => {
-            setClaim(v);
-            setArgument(undefined);
-          }}
-          options={(claims.data ?? []).map((c) => ({ value: c.local_id, label: `${c.local_id} · ${c.title}` }))}
-        />
-      </Form.Item>
-      <Form.Item label="Argument (optional: otherwise the allegation itself)">
-        <Select
-          allowClear
-          aria-label="Argument"
-          disabled={!claim}
-          value={argument}
-          onChange={setArgument}
-          options={(args.data ?? []).map((a) => ({ value: a.id, label: `${a.side_label}: ${a.title}` }))}
-        />
-      </Form.Item>
-      <Form.Item label="Role">
-        <Select aria-label="Role" value={role} onChange={setRole} options={PINPOINT_ROLES} style={{ width: 180 }} />
-      </Form.Item>
-      <Form.Item label="Note (optional)">
-        <Input.TextArea aria-label="Note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-      </Form.Item>
-      <div className="u5-form-actions">
-        <Button type="primary" htmlType="submit" disabled={!pinpointId || !claim} loading={save.isPending}>
-          Cite in {code}
-        </Button>
-      </div>
-    </Form>
   );
 }

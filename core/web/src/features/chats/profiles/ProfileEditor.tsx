@@ -1,4 +1,4 @@
-import { CopyOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { CopyOutlined, DeleteOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { App as AntApp, Alert, Button, Checkbox, Input, Modal, Select, Space, Spin } from "antd";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@caseorg/api-client/api";

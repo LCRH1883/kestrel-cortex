@@ -2,21 +2,41 @@ import { RecordLinks } from "@caseorg/core-web/features/links/RecordLinks";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { claimUrl } from "@caseorg/ui/links/urls";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Result, Segmented, Skeleton } from "antd";
+import { Alert, Button, Popover, Result, Skeleton } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type ClaimRow, type Proceeding } from "@caseorg/api-client/api";
-import { Toolbar } from "@caseorg/ui/shell/parts";
-import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { PlusOutlined, PrinterOutlined } from "@caseorg/ui/icons";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { LeftPanelLead, Workspace } from "@caseorg/ui/shell/Workspace";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
 import { ClaimList } from "../claims/ClaimList";
+import { TextAction } from "../claims/ui";
+import { usePresentHref } from "./AnalysisLayout";
 import { analysisApi, matrixQuery } from "./api";
 import "./analysis.css";
-import { Inspector } from "./matrix/Inspector";
+import { UnlinkedProposition } from "./matrix/UnlinkedProposition";
+import { Inspector, type Mode } from "./matrix/Inspector";
 import { IssueMatrix, type Selection } from "./matrix/IssueMatrix";
+import { findLink } from "./matrix/matrixFind";
 import type { MatrixRequest } from "./matrix/matrixMenus";
 
 type RightTab = "details" | "source";
+
+const LIMITS = { left: { def: 204, max: 480 }, right: { def: 300, min: 300, max: 900 } };
+
+const HOW_TO_READ = (
+  <div className="mx-help">
+    <p>Supports and Contradicts count passages. A copy of the same document is not new corroboration; the count's hover says how
+      many originals and origins stand behind it.</p>
+    <p>An empty Supports column is a coverage gap, not a finding that the proposition is false. Select a label to open the
+      passage at its page.</p>
+    <p>This is a review aid: nothing here is a finding, an admissibility ruling, or a measure of strength. The elements are your
+      own checklist until reviewed against current law.</p>
+  </div>
+);
 
 /**
  * Analysis workspace: the claim-element evidence matrix.
@@ -34,6 +54,7 @@ export function AnalysisPage() {
   const [rightTab, setRightTab] = useState<RightTab>(source.label ? "source" : "details");
   const [emphasis, setEmphasis] = useState("all");
   const [request, setRequest] = useState<MatrixRequest>();
+  const present = usePresentHref();
 
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const proceeding = proceedings.data?.find((p) => p.code === code);
@@ -44,19 +65,18 @@ export function AnalysisPage() {
   });
   const matrix = useQuery({ ...matrixQuery(code, claimId), enabled: !!proceeding && !!claimId });
 
-  // ?proposition=P3 alone (from search or a task): open the allegation it is linked to.
+  // Older passage links can include a fallback claim unrelated to the proposition.
+  const row = matrix.data?.claims[0];
+  const lookup = !!propId && (!claimId || (matrix.isSuccess && (!row || !findLink(row, propId))));
   const propLookup = useQuery({
     queryKey: ["proposition", code, propId],
     queryFn: () => analysisApi.proposition(code, propId!),
-    enabled: !!propId && !claimId,
+    enabled: lookup,
   });
   useEffect(() => {
-    if (claimId) return;
-    const linked = propLookup.data?.links[0]?.claim;
-    const fallback = !propId || propLookup.isError || (propLookup.data && !linked) ? claims.data?.[0]?.local_id : undefined;
-    const target = linked ?? fallback;
-    if (target) update({ claim: target }, true);
-  }, [claimId, propId, propLookup.data, propLookup.isError, claims.data]);
+    const target = propId ? (lookup && !propLookup.isFetching && propLookup.data?.links[0]?.claim) : claims.data?.[0]?.local_id;
+    if ((!claimId || lookup) && target && target !== claimId) update({ claim: target }, true);
+  }, [claimId, propId, lookup, propLookup.data, propLookup.isFetching, claims.data]);
 
   useEffect(() => {
     if (source.label) setRightTab("source");
@@ -93,19 +113,28 @@ export function AnalysisPage() {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
   }
 
-  const claim = matrix.data?.claims[0];
+  const claim = lookup ? undefined : row;
   const parties = matrix.data?.parties ?? [];
+  const ask = (sel: Selection, mode: Mode) => setRequest((r) => ({ sel, mode, n: (r?.n ?? 0) + 1 }));
+  /** The header's own forms: on the claim, or on the element that is selected. */
+  const add = (mode: Mode) => {
+    const at: Selection = mode.kind === "add-proposition" && mode.elementId ? { kind: "element", id: mode.elementId } : { kind: "claim" };
+    select(at);
+    ask(at, mode);
+  };
 
   return (
+    <LeftPanelLead.Provider value={null}>
     <Workspace
-      id="analysis"
-      limits={{ left: { def: 300, max: 480 }, right: { def: 460, min: 320, max: 900 } }}
+      id="matrix"
+      limits={LIMITS}
       reveal={{ right: [source.label, source.anchor, propId, elementId].filter(Boolean).join("|") || undefined }}
       left={{
-        label: "Allegations",
-        title: `Allegations${claims.data ? ` · ${claims.data.length}` : ""}`,
+        label: "Claims",
+        title: <>Claims {claims.data && <span className="view-tab-count">{claims.data.length}</span>}</>,
         content: (
           <ClaimList
+            compact
             proceeding={proceeding}
             claims={claims.data}
             loading={claims.isPending}
@@ -114,7 +143,7 @@ export function AnalysisPage() {
           />
         ),
       }}
-      right={{
+      right={lookup ? undefined : {
         label: "Details and source",
         title: "Details and source",
         tabs: [
@@ -133,48 +162,55 @@ export function AnalysisPage() {
       }}
     >
       <div className="an-centre">
-        <Toolbar>
-          {propId && <RecordLinks code={code} source={`proposition:${propId}`} />}
-          <span className="an-tb-title">Evidence matrix</span>
-          {claim && (
+        <PageHeader
+          title="Issue matrix"
+          sub={claim && (
+            <span className="mx-head-claim" title={claim.title}>
+              <RefLink to={claimUrl(code, claim.local_id)} title="Open the claim"><span className="id">{claim.local_id}</span></RefLink>
+              {propId && <RecordLinks code={code} source={`proposition:${propId}`} />}
+              <span className="mx-head-title">{claim.title}</span>
+            </span>
+          )}
+          actions={claim && (
             <>
-              <RefLink to={claimUrl(code, claim.local_id)} title="Open the claim worksheet">
-                <span className="mono muted">{claim.local_id}</span>
-              </RefLink>
-              <span className="an-tb-claim" title={claim.title}>
-                {claim.title}
-              </span>
-              <Link to={`/c/${code}/claims/${encodeURIComponent(claim.local_id)}`} style={{ fontSize: 12 }}>
-                Worksheet
-              </Link>
-              <span className="an-tb-sep" />
-              <span className="cl-meta" id="an-emph-label">
-                Emphasise
-              </span>
-              <Segmented
-                size="small"
-                aria-labelledby="an-emph-label"
-                value={emphasis}
-                onChange={setEmphasis}
+              <PickMenu label="Emphasise" outlined value={emphasis} onChange={setEmphasis}
                 options={[
                   { value: "all", label: "All" },
                   ...parties
                     .filter((p) => p.role !== "witness")
                     .map((p) => ({ value: String(p.id), label: p.short_name || p.name })),
-                ]}
-              />
+                ]} />
+              <Button className="mx-open" onClick={() => navigate(claimUrl(code, claim.local_id))}>Open claim</Button>
+              <Button type="primary" icon={<PlusOutlined />}
+                onClick={() => add({ kind: "add-proposition", elementId: elementId ?? null })}>
+                Add proposition
+              </Button>
+              <MoreMenu label="More actions" items={[
+                { key: "claim", label: "Open claim", onSelect: () => navigate(claimUrl(code, claim.local_id)) },
+                { key: "element", label: "Add element…", icon: <PlusOutlined />, onSelect: () => add({ kind: "add-element", parentId: null }) },
+                ...(present ? [{ type: "divider" as const },
+                  { key: "present", label: "Prepare presentation", icon: <PrinterOutlined />, onSelect: () => navigate(present) }] : []),
+              ]} />
             </>
           )}
-        </Toolbar>
+        />
         <div className="an-body">
-          {!claimId || matrix.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
+          {claims.isError || (lookup && propLookup.isError) ? (
+            <Alert type="error" showIcon banner title={claims.error?.message ?? propLookup.error?.message} />
+          ) : lookup && propLookup.data && !propLookup.data.links.length && claims.data ? (
+            <UnlinkedProposition key={`${code}:${propId}`} code={code} proposition={propLookup.data} claims={claims.data}
+              onLinked={(id) => update({ claim: id, element: undefined }, true)} />
+          ) : !propId && claims.data?.length === 0 ? (
+            <Alert type="info" banner title="Add an allegation to start the evidence matrix." />
+          ) : lookup || !claimId || matrix.isPending ? (
+            <Skeleton active className="mx-wait" />
           ) : matrix.isError ? (
             <Alert type="error" showIcon banner title={(matrix.error as Error).message} />
           ) : claim ? (
             <IssueMatrix
+              key={claim.local_id}
               claim={claim}
-              onAsk={(sel, mode) => setRequest((r) => ({ sel, mode, n: (r?.n ?? 0) + 1 }))}
+              onAsk={ask}
               hasBinders={matrix.data.has_binders}
               selected={selected}
               onSelect={select}
@@ -182,12 +218,14 @@ export function AnalysisPage() {
             />
           ) : null}
           <p className="an-foot">
-            A work and review aid. Rows record what each side says and what the sources show; nothing here is a finding,
-            an admissibility ruling, or a measure of strength. Elements are your own checklist until reviewed against current
-            law.
+            Rows show what is recorded, not what is proved.{" "}
+            <Popover trigger="click" title="How to read the matrix" content={HOW_TO_READ}>
+              <TextAction className="cl-link">How to read the matrix</TextAction>
+            </Popover>
           </p>
         </div>
       </div>
     </Workspace>
+    </LeftPanelLead.Provider>
   );
 }

@@ -43,8 +43,11 @@ from django.db.models import Prefetch
 from caseorg_legal.arguments.services import visible_uses
 from caseorg_legal.arguments.sources import SourceScope
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.cases.roles import show_kept
+from caseorg_core.transcripts import places
 
 from ..models import InferenceChallenge, InferencePremise, InferenceStep, PremiseGroup, ReasoningSource
+from .common import text_place
 
 MAX_CYCLES = 50
 
@@ -65,6 +68,8 @@ def _clip(text: str, limit: int = 160) -> str:
 def _pages(anchor) -> str:
     if not anchor.page_start:
         return ""
+    if place := text_place(anchor):
+        return place
     if anchor.page_end and anchor.page_end != anchor.page_start:
         return f"pp. {anchor.page_start}–{anchor.page_end}"
     return f"p. {anchor.page_start}"
@@ -258,6 +263,15 @@ def load(proceeding: Proceeding) -> Reasoning:
             continue
         r.challenges[c.id] = c
 
+    cited = [p.evidence_use for s in r.steps.values() for g in s.groups.all() for p in g.premises.all()]
+    cited += [c.by_use for c in r.challenges.values()]
+    cited += [c.target_premise.evidence_use for c in r.challenges.values() if c.target_premise_id]
+    sources = [rs for row in (*r.steps.values(), *r.challenges.values()) for rs in row.sources.all()]
+    places.prime([rs.anchor for rs in sources] + [u.anchor for u in cited + [rs.evidence_use for rs in sources] if u])
+
+    arguments = [s.argument for s in r.steps.values()] + [c.by_argument for c in r.challenges.values()]
+    show_kept((r.steps.values(), "proponent"), (r.challenges.values(), "proponent"),
+              ([a for a in arguments if a is not None], "party"))
     _cycles(r)
     _flags(r)
     return r

@@ -1,0 +1,92 @@
+/* Source header: one row (label, alias, version and page, title, binder location, actions). */
+.src-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 4px 2px 12px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line);
+  min-width: 0;
+}
+
+.src-head__label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.src-head {
+  overflow: hidden;
+}
+
+.src-head__label,
+.src-head__alias,
+.src-head__where,
+.src-head__extra {
+  flex: none;
+}
+
+.src-head__alias,
+.src-head__where,
+.src-head__binder {
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+
+.src-head__binder {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.src-head__binder .anticon {
+  color: var(--c-text-3);
+}
+
+.src-head__title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.src-head__extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.src-head .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Empty source panel: a short muted note, top-left. */
+.src-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--c-text-2);
+  max-width: 48ch;
+}
+
+/* A source open in another screen's side panel. */
+.src-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--c-centre);
+}
+
+.src-panel__back {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--c-line);
+}

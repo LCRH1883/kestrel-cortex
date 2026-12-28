@@ -13,7 +13,7 @@ export interface GroupValues {
 }
 
 /** Groups that may hold `group`: not itself, and none of its own subgroups. */
-function parentChoices(groups: PartyGroupRow[], group?: PartyGroupRow) {
+export function parentChoices(groups: PartyGroupRow[], group?: PartyGroupRow) {
   if (!group) return groups;
   const blocked = new Set([group.id]);
   let grew = true;
@@ -28,6 +28,9 @@ function parentChoices(groups: PartyGroupRow[], group?: PartyGroupRow) {
   }
   return groups.filter((g) => !blocked.has(g.id));
 }
+
+/** Who can be put in a group by hand. */
+export const eligibleMembers = (parties: CaseParty[]) => parties.filter((p) => p.status !== "removed" && p.role !== "witness");
 
 /** Name, defined term, where the group sits, members and notes. Role groups only take the text fields. */
 export function GroupForm({
@@ -46,7 +49,7 @@ export function GroupForm({
   onFinish: (v: GroupValues) => void;
 }) {
   const isRole = group?.kind === "role";
-  const eligible = parties.filter((p) => p.status !== "removed" && p.role !== "witness");
+  const eligible = eligibleMembers(parties);
   return (
     <Form<GroupValues> form={form} name={formName} layout="vertical" size="small" onFinish={onFinish}>
       <Form.Item name="name" label="Name" rules={[{ required: true, whitespace: true, message: "Name the group." }, { max: 200 }]}>

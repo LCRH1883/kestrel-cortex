@@ -1,5 +1,6 @@
 // Mirrors server/correspondence/api.py.
 import type { RunSummary } from "@caseorg/api-client/api";
+import { formatDate } from "@caseorg/ui/time/zoneTime.ts";
 
 export interface Person {
   name: string;
@@ -10,11 +11,14 @@ export interface MessageRow {
   label: string;
   type: string;
   subject: string;
+  /** The first sentence the sender wrote, never quoted text; "" when there is none or it could not be read. */
+  first_line?: string;
   from: Person[];
   to: Person[];
   sent_at: string | null;
   sent_at_reported: string;
   sent_at_raw: string;
+  attached_letters?: Pick<Attachment, "label" | "filename" | "path" | "version" | "kind">[];
   attachment_count: number;
   thread_count: number;
   parse_status: ParseStatus | "";
@@ -25,6 +29,8 @@ export interface MessageRow {
 }
 
 export interface MessagePage {
+  filter_type?: string;
+  notice?: string;
   count: number;
   offset: number;
   limit: number;
@@ -76,6 +82,7 @@ export interface MimePartRow {
 }
 
 export interface Attachment extends ChildInfo {
+  is_letter?: boolean;
   path: string;
   role: MimePartRow["role"];
   filename: string;
@@ -170,6 +177,7 @@ export interface MessageDetail {
 
 export interface ConversationView {
   label: string;
+  conversation_id?: string | null;
   messages: {
     label: string;
     subject: string;
@@ -207,30 +215,18 @@ export interface FamilyView {
   children: FamilyNode[];
 }
 
-export interface MailImportResult {
-  filename: string;
-  request_id: string;
-  status: "imported" | "replayed" | "error";
-  label?: string;
-  kind?: string;
-  parse_status?: string;
-  parse_message?: string;
-  messages?: string[];
-  children?: string[];
-  errors?: string[];
-}
 
 export function personText(p: Person) {
   return p.name || p.address || "(unknown)";
 }
 
-/** "2024-05-04T08:30:00+09:00" -> "2024-05-04 08:30 (+09:00)": the sender's own clock, never converted. */
+/** "2024-05-04T08:30:00+09:00" -> "4 May 2024, 08:30 (+09:00)": the sender's own clock, never converted. */
 export function reportedDate(iso: string, raw?: string): string {
   if (!iso) return raw ? `“${raw}” (unreadable)` : "No date";
   const m = iso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?$/);
   if (!m) return iso;
   const zone = m[3] ? (m[3] === "Z" ? "UTC" : m[3]) : "zone unknown";
-  return `${m[1]} ${m[2]} (${zone})`;
+  return `${formatDate(m[1])}, ${m[2]} (${zone})`;
 }
 
 export function bytes(n: number | null | undefined) {

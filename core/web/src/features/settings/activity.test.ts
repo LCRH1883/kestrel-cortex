@@ -17,6 +17,7 @@ describe("activity log words", () => {
     assert.equal(personWords({ person: "owner", action: "auth.sign_in" }), "owner");
     assert.equal(personWords({ person: null, action: "app.upgrade" }), "The app");
     assert.equal(personWords({ person: "owner", action: "auth.sign_in_failed" }), "Someone, as “owner”");
+    assert.equal(personWords({ person: "owner", action: "auth.sign_in_wait" }), "Someone, as “owner”");
   });
 
   it("names the thing acted on", () => {

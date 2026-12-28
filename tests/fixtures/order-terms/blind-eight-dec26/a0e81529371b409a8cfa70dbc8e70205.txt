@@ -1,0 +1,24 @@
+parties
+Ira Patch | Patch | plaintiff
+Marshbell Office Systems Ltd. | Marshbell | defendant
+page
+No. S-906617
+Vancouver Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: IRA PATCH, PLAINTIFF
+AND: MARSHBELL OFFICE SYSTEMS LTD., DEFENDANT
+ORDER MADE AFTER APPLICATION
+Following the case planning conference held on 6 November 2025,
+THIS COURT ORDERS THAT:
+1. The production request is confined to the two printers in the west office.
+2. Marshbell shall produce the lease signed on 12 April 2023.
+page
+3. Patch must deliver an expert report concerning the first printer by 8 December 2025.
+4. The defendant shall serve its responding report within 21 days of receiving the plaintiff's report.
+5. There is no order as to costs.
+BY THE COURT
+Registrar
+expect
+2 | - | Marshbell Office Systems Ltd.
+3 | 2025-12-08 | Ira Patch
+4 | - | Marshbell Office Systems Ltd.

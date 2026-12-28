@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import uuid
 from collections import namedtuple
 
 import pytest
@@ -145,7 +146,9 @@ def test_restore_point_manifest_and_success(monkeypatch, settings, tmp_path):
     result = upgrade.run_upgrade()
 
     assert result.code == upgrade.OK, result.message
-    assert [s["step"] for s in result.steps] == ["restore_point", "migrate", "createcachetable", "hardening", "verify"]
+    assert [s["step"] for s in result.steps] == [
+        "restore_point", "disk_space", "migrate", "createcachetable", "hardening", "verify",
+    ]
     folder = tmp_path / "rp" / os.path.basename(result.restore_point)
     assert (folder / "db.dump").stat().st_size > 0
     manifest = json.loads((folder / "manifest.json").read_text())
@@ -210,7 +213,94 @@ def test_failed_upgrade_restores_database(monkeypatch, settings, tmp_path):
     assert AppUpgrade.objects.filter(status="restored").count() == 1
 
 
-def test_prune_keeps_newest_three(tmp_path):
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("fail_after_migration", [False, True], ids=["upgrade", "restore"])
+def test_upgrade_preserves_paired_desktop(monkeypatch, settings, tmp_path, fail_after_migration):
+    from django.db.migrations.executor import MigrationExecutor
+
+    from caseorg_core.cases.models import Proceeding
+    from caseorg_core.sync.identity import current_replica
+    from caseorg_core.sync.models import Replica, SyncChange, SyncIdentity, SyncIdentityAlias
+
+    assert connection.settings_dict["NAME"].startswith("test_")
+    settings.UPGRADE_RESTORE_ON_FAILURE = True
+    settings.RESTORE_POINT_DIR = tmp_path / "rp"
+    old_target = [("sync", "0005_seed_outbox_for_older_rows")]
+    alias_table = SyncIdentityAlias._meta.db_table
+    executor = MigrationExecutor(connection)
+    executor.migrate(old_target)
+    # The pairing as the older version wrote it: later migrations add columns to this table.
+    SyncPeer = executor.loader.project_state(old_target).apps.get_model("sync", "SyncPeer")
+    try:
+        assert alias_table not in connection.introspection.table_names()
+        replica = current_replica()
+        replica.role = Replica.Role.SPOKE
+        replica.save(update_fields=["role"])
+        proceeding = Proceeding.objects.create(code="UPG", title="Synthetic offline case")
+        proceeding.title = "Edited offline"
+        proceeding.save(update_fields=["title"])
+        changes = SyncChange.objects.filter(table_name=Proceeding._meta.db_table, row_pk=str(proceeding.pk))
+        before_changes = list(changes.values())
+        assert [change["op"] for change in before_changes] == ["I", "U"]
+        identity = SyncIdentity.objects.get(table_name=Proceeding._meta.db_table, row_pk=str(proceeding.pk))
+        peer = SyncPeer.objects.create(
+            pk=1,
+            server_url="https://hub.example",
+            hub_replica_uuid=uuid.uuid4(),
+            device_token="cxs_synthetic-upgrade",
+            last_cursor=42,
+            last_pushed_cursor=before_changes[0]["seq"],
+        )
+        before_peer = SyncPeer.objects.values().get(pk=peer.pk)
+        before_identity = SyncIdentity.objects.values().get(pk=identity.pk)
+        blob = _make_blob(tmp_path)
+        assert _exit_code("upgrade", "--check") == upgrade.NEEDS_UPGRADE
+
+        if fail_after_migration:
+            real_migrate = upgrade.run_migrate
+
+            def migrate_then_fail():
+                real_migrate()
+                assert alias_table in connection.introspection.table_names()
+                raise RuntimeError("synthetic failure after the alias migration")
+
+            monkeypatch.setattr(upgrade, "run_migrate", migrate_then_fail)
+
+        result = upgrade.run_upgrade()
+
+        if fail_after_migration:
+            assert result.code == upgrade.RESTORED, result.message
+            assert result.status == "restored"
+            assert "synthetic failure after the alias migration" in next(
+                step["detail"] for step in result.steps if step["step"] == "migrate"
+            )
+            assert alias_table not in connection.introspection.table_names()
+            assert _exit_code("upgrade", "--check") == upgrade.NEEDS_UPGRADE
+        else:
+            assert result.code == upgrade.OK, result.message
+            assert _exit_code("upgrade", "--check") == upgrade.OK
+            assert not SyncIdentityAlias.objects.exists()
+            alias = SyncIdentityAlias.objects.create(
+                replica_uuid=peer.hub_replica_uuid, remote_uuid=uuid.uuid4(), identity=identity,
+            )
+            assert SyncIdentityAlias.objects.get(
+                replica_uuid=peer.hub_replica_uuid, remote_uuid=alias.remote_uuid,
+            ).identity.uuid == identity.uuid
+        assert SyncPeer.objects.values().get(pk=peer.pk) == before_peer
+        assert current_replica().uuid == replica.uuid
+        assert current_replica().role == Replica.Role.SPOKE
+        assert Proceeding.objects.get(pk=proceeding.pk).title == "Edited offline"
+        assert SyncIdentity.objects.values().get(pk=identity.pk) == before_identity
+        assert list(changes.values()) == before_changes
+        assert blob.path.read_bytes() == b"synthetic evidence bytes"
+        assert _exit_code("verify_vault", "--quiet") == 0
+    finally:
+        # Subsequent tests need the current schema even after a failed assertion or a successful restore.
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+def test_prune_keeps_newest_two(tmp_path):
     root = tmp_path / "rp"
     root.mkdir()
     for stamp in ("20260101", "20260102", "20260103", "20260104", "20260105"):
@@ -218,7 +308,7 @@ def test_prune_keeps_newest_three(tmp_path):
         d.mkdir()
         (d / "manifest.json").write_text("{}")
     upgrade.prune_restore_points(root)
-    assert sorted(p.name[:8] for p in root.iterdir()) == ["20260103", "20260104", "20260105"]
+    assert sorted(p.name[:8] for p in root.iterdir()) == ["20260104", "20260105"]
 
 
 # ----------------------------------------------------------------- verify_vault --quick
@@ -247,3 +337,19 @@ def test_updates_status_counts_unapplied_migrations(monkeypatch):
     resp = client.get("/api/settings/updates")
     assert resp.status_code == 200
     assert resp.json()["schema"]["pending_count"] == 1
+
+
+@pytest.mark.django_db
+def test_upgrade_preflight_checks_vault_before_storage_volumes(tmp_path, monkeypatch):
+    blob = _make_blob(tmp_path)
+    describe = connection.introspection.get_table_description
+
+    def legacy_description(cursor, table):
+        return [field for field in describe(cursor, table) if field.name != "volume_id"]
+
+    monkeypatch.setattr(connection.introspection, "get_table_description", legacy_description)
+    upgrade.check_vault_present()
+    blob.path.chmod(0o644)
+    blob.path.unlink()
+    with pytest.raises(upgrade.UpgradeError, match="Vault check failed"):
+        upgrade.check_vault_present()

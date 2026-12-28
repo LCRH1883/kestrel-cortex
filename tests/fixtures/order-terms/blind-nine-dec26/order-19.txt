@@ -1,0 +1,9 @@
+parties
+Sion Meadowell | Meadowell | applicant
+Kaia Northwicke | Northwicke | respondent
+page
+1. The sum lodged as security was released in error last month.
+2. A replacement deposit was tendered voluntarily before this hearing.
+3. In those circumstances the motion that Kaia Northwicke be directed to pay £900 into court is dismissed.
+4. The parties have permission to inspect the deposit receipt.
+expect

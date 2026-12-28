@@ -1,31 +1,28 @@
-import { RecordLinks } from "@caseorg/core-web/features/links/RecordLinks";
-import {
-  ApartmentOutlined,
-  CheckSquareOutlined,
-  DownOutlined,
-  LeftOutlined,
-  PartitionOutlined,
-  RightOutlined,
-} from "@ant-design/icons";
-import { useQuery } from "@tanstack/react-query";
-import { Button, Result, Skeleton, Tabs, Tooltip } from "antd";
-import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { api, ApiError, type ClaimRow, type ParagraphRef } from "@caseorg/api-client/api";
-import { documentsUrl, readerUrl } from "@caseorg/ui/links/urls";
-import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { copyItem, newTabItem, tidy, useMenuKit } from "./menuKit";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
-import { MemoButton } from "../authorities/memo/MemoButton";
+import { useEvidenceAccessRefresh } from "@caseorg/core-web/features/evidence/useEvidenceAccessRefresh";
+import { WarningOutlined } from "@caseorg/ui/icons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Result, Skeleton } from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { api, ApiError, type ClaimRow } from "@caseorg/api-client/api";
+import { ViewTabs } from "@caseorg/ui/lists/ViewTabs";
+import { MemoButton, useResearchMemo } from "../authorities/memo/MemoButton";
+import { useAiHere } from "@caseorg/core-web/features/ai/aiHere";
+import { FindForScope } from "../analysis/suggestions/FindJobs";
+import { ProofCheckJob } from "../analysis/suggestions/ProposalJob";
 import { TurnIntoTaskModal } from "@caseorg/core-web/features/tasks/TurnIntoTaskModal";
 import { ArgumentsTab } from "./ArgumentsTab";
 import { ClaimAuthorities } from "./ClaimAuthorities";
 import { ClaimChronology } from "./ClaimChronology";
+import { ClaimElements } from "./ClaimElements";
+import { ClaimHead } from "./ClaimHead";
+import { ClaimPleaded } from "./ClaimPleaded";
+import { ClaimPositions } from "./ClaimPositions";
 import { ClaimRelief, claimReliefQuery } from "./ClaimRelief";
+import { FindEvidence } from "./FindEvidence";
 import { EvidenceUses } from "./EvidenceUses";
-import type { LegalBrief, RegisterPleaded } from "./legalApi";
+import type { LegalBrief } from "./legalApi";
 import { sideSummary } from "../case/parties/sides";
-import { Dot, StanceDot, TextAction } from "./ui";
 
 const TABS = ["evidence", "arguments", "chronology", "authorities", "relief"] as const;
 type TabKey = (typeof TABS)[number];
@@ -38,18 +35,57 @@ interface Props {
 
 export const briefQuery = (code: string, localId: string) => ({
   queryKey: ["brief", code, localId],
-  queryFn: () => api<LegalBrief>(`proceedings/${code}/claims/${localId}/brief`),
+  meta: { dependsOnEvidenceAccess: true },
+  refetchOnMount: "always" as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api<LegalBrief>(`proceedings/${code}/claims/${localId}/brief`, { signal, cache: "no-store" }),
 });
 
-/** Centre of the workbench: what is pleaded, each party's position, gaps, then the working tabs. */
+/** The side that brings the claim: the lead party's, or that of a party that alleges it. */
+export const claimSide = (b: LegalBrief) => b.advanced_by?.side ?? b.positions.find((p) => p.stance === "alleges")?.party.side;
+
+/** Centre of the workbench: what is pleaded, what each side says, what has to be shown, gaps, then the working tabs. */
 export function ClaimWorksheet({ code, localId, claims }: Props) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab") as TabKey | null;
   const tab: TabKey = tabParam && TABS.includes(tabParam) ? tabParam : "evidence";
   const [taskOpen, setTaskOpen] = useState(false);
+  // The search for evidence opens from the header, or by itself when a link names the fact to look for.
+  const linkFact = params.get("link_fact");
+  const [finding, setFinding] = useState(false);
+  const findRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setFinding(false), [localId]);
+  function closeFind() {
+    setFinding(false);
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("link_fact");
+      return next;
+    }, { replace: true });
+  }
   const brief = useQuery(briefQuery(code, localId));
+  const qc = useQueryClient();
+  useEvidenceAccessRefresh(useCallback(() => {
+    void qc.resetQueries({ queryKey: briefQuery(code, localId).queryKey, exact: true });
+  }, [qc, code, localId]));
   const relief = useQuery(claimReliefQuery(code, localId));
+  // AI jobs for this allegation are offered in the ✦ AI view of the right panel.
+  const memo = useResearchMemo(code, localId);
+  useAiHere(
+    {
+      jobsTitle: `For allegation ${localId}`,
+      jobs: (
+        <>
+          <FindForScope code={code} kind="claim" id={localId} name={`allegation ${localId}`} />
+          <ProofCheckJob code={code} claim={localId} />
+          <MemoButton memo={memo} />
+          <p className="ait-jobs-note">Uses this allegation's authorities, sections and arguments. The form opens in this panel.</p>
+        </>
+      ),
+    },
+    [code, localId, memo.want],
+  );
 
   function selectTab(key: string) {
     // Kept in the URL (with any open source) so returning to the claim restores it.
@@ -64,12 +100,28 @@ export function ClaimWorksheet({ code, localId, claims }: Props) {
     );
   }
 
-  const index = claims?.findIndex((c) => c.local_id === localId) ?? -1;
-  const prev = index > 0 ? claims![index - 1] : undefined;
-  const next = claims && index >= 0 && index < claims.length - 1 ? claims[index + 1] : undefined;
+  // ?position=ID (from Inbox → AI suggestions → Created record) points out that party's position.
+  const targetPosition = Number(params.get("position")) || null;
+  useEffect(() => {
+    if (targetPosition && brief.data) {
+      document.querySelector(`[data-position-id="${targetPosition}"]`)?.scrollIntoView({ block: "center" });
+    }
+  }, [targetPosition, brief.data]);
+
   const go = (id: string) => navigate(`/c/${code}/claims/${id}${tab === "evidence" ? "" : `?tab=${tab}`}`);
 
-  if (brief.isPending) return <Skeleton active style={{ padding: 16 }} />;
+  const listed = claims?.find((c) => c.local_id === localId);
+  const head = { code, localId, claims, go };
+
+  // Hidden while access is checked again: a passage this person may no longer read must not stay on screen.
+  if (brief.isPending || brief.isFetching) {
+    return (
+      <>
+        <ClaimHead {...head} title={listed?.title ?? localId} admitted={listed?.status === "agreed"} />
+        <Skeleton active className="cl-wait" />
+      </>
+    );
+  }
   if (brief.isError) {
     const notFound = brief.error instanceof ApiError && brief.error.status === 404;
     return (
@@ -83,180 +135,72 @@ export function ClaimWorksheet({ code, localId, claims }: Props) {
 
   const b = brief.data;
   const uses = b.evidence_uses;
-  const bySide = (side: string) => b.arguments.filter((a) => a.side === side).length;
-  const current = b.pleaded.filter((p) => p.is_current);
-  const earlier = b.pleaded.filter((p) => !p.is_current);
-  const allegations = current.filter((p) => p.doc_type !== "Response to civil claim");
-  const registerPleaded = (b.register_pleaded ?? []).filter((p) => p.is_current);
-  const registerEarlier = (b.register_pleaded ?? []).filter((p) => !p.is_current);
-  const pleadedCount = allegations.length + registerPleaded.length;
-
-  const count = (n: number | string) => <span className="num">{n}</span>;
+  const bySide = (s: string) => b.arguments.filter((a) => a.side === s).length;
+  const brought = sideSummary(b.sides.advanced_by);
+  const against = sideSummary(b.sides.against);
 
   return (
     <div className="cl-sheet">
-      <header className="cl-head">
-        <div className="cl-head-line">
-          <span className="mono muted">{b.local_id}</span>
-          <h1 title={b.title}>{b.title}</h1>
-          <RecordLinks code={code} source={`claim:${localId}`} />
-          {b.status === "agreed" && (
-            <span className="cl-stance">
-              <Dot kind="admits" />
-              Admitted
-            </span>
-          )}
-          <span className="cl-step">
-            <Tooltip title={prev ? `${prev.local_id} · ${prev.title}` : undefined}>
-              <Button
-                size="small"
-                icon={<LeftOutlined />}
-                disabled={!prev}
-                aria-label={prev ? `Previous allegation ${prev.local_id}` : "No previous allegation"}
-                onClick={() => prev && go(prev.local_id)}
-              >
-                <span className="mono">{prev?.local_id ?? "Prev"}</span>
-              </Button>
-            </Tooltip>
-            <Tooltip title={next ? `${next.local_id} · ${next.title}` : undefined}>
-              <Button
-                size="small"
-                disabled={!next}
-                aria-label={next ? `Next allegation ${next.local_id}` : "No next allegation"}
-                onClick={() => next && go(next.local_id)}
-              >
-                <span className="mono">{next?.local_id ?? "Next"}</span> <RightOutlined />
-              </Button>
-            </Tooltip>
-          </span>
-        </div>
-        <span className="cl-by">
-          {sideSummary(b.sides.advanced_by) ? `Brought by ${sideSummary(b.sides.advanced_by)}` : "No party chosen yet"}
-          {sideSummary(b.sides.against) && ` · against ${sideSummary(b.sides.against)}`}
-        </span>
-        <div className="cl-actions">
-          <Button size="small" icon={<CheckSquareOutlined />} onClick={() => setTaskOpen(true)}>
-            Task
-          </Button>
-          <Tooltip title="Elements, propositions and both sides' sources in the evidence matrix">
-            <Button
-              size="small"
-              icon={<ApartmentOutlined />}
-              onClick={() => navigate(`/c/${code}/analysis/matrix?claim=${encodeURIComponent(localId)}`)}
-            >
-              Matrix
-            </Button>
-          </Tooltip>
-          <Tooltip title="Reasoning steps, grouped premises and challenges on this allegation">
-            <Button
-              size="small"
-              icon={<PartitionOutlined />}
-              onClick={() => navigate(`/c/${code}/analysis/proof?claim=${encodeURIComponent(localId)}`)}
-            >
-              Proof
-            </Button>
-          </Tooltip>
-          <MemoButton code={code} localId={localId} />
-        </div>
-      </header>
-
-      <div className="cl-sections">
-        <PanelSection title="Pleaded" count={pleadedCount}>
-          <div className="cl-pleaded">
-            {pleadedCount === 0 && <span className="muted">No current pleaded paragraph.</span>}
-            {allegations.map((p) => (
-              <PleadedParagraph key={p.id} p={p} />
-            ))}
-            {registerPleaded.map((p) => (
-              <RegisterParagraph key={`r${p.id}`} p={p} code={code} />
-            ))}
-            {earlier.length > 0 && <EarlierWording earlier={earlier} />}
-            {registerEarlier.map((p) => (
-              <RegisterParagraph key={`r${p.id}`} p={p} code={code} />
-            ))}
-          </div>
-        </PanelSection>
-
-        <PanelSection title="Positions" count={b.positions.length}>
-          <PropertyList labelWidth={132}>
-            {b.positions.map((pos) => (
-              <Prop
-                key={pos.id}
-                label={
-                  <span title={`${pos.party.name} (${pos.party.role_label})`}>
-                    {pos.party.short_name || pos.party.name}
-                    <span className="muted"> · {pos.party.role_label}</span>
-                  </span>
-                }
-              >
-                <div className="cl-pos-val">
-                  <StanceDot stance={pos.stance} />
-                  {pos.paragraph && (
-                    <span className="cl-meta">
-                      {pos.paragraph.version_title} <span className="mono">¶ {pos.paragraph.label}</span>
-                    </span>
-                  )}
-                </div>
-                {pos.stance !== "alleges" &&
-                  (pos.summary ? (
-                    <div className="quote cl-q cl-pos-summary">{pos.summary}</div>
-                  ) : (
-                    <div className="cl-meta">No responding paragraph recorded.</div>
-                  ))}
-              </Prop>
-            ))}
-          </PropertyList>
-        </PanelSection>
-
-        {b.gaps.length > 0 && (
-          <PanelSection title="Gaps" count={b.gaps.length}>
-            {b.gaps.map((g) => (
-              <div key={g} className="cl-gap">
-                <Dot kind="warn" />
-                <span>{g}</span>
-              </div>
-            ))}
-          </PanelSection>
-        )}
-      </div>
-
-      <Tabs
-        className="cl-tabs"
-        size="small"
-        activeKey={tab}
-        onChange={selectTab}
-        items={[
-          {
-            key: "evidence",
-            label: <>Evidence{count(uses.length)}</>,
-            children: <EvidenceUses code={code} localId={localId} uses={uses} />,
-          },
-          {
-            key: "arguments",
-            label: (
-              <span aria-label={`Arguments: ${bySide("ours")} ours, ${bySide("opposing")} opposing`}>
-                Arguments{count(`${bySide("ours")} · ${bySide("opposing")}`)}
-              </span>
-            ),
-            children: <ArgumentsTab code={code} brief={b} />,
-          },
-          {
-            key: "chronology",
-            label: <>Chronology{count(b.events.length)}</>,
-            children: <ClaimChronology code={code} localId={localId} events={b.events} claims={claims} />,
-          },
-          {
-            key: "authorities",
-            label: <>Authorities{count(b.authorities.length)}</>,
-            children: <ClaimAuthorities code={code} localId={localId} uses={b.authorities} />,
-          },
-          {
-            key: "relief",
-            label: <>Relief{count(relief.data?.length ?? 0)}</>,
-            children: <ClaimRelief code={code} localId={localId} items={relief.data ?? []} />,
-          },
-        ]}
+      <ClaimHead
+        {...head}
+        title={b.title}
+        by={brought ? `Brought by ${brought}` : "No party chosen yet"}
+        byTitle={[brought ? `Brought by ${brought}` : "No party chosen yet", against && `against ${against}`].filter(Boolean).join(" · ")}
+        admitted={b.status === "agreed"}
+        onTask={() => setTaskOpen(true)}
+        onFind={() => {
+          selectTab("evidence");
+          setFinding(true);
+          requestAnimationFrame(() => findRef.current?.scrollIntoView({ block: "nearest" }));
+        }}
       />
+      <ClaimPleaded code={code} brief={b} />
+      <ClaimPositions positions={b.positions} target={targetPosition} />
+      <ClaimElements code={code} localId={localId} />
+      {b.gaps.length > 0 && (
+        <div className="cl-callout" role="group" aria-label={`Gaps (${b.gaps.length})`}>
+          <WarningOutlined aria-hidden />
+          <div>
+            <b>{b.gaps.length} {b.gaps.length === 1 ? "gap" : "gaps"}:</b>{" "}
+            {b.gaps.length === 1 ? b.gaps[0] : <ul>{b.gaps.map((g) => <li key={g}>{g}</li>)}</ul>}
+          </div>
+          <Link to={`/c/${code}/analysis/gaps?claim=${encodeURIComponent(localId)}`}>Open {b.gaps.length === 1 ? "gap" : "gaps"}</Link>
+        </div>
+      )}
+
+      <div className="cl-tabs">
+        <ViewTabs
+          label="Claim sections"
+          controls="claim-section"
+          active={tab}
+          onSelect={selectTab}
+          tabs={[
+            { key: "evidence", label: "Evidence", count: uses.length },
+            {
+              key: "arguments", label: "Arguments", count: b.arguments.length,
+              title: `Arguments: ${bySide("ours")} ours, ${bySide("opposing")} opposing${bySide("neutral") ? `, ${bySide("neutral")} neutral` : ""}`,
+            },
+            { key: "chronology", label: "Chronology", count: b.events.length },
+            { key: "authorities", label: "Authorities", count: b.authorities.length },
+            { key: "relief", label: "Relief", count: relief.data?.length },
+          ]}
+        />
+      </div>
+      <div id="claim-section" role="tabpanel" aria-label={tab}>
+        <div hidden={tab !== "evidence"}>
+          <div ref={findRef}>
+            {(finding || linkFact) && (
+              <FindEvidence key={`${code}/${localId}`} code={code} claim={localId} facts={b.evidence_targets ?? []}
+                requiresFact={b.evidence_requires_fact} onClose={closeFind} />
+            )}
+          </div>
+          <EvidenceUses code={code} localId={localId} uses={uses} side={claimSide(b)} />
+        </div>
+        {tab === "arguments" && <ArgumentsTab code={code} brief={b} />}
+        {tab === "chronology" && <ClaimChronology code={code} localId={localId} events={b.events} claims={claims} />}
+        {tab === "authorities" && <ClaimAuthorities code={code} localId={localId} uses={b.authorities} />}
+        {tab === "relief" && <ClaimRelief code={code} localId={localId} items={relief.data ?? []} />}
+      </div>
       <TurnIntoTaskModal
         code={code}
         open={taskOpen}
@@ -269,105 +213,6 @@ export function ClaimWorksheet({ code, localId, claims }: Props) {
           claim_local_id: b.local_id,
         }}
       />
-    </div>
-  );
-}
-
-function EarlierWording({ earlier }: { earlier: ParagraphRef[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="cl-disclose">
-      <TextAction
-        aria-expanded={open}
-        icon={open ? <DownOutlined style={{ fontSize: 9 }} /> : <RightOutlined style={{ fontSize: 9 }} />}
-        onClick={() => setOpen(!open)}
-        style={{ marginLeft: -4 }}
-      >
-        Earlier filed wording <span className="num">({earlier.length})</span>
-      </TextAction>
-      {open && (
-        <div style={{ marginTop: 4 }}>
-          {earlier.map((p) => (
-            <PleadedParagraph key={p.id} p={p} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PleadedParagraph({ p }: { p: ParagraphRef }) {
-  const kit = useMenuKit();
-  const { bind, menu } = useContextMenuAt();
-  return (
-    <div
-      className="cl-para"
-      {...bind(() => [
-        copyItem(kit, "copy-text", "Copy paragraph text", p.text),
-        copyItem(kit, "copy-cite", "Copy citation", `${p.version_title} ¶ ${p.label}`),
-      ])}
-    >
-      {menu}
-      <span className="cl-para-meta">
-        {p.version_title} · <span className="mono">¶ {p.label}</span>
-        {p.filed_on && (
-          <>
-            {" "}
-            · filed <span className="mono">{p.filed_on}</span>
-          </>
-        )}
-        {!p.is_current && " · superseded"}
-      </span>
-      <div className={`quote${p.is_current ? "" : " superseded cl-q"}`}>{p.text}</div>
-    </div>
-  );
-}
-
-/** A paragraph from an imported pleading in the document register, with a link to its page. */
-function RegisterParagraph({ p, code }: { p: RegisterPleaded; code: string }) {
-  const navigate = useNavigate();
-  const kit = useMenuKit();
-  const { bind, menu } = useContextMenuAt();
-  const where = [p.part, `¶ ${p.label}`].filter(Boolean).join(" ");
-  const page =
-    p.evidence_label && p.evidence_version != null
-      ? readerUrl(code, p.evidence_label, p.evidence_version, p.page ?? 1)
-      : null;
-  return (
-    <div
-      className="cl-para"
-      {...bind(() =>
-        tidy([
-          !!page && { key: "page", label: p.page ? `Open page ${p.page}` : "Open the file", onSelect: () => navigate(page) },
-          !!page && newTabItem(kit, page),
-          { key: "doc", label: `Open ${p.family_title} in documents`, onSelect: () => navigate(documentsUrl(code, p.family_id)) },
-          { type: "divider" },
-          copyItem(kit, "copy-text", "Copy paragraph text", p.text),
-          copyItem(kit, "copy-cite", "Copy citation", `${p.family_title} ${where}`),
-        ]),
-      )}
-    >
-      {menu}
-      <span className="cl-para-meta">
-        {p.family_title} · <span className="mono">{where}</span>
-        {p.filed_on && (
-          <>
-            {" "}
-            · <span className="mono">{p.filed_on}</span>
-          </>
-        )}
-        {p.role !== "material_fact" && ` · ${p.role_label}`}
-        {!p.is_current && " · superseded"}
-        {p.evidence_label && p.evidence_version != null && (
-          <TextAction
-            onClick={() => navigate(readerUrl(code, p.evidence_label!, p.evidence_version!, p.page ?? 1))}
-            style={{ marginLeft: 4 }}
-          >
-            {p.page ? `page ${p.page}` : "open"}
-          </TextAction>
-        )}
-      </span>
-      <div className={`quote${p.is_current ? "" : " superseded cl-q"}`}>{p.text}</div>
     </div>
   );
 }

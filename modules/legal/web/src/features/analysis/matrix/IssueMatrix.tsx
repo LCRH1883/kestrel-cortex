@@ -1,27 +1,31 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { treeRows } from "@caseorg/ui/lists/order";
+import { useListTools } from "@caseorg/ui/lists/useListTools";
+import { useParams } from "react-router-dom";
+import { DownOutlined, RightOutlined } from "@caseorg/ui/icons";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { authorityUrl, binderLocationUrl, claimUrl } from "@caseorg/ui/links/urls";
-import { Table, Tooltip } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { useMemo } from "react";
+import { claimUrl } from "@caseorg/ui/links/urls";
+import { Button, Table } from "antd";
+import type { ColumnsType, TableProps } from "antd/es/table";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ProceedingParty } from "@caseorg/api-client/api";
-import { useSourceParams } from "@caseorg/viewers/SourcePane";
-import { paperLabel, type PaperPlace, type UseWithPaper } from "../../claims/legalApi";
-import { Dot, StanceDot } from "../../claims/ui";
-import { claimSidesText, type ElementRow, type EvidenceGroups, type Gap, type LinkRow, type MatrixClaim, type SourceCounts } from "../api";
-import { useMenuKit, withMenu } from "../../claims/menuKit";
+import { withMenu } from "../../claims/menuKit";
+import { claimSidesText, type Direction, type ElementRow, type LinkRow, type MatrixClaim } from "../api";
 import type { Mode } from "./Inspector";
-import { claimRowItems, elementItems, propositionItems, usePropositionActions } from "./matrixMenus";
+import { Authorities, ClaimPositions, None, Paper, PropositionPositions, RowGaps, UseList } from "./matrixCells";
+import { columnsThatFit, type MatrixColumn } from "./matrixWords";
+import { useMatrixRowMenu } from "./useMatrixRowMenu";
 import "./matrix.css";
 
 export type Selection = { kind: "claim" } | { kind: "element"; id: number } | { kind: "proposition"; localId: string };
 
 type Row =
-  | { key: string; kind: "claim"; claim: MatrixClaim }
-  | { key: string; kind: "element"; element: ElementRow; children?: Row[] }
+  | { key: string; kind: "claim"; claim: MatrixClaim; children?: never }
+  | { key: string; kind: "element"; element: ElementRow; depth: number; children?: Row[] }
   | { key: string; kind: "group"; label: string; children?: Row[] }
-  | { key: string; kind: "prop"; link: LinkRow };
+  | { key: string; kind: "prop"; link: LinkRow; children?: never };
+
+type ExpandIcon = NonNullable<NonNullable<TableProps<Row>["components"]>["ExpandIcon"]>;
 
 interface Props {
   claim: MatrixClaim;
@@ -34,12 +38,12 @@ interface Props {
   onAsk?: (s: Selection, mode: Mode) => void;
 }
 
-function elementTree(elements: ElementRow[], parent: number | null, propRows: (e: ElementRow) => Row[]): Row[] {
+function elementTree(elements: ElementRow[], parent: number | null, propRows: (e: ElementRow) => Row[], depth = 0): Row[] {
   return elements
     .filter((e) => e.parent_id === parent)
     .map((e) => {
-      const children = [...elementTree(elements, e.id, propRows), ...propRows(e)];
-      return { key: `e${e.id}`, kind: "element" as const, element: e, children: children.length ? children : undefined };
+      const children = [...elementTree(elements, e.id, propRows, depth + 1), ...propRows(e)];
+      return { key: `e${e.id}`, kind: "element" as const, element: e, depth, children: children.length ? children : undefined };
     });
 }
 
@@ -49,149 +53,100 @@ function rowsFor(claim: MatrixClaim): Row[] {
   const rows: Row[] = [{ key: "claim", kind: "claim", claim }];
   rows.push(...elementTree(claim.elements, null, (e) => propRows(e.propositions, `e${e.id}`)));
   if (claim.propositions.length) {
-    rows.push({ key: "loose", kind: "group", label: "Linked to the allegation as a whole", children: propRows(claim.propositions, "c") });
+    rows.push({ key: "loose", kind: "group", label: "Linked to the claim as a whole", children: propRows(claim.propositions, "c") });
   }
   return rows;
 }
 
-/** Passages in one column of a row: direction dot, label and locator; click opens the exact passage. */
-function UseList({ uses, empty }: { uses: UseWithPaper[]; empty?: string }) {
-  const src = useSourceParams();
-  if (!uses.length) return empty ? <span className="an-none">{empty}</span> : null;
+const short = (p: ProceedingParty | null | undefined) => (p ? p.short_name || p.name : "");
+const selectionOf = (r: Row): Selection | null =>
+  r.kind === "claim"
+    ? { kind: "claim" }
+    : r.kind === "element"
+      ? { kind: "element", id: r.element.id }
+      : r.kind === "prop"
+        ? { kind: "proposition", localId: r.link.proposition.local_id }
+        : null;
+
+const REVIEW: Record<string, string> = { reviewed: "Reviewed", rejected: "Rejected", proposed: "Proposed" };
+
+/** The first cell of a row that runs across the whole table: what has to be shown, then its law, gaps and review. */
+function ElementCell({ code, element: e, depth }: { code: string; element: ElementRow; depth: number }) {
   return (
-    <ul className="an-uses">
-      {uses.map((u) => {
-        const open = src.label === u.label && src.anchor === u.anchor_id;
-        return (
-          <li key={u.id}>
-            <Tooltip
-              title={
-                <span>
-                  “{u.quote.slice(0, 240)}
-                  {u.quote.length > 240 ? "…" : ""}”{u.explanation && <><br />{u.explanation}</>}
-                </span>
-              }
-            >
-              <button
-                type="button"
-                className={`cl-act an-use${open ? " is-on" : ""}`}
-                aria-pressed={open}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  src.open({ label: u.label, v: u.version, page: u.page_start ?? 1, anchor: u.anchor_id });
-                }}
-              >
-                <Dot kind={u.direction} label={u.direction_label} />
-                <span className="mono">
-                  {u.label} {u.locator_label ?? (u.page_start ? `p. ${u.page_start}` : "")}
-                </span>
-                {u.review_status === "draft" && <span className="cl-meta">draft</span>}
-              </button>
-            </Tooltip>
-          </li>
-        );
-      })}
-    </ul>
+    <span className={`mx-element${depth ? " is-sub" : ""}`}>
+      <span className="an-kind">To prove</span>
+      <b>{e.label}</b>
+      <span className="mx-element-end">
+        <RowGaps gaps={e.gaps} />
+        {e.authorities.length > 0 && <Authorities code={code} uses={e.authorities} />}
+        {e.jurisdiction && <span className="cl-meta">{e.jurisdiction}</span>}
+        {e.burden_party && <span className="cl-meta">{short(e.burden_party)} must prove it</span>}
+        <span className="cl-meta">{REVIEW[e.review_status] ?? e.review_status}</span>
+      </span>
+    </span>
   );
 }
 
-function Counts({ counts, dir }: { counts: SourceCounts; dir: "supports" | "contradicts" | "context" }) {
-  // `origins`: identical bytes and reviewed origin groups count once. Optional until every server sends it.
-  const c = counts[dir] as { uses: number; distinct_sources: number; origins?: number };
-  if (!c.uses) return null;
+function PropositionCell({ code, claim, link }: { code: string; claim: string; link: LinkRow }) {
+  const p = link.proposition;
+  const enc = encodeURIComponent;
+  const facts = [
+    link.role_label,
+    p.advanced_by && `${short(p.advanced_by)}'s version`,
+    p.dispute_label,
+    p.review_status !== "reviewed" && (p.review_status === "rejected" ? "rejected" : "not reviewed"),
+  ].filter(Boolean).join(" · ");
   return (
-    <div
-      className="an-count"
-      title="Uses counted separately from distinct originals and origins: a copy is not new corroboration. Origins count identical bytes and reviewed origin groups once."
-    >
-      <span className="num">{c.uses}</span> use{c.uses === 1 ? "" : "s"} · <span className="num">{c.distinct_sources}</span>{" "}
-      original{c.distinct_sources === 1 ? "" : "s"}
-      {typeof c.origins === "number" && (
-        <>
-          {" "}
-          · <span className="num">{c.origins}</span> origin{c.origins === 1 ? "" : "s"}
-        </>
-      )}
+    <div className="an-issue">
+      <span className="mx-id">
+        <RefLink to={`/c/${code}/analysis/matrix?claim=${enc(claim)}&proposition=${enc(p.local_id)}`}>
+          <span className="id">{p.local_id}</span>
+        </RefLink>
+      </span>
+      <span className="mx-text">{p.text}</span>
+      <span className="cl-meta">{facts}</span>
+      <RowGaps gaps={p.gaps} />
     </div>
   );
 }
 
-function Gaps({ gaps }: { gaps: Gap[] }) {
-  if (!gaps.length) return <span className="an-none">None recorded</span>;
-  return (
-    <ul className="an-gaps">
-      {gaps.map((g) => (
-        <li key={g.code}>
-          <Dot kind="warn" />
-          <span>{g.message}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Paper({ groups, hasBinders }: { groups: EvidenceGroups; hasBinders: boolean }) {
-  const { code = "" } = useParams();
-  const places = new Map<string, PaperPlace & { source: string }>();
-  for (const u of [...groups.supports, ...groups.contradicts, ...groups.context]) {
-    for (const p of u.paper ?? []) places.set(`${u.label}|${paperLabel(p)}`, { ...p, source: `${u.label} p. ${p.source_page ?? "?"}` });
-  }
-  const total = groups.supports.length + groups.contradicts.length + groups.context.length;
-  if (!places.size) {
-    if (!total) return null;
-    return <span className="an-none">{hasBinders ? "No binder placement" : "No binders in this proceeding"}</span>;
-  }
-  return (
-    <ul className="an-paper">
-      {[...places.values()].map((p) => (
-        <li key={`${p.source}${paperLabel(p)}`} className="mono" title={`${paperLabel(p)} · ${p.binder}${p.frozen ? " (frozen)" : " (draft edition)"}`}>
-          {p.source} →{" "}
-          <RefLink to={binderLocationUrl(code, p)} title={`Open ${paperLabel(p)} on the binder desk`}>
-            {compactPaper(p)}
-          </RefLink>
-          {!p.frozen && <span className="muted"> draft</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** "Ed 1 · V2 · T7 · L143": fits a matrix cell; the full label is in the tooltip. */
-const compactPaper = (p: PaperPlace) => `Ed ${p.edition} · V${p.volume} · T${p.tab} · L${p.leaf}`;
-
-const short = (p: ProceedingParty | null | undefined) => (p ? p.short_name || p.name : "");
+/** Shows or hides the propositions under an element. Rows with nothing under them have no button. */
+const Fold: ExpandIcon = ({ expanded, expandable, onClick }) =>
+  expandable ? (
+    <button type="button" className="mx-fold" aria-expanded={expanded}
+      aria-label={expanded ? "Hide what is under this" : "Show what is under this"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e);
+      }}>
+      {expanded ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
+    </button>
+  ) : null;
 
 export function IssueMatrix({ claim, hasBinders, selected, onSelect, emphasis, onAsk }: Props) {
   const { code = "" } = useParams();
-  const navigate = useNavigate();
-  const kit = useMenuKit();
-  const acts = usePropositionActions(code, onSelect);
+  const { itemsFor, dialog } = useMatrixRowMenu(code, claim, onSelect, onAsk);
   const { bind, menu } = useContextMenuAt();
-  const selectionOf = (r: Row): Selection | null =>
-    r.kind === "claim"
-      ? { kind: "claim" }
-      : r.kind === "element"
-        ? { kind: "element", id: r.element.id }
-        : r.kind === "prop"
-          ? { kind: "proposition", localId: r.link.proposition.local_id }
-          : null;
-  const itemsFor = (r: Row) => {
-    const sel = selectionOf(r);
-    if (!sel) return [];
-    const open = () => onSelect(sel);
-    const ask = (mode: Mode) => {
-      onSelect(sel);
-      onAsk?.(sel, mode);
-    };
-    if (r.kind === "prop") return propositionItems(kit, code, claim, r.link, { ...acts, open, ask });
-    if (r.kind === "element") return elementItems(r.element, { open, ask });
-    return claimRowItems(kit, code, claim, {
-      open,
-      ask,
-      worksheet: () => navigate(`/c/${code}/claims/${encodeURIComponent(claim.local_id)}`),
-    });
-  };
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    const watch = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+
   const data = useMemo(() => rowsFor(claim), [claim]);
+  const tools = useListTools<Row>(data, {
+    "Issue / element / proposition": r => {
+      if (r.kind === "group") return r.label;
+      if (r.kind === "claim") return r.claim.local_id;
+      if (r.kind === "element") return r.element.label;
+      return [r.link.proposition.local_id, r.link.proposition.text].join(" ");
+    },
+    Kind: r => r.kind === "prop" ? "Proposition" : r.kind,
+    Role: r => r.kind === "prop" ? r.link.role_label : null,
+  }, "issues and propositions", treeRows);
   const expanded = useMemo(() => {
     const keys: string[] = [];
     const walk = (rows: Row[]) =>
@@ -210,181 +165,105 @@ export function IssueMatrix({ claim, hasBinders, selected, onSelect, emphasis, o
     (r.kind === "element" && selected.kind === "element" && selected.id === r.element.id) ||
     (r.kind === "prop" && selected.kind === "proposition" && selected.localId === r.link.proposition.local_id);
 
-  const columns: ColumnsType<Row> = [
-    {
-      title: "Issue / element / proposition",
-      key: "issue",
-      width: 320,
-      fixed: "left",
-      render: (_, r) => {
-        if (r.kind === "claim")
-          return (
-            <div className="an-issue">
-              <b>
-                Linked directly to <RefLink to={claimUrl(code, claim.local_id)}>{claim.local_id}</RefLink>
-              </b>
-              {claimSidesText(claim, short) && <span className="cl-meta">{claimSidesText(claim, short)}</span>}
-            </div>
-          );
-        if (r.kind === "group") return <span className="an-group">{r.label}</span>;
-        if (r.kind === "element") {
-          const e = r.element;
-          return (
-            <div className="an-issue">
-              <span>
-                <span className="an-kind">Element</span> {e.label}
-              </span>
-              <span className="cl-meta">
-                {e.review_status === "reviewed" ? "Reviewed" : "Not yet reviewed"}
-                {e.jurisdiction && ` · ${e.jurisdiction}`}
-                {e.burden_party && ` · burden: ${short(e.burden_party)}`}
-              </span>
-            </div>
-          );
-        }
-        const p = r.link.proposition;
-        return (
-          <div className="an-issue">
-            <span>
-              <span className="mono an-id">{p.local_id}</span> {p.text}
-            </span>
-            <span className="cl-meta">
-              {r.link.role_label}
-              {p.advanced_by ? ` · asserted by ${short(p.advanced_by)}` : " · neutral"}
-              {` · ${p.dispute_label}`}
-              {p.review_status !== "reviewed" && ` · ${p.review_status === "rejected" ? "rejected" : "not reviewed"}`}
-            </span>
-          </div>
-        );
-      },
+  const includesSelection = (rows: Row[]): boolean =>
+    rows.some(row => isSelected(row) || (!!row.children && includesSelection(row.children)));
+  const hidden = tools.active && includesSelection(data) && !includesSelection(tools.rows);
+
+  const fits = columnsThatFit(width);
+  const across = (r: Row) => r.kind === "element" || r.kind === "group";
+  const evidenceOf = (r: Row) => (r.kind === "claim" ? r.claim : r.kind === "prop" ? r.link.proposition : null);
+  const uses = (title: string, dir: Direction, w: number): ColumnsType<Row>[number] => ({
+    title,
+    key: dir,
+    width: w,
+    render: (_, r) => {
+      const of = evidenceOf(r);
+      return of && <UseList groups={of.evidence} counts={of.counts} dir={dir} />;
     },
+  });
+  const rest: ColumnsType<Row> = [
     {
-      title: "Pleading / positions",
-      key: "positions",
-      width: 200,
-      render: (_, r) => {
-        if (r.kind === "claim")
-          return (
-            <div className="an-stack">
-              {claim.positions.map((pos) => (
-                <StanceDot key={pos.id} stance={pos.stance} party={short(pos.party)} />
-              ))}
-            </div>
-          );
-        if (r.kind !== "prop") return null;
-        const p = r.link.proposition;
-        return (
-          <div className="an-stack">
-            {p.paragraph && (
-              <span className="cl-meta">
-                {p.paragraph.version_title} <span className="mono">¶ {p.paragraph.label}</span>
-              </span>
-            )}
-            {p.positions.length === 0 && <span className="an-none">No position recorded</span>}
-            {p.positions.map((pos) => (
-              <span key={pos.id}>
-                <StanceDot stance={pos.stance} party={short(pos.party)} />
-                {pos.paragraph && <span className="cl-meta mono"> ¶ {pos.paragraph.label}</span>}
-              </span>
-            ))}
-          </div>
-        );
-      },
-    },
-    {
-      title: "Supporting",
-      key: "supports",
-      width: 190,
-      render: (_, r) => {
-        const g = r.kind === "claim" ? claim.evidence : r.kind === "prop" ? r.link.proposition.evidence : null;
-        const c = r.kind === "claim" ? claim.counts : r.kind === "prop" ? r.link.proposition.counts : null;
-        if (!g || !c) return null;
-        return (
-          <>
-            <UseList uses={g.supports} empty="None recorded" />
-            <Counts counts={c} dir="supports" />
-          </>
-        );
-      },
-    },
-    {
-      title: "Contrary / qualifying",
-      key: "contrary",
-      width: 190,
-      render: (_, r) => {
-        const g = r.kind === "claim" ? claim.evidence : r.kind === "prop" ? r.link.proposition.evidence : null;
-        if (!g) return null;
-        return (
-          <>
-            <UseList uses={g.contradicts} empty={g.context.length ? undefined : "None recorded"} />
-            <UseList uses={g.context} />
-          </>
-        );
-      },
-    },
-    {
-      title: "Authority",
-      key: "law",
+      title: "What each side says",
+      key: "says",
       width: 150,
-      render: (_, r) => {
-        const uses = r.kind === "claim" ? claim.authorities : r.kind === "element" ? r.element.authorities : [];
-        if (r.kind !== "claim" && r.kind !== "element") return null;
-        if (!uses.length) return <span className="an-none">None cited</span>;
-        return (
-          <ul className="an-uses">
-            {uses.map((u) => (
-              <li key={u.id} title={u.pinpoint.proposition}>
-                <Dot kind={u.role} label={u.role_label} />{" "}
-                <RefLink to={authorityUrl(code, u.authority.id)}>
-                  <i>{u.authority.style_of_cause}</i> <span className="mono">{u.pinpoint.label}</span>
-                </RefLink>
-              </li>
-            ))}
-          </ul>
-        );
-      },
+      render: (_, r) =>
+        r.kind === "claim" ? <ClaimPositions brief code={code} pleaded={claim.register_pleaded} positions={claim.positions} />
+          : r.kind === "prop" ? <PropositionPositions positions={r.link.proposition.positions} /> : null,
     },
+    uses("Supports", "supports", 78),
+    uses("Contradicts", "contradicts", 88),
+    uses("Context", "context", 70),
     {
-      title: "Missing / unresolved",
-      key: "gaps",
-      width: 220,
-      render: (_, r) => {
-        if (r.kind === "claim") return <Gaps gaps={claim.gaps} />;
-        if (r.kind === "element") return <Gaps gaps={r.element.gaps} />;
-        if (r.kind === "prop") return <Gaps gaps={r.link.proposition.gaps} />;
-        return null;
-      },
+      title: "Authorities",
+      key: "law",
+      width: 84,
+      // A proposition's law is its element's, shown on that row.
+      render: (_, r) => r.kind === "claim" && claim.authorities.length
+        ? <Authorities code={code} uses={claim.authorities} /> : <None />,
     },
     {
       title: "Binder",
       key: "paper",
-      width: 240,
+      width: 62,
       render: (_, r) => {
-        const g = r.kind === "claim" ? claim.evidence : r.kind === "prop" ? r.link.proposition.evidence : null;
-        return g ? <Paper groups={g} hasBinders={hasBinders} /> : null;
+        const of = evidenceOf(r);
+        return of && <Paper groups={of.evidence} hasBinders={hasBinders} missing={of.gaps.some((g) => g.code === "no_paper")} />;
       },
     },
   ];
+  const shown = rest.filter((c) => fits.has(c.key as MatrixColumn));
+  const columns: ColumnsType<Row> = [
+    {
+      title: <span className="mx-first">What is claimed {tools.controls}</span>,
+      key: "issue",
+      onCell: (r) => (across(r) ? { colSpan: shown.length + 1 } : {}),
+      render: (_, r) => {
+        if (r.kind === "claim")
+          return (
+            <div className="an-issue">
+              <span className="mx-id">
+                <RefLink to={claimUrl(code, claim.local_id)} title="Open the claim"><span className="id">{claim.local_id}</span></RefLink>
+              </span>
+              <span className="mx-text">The claim as a whole</span>
+              {claimSidesText(claim, short) && <span className="cl-meta">{claimSidesText(claim, short)}</span>}
+              <RowGaps gaps={claim.gaps} />
+            </div>
+          );
+        if (r.kind === "group") return <span className="mx-element"><b>{r.label}</b></span>;
+        if (r.kind === "element") return <ElementCell code={code} element={r.element} depth={r.depth} />;
+        return <PropositionCell code={code} claim={claim.local_id} link={r.link} />;
+      },
+    },
+    ...shown.map((c) => ({ ...c, onCell: (r: Row) => (across(r) ? { colSpan: 0 } : {}) })),
+  ];
 
   return (
-    <>
+    <div ref={box} className="mx-box">
       {menu}
+      {dialog}
+      {hidden && <div role="status" className="mx-hidden">
+        The selected {selected.kind} is hidden by the current filters.
+        <Button type="link" size="small" onClick={tools.clearFilters}>Clear filters</Button>
+      </div>}
       <Table<Row>
         className="an-matrix"
         size="small"
-        bordered
         sticky
+        components={{ ExpandIcon: Fold }}
+        tableLayout="fixed"
         pagination={false}
         rowKey="key"
         columns={columns}
-        dataSource={data}
-        scroll={{ x: 1480 }}
-        expandable={{ defaultExpandedRowKeys: expanded, indentSize: 14 }}
+        dataSource={tools.rows}
+        expandable={{
+          defaultExpandedRowKeys: expanded,
+          indentSize: 0,
+        }}
         rowClassName={(r) =>
           [
             isSelected(r) ? "an-selected" : "",
             r.kind === "prop" && emphasis !== undefined && r.link.proposition.advanced_by?.id !== emphasis ? "an-dim" : "",
-            r.kind === "group" ? "an-group-row" : "",
+            across(r) ? "an-group-row" : "",
           ].join(" ")
         }
         onRow={(r) =>
@@ -400,10 +279,13 @@ export function IssueMatrix({ claim, hasBinders, selected, onSelect, emphasis, o
               tabIndex: r.kind === "group" ? undefined : 0,
               "aria-selected": isSelected(r),
             },
-            bind(() => itemsFor(r)),
+            bind(() => {
+              const sel = selectionOf(r);
+              return sel ? itemsFor(sel) : [];
+            }),
           )
         }
       />
-    </>
+    </div>
   );
 }

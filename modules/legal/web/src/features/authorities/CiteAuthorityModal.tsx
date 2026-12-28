@@ -93,7 +93,7 @@ export function CiteAuthorityModal({ code, open, onClose, target, authorityId, p
         )}
         <Form.Item
           label="Pinpoint"
-          extra={detail.data && detail.data.pinpoints.length === 0 ? "No pinpoints yet: add one on the Arguments & law page." : undefined}
+          extra={detail.data && detail.data.pinpoints.length === 0 ? "No pinpoints yet: add one on the Law page." : undefined}
         >
           <Select
             value={pinpoint}
@@ -106,12 +106,12 @@ export function CiteAuthorityModal({ code, open, onClose, target, authorityId, p
           />
         </Form.Item>
         <Form.Item label="Role">
-          <Select value={role} onChange={setRole} options={PINPOINT_ROLES} style={{ width: 200 }} />
+          <Select value={role} onChange={setRole} options={PINPOINT_ROLES} />
         </Form.Item>
         <Form.Item label="Note (optional)">
           <Input.TextArea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </Form.Item>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary">
           The pinpoint stays one record; citing it here adds a use in {code} only.
         </Typography.Text>
       </Form>

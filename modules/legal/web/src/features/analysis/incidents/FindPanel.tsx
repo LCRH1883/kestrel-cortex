@@ -1,10 +1,13 @@
-import { FilePdfOutlined } from "@ant-design/icons";
+import { FilePdfOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Segmented, Skeleton } from "antd";
+import { Alert, App as AntApp, Button, Skeleton } from "antd";
 import { Link } from "react-router-dom";
 import { ApiError } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
-import { Dot } from "../../claims/ui";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
+import { sourceWhere } from "@caseorg/core-web/features/chronology/types";
+import { PanelSection, StatusChip } from "@caseorg/ui/shell/parts";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
 import {
   dateParts,
@@ -69,17 +72,13 @@ export function FindPanel({ code, localId, kind, compare, mode, memberEventIds, 
   return (
     <div className="inc-find">
       <div className="an-pad">
-        <Segmented
-          size="small"
-          aria-label="Finder"
-          value={kind}
-          onChange={(v) => onKind(v as FindKind)}
+        <PickMenu label="Find" outlined value={kind ?? ""} onChange={(v) => v && onKind(v as FindKind)}
           options={[
-            { value: "earlier", label: "Earlier" },
-            { value: "later", label: "Later" },
+            ...(kind ? [] : [{ value: "", label: "Choose…" }]),
+            { value: "earlier", label: "Earlier context" },
+            { value: "later", label: "Later accounts" },
             { value: "common", label: "Common evidence" },
-          ]}
-        />
+          ]} />
       </div>
       {!kind ? (
         <p className="an-pad an-note">Choose a finder. Results are suggestions to review; nothing is added until you choose to.</p>
@@ -87,7 +86,7 @@ export function FindPanel({ code, localId, kind, compare, mode, memberEventIds, 
         <PanelSection title={FIND_LABEL[kind]} count={result.data?.rows.length}>
           <p className="an-pad an-note">{INTRO[kind]}</p>
           {result.isPending ? (
-            <Skeleton active paragraph={{ rows: 3 }} style={{ padding: 12 }} />
+            <div className="u5-pad"><Skeleton active paragraph={{ rows: 3 }} /></div>
           ) : result.isError ? (
             <Alert
               type={result.error instanceof ApiError && result.error.status === 501 ? "info" : "error"}
@@ -161,13 +160,7 @@ function EventRow({
         <button type="button" className="inc-link-text" onClick={() => onSelect(e.id)}>
           {e.description}
         </button>
-        {e.disputed && (
-          <span className="u5-flag">
-            {" "}
-            <Dot kind="warn" label="Disputed" />
-            Disputed
-          </span>
-        )}
+        {e.disputed && <> <StatusChip tone="warn">Disputed</StatusChip></>}
       </>
     ) : null;
   return (
@@ -176,15 +169,15 @@ function EventRow({
         <>
           <div>
             <span className="inc-strong">{a.relation_label ?? "Later account"}</span>
-            {a.recorded_on && <span className="num"> · recorded {a.recorded_on}</span>}
+            {a.recorded_on && <span className="num"> · recorded {formatDate(a.recorded_on)}</span>}
             {a.party && <span> · {a.party.name}</span>}
             {a.source_text && <span className="cl-meta"> · {a.source_text}</span>}
           </div>
           {a.wording && <div className="inc-quote">“{a.wording}”</div>}
           {eventLine && (
             <div className="cl-meta">
-              Describes {a.date_label ? <span className="num">{a.date_label}</span> : null}
-              {a.date_label && e && a.date_label !== e.date_label ? ` (the event is dated ${e.date_label})` : ""}:{" "}
+              Describes {a.date_label ? <span className="num">{dateText(a.date_label)}</span> : null}
+              {a.date_label && e && a.date_label !== e.date_label ? ` (the event is dated ${dateText(e.date_label)})` : ""}:{" "}
               {e && (
                 <button type="button" className="inc-link-text" onClick={() => onSelect(e.id)}>
                   {e.description}
@@ -215,9 +208,8 @@ function EventRow({
           ))}
         {a && isMember && <span className="cl-meta">An account of a member event</span>}
         {a?.source && (
-          <button type="button" className="cl-act" onClick={() => onOpenSource(a.source!)}>
-            <FilePdfOutlined aria-hidden /> {a.source.label}
-            {a.source.page_start ? ` p. ${a.source.page_start}` : ""}
+          <button type="button" className="tl-link" onClick={() => onOpenSource(a.source!)}>
+            <FilePdfOutlined aria-hidden /> {a.source.label} {sourceWhere(a.source)}
           </button>
         )}
       </div>

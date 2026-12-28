@@ -1,6 +1,6 @@
 {
   "name": "@caseorg/legal-desktop",
-  "version": "0.9.26",
+  "version": "0.18.0",
   "private": true,
   "description": "Cortex Case Tauri 2 desktop shell",
   "scripts": {

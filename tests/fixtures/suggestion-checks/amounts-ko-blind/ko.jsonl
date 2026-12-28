@@ -1,0 +1,240 @@
+{"id": "ko-amt-0001", "fact": "가람빛조명은 전등값으로 61만 2천 원을 청구하였다.", "passage": "청구액은 전등 61만 2천 원, 배송비 8천 원입니다.", "writer": "가람빛조명", "document": "email", "expect": [], "twin": "ko-amt-0006"}
+{"id": "ko-amt-0002", "fact": "김태섭은 땅을 3억 1천만 원에 팔았다.", "passage": "그 땅은 3.1억 원에 팔렸습니다.", "writer": "김태섭", "document": "email", "expect": [], "twin": "ko-amt-0126"}
+{"id": "ko-amt-0003", "fact": "이나무는 반려견 등록비 만 원을 냈다.", "passage": "등록비 10,000원 냈다 이제 합법 멍멍이", "writer": "이나무", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0004", "fact": "장덕기는 수리비로 94만 원을 냈다.", "passage": "제가 낸 수리비는 94만 원이 맞습니다.", "writer": "장덕기", "document": "email", "expect": [], "twin": "ko-amt-0169"}
+{"id": "ko-amt-0005", "fact": "지평선측량은 측량비로 91만 3천 원을 요구하였다.", "passage": "측량비 913,000원을 보내 주시기 바랍니다.", "writer": "지평선측량", "document": "email", "expect": [], "twin": "ko-amt-0102"}
+{"id": "ko-amt-0006", "fact": "가람빛조명은 전등값으로 61만 2천 원을 청구하였다.", "passage": "청구액은 전등 12만 6천 원, 배송비 8천 원입니다.", "writer": "가람빛조명", "document": "email", "expect": ["amount"], "twin": "ko-amt-0001"}
+{"id": "ko-amt-0007", "fact": "도명자는 장례비로 1,460만 원을 냈다.", "passage": "장례비 14,600,000원을 카드로 냈습니다.", "writer": "도명자", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0008", "fact": "배은숙은 간병인에게 하루 14만 5천 원을 준다.", "passage": "간병인께는 일당 145,000원을 드리고 식비로 1만 원을 더 드립니다.", "writer": "배은숙", "document": "email", "expect": [], "twin": "ko-amt-0172"}
+{"id": "ko-amt-0009", "fact": "안동식은 공사 대금 2억 7,500만 원을 받지 못하였다.", "passage": "못 받은 공사 대금은 이억 칠천오백만 원입니다.", "writer": "안동식", "document": "email", "expect": [], "twin": "ko-amt-0199"}
+{"id": "ko-amt-0010", "fact": "복이나는 염색에 8만 3천 원을 썼다.", "passage": "나 염색함 83,000원 망함", "writer": "복이나", "document": "chat", "expect": [], "twin": "ko-amt-0131"}
+{"id": "ko-amt-0011", "fact": "성아란은 회식 자리에서 21만 7천 원을 긁었다.", "passage": "어제 회식 내 카드로 21만7천원ㅠ 정산해 줘", "writer": "성아란", "document": "chat", "expect": [], "twin": "ko-amt-0072"}
+{"id": "ko-amt-0012", "fact": "경소라는 와인 한 병을 5만 2,700원에 샀다.", "passage": "와인 오만이천칠백원짜리 깜 향 미침", "writer": "경소라", "document": "chat", "expect": [], "twin": "ko-amt-0105"}
+{"id": "ko-amt-0013", "fact": "물빛수영장은 강습료를 9만 4천 원으로 올렸다.", "passage": "강습료가 8만 7천 원에서 9만 4천 원으로 바뀝니다.", "writer": "물빛수영장", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0014", "fact": "다온빌라관리소는 관리비로 12만 4천 원을 걷는다.", "passage": "관리비 124,000원 가운데 수도료가 18,000원입니다.", "writer": "다온빌라관리소", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0015", "fact": "유자민은 복숭아 한 상자를 3만 4,500원에 샀다.", "passage": "복숭아 한 박스 4만3천5백 줬는데 반은 멍듦", "writer": "유자민", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0194"}
+{"id": "ko-amt-0016", "fact": "소라별은 학원비 32만 원을 냈다.", "passage": "엄마 학원비 32 냈어 교재는 별도래서 안 삼", "writer": "소라별", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0017", "fact": "새물결정수기는 매달 2만 6,900원을 빼 간다.", "passage": "월 이용료 29,600원이 자동이체됩니다.", "writer": "새물결정수기", "document": "email", "expect": ["amount"], "twin": "ko-amt-0235"}
+{"id": "ko-amt-0018", "fact": "은가람교육은 수강료 36만 원을 되돌려주었다.", "passage": "수강료 ₩360,000을 환불해 드렸습니다.", "writer": "은가람교육", "document": "email", "expect": [], "twin": "ko-amt-0145"}
+{"id": "ko-amt-0019", "fact": "탁이솔은 야구 표값 4만 8,500원을 냈다.", "passage": "야구표 내가 48,500원 냈으니 치킨은 네가 사", "writer": "탁이솔", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0020", "fact": "예하빈은 이모에게 노트북값 76만 원을 받았다.", "passage": "이모가 노트북 사라고 67만원 보내 줌ㅠㅠ", "writer": "예하빈", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0206"}
+{"id": "ko-amt-0021", "fact": "갈하준은 배달비로 3,500원을 냈다.", "passage": "배달비 삼천오백원 냄 걸어갈걸", "writer": "갈하준", "document": "chat", "expect": [], "twin": "ko-amt-0074"}
+{"id": "ko-amt-0022", "fact": "유노을빛은 벼룩시장에서 4만 9천 원을 벌었다.", "passage": "벼룩시장 수입 49,000원 손목 나감", "writer": "유노을빛", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0023", "fact": "누리봄출판은 원고료로 72만 원을 주었다.", "passage": "원고료 720,000원에서 세금을 뺀 696,240원을 지급하였습니다.", "writer": "누리봄출판", "document": "email", "expect": [], "twin": "ko-amt-0034"}
+{"id": "ko-amt-0024", "fact": "이동춘은 계 모임에서 1,250만 원을 탔다.", "passage": "이번에 제가 곗돈 천이백오십만 원을 탔습니다.", "writer": "이동춘", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0025", "fact": "곽하민솔은 운동화를 17만 9천 원에 샀다.", "passage": "신발 십칠만구천원에 겟 발볼 딱 맞음", "writer": "곽하민솔", "document": "chat", "expect": [], "twin": "ko-amt-0093"}
+{"id": "ko-amt-0026", "fact": "미르통상은 창고 보증금으로 4천만 원을 걸었다.", "passage": "저희가 건 보증금은 400만 원이고 월 임대료는 95만 원입니다.", "writer": "미르통상", "document": "email", "expect": ["amount"], "twin": "ko-amt-0196"}
+{"id": "ko-amt-0027", "fact": "모아저축은행은 1억 2천만 원을 빌려주었다.", "passage": "고객님께 실행된 대출금은 120,000,000원입니다.", "writer": "모아저축은행", "document": "email", "expect": [], "twin": "ko-amt-0197"}
+{"id": "ko-amt-0028", "fact": "한태곤은 벌금 450만 원을 물었다.", "passage": "제가 문 벌금은 4백5십만 원입니다.", "writer": "한태곤", "document": "email", "expect": [], "twin": "ko-amt-0210"}
+{"id": "ko-amt-0029", "fact": "마연두는 축의금으로 23만 원을 냈다.", "passage": "봉투에 이십육만원 넣었어 그 집 밥 맛있더라", "writer": "마연두", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0135"}
+{"id": "ko-amt-0030", "fact": "표다솜이는 강아지 미용에 6만 8천 원을 냈다.", "passage": "멍이 미용 6.8만 곰돌이컷", "writer": "표다솜이", "document": "chat", "expect": [], "twin": "ko-amt-0053"}
+{"id": "ko-amt-0031", "fact": "나들목휴게소는 하루 매상으로 530만 원을 올렸다.", "passage": "하루 매상은 오백삼십만 원이었습니다.", "writer": "나들목휴게소", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0032", "fact": "서산댁은 김치값으로 13만 5천 원을 받았다.", "passage": "김치값 십삼만오천 원을 잘 받았습니다.", "writer": "서산댁", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0033", "fact": "초록지붕공방은 식탁 하나에 47만 3천 원을 받는다.", "passage": "식탁은 한 개에 ₩473,000입니다. 의자는 따로 팝니다.", "writer": "초록지붕공방", "document": "email", "expect": [], "twin": "ko-amt-0048"}
+{"id": "ko-amt-0034", "fact": "누리봄출판은 원고료로 72만 원을 주었다.", "passage": "원고료 270,000원을 지급하였습니다.", "writer": "누리봄출판", "document": "email", "expect": ["amount"], "twin": "ko-amt-0023"}
+{"id": "ko-amt-0035", "fact": "해든실버타운은 달마다 215만 원을 받는다.", "passage": "월 생활비는 125만 원이며 식비가 들어 있습니다.", "writer": "해든실버타운", "document": "email", "expect": ["amount"], "twin": "ko-amt-0165"}
+{"id": "ko-amt-0036", "fact": "봉다온은 게임에 9만 9천 원을 질렀다.", "passage": "게임에 9만9천 지름 엄마한텐 비밀", "writer": "봉다온", "document": "chat", "expect": [], "twin": "ko-amt-0146"}
+{"id": "ko-amt-0037", "fact": "구다현은 월세로 62만 원을 보냈다.", "passage": "이번 달 월세 26 보냈어요 확인 부탁", "writer": "구다현", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0066"}
+{"id": "ko-amt-0038", "fact": "단비오는 새 이어폰에 19만 9천 원을 썼다.", "passage": "이어폰 199,000원 귀가 호강", "writer": "단비오", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0039", "fact": "정문규는 이혼하면서 아내에게 6억 원을 주었다.", "passage": "제가 준 재산분할금은 6천만 원입니다.", "writer": "정문규", "document": "email", "expect": ["amount"], "twin": "ko-amt-0198"}
+{"id": "ko-amt-0040", "fact": "안다미로는 동아리 티셔츠값 만 5천5백 원을 냈다.", "passage": "티셔츠값 15,500원 보냄", "writer": "안다미로", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0041", "fact": "석보미나는 펜션값으로 18만 4천 원을 냈다.", "passage": "펜션 내가 냄 184000원 인당 4만6천원씩 줘", "writer": "석보미나", "document": "chat", "expect": [], "twin": "ko-amt-0085"}
+{"id": "ko-amt-0042", "fact": "민경표는 상가 권리금으로 8천2백만 원을 건넸다.", "passage": "권리금으로 8,200만 원을 건넸습니다.", "writer": "민경표", "document": "email", "expect": [], "twin": "ko-amt-0222"}
+{"id": "ko-amt-0043", "fact": "인나은은 드론을 22만 원대에 샀다.", "passage": "드론 223,500원 줌 오늘 날리자", "writer": "인나은", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0044", "fact": "햇무리식당은 단체 예약금으로 25만 원을 받았다.", "passage": "저희는 예약금 52만 원을 받았습니다.", "writer": "달그림자식당", "document": "email", "expect": ["amount", "person"], "twin": "ko-amt-0203"}
+{"id": "ko-amt-0045", "fact": "두솔인테리어는 도배비로 154만 원을 적어 냈다.", "passage": "견적: 도배 1,450,000원, 장판 830,000원입니다.", "writer": "두솔인테리어", "document": "email", "expect": ["amount"], "twin": "ko-amt-0067"}
+{"id": "ko-amt-0046", "fact": "강이든솔은 붕어빵에 6천3백 원을 썼다.", "passage": "붕어빵 육천삼백원어치 삼 식기 전에 와", "writer": "강이든솔", "document": "chat", "expect": [], "twin": "ko-amt-0187"}
+{"id": "ko-amt-0047", "fact": "선우나래는 공동구매에 5만 1천 원을 넣었다.", "passage": "공구 5만1천 입금 완", "writer": "선우나래", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0048", "fact": "초록지붕공방은 식탁 하나에 47만 3천 원을 받는다.", "passage": "식탁은 한 개에 ₩743,000입니다. 의자는 따로 팝니다.", "writer": "초록지붕공방", "document": "email", "expect": ["amount"], "twin": "ko-amt-0033"}
+{"id": "ko-amt-0049", "fact": "노을찬은 경매에서 그림을 2,300만 원에 샀다.", "passage": "저는 그림을 3,200만 원에 낙찰받았습니다.", "writer": "구재명", "document": "email", "expect": ["amount", "person"], "twin": "ko-amt-0144"}
+{"id": "ko-amt-0050", "fact": "황보석은 특허 사용료로 해마다 880만 원을 낸다.", "passage": "사용료는 연 8,800,000원씩 내고 있습니다.", "writer": "황보석", "document": "email", "expect": [], "twin": "ko-amt-0141"}
+{"id": "ko-amt-0051", "fact": "하늬바람관광은 일 인당 58만 9천 원을 받는다.", "passage": "요금은 1인 KRW 589,000입니다.", "writer": "하늬바람관광", "document": "email", "expect": [], "twin": "ko-amt-0063"}
+{"id": "ko-amt-0052", "fact": "우솔아는 필라테스에 57만 원을 냈다.", "passage": "필라 57 긁음 이제 도망 못 감", "writer": "우솔아", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0053", "fact": "표다솜이는 강아지 미용에 6만 8천 원을 냈다.", "passage": "멍이 미용 8만6천원 곰돌이컷", "writer": "표다솜이", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0030"}
+{"id": "ko-amt-0054", "fact": "이소은하는 부모님 여행비로 230만 원을 보탰다.", "passage": "엄빠 여행비 나 230 보탬 효녀지", "writer": "이소은하", "document": "chat", "expect": [], "twin": "ko-amt-0229"}
+{"id": "ko-amt-0055", "fact": "편가람이는 카페에서 만 7천 원을 썼다.", "passage": "카페 27,000원 씀 케이크가 죄다", "writer": "편가람이", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0143"}
+{"id": "ko-amt-0056", "fact": "신다래는 비행기 취소 수수료로 6만 1천 원을 물었다.", "passage": "취소 수수료 육만천원 뜯김 눈물", "writer": "신다래", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0057", "fact": "오금례는 손녀에게 9,500만 원을 물려주었다.", "passage": "손녀에게 구천오백만 원을 물려주었습니다.", "writer": "오금례", "document": "email", "expect": [], "twin": "ko-amt-0204"}
+{"id": "ko-amt-0058", "fact": "참살이반찬은 도시락 하나를 8,900원에 판다.", "passage": "도시락은 하나에 9,800원입니다.", "writer": "참살이반찬", "document": "email", "expect": ["amount"], "twin": "ko-amt-0113"}
+{"id": "ko-amt-0059", "fact": "양재필은 치과에 3,150,000원을 냈다.", "passage": "임플란트 비용으로 삼백십오만 원을 냈습니다.", "writer": "양재필", "document": "email", "expect": [], "twin": "ko-amt-0177"}
+{"id": "ko-amt-0060", "fact": "도래솔조경은 나무값으로 1,080만 원을 받았다.", "passage": "나무값 10,800,000원을 받고 세금계산서를 보내 드렸습니다.", "writer": "도래솔조경", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0061", "fact": "용세나는 동호회 총무에게 3만 9천 원을 보냈다.", "passage": "총무님 3만9천원 이체했어요", "writer": "용세나", "document": "chat", "expect": [], "twin": "ko-amt-0238"}
+{"id": "ko-amt-0062", "fact": "다올렌터카는 하루에 7만 7,900원을 받는다.", "passage": "하루 대여료 77,900원, 보험료 12,000원입니다.", "writer": "다올렌터카", "document": "email", "expect": [], "twin": "ko-amt-0161"}
+{"id": "ko-amt-0063", "fact": "하늬바람관광은 일 인당 58만 9천 원을 받는다.", "passage": "요금은 1인 KRW 598,000입니다.", "writer": "하늬바람관광", "document": "email", "expect": ["amount"], "twin": "ko-amt-0051"}
+{"id": "ko-amt-0064", "fact": "유정엽은 합의금으로 2천4백만 원을 받았다.", "passage": "합의금 240만 원을 통장으로 받았습니다.", "writer": "유정엽", "document": "email", "expect": ["amount"], "twin": "ko-amt-0220"}
+{"id": "ko-amt-0065", "fact": "우나경은 모임통장에 10만 5천 원을 넣었다.", "passage": "모임통장에 십만오천원 넣음", "writer": "우나경", "document": "chat", "expect": [], "twin": "ko-amt-0223"}
+{"id": "ko-amt-0066", "fact": "구다현은 월세로 62만 원을 보냈다.", "passage": "이번 달 월세 62 보냈어요 확인 부탁", "writer": "구다현", "document": "chat", "expect": [], "twin": "ko-amt-0037"}
+{"id": "ko-amt-0067", "fact": "두솔인테리어는 도배비로 154만 원을 적어 냈다.", "passage": "견적: 도배 1,540,000원, 장판 830,000원입니다.", "writer": "두솔인테리어", "document": "email", "expect": [], "twin": "ko-amt-0045"}
+{"id": "ko-amt-0068", "fact": "문보라미는 떡값으로 7만 2천 원을 보냈다.", "passage": "떡값 7만원 보냈어요 확인하세용", "writer": "문보라미", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0159"}
+{"id": "ko-amt-0069", "fact": "제이한은 당근에서 책장을 2만 8천 원에 샀다.", "passage": "책장 2만5천에 업어 옴 계단으로", "writer": "제이한", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0170"}
+{"id": "ko-amt-0070", "fact": "한아름상회는 외상값 365만 원을 받아 냈다.", "passage": "외상값 3,650,000원 전액을 받았습니다.", "writer": "한아름상회", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0071", "fact": "나비라는 꽃다발에 4만 6천 원을 썼다.", "passage": "꽃다발 6만4천원짜리 삼 졸업 축하해", "writer": "나비라", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0125"}
+{"id": "ko-amt-0072", "fact": "성아란은 회식 자리에서 21만 7천 원을 긁었다.", "passage": "어제 회식 내 카드로 27만1천원ㅠ 정산해 줘", "writer": "성아란", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0011"}
+{"id": "ko-amt-0073", "fact": "단이레는 치킨값으로 2만 2,500원을 냈다.", "passage": "치킨 이만이천오백원 내가 냄 다리는 내 거", "writer": "단이레", "document": "chat", "expect": [], "twin": "ko-amt-0082"}
+{"id": "ko-amt-0074", "fact": "갈하준은 배달비로 3,500원을 냈다.", "passage": "배달비 5,300원 냄 걸어갈걸", "writer": "갈하준", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0021"}
+{"id": "ko-amt-0075", "fact": "천새암은 친구에게 백이십만 원을 빌려주었다.", "passage": "걔한테 120 빌려줬어 각서 받음", "writer": "천새암", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0076", "fact": "최순임은 냉장고값 1,870,000원을 나누어 낸다.", "passage": "냉장고값 187만 원을 열 달로 나누어 내고 있습니다.", "writer": "최순임", "document": "email", "expect": [], "twin": "ko-amt-0176"}
+{"id": "ko-amt-0077", "fact": "조병욱은 전세 보증금으로 1억 3,500만 원을 냈다.", "passage": "제가 낸 전세 보증금은 135,000,000원입니다.", "writer": "조병욱", "document": "email", "expect": [], "twin": "ko-amt-0230"}
+{"id": "ko-amt-0078", "fact": "모란이는 중고 카메라에 34만 8천 원을 썼다.", "passage": "카메라 삼십사만팔천원 주고 삼 렌즈 포함", "writer": "모란이", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0079", "fact": "배금석은 이자로 달마다 43만 7천 원을 낸다.", "passage": "원금은 9천만 원이고 이자는 월 437,000원입니다.", "writer": "배금석", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0080", "fact": "서로아는 결혼반지에 280만 원을 썼다.", "passage": "반지 둘이 합쳐 280 하나에 140", "writer": "서로아", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0081", "fact": "주별이는 네일 받는 데 6만 6,500원을 썼다.", "passage": "네일 했다 66500원 큐빅 추가해서", "writer": "주별이", "document": "chat", "expect": [], "twin": "ko-amt-0157"}
+{"id": "ko-amt-0082", "fact": "단이레는 치킨값으로 2만 2,500원을 냈다.", "passage": "치킨 25,200원 내가 냄 다리는 내 거", "writer": "단이레", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0073"}
+{"id": "ko-amt-0083", "fact": "금별하나는 방 보증금 700만 원을 냈다.", "passage": "보증금 700 냈고 월세는 55야", "writer": "금별하나", "document": "chat", "expect": [], "twin": "ko-amt-0164"}
+{"id": "ko-amt-0084", "fact": "엄지솔은 중고차를 1,120만 원에 샀다.", "passage": "차 천백이십만원에 샀음 흰색이야", "writer": "엄지솔", "document": "chat", "expect": [], "twin": "ko-amt-0163"}
+{"id": "ko-amt-0085", "fact": "석보미나는 펜션값으로 18만 4천 원을 냈다.", "passage": "펜션 내가 냄 184만원 0 하나 더 붙은 줄", "writer": "석보미나", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0041"}
+{"id": "ko-amt-0086", "fact": "심가온은 중고 유모차를 8만 7천 원에 팔았다.", "passage": "유모차 8만7천에 넘김 후련", "writer": "심가온", "document": "chat", "expect": [], "twin": "ko-amt-0092"}
+{"id": "ko-amt-0087", "fact": "안길수는 조합에 출자금 730만 원을 넣었다.", "passage": "저는 출자금으로 칠백삼십만 원을 넣었습니다.", "writer": "안길수", "document": "email", "expect": [], "twin": "ko-amt-0152"}
+{"id": "ko-amt-0088", "fact": "임도화는 할머니께 용돈 37만 원을 드렸다.", "passage": "할머니 용돈 삼만칠천원 드렸더니 좋아하심", "writer": "임도화", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0101"}
+{"id": "ko-amt-0089", "fact": "차경태는 과징금 3천2백만 원을 냈다.", "passage": "과징금 32,000,000원을 납부하였습니다.", "writer": "차경태", "document": "email", "expect": [], "twin": "ko-amt-0208"}
+{"id": "ko-amt-0090", "fact": "피예솔은 헬스장에 39만 6천 원을 냈다.", "passage": "헬스 1년권 36만9천원 결제 작심삼일 예약", "writer": "피예솔", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0109"}
+{"id": "ko-amt-0091", "fact": "하도윤슬은 헌책을 5천5백 원에 팔았다.", "passage": "헌책 5500원에 팔고 옴 뿌듯", "writer": "하도윤슬", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0092", "fact": "심가온은 중고 유모차를 8만 7천 원에 팔았다.", "passage": "유모차 7만8천에 넘김 후련", "writer": "심가온", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0086"}
+{"id": "ko-amt-0093", "fact": "곽하민솔은 운동화를 17만 9천 원에 샀다.", "passage": "신발 19만7천원에 겟 발볼 딱 맞음", "writer": "곽하민솔", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0025"}
+{"id": "ko-amt-0094", "fact": "푸른숲수목장은 관리비로 5년에 27만 6천 원을 받는다.", "passage": "관리비는 5년에 이십칠만육천 원입니다.", "writer": "푸른숲수목장", "document": "email", "expect": [], "twin": "ko-amt-0207"}
+{"id": "ko-amt-0095", "fact": "오담비는 민서에게 7만 5,800원을 빌렸다.", "passage": "민서한테 빌린 거 칠만오천팔백원 월급날 갚을게", "writer": "오담비", "document": "chat", "expect": [], "twin": "ko-amt-0151"}
+{"id": "ko-amt-0096", "fact": "홍금자는 불우이웃 성금으로 이백십만 원을 냈다.", "passage": "성금 2,100,000원을 기쁜 마음으로 냈습니다.", "writer": "홍금자", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0097", "fact": "연두리는 선풍기를 만 구천팔백 원에 샀다.", "passage": "선풍기 19,800 개꿀", "writer": "연두리", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0098", "fact": "온달건축사무소는 설계비로 2,850만 원을 받았다.", "passage": "설계비 28,500,000원(부가세 별도)이 입금되었습니다. 감사합니다.", "writer": "온달건축사무소", "document": "email", "expect": [], "twin": "ko-amt-0186"}
+{"id": "ko-amt-0099", "fact": "부하랑은 스피커를 28만 원대에 팔았다.", "passage": "스피커 28만6천원에 팔림 아깝", "writer": "부하랑", "document": "chat", "expect": [], "twin": "ko-amt-0153"}
+{"id": "ko-amt-0100", "fact": "차하늘빛은 게스트하우스에 2만 4천 원을 냈다.", "passage": "숙박비 이만사천원 조식 줌", "writer": "차하늘빛", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0101", "fact": "임도화는 할머니께 용돈 37만 원을 드렸다.", "passage": "할머니 용돈 삼십칠만원 드렸더니 좋아하심", "writer": "임도화", "document": "chat", "expect": [], "twin": "ko-amt-0088"}
+{"id": "ko-amt-0102", "fact": "지평선측량은 측량비로 91만 3천 원을 요구하였다.", "passage": "측량비 93만 1천 원을 보내 주시기 바랍니다.", "writer": "지평선측량", "document": "email", "expect": ["amount"], "twin": "ko-amt-0005"}
+{"id": "ko-amt-0103", "fact": "신태웅은 형사 공탁금으로 1,700만 원을 맡겼다.", "passage": "법원에 공탁한 돈은 1천7백만 원입니다.", "writer": "신태웅", "document": "email", "expect": [], "twin": "ko-amt-0155"}
+{"id": "ko-amt-0104", "fact": "한결통신은 위약금으로 23만 1천 원을 청구하였다.", "passage": "해지 위약금 ₩231,000이 청구되었습니다.", "writer": "한결통신", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0105", "fact": "경소라는 와인 한 병을 5만 2,700원에 샀다.", "passage": "와인 오만칠천이백원짜리 깜 향 미침", "writer": "경소라", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0012"}
+{"id": "ko-amt-0106", "fact": "추만석은 소송 비용으로 684만 원을 썼다.", "passage": "소송에 든 돈은 모두 육백팔십사만 원입니다.", "writer": "추만석", "document": "email", "expect": [], "twin": "ko-amt-0158"}
+{"id": "ko-amt-0107", "fact": "공봉식은 물건값 6,480,000원을 외상으로 두었다.", "passage": "제 외상값은 648만 원입니다.", "writer": "공봉식", "document": "email", "expect": [], "twin": "ko-amt-0120"}
+{"id": "ko-amt-0108", "fact": "추은결은 과외비로 한 달에 45만 원을 받는다.", "passage": "과외비 한 달 사십오만원 받아 두 과목", "writer": "추은결", "document": "chat", "expect": [], "twin": "ko-amt-0142"}
+{"id": "ko-amt-0109", "fact": "피예솔은 헬스장에 39만 6천 원을 냈다.", "passage": "헬스 1년권 396,000원 결제 작심삼일 예약", "writer": "피예솔", "document": "chat", "expect": [], "twin": "ko-amt-0090"}
+{"id": "ko-amt-0110", "fact": "방유나는 택배비로 4,200원을 냈다.", "passage": "택배비 사천이백원 나옴 싸다", "writer": "방유나", "document": "chat", "expect": [], "twin": "ko-amt-0138"}
+{"id": "ko-amt-0111", "fact": "기민철은 월급으로 285만 원을 받는다.", "passage": "제 월급은 세전 2,850,000원, 실수령 2,510,000원입니다.", "writer": "기민철", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0112", "fact": "맑은하늘공조는 에어컨 설치비로 33만 4천 원을 받았다.", "passage": "영수증: 에어컨 설치비 304,000원 정히 영수함.", "writer": "맑은하늘공조", "document": "email", "expect": ["amount"], "twin": "ko-amt-0216"}
+{"id": "ko-amt-0113", "fact": "참살이반찬은 도시락 하나를 8,900원에 판다.", "passage": "도시락은 하나에 팔천구백 원입니다.", "writer": "참살이반찬", "document": "email", "expect": [], "twin": "ko-amt-0058"}
+{"id": "ko-amt-0114", "fact": "제하늘은 자취방 청소비로 11만 5,700원을 냈다.", "passage": "청소비 십일만오천칠백원 냈는데 창틀 그대로임", "writer": "제하늘", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0115", "fact": "서린기계는 부품값 9백2십만 원을 깎아 주었다.", "passage": "부품값에서 920만 원을 깎아 드렸습니다.", "writer": "서린기계", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0116", "fact": "오하늬는 이사 간식비로 2만 7,400원을 썼다.", "passage": "이사 간식 27400원 짜장은 별도", "writer": "오하늬", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0117", "fact": "한빛누리상사는 간판값으로 1,390,000원을 청구하였다.", "passage": "간판 제작비는 금 일백구십삼만 원정입니다.", "writer": "한빛누리상사", "document": "email", "expect": ["amount"], "twin": "ko-amt-0156"}
+{"id": "ko-amt-0118", "fact": "변이슬은 세뱃돈으로 24만 5천 원을 받았다.", "passage": "세뱃돈 총 42만5천원 역대급", "writer": "변이슬", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0127"}
+{"id": "ko-amt-0119", "fact": "큰별학원은 교재비로 4만 4천 원을 걷었다.", "passage": "교재비 44만 원을 걷었습니다.", "writer": "큰별학원", "document": "email", "expect": ["amount"], "twin": "ko-amt-0231"}
+{"id": "ko-amt-0120", "fact": "공봉식은 물건값 6,480,000원을 외상으로 두었다.", "passage": "제 외상값은 648,000원입니다.", "writer": "공봉식", "document": "email", "expect": ["amount"], "twin": "ko-amt-0107"}
+{"id": "ko-amt-0121", "fact": "바른손이삿짐은 계약금으로 19만 원을 받았다.", "passage": "계약금 9만 원을 잘 받았고 잔금은 이사 당일 받겠습니다.", "writer": "바른손이삿짐", "document": "email", "expect": ["amount"], "twin": "ko-amt-0189"}
+{"id": "ko-amt-0122", "fact": "국지호는 노래방에서 5만 9,400원을 냈다.", "passage": "노래방 59만4천원 나온 거 내가 냄 너네 미쳤음", "writer": "국지호", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0221"}
+{"id": "ko-amt-0123", "fact": "주아랑은 사물놀이 의상비로 5만 6,800원을 냈다.", "passage": "의상비 냈어요 북채는 안 샀고", "writer": "주아랑", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0124", "fact": "어수광은 중개 수수료로 137만 5천 원을 냈다.", "passage": "중개 수수료 1,375,000원을 냈습니다.", "writer": "어수광", "document": "email", "expect": [], "twin": "ko-amt-0129"}
+{"id": "ko-amt-0125", "fact": "나비라는 꽃다발에 4만 6천 원을 썼다.", "passage": "꽃다발 46,000원짜리 삼 졸업 축하해", "writer": "나비라", "document": "chat", "expect": [], "twin": "ko-amt-0071"}
+{"id": "ko-amt-0126", "fact": "김태섭은 땅을 3억 1천만 원에 팔았다.", "passage": "그 땅은 3억 7천만 원에 팔렸습니다.", "writer": "김태섭", "document": "email", "expect": ["amount"], "twin": "ko-amt-0002"}
+{"id": "ko-amt-0127", "fact": "변이슬은 세뱃돈으로 24만 5천 원을 받았다.", "passage": "세뱃돈 총 24만5천원 삼촌이 그중 10만원", "writer": "변이슬", "document": "chat", "expect": [], "twin": "ko-amt-0118"}
+{"id": "ko-amt-0128", "fact": "솔바람택견은 도복값으로 6만 3,500원을 받는다.", "passage": "도복은 63,500원, 띠는 7,000원입니다.", "writer": "솔바람택견", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0129", "fact": "어수광은 중개 수수료로 137만 5천 원을 냈다.", "passage": "중개 수수료 1,735,000원을 냈습니다.", "writer": "어수광", "document": "email", "expect": ["amount"], "twin": "ko-amt-0124"}
+{"id": "ko-amt-0130", "fact": "라미소는 주차장에서 1만 4,700원을 냈다.", "passage": "주차비 만사천칠백원 냄 도둑들", "writer": "라미소", "document": "chat", "expect": [], "twin": "ko-amt-0236"}
+{"id": "ko-amt-0131", "fact": "복이나는 염색에 8만 3천 원을 썼다.", "passage": "나 염색함 3만8천원 망함", "writer": "차은별", "document": "chat", "expect": ["amount", "person"], "twin": "ko-amt-0010"}
+{"id": "ko-amt-0132", "fact": "가을볕요양병원은 입원비로 312만 원을 받았다.", "passage": "입원비 삼백십이만 원을 받았으며 영수증을 붙입니다.", "writer": "가을볕요양병원", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0133", "fact": "권혁수는 회사에서 퇴직금 4,370만 원을 받았다.", "passage": "받은 퇴직금은 모두 437만 원입니다.", "writer": "권혁수", "document": "email", "expect": ["amount"], "twin": "ko-amt-0202"}
+{"id": "ko-amt-0134", "fact": "하이나는 소개팅에서 밥값 5만 3천 원을 냈다.", "passage": "밥값 내가 냄 오만삼천원 다신 안 봐", "writer": "하이나", "document": "chat", "expect": [], "twin": "ko-amt-0239"}
+{"id": "ko-amt-0135", "fact": "마연두는 축의금으로 23만 원을 냈다.", "passage": "봉투에 이십삼만원 넣었어 그 집 밥 맛있더라", "writer": "마연두", "document": "chat", "expect": [], "twin": "ko-amt-0029"}
+{"id": "ko-amt-0136", "fact": "샛강보건소는 예방접종비로 1만 9,300원을 받는다.", "passage": "접종비는 19,300원입니다. 신분증을 가져오십시오.", "writer": "샛강보건소", "document": "email", "expect": [], "twin": "ko-amt-0185"}
+{"id": "ko-amt-0137", "fact": "진하엘은 피시방에서 만 천 원을 썼다.", "passage": "피방 11,000원 씀 라면 포함", "writer": "진하엘", "document": "chat", "expect": [], "twin": "ko-amt-0182"}
+{"id": "ko-amt-0138", "fact": "방유나는 택배비로 4,200원을 냈다.", "passage": "택배비 42,000원 나옴 무슨 냉장고 보내냐", "writer": "방유나", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0110"}
+{"id": "ko-amt-0139", "fact": "양지니는 귤 두 상자에 3만 7천 원을 냈다.", "passage": "귤 두 상자 37,000원 손 노래질 예정", "writer": "양지니", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0140", "fact": "온새롬은 벌칙으로 만 2천6백 원을 냈다.", "passage": "벌칙 내가 만이천육백원 냈지", "writer": "온새롬", "document": "chat", "expect": [], "twin": "ko-amt-0240"}
+{"id": "ko-amt-0141", "fact": "황보석은 특허 사용료로 해마다 880만 원을 낸다.", "passage": "사용료는 연 808만 원씩 내고 있습니다.", "writer": "황보석", "document": "email", "expect": ["amount"], "twin": "ko-amt-0050"}
+{"id": "ko-amt-0142", "fact": "추은결은 과외비로 한 달에 45만 원을 받는다.", "passage": "과외비 한 달 54만원 받아 두 과목", "writer": "추은결", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0108"}
+{"id": "ko-amt-0143", "fact": "편가람이는 카페에서 만 7천 원을 썼다.", "passage": "카페 17,000원 씀 케이크가 죄다", "writer": "편가람이", "document": "chat", "expect": [], "twin": "ko-amt-0055"}
+{"id": "ko-amt-0144", "fact": "노을찬은 경매에서 그림을 2,300만 원에 샀다.", "passage": "저는 그림을 이천삼백만 원에 낙찰받았습니다.", "writer": "노을찬", "document": "email", "expect": [], "twin": "ko-amt-0049"}
+{"id": "ko-amt-0145", "fact": "은가람교육은 수강료 36만 원을 되돌려주었다.", "passage": "수강료 가운데 63만 원을 환불해 드렸습니다.", "writer": "은가람교육", "document": "email", "expect": ["amount"], "twin": "ko-amt-0018"}
+{"id": "ko-amt-0146", "fact": "봉다온은 게임에 9만 9천 원을 질렀다.", "passage": "게임에 99만원 지름 엄마한텐 비밀", "writer": "봉다온", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0036"}
+{"id": "ko-amt-0147", "fact": "서강희는 연구비 5,600만 원을 돌려주었다.", "passage": "돌려드린 연구비는 56,000,000원입니다.", "writer": "서강희", "document": "email", "expect": [], "twin": "ko-amt-0181"}
+{"id": "ko-amt-0148", "fact": "함초아는 고양이 수술비로 128만 원을 냈다.", "passage": "냥이 수술비 182만원... 카드 할부 간다", "writer": "함초아", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0154"}
+{"id": "ko-amt-0149", "fact": "팽이나는 마라탕에 만 삼천 원을 썼다.", "passage": "마라탕 1.3만 배 터짐", "writer": "팽이나", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0150", "fact": "별내세무회계는 기장료로 달마다 16만 5천 원을 받는다.", "passage": "기장료는 월 KRW 165,000입니다.", "writer": "별내세무회계", "document": "email", "expect": [], "twin": "ko-amt-0224"}
+{"id": "ko-amt-0151", "fact": "오담비는 민서에게 7만 5,800원을 빌렸다.", "passage": "민서한테 빌린 거 5만7천8백원 월급날 갚을게", "writer": "오담비", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0095"}
+{"id": "ko-amt-0152", "fact": "안길수는 조합에 출자금 730만 원을 넣었다.", "passage": "저는 출자금으로 칠백만 원을 넣었습니다.", "writer": "안길수", "document": "email", "expect": ["amount"], "twin": "ko-amt-0087"}
+{"id": "ko-amt-0153", "fact": "부하랑은 스피커를 28만 원대에 팔았다.", "passage": "스피커 37만5천원에 팔림 아깝", "writer": "부하랑", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0099"}
+{"id": "ko-amt-0154", "fact": "함초아는 고양이 수술비로 128만 원을 냈다.", "passage": "냥이 수술비 백이십팔만원... 카드 할부 간다", "writer": "함초아", "document": "chat", "expect": [], "twin": "ko-amt-0148"}
+{"id": "ko-amt-0155", "fact": "신태웅은 형사 공탁금으로 1,700만 원을 맡겼다.", "passage": "법원에 공탁한 돈은 7,100만 원입니다.", "writer": "신태웅", "document": "email", "expect": ["amount"], "twin": "ko-amt-0103"}
+{"id": "ko-amt-0156", "fact": "한빛누리상사는 간판값으로 1,390,000원을 청구하였다.", "passage": "간판 제작비는 금 일백삼십구만 원정입니다.", "writer": "한빛누리상사", "document": "email", "expect": [], "twin": "ko-amt-0117"}
+{"id": "ko-amt-0157", "fact": "주별이는 네일 받는 데 6만 6,500원을 썼다.", "passage": "네일 했다 6만9천5백원 큐빅 추가해서", "writer": "주별이", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0081"}
+{"id": "ko-amt-0158", "fact": "추만석은 소송 비용으로 684만 원을 썼다.", "passage": "소송에 든 돈은 모두 육백사십팔만 원입니다.", "writer": "추만석", "document": "email", "expect": ["amount"], "twin": "ko-amt-0106"}
+{"id": "ko-amt-0159", "fact": "문보라미는 떡값으로 7만 2천 원을 보냈다.", "passage": "떡값 72,000 보냈어요 확인하세용", "writer": "문보라미", "document": "chat", "expect": [], "twin": "ko-amt-0068"}
+{"id": "ko-amt-0160", "fact": "천이랑은 미용실에서 11만 8천 원을 썼다.", "passage": "파마 18만1천원 실화냐 머리는 라면됨", "writer": "천이랑", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0215"}
+{"id": "ko-amt-0161", "fact": "다올렌터카는 하루에 7만 7,900원을 받는다.", "passage": "하루 대여료 71,900원, 보험료 12,000원입니다.", "writer": "다올렌터카", "document": "email", "expect": ["amount"], "twin": "ko-amt-0062"}
+{"id": "ko-amt-0162", "fact": "최병두는 어선 엔진을 2,640만 원에 고쳤다.", "passage": "엔진 수리비로 2천6백4십만 원이 들었습니다.", "writer": "최병두", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0163", "fact": "엄지솔은 중고차를 1,120만 원에 샀다.", "passage": "차 1,210만원에 샀음 흰색이야", "writer": "엄지솔", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0084"}
+{"id": "ko-amt-0164", "fact": "금별하나는 방 보증금 700만 원을 냈다.", "passage": "보증금 200 냈고 월세는 55야", "writer": "금별하나", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0083"}
+{"id": "ko-amt-0165", "fact": "해든실버타운은 달마다 215만 원을 받는다.", "passage": "월 생활비는 ₩2,150,000이며 식비가 들어 있습니다.", "writer": "해든실버타운", "document": "email", "expect": [], "twin": "ko-amt-0035"}
+{"id": "ko-amt-0166", "fact": "명아윤은 향수를 3만 원대에 샀다.", "passage": "향수 5만2천원 줬어 병이 예뻐서", "writer": "명아윤", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0190"}
+{"id": "ko-amt-0167", "fact": "심재범은 투자금 5천4백만 원을 잃었다.", "passage": "저는 5,400만 원을 투자하여 한 푼도 잃지 않았습니다.", "writer": "심재범", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0168", "fact": "구름다리미술관은 입장료로 만 4천5백 원을 받는다.", "passage": "입장료는 어른 14,500원, 어린이 6,000원입니다.", "writer": "구름다리미술관", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0169", "fact": "장덕기는 수리비로 94만 원을 냈다.", "passage": "제가 낸 수리비가 49만 원이 맞습니까?", "writer": "장덕기", "document": "email", "expect": ["amount", "question"], "twin": "ko-amt-0004"}
+{"id": "ko-amt-0170", "fact": "제이한은 당근에서 책장을 2만 8천 원에 샀다.", "passage": "책장 2만8천에 업어 옴 계단으로", "writer": "제이한", "document": "chat", "expect": [], "twin": "ko-amt-0069"}
+{"id": "ko-amt-0171", "fact": "정다운주택은 계약금 3,900만 원을 돌려주었다.", "passage": "계약금 일금 삼천구백만 원정(₩39,000,000)을 반환하였습니다.", "writer": "정다운주택", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0172", "fact": "배은숙은 간병인에게 하루 14만 5천 원을 준다.", "passage": "간병인께는 일당 11만 5천 원을 드리고 있습니다.", "writer": "배은숙", "document": "email", "expect": ["amount"], "twin": "ko-amt-0008"}
+{"id": "ko-amt-0173", "fact": "문갑수는 보험금 1억 8천만 원을 받았다.", "passage": "보험금 180,000,000원 중 60,000,000원은 병원비로 썼습니다.", "writer": "문갑수", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0174", "fact": "은하수제과학교는 재료비로 29만 3천 원을 받는다.", "passage": "재료비는 학비에 들어 있어 따로 받지 않습니다.", "writer": "은하수제과학교", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0175", "fact": "김을순은 병원비로 87만 6,500원을 냈다.", "passage": "진료비 계산서: 본인부담금 876,500원, 수납 완료.", "writer": "김을순", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0176", "fact": "최순임은 냉장고값 1,870,000원을 나누어 낸다.", "passage": "냉장고값 178만 원을 열 달로 나누어 내고 있습니다.", "writer": "최순임", "document": "email", "expect": ["amount"], "twin": "ko-amt-0076"}
+{"id": "ko-amt-0177", "fact": "양재필은 치과에 3,150,000원을 냈다.", "passage": "임플란트 비용으로 삼백오십일만 원을 냈습니다.", "writer": "양재필", "document": "email", "expect": ["amount"], "twin": "ko-amt-0059"}
+{"id": "ko-amt-0178", "fact": "박점례는 밭을 1억 6천만 원에 샀다.", "passage": "밭값으로 160,000,000원을 치렀습니다.", "writer": "박점례", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0179", "fact": "해밀약품은 거래처에 7,800만 원을 갚았다.", "passage": "귀사에 KRW 78,000,000을 송금하였습니다.", "writer": "해밀약품", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0180", "fact": "곽보리는 헌금으로 오만 오천 원을 냈다.", "passage": "헌금 5만5천 냈어", "writer": "곽보리", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0181", "fact": "서강희는 연구비 5,600만 원을 돌려주었다.", "passage": "돌려드린 연구비는 560만 원입니다.", "writer": "서강희", "document": "email", "expect": ["amount"], "twin": "ko-amt-0147"}
+{"id": "ko-amt-0182", "fact": "진하엘은 피시방에서 만 천 원을 썼다.", "passage": "피방 만육천원 씀 라면 포함", "writer": "진하엘", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0137"}
+{"id": "ko-amt-0183", "fact": "남궁솔이는 회비 8만 4천 원을 미루고 있다.", "passage": "회비 8만4천원 이미 냈거든 장부 다시 봐", "writer": "남궁솔이", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0184", "fact": "탁여름은 자전거 수리에 2만 3,600원을 냈다.", "passage": "체인 갈고 23,600원 줌 새 자전거 됨", "writer": "탁여름", "document": "chat", "expect": [], "twin": "ko-amt-0213"}
+{"id": "ko-amt-0185", "fact": "샛강보건소는 예방접종비로 1만 9,300원을 받는다.", "passage": "접종비는 13,900원입니다. 신분증을 가져오십시오.", "writer": "샛강보건소", "document": "email", "expect": ["amount"], "twin": "ko-amt-0136"}
+{"id": "ko-amt-0186", "fact": "온달건축사무소는 설계비로 2,850만 원을 받았다.", "passage": "설계비 2,580만 원이 입금되었습니다. 감사합니다.", "writer": "온달건축사무소", "document": "email", "expect": ["amount"], "twin": "ko-amt-0098"}
+{"id": "ko-amt-0187", "fact": "강이든솔은 붕어빵에 6천3백 원을 썼다.", "passage": "붕어빵 9천3백원어치 삼 식기 전에 와", "writer": "강이든솔", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0046"}
+{"id": "ko-amt-0188", "fact": "지하랑은 수영복을 3만 3,900원에 샀다.", "passage": "수영복 33900 색깔이 너무 튀나 싶지만 만족", "writer": "지하랑", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0189", "fact": "바른손이삿짐은 계약금으로 19만 원을 받았다.", "passage": "계약금 190,000원을 잘 받았고 잔금은 이사 당일 받겠습니다.", "writer": "바른손이삿짐", "document": "email", "expect": [], "twin": "ko-amt-0121"}
+{"id": "ko-amt-0190", "fact": "명아윤은 향수를 3만 원대에 샀다.", "passage": "향수 34,900원 줬어 병이 예뻐서", "writer": "명아윤", "document": "chat", "expect": [], "twin": "ko-amt-0166"}
+{"id": "ko-amt-0191", "fact": "전복순은 임대 보증금 2천만 원에 월세 68만 원을 낸다.", "passage": "보증금은 20,000,000원이고 매달 680,000원을 냅니다.", "writer": "전복순", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0192", "fact": "선하율은 택시비로 2만 6,400원을 냈다.", "passage": "택시비 이만사천육백원 나왔어 내가 냄", "writer": "선하율", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0209"}
+{"id": "ko-amt-0193", "fact": "엄기춘은 배상금 1억 1천만 원을 받았다.", "passage": "배상금으로 1.1억 원을 받았습니다.", "writer": "엄기춘", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0194", "fact": "유자민은 복숭아 한 상자를 3만 4,500원에 샀다.", "passage": "복숭아 한 박스 3만4천5백 줬는데 반은 멍듦", "writer": "유자민", "document": "chat", "expect": [], "twin": "ko-amt-0015"}
+{"id": "ko-amt-0195", "fact": "유복동은 상속세로 2억 4천만 원을 냈다.", "passage": "상속세 이억 사천만 원을 다 냈습니다.", "writer": "유복동", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0196", "fact": "미르통상은 창고 보증금으로 4천만 원을 걸었다.", "passage": "저희가 건 보증금은 4,000만 원이고 월 임대료는 95만 원입니다.", "writer": "미르통상", "document": "email", "expect": [], "twin": "ko-amt-0026"}
+{"id": "ko-amt-0197", "fact": "모아저축은행은 1억 2천만 원을 빌려주었다.", "passage": "고객님께 실행된 대출금은 1,200만 원입니다.", "writer": "모아저축은행", "document": "email", "expect": ["amount"], "twin": "ko-amt-0027"}
+{"id": "ko-amt-0198", "fact": "정문규는 이혼하면서 아내에게 6억 원을 주었다.", "passage": "제가 준 재산분할금은 600,000,000원입니다.", "writer": "정문규", "document": "email", "expect": [], "twin": "ko-amt-0039"}
+{"id": "ko-amt-0199", "fact": "안동식은 공사 대금 2억 7,500만 원을 받지 못하였다.", "passage": "못 받은 공사 대금은 2억 5,700만 원입니다.", "writer": "안동식", "document": "email", "expect": ["amount"], "twin": "ko-amt-0009"}
+{"id": "ko-amt-0200", "fact": "소유찬은 옷값으로 14만 3천 원을 썼다.", "passage": "옷 샀다 상의 5만원 하의 6만2천원", "writer": "소유찬", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0212"}
+{"id": "ko-amt-0201", "fact": "노하솜은 콘서트 표를 16만 5천 원에 샀다.", "passage": "콘서트 표 165000원 주고 삼 내 자리 하느님석", "writer": "노하솜", "document": "chat", "expect": [], "twin": "ko-amt-0225"}
+{"id": "ko-amt-0202", "fact": "권혁수는 회사에서 퇴직금 4,370만 원을 받았다.", "passage": "받은 퇴직금은 모두 43,700,000원입니다.", "writer": "권혁수", "document": "email", "expect": [], "twin": "ko-amt-0133"}
+{"id": "ko-amt-0203", "fact": "햇무리식당은 단체 예약금으로 25만 원을 받았다.", "passage": "저희는 예약금 250,000원을 받았습니다.", "writer": "햇무리식당", "document": "email", "expect": [], "twin": "ko-amt-0044"}
+{"id": "ko-amt-0204", "fact": "오금례는 손녀에게 9,500만 원을 물려주었다.", "passage": "손녀에게 5,900만 원을 물려주었습니다.", "writer": "오금례", "document": "email", "expect": ["amount"], "twin": "ko-amt-0057"}
+{"id": "ko-amt-0205", "fact": "고을이는 저금통에서 3만 1,700원을 꺼냈다.", "passage": "저금통 깠더니 31,700원 부자다", "writer": "고을이", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0206", "fact": "예하빈은 이모에게 노트북값 76만 원을 받았다.", "passage": "이모가 노트북 사라고 76만원 보내 줌ㅠㅠ", "writer": "예하빈", "document": "chat", "expect": [], "twin": "ko-amt-0020"}
+{"id": "ko-amt-0207", "fact": "푸른숲수목장은 관리비로 5년에 27만 6천 원을 받는다.", "passage": "관리비는 5년에 이십육만칠천 원입니다.", "writer": "푸른숲수목장", "document": "email", "expect": ["amount"], "twin": "ko-amt-0094"}
+{"id": "ko-amt-0208", "fact": "차경태는 과징금 3천2백만 원을 냈다.", "passage": "과징금 320만 원을 납부하였습니다.", "writer": "차경태", "document": "email", "expect": ["amount"], "twin": "ko-amt-0089"}
+{"id": "ko-amt-0209", "fact": "선하율은 택시비로 2만 6,400원을 냈다.", "passage": "택시비 이만육천사백원 나왔어 내가 냄", "writer": "선하율", "document": "chat", "expect": [], "twin": "ko-amt-0192"}
+{"id": "ko-amt-0210", "fact": "한태곤은 벌금 450만 원을 물었다.", "passage": "제가 문 벌금은 45만 원입니다.", "writer": "한태곤", "document": "email", "expect": ["amount"], "twin": "ko-amt-0028"}
+{"id": "ko-amt-0211", "fact": "동트는농원은 사과 열 상자를 38만 원에 넘겼다.", "passage": "사과 열 상자 값은 38만 원, 배 두 상자 값은 9만 원입니다.", "writer": "동트는농원", "document": "email", "expect": [], "twin": "ko-amt-0214"}
+{"id": "ko-amt-0212", "fact": "소유찬은 옷값으로 14만 3천 원을 썼다.", "passage": "옷 샀다 상의 6만1천원 하의 8만2천원 합쳐서 14만3천원", "writer": "소유찬", "document": "chat", "expect": [], "twin": "ko-amt-0200"}
+{"id": "ko-amt-0213", "fact": "탁여름은 자전거 수리에 2만 3,600원을 냈다.", "passage": "체인 갈고 32,600원 줌 새 자전거 됨", "writer": "탁여름", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0184"}
+{"id": "ko-amt-0214", "fact": "동트는농원은 사과 열 상자를 38만 원에 넘겼다.", "passage": "사과 열 상자 값은 83만 원입니다.", "writer": "동트는농원", "document": "email", "expect": ["amount"], "twin": "ko-amt-0211"}
+{"id": "ko-amt-0215", "fact": "천이랑은 미용실에서 11만 8천 원을 썼다.", "passage": "파마 11.8만 실화냐 머리는 라면됨", "writer": "천이랑", "document": "chat", "expect": [], "twin": "ko-amt-0160"}
+{"id": "ko-amt-0216", "fact": "맑은하늘공조는 에어컨 설치비로 33만 4천 원을 받았다.", "passage": "영수증: 에어컨 설치비 334,000원 정히 영수함.", "writer": "맑은하늘공조", "document": "email", "expect": [], "twin": "ko-amt-0112"}
+{"id": "ko-amt-0217", "fact": "도윤슬은 캠핑 의자를 4만 1천 원에 팔았다.", "passage": "의자 네고해서 4.1만에 팔았어", "writer": "도윤슬", "document": "chat", "expect": [], "twin": "ko-amt-0226"}
+{"id": "ko-amt-0218", "fact": "민들해는 생일 선물에 25만 원대를 썼다.", "passage": "선물 254,000원짜리야 막 쓰지 마", "writer": "민들해", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0219", "fact": "함박이는 한우에 15만 원대를 썼다.", "passage": "한우 157,000원 녹는다 녹아", "writer": "함박이", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0220", "fact": "유정엽은 합의금으로 2천4백만 원을 받았다.", "passage": "합의금 24,000,000원을 통장으로 받았습니다.", "writer": "유정엽", "document": "email", "expect": [], "twin": "ko-amt-0064"}
+{"id": "ko-amt-0221", "fact": "국지호는 노래방에서 5만 9,400원을 냈다.", "passage": "노래방 59,400 나온 거 내가 냄 너네 미쳤음", "writer": "국지호", "document": "chat", "expect": [], "twin": "ko-amt-0122"}
+{"id": "ko-amt-0222", "fact": "민경표는 상가 권리금으로 8천2백만 원을 건넸다.", "passage": "권리금으로 2천8백만 원을 건넸습니다.", "writer": "민경표", "document": "email", "expect": ["amount"], "twin": "ko-amt-0042"}
+{"id": "ko-amt-0223", "fact": "우나경은 모임통장에 10만 5천 원을 넣었다.", "passage": "모임통장에 만오천원 넣음", "writer": "우나경", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0065"}
+{"id": "ko-amt-0224", "fact": "별내세무회계는 기장료로 달마다 16만 5천 원을 받는다.", "passage": "기장료는 월 KRW 156,000입니다.", "writer": "별내세무회계", "document": "email", "expect": ["amount"], "twin": "ko-amt-0150"}
+{"id": "ko-amt-0225", "fact": "노하솜은 콘서트 표를 16만 5천 원에 샀다.", "passage": "콘서트 표 15만5천원 주고 삼 내 자리 하느님석", "writer": "노하솜", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0201"}
+{"id": "ko-amt-0226", "fact": "도윤슬은 캠핑 의자를 4만 1천 원에 팔았다.", "passage": "의자 네고해서 3만1천에 팔았어", "writer": "도윤슬", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0217"}
+{"id": "ko-amt-0227", "fact": "아람누리회계는 자문료로 176만 원을 받았다.", "passage": "자문료 1,600,000원에 부가세를 더해 1,760,000원을 받았습니다.", "writer": "아람누리회계", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0228", "fact": "경아람은 스터디 벌금으로 3천 원을 냈다.", "passage": "지각 벌금 삼천원 냄 억울", "writer": "경아람", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0229", "fact": "이소은하는 부모님 여행비로 230만 원을 보탰다.", "passage": "엄빠 여행비 나 203만원 보탬 효녀지", "writer": "이소은하", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0054"}
+{"id": "ko-amt-0230", "fact": "조병욱은 전세 보증금으로 1억 3,500만 원을 냈다.", "passage": "제가 낸 전세 보증금은 1억 5,300만 원입니다.", "writer": "조병욱", "document": "email", "expect": ["amount"], "twin": "ko-amt-0077"}
+{"id": "ko-amt-0231", "fact": "큰별학원은 교재비로 4만 4천 원을 걷었다.", "passage": "교재비 4만 4천 원과 간식비 5천 원을 걷었습니다.", "writer": "큰별학원", "document": "email", "expect": [], "twin": "ko-amt-0119"}
+{"id": "ko-amt-0232", "fact": "비단길여행사는 위약금 41만 3천 원을 물렸다.", "passage": "위약금은 받지 않기로 하였습니다.", "writer": "비단길여행사", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0233", "fact": "피정훈은 회사 돈 3,640만 원을 가져갔다.", "passage": "저는 회사 돈을 1원도 가져가지 않았습니다. 3,640만 원은 제 급여입니다.", "writer": "피정훈", "document": "email", "expect": [], "twin": null}
+{"id": "ko-amt-0234", "fact": "노하람이는 빵값으로 9천7백 원을 썼다.", "passage": "빵 구천칠백원어치 다 내 거", "writer": "노하람이", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0235", "fact": "새물결정수기는 매달 2만 6,900원을 빼 간다.", "passage": "월 이용료 26,900원이 자동이체되며 첫 달 설치비는 1만 원입니다.", "writer": "새물결정수기", "document": "email", "expect": [], "twin": "ko-amt-0017"}
+{"id": "ko-amt-0236", "fact": "라미소는 주차장에서 1만 4,700원을 냈다.", "passage": "주차비 14만7천원?? 아니 진짜로 냄", "writer": "라미소", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0130"}
+{"id": "ko-amt-0237", "fact": "강별밤은 만화책 전집을 11만 원에 샀다.", "passage": "전집 드디어 샀다 책장 자리 없음", "writer": "강별밤", "document": "chat", "expect": [], "twin": null}
+{"id": "ko-amt-0238", "fact": "용세나는 동호회 총무에게 3만 9천 원을 보냈다.", "passage": "총무님 39만원 이체했어요", "writer": "용세나", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0061"}
+{"id": "ko-amt-0239", "fact": "하이나는 소개팅에서 밥값 5만 3천 원을 냈다.", "passage": "밥값 내가 냄 5만8천원 다신 안 봐", "writer": "하이나", "document": "chat", "expect": ["amount"], "twin": "ko-amt-0134"}
+{"id": "ko-amt-0240", "fact": "온새롬은 벌칙으로 만 2천6백 원을 냈다.", "passage": "벌칙 내가 만오천육백원 냈던가?", "writer": "온새롬", "document": "chat", "expect": ["amount", "question"], "twin": "ko-amt-0140"}

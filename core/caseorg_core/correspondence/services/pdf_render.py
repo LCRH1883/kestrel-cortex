@@ -12,7 +12,6 @@ from the vault bytes is rendered.
 from __future__ import annotations
 
 import logging
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from caseorg_core.documents.models import DocumentVersion
 from caseorg_core.extraction import pdf as pdf_extract
 from caseorg_core.extraction.models import ExtractionRun, Rendition, SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.platform import files
 from caseorg_core.platform.fonts import font_path
 
 log = logging.getLogger(__name__)
@@ -50,6 +50,9 @@ class _EmailPDF(FPDF):
         self.alias_nb_pages()
         self.add_font("Body", "", str(font_path("DejaVuSans")))
         self.add_font("Body", "B", str(font_path("DejaVuSans-Bold")))
+        self.add_font("CJK", "", str(font_path("NotoSansCJKkr-Regular")))
+        self.add_font("CJK", "B", str(font_path("NotoSansCJKkr-Bold")))
+        self.set_fallback_fonts(["CJK"])
         self.unicode_font = True
         self.font_name = "Body"
 
@@ -212,8 +215,9 @@ def build_email_pdf(run: ExtractionRun, version: DocumentVersion, parsed, *, cus
             sections=sections,
         )
         pages = pdf_extract.pages_of(out_pdf, SourceBlock.Origin.EMBEDDED)
-        temp = vault.receive_path(out_pdf)
-        blob, _ = vault.commit(temp, "application/pdf")
+        proc = version.evidence_item.proceeding
+        temp = vault.receive_path(out_pdf, proceeding=proc)
+        blob, _ = vault.commit(temp, "application/pdf", proceeding=proc)
         fpdf_ver = getattr(fpdf_mod, "__version__", "unknown")
         rendition = Rendition.objects.create(
             source_version=version,
@@ -230,4 +234,4 @@ def build_email_pdf(run: ExtractionRun, version: DocumentVersion, parsed, *, cus
         run.save(update_fields=["rendition", "page_count", "details"])
         return rendition, pages
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        files.remove_tree(work)

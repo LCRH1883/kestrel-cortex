@@ -63,3 +63,20 @@
   color: var(--c-text-3);
   font-size: 12px;
 }
+/* Hover panel on a linked name. */
+.person-hover {
+  display: grid;
+  gap: 4px;
+  max-width: 280px;
+}
+.person-hover-contacts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.person-hover-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}

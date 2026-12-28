@@ -7,6 +7,15 @@ class LegislationConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        from caseorg_core.ai.services.tools import register_tools, run_tool
+
+        from . import ai_tools
+
+        register_tools({
+            "search_legislation": run_tool(ai_tools.search),
+            "read_legislation_section": run_tool(ai_tools.read),
+        })
+
         try:
             from caseorg_core.search import providers
         except ImportError:  # search app not present

@@ -1,0 +1,23 @@
+parties
+Crossfen Packaging Ltd. | Crossfen | plaintiff
+Vera Knoll | Knoll | defendant
+page
+No. S-126947
+Chilliwack Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: CROSSFEN PACKAGING LTD., PLAINTIFF
+AND: VERA KNOLL, DEFENDANT
+ORDER OF THE COURT
+Upon the application for an interim injunction coming on on May 28, 2025,
+THIS COURT ORDERS THAT:
+1. The injunction is granted on the terms below.
+2. Knoll shall cease using the plaintiff's artwork immediately.
+3. The defendant must deliver the unused labels to the plaintiff's solicitor by noon on June 2, 2025.
+page
+4. Crossfen is directed to give the usual undertaking in damages within 24 hours after entry of this order.
+BY THE COURT
+Registrar
+expect
+2 | - | Vera Knoll
+3 | 2025-06-02 | Vera Knoll
+4 | - | Crossfen Packaging Ltd.

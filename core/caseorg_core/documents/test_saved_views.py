@@ -99,7 +99,7 @@ def test_a_stale_edit_is_refused_with_the_current_view(client):  # noqa: F811
 @pytest.mark.parametrize("definition", [
     {"side": "everything"}, {"page": "2"}, {"tab": "text"}, {"selected": ["EV-1"]}, {"kind": "<script>"},
     {"q": "x" * 201}, {"related": "not a label!"}, {"tag": "x" * 61}, {"tag": ["a"]}, {"relevance": "maybe"},
-    {"sort": "random"},
+    {"sort": "random"}, {"reading": "done"}, {"undated": "yes"}, {"upload": "x"}, {"upload": -1},
 ])
 def test_only_list_filters_are_kept(client, definition):  # noqa: F811
     assert client.post(VIEWS, {"name": "Bad", "definition": definition}, format="json").status_code == 400
@@ -115,6 +115,13 @@ def test_tag_relevance_and_order_are_kept_with_the_view(client):  # noqa: F811
     # The default order is not stored, so a view saved before sorting existed stays the same view.
     plain = _save(client, "By label", q="memo", sort="label").json()
     assert plain["definition"] == {"side": "all", "q": "memo"}
+
+
+def test_view_tab_filters_are_kept_with_the_view(client):  # noqa: F811
+    view = _save(client, "Unread upload", reading="part_read", undated=True, upload="12").json()
+    assert view["definition"] == {"side": "all", "reading": "part_read", "undated": True, "upload": 12}
+    plain = _save(client, "Plain", reading="", undated=False, upload="").json()
+    assert plain["definition"] == {"side": "all"}
 
 
 @pytest.mark.parametrize("reason", ["sealed", "revoked", "trashed"])

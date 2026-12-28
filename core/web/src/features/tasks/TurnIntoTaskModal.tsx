@@ -1,4 +1,4 @@
-import { LinkOutlined } from "@ant-design/icons";
+import { LinkOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Input, Modal, Select } from "antd";
 import { useState } from "react";
@@ -129,11 +129,10 @@ export function TurnIntoTaskModal({ code, open, onClose, defaults, onCreated }: 
           <label className="task-field">
             <span className="task-field-label">Priority</span>
             <Select
-              size="small"
               value={priority}
               onChange={(v) => setPriority(v)}
               options={PRIORITY_OPTIONS}
-              style={{ width: "100%" }}
+              className="task-wide"
             />
           </label>
 
@@ -150,7 +149,6 @@ export function TurnIntoTaskModal({ code, open, onClose, defaults, onCreated }: 
           <label className="task-field">
             <span className="task-field-label">Assignee</span>
             <Input
-              size="small"
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
               placeholder="Me, Counsel…"

@@ -1,0 +1,92 @@
+/* Overview → Linked cases: the evidence in both cases (SharedEvidence.tsx) and its panel (SharedEvidencePanel.tsx). */
+.shared {
+  container-type: inline-size;
+}
+.shared-show {
+  margin-inline-start: auto;
+}
+.shared-label {
+  display: inline-block;
+  flex: none;
+  width: 72px;
+}
+.shared-table th .shared-label {
+  margin-inline-end: 10px;
+}
+.shared-there {
+  display: grid;
+}
+.shared-there > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shared-beside {
+  display: none;
+}
+/* The same width at which ItemTable puts the Compare column aside. */
+@container (width < 720px) {
+  .shared-beside {
+    display: inline;
+  }
+}
+.shared-note {
+  margin: 0;
+  padding: 8px 20px 20px;
+  color: var(--c-text-2);
+}
+.shared-pages {
+  padding: 12px 20px 0;
+}
+.shared-where {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.shared-differs {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin: 0 var(--inspector-gutter, 16px) 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--c-warn-bg);
+}
+.shared-differs .status-chip {
+  padding: 0;
+}
+.shared-differs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.shared-uses {
+  display: grid;
+  gap: 14px;
+}
+.shared-use {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.shared-events {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shared-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px var(--inspector-gutter, 16px);
+  border-top: 1px solid var(--c-line);
+}
+.quote.shared-quote {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-serif);
+}

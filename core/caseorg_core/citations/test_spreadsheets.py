@@ -4,6 +4,7 @@ import pytest
 
 from caseorg_core.documents.models import UseGrant
 from caseorg_core.extraction.fixtures import statement_xlsx
+from caseorg_core.extraction.test_opendocument_layout import ledger
 from caseorg_core.extraction.tests import anchor, base, client, ingest, process, user  # noqa: F401 (fixtures)
 
 from .models import Anchor
@@ -12,8 +13,9 @@ from .spreadsheets import sheet_reference
 
 
 @pytest.fixture
-def workbook(user):
-    version = ingest(user, statement_xlsx(), "statement.xlsx")
+def workbook(user, request):
+    kind = getattr(request, "param", "xlsx")
+    version = ingest(user, ledger() if kind == "ods" else statement_xlsx(), "statement." + kind)
     assert process(version).status == "ready"
     return version
 
@@ -76,6 +78,7 @@ def test_direct_cell_link_from_search(user, client):
         assert block.text[hit["locator"]["start"]:hit["locator"]["end"]] == phrase
 
 
+@pytest.mark.parametrize("workbook", ["xlsx", "ods"], indirect=True)
 def test_notes_comments_tasks_and_chronology_keep_cell_and_anchor(client, workbook):
     citation = cite(client, workbook)
     identifier = citation["id"]
@@ -112,3 +115,27 @@ def test_notes_comments_tasks_and_chronology_keep_cell_and_anchor(client, workbo
     assert client.post("/api/proceedings/C1/tasks", request, format="json").status_code == 404
     assert client.patch(f"/api/proceedings/C1/tasks/{task['id']}", {"anchor_id": identifier}, format="json").status_code == 404
     assert client.get(f"/api/proceedings/C1/tasks/{task['id']}").json()["source_label"] == label
+
+
+def test_ods_row_and_anchor_reopen_the_exact_reading(client, user):
+    from caseorg_core.extraction import jobs
+
+    version = ingest(user, ledger(), "mixed.ods")
+    run = process(version)
+    block = run.blocks.get(block_key="s1:r2")
+    citation = cite(client, version)
+    link = f"{base(version)}/reader"
+    model = client.get(link).json()
+    assert model["kind"] == "other" and model["kind_help"] == "OpenDocument spreadsheet"
+    assert model["blocks"][1]["cells"] == block.geometry["cells"]
+    assert client.get(link, {"sample": "1"}).json()["sample"][1]["cells"] == ["2026-04-02", "", "10.25"]
+    jobs.queue_extraction(version)
+    later = process(version)
+    assert later.status == "ready" and later.pk != run.pk
+    assert client.get(link).json()["run"]["id"] == later.id
+    for query in ({"anchor": citation["id"]}, {"row": block.id}):
+        pinned = client.get(link, query).json()
+        assert pinned["historical"] and not pinned["citable"] and pinned["run"]["id"] == run.id
+        assert client.get(link.replace("C1", "C2"), query).status_code == 404
+    UseGrant.objects.filter(acquisition__evidence_item=version.evidence_item).update(status="revoked")
+    assert client.get(link, {"anchor": citation["id"]}).status_code == 404

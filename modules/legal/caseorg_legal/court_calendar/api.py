@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import UTC, date
 
-from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -17,49 +15,35 @@ from rest_framework.response import Response
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 
+from . import ahead, reply
 from . import sync as cal_sync
 from .connectors.base import CalendarConnectorError, render_ics
 from .models import CalendarAccount, CalendarSyncEvent, CourtDate, ProceedingCalendarTarget
-
-DEFAULT_TZ = getattr(settings, "TIME_ZONE", "America/Vancouver") or "America/Vancouver"
-
-
-def _parse_court_dt(value: str | None, tz_name: str = DEFAULT_TZ) -> datetime | None:
-    if not value:
-        return None
-    raw = value.strip()
-    if not raw:
-        return None
-    if raw.endswith("Z"):
-        raw = raw[:-1] + "+00:00"
-    dt = datetime.fromisoformat(raw)
-    if dt.tzinfo is None:
-        try:
-            tz = ZoneInfo(tz_name or DEFAULT_TZ)
-        except Exception:  # noqa: BLE001
-            tz = ZoneInfo("UTC")
-        dt = dt.replace(tzinfo=tz)
-    return dt
+from .times import DEFAULT_TZ, CourtTimeError, court_instant, court_zone, occurrence
 
 
-def _serialize_court_date(cd: CourtDate) -> dict:
+def _serialize_court_date(cd: CourtDate, shown: reply.Shown | None = None) -> dict:
+    shown = shown or reply.Shown(cd.proceeding, [cd])
+    zone = cal_sync._tz_or_default(cd.timezone)
     return {
         "id": cd.id,
         "proceeding_code": cd.proceeding.code,
         "kind": cd.kind,
         "kind_label": cd.get_kind_display(),
-        "title": cd.title,
+        "title": shown.title(cd),
         "status": cd.status,
         "status_label": cd.get_status_display(),
         "start_at": cd.start_at.isoformat(),
         "end_at": cd.end_at.isoformat() if cd.end_at else None,
+        "start_occurrence": occurrence(cd.start_at, zone) if not cd.all_day else "",
+        "end_occurrence": occurrence(cd.end_at, zone) if not cd.all_day else "",
         "all_day": cd.all_day,
         "timezone": cd.timezone,
         "location": cd.location,
         "judicial_officer": cd.judicial_officer,
         "reminder_minutes": cd.reminder_minutes,
         "court_notes": cd.court_notes,
-        "source_label": cd.source_label,
+        **shown.payload(cd),
         "created_at": cd.created_at.isoformat(),
         "updated_at": cd.updated_at.isoformat(),
     }
@@ -89,9 +73,20 @@ def _serialize_account(acc: CalendarAccount) -> dict:
     }
 
 
-class CourtDateForm(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=CourtDate.Kind.choices, required=False, default=CourtDate.Kind.TRIAL)
-    title = serializers.CharField(max_length=240)
+class ReplyForm(serializers.Serializer):
+    """The document to reply to, who must, and where the date comes from (reply.py checks them together)."""
+
+    reply_to = serializers.IntegerField(required=False, allow_null=True)
+    reply_party = serializers.IntegerField(required=False, allow_null=True)
+    basis = serializers.CharField(max_length=12, required=False, allow_blank=True)
+    basis_note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+    counted_from = serializers.DateField(required=False, allow_null=True)
+    counted_event = serializers.IntegerField(required=False, allow_null=True)
+
+
+class CourtDateForm(ReplyForm):
+    kind = serializers.ChoiceField(choices=CourtDate.Kind.choices, required=False)
+    title = serializers.CharField(max_length=240, required=False, allow_blank=True, default="")
     status = serializers.ChoiceField(choices=CourtDate.Status.choices, required=False, default=CourtDate.Status.SCHEDULED)
     start_at = serializers.CharField(max_length=64)
     end_at = serializers.CharField(max_length=64, required=False, allow_blank=True, allow_null=True, default=None)
@@ -104,7 +99,7 @@ class CourtDateForm(serializers.Serializer):
     source_label = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
 
 
-class CourtDatePatchForm(serializers.Serializer):
+class CourtDatePatchForm(ReplyForm):
     kind = serializers.ChoiceField(choices=CourtDate.Kind.choices, required=False)
     title = serializers.CharField(max_length=240, required=False)
     status = serializers.ChoiceField(choices=CourtDate.Status.choices, required=False)
@@ -272,33 +267,42 @@ def calendar_account_sync_all(request: Request, account_id: int) -> Response:
 # --- Court & trial dates per proceeding ---
 
 
+def _local_day(cd: CourtDate) -> date:
+    return cd.start_at.astimezone(cal_sync._tz_or_default(cd.timezone)).date()
+
+
 @api_view(["GET", "POST"])
 def court_dates(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "GET":
-        rows = CourtDate.objects.filter(proceeding=proceeding).order_by("start_at", "id")
-        return Response({"court_dates": [_serialize_court_date(cd) for cd in rows]})
+        rows = list(reply.with_reply(CourtDate.objects.filter(proceeding=proceeding)).order_by("start_at", "id"))
+        shown = reply.Shown(proceeding, rows)
+        return Response({"court_dates": [_serialize_court_date(cd, shown) for cd in rows]})
 
     form = CourtDateForm(data=request.data)
     if not form.is_valid():
         return Response({"errors": form.errors}, status=400)
     d = form.validated_data
     try:
-        start_at = _parse_court_dt(d["start_at"], d["timezone"])
-        end_at = _parse_court_dt(d.get("end_at"), d["timezone"])
-    except ValueError:
-        return Response({"detail": "Invalid ISO date/time format."}, status=400)
+        zone = court_zone(d["timezone"])
+        start_at = court_instant(d["start_at"], zone, "start_at")
+        end_at = court_instant(d.get("end_at"), zone, "end_at")
+    except CourtTimeError as exc:
+        return Response(exc.payload, status=400)
     if not start_at:
         return Response({"detail": "start_at is required."}, status=400)
-    if end_at and end_at < start_at:
+    if end_at and end_at.astimezone(UTC) < start_at.astimezone(UTC):
         return Response({"detail": "end_at cannot be earlier than start_at."}, status=400)
     source_label = d["source_label"].strip()
     if source_label:
         scope.item_or_404(proceeding, source_label)  # only an item this case can see
 
-    cd = CourtDate.objects.create(
+    replying = bool(d.get("reply_to"))
+    if not replying and not d["title"].strip():
+        return Response({"errors": {"title": ["Give the date a title."]}}, status=400)
+    cd = CourtDate(
         proceeding=proceeding,
-        kind=d["kind"],
+        kind=d.get("kind") or (CourtDate.Kind.DEADLINE if replying else CourtDate.Kind.TRIAL),
         title=d["title"].strip(),
         status=d["status"],
         start_at=start_at,
@@ -312,13 +316,24 @@ def court_dates(request: Request, code: str) -> Response:
         source_label=source_label,
         created_by=request.user,
     )
+    try:
+        reply.apply(cd, d, _local_day(cd))
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    cd.save()
     return Response(_serialize_court_date(cd), status=201)
+
+
+@api_view(["GET"])
+def court_ahead(request: Request, code: str) -> Response:
+    """The next court date (application hearings included) and the next deadline; null when none is ahead."""
+    return Response(ahead.court_ahead(get_object_or_404(Proceeding, code=code)))
 
 
 @api_view(["PATCH", "DELETE"])
 def court_date_detail(request: Request, code: str, date_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
-    cd = get_object_or_404(CourtDate, pk=date_id, proceeding=proceeding)
+    cd = get_object_or_404(reply.with_reply(CourtDate.objects.all()), pk=date_id, proceeding=proceeding)
     if request.method == "DELETE":
         cd.delete()
         return Response(status=204)
@@ -327,20 +342,16 @@ def court_date_detail(request: Request, code: str, date_id: int) -> Response:
     if not form.is_valid():
         return Response({"errors": form.errors}, status=400)
     d = form.validated_data
-    tz_name = d.get("timezone", cd.timezone) or DEFAULT_TZ
-    if "start_at" in d:
+    if {"start_at", "end_at", "timezone"} & d.keys():
         try:
-            parsed = _parse_court_dt(d["start_at"], tz_name)
-        except ValueError:
-            return Response({"detail": "Invalid start_at format."}, status=400)
-        if parsed:
-            cd.start_at = parsed
-    if "end_at" in d:
-        try:
-            cd.end_at = _parse_court_dt(d["end_at"], tz_name)
-        except ValueError:
-            return Response({"detail": "Invalid end_at format."}, status=400)
-    if cd.end_at and cd.end_at < cd.start_at:
+            zone = court_zone(d.get("timezone", cd.timezone) or DEFAULT_TZ)
+            if "start_at" in d:
+                cd.start_at = court_instant(d["start_at"], zone, "start_at")
+            if "end_at" in d:
+                cd.end_at = court_instant(d["end_at"], zone, "end_at")
+        except CourtTimeError as exc:
+            return Response(exc.payload, status=400)
+    if cd.end_at and cd.end_at.astimezone(UTC) < cd.start_at.astimezone(UTC):
         return Response({"detail": "end_at cannot be earlier than start_at."}, status=400)
     for field in ("kind", "status", "all_day", "reminder_minutes"):
         if field in d:
@@ -348,6 +359,11 @@ def court_date_detail(request: Request, code: str, date_id: int) -> Response:
     for field in ("title", "timezone", "location", "judicial_officer", "court_notes"):
         if field in d:
             setattr(cd, field, d[field].strip())
+    if set(d) & {*reply.FIELDS, "kind", "status", "title", "start_at"}:
+        try:
+            reply.apply(cd, d, _local_day(cd))
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
     cd.save()
     return Response(_serialize_court_date(cd))
 

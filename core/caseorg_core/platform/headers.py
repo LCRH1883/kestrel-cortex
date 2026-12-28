@@ -34,6 +34,9 @@ class SecurityHeadersMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        # The web app saves files through a hidden frame of its own. An attachment is never shown, so framing it is safe.
+        if response.get("Content-Disposition", "").startswith("attachment"):
+            response["X-Frame-Options"] = "SAMEORIGIN"
         for name, value in HEADERS.items():
             if name not in response:
                 response[name] = value

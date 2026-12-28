@@ -1,0 +1,294 @@
+# Blind-labelled synthetic evaluation. Used once, now regression only.
+
+= zzle01 docx receipt
+@ 2025-03-30
+Stone Mill Tool Hire
+| Date | Entry |
+| 2025-03-02 | Paid drill deposit |
+| March 7, 2025 | Collected extension ladder |
+| March 12, 2025 | Received deposit refund |
+> 2025-03-02 | Paid drill deposit
+> 2025-03-07 | Collected extension ladder
+> 2025-03-12 | Received deposit refund
+
+= zzle02 pdf diary
+@ 2025-03-30
+First month on the allotment
+March 3, 2025 — I pulled out the old hedge.
+March 8, 2025 — I dug a trench for beans.
+2025-04-04 — I plan to borrow a rake.
+> 2025-03-03 | I pulled out the old hedge.
+> 2025-03-08 | I dug a trench for beans.
+
+= zzle03 docx register
+@ 2025-03-30
+Puppet theatre wardrobe
+| Date | Entry |
+| March 4, 2025 | Issued velvet cape |
+| 2025-03-09 | Recovered striped tights |
+> 2025-03-04 | Issued velvet cape
+> 2025-03-09 | Recovered striped tights
+
+= zzle04 pdf report
+@ 2025-03-30
+Canal towpath inspection
+2025-03-05 — We found a gap in the railing.
+March 10, 2025 — We sealed off the bend.
+March 15, 2025 — A welder fitted a new rail.
+> 2025-03-05 | We found a gap in the railing.
+> 2025-03-10 | We sealed off the bend.
+> 2025-03-15 | A welder fitted a new rail.
+
+= zzle05 docx agenda
+@ 2025-03-30
+Astronomy club draft programme
+April 2, 2025 — Proposed lecture on comets
+April 3, 2025 — Tentative telescope demonstration
+
+= zzle06 pdf form
+@ 2025-03-30
+Lodge guest services
+| Date | Entry |
+| March 7, 2025 | Delivered spare towels |
+| 2025-03-12 | Transferred guest to room seven |
+| April 4, 2025 | Breakfast delivery requested for this date |
+> 2025-03-07 | Delivered spare towels
+> 2025-03-12 | Transferred guest to room seven
+
+= zzle07 docx memo
+@ 2025-03-30
+Events at the ice rink
+2025-03-08 — The resurfacer lost power.
+March 13, 2025 — Staff closed the rink.
+March 18, 2025 — The mechanic replaced a fuse.
+2025-03-23 — Skaters returned to the ice.
+> 2025-03-08 | The resurfacer lost power.
+> 2025-03-13 | Staff closed the rink.
+> 2025-03-18 | The mechanic replaced a fuse.
+> 2025-03-23 | Skaters returned to the ice.
+
+= zzle08 pdf log
+@ 2025-03-30
+Coastal bird counts
+| Date | Entry |
+| March 9, 2025 | Recorded six curlews |
+| March 14, 2025 | Observed two nesting pairs |
+> 2025-03-09 | Recorded six curlews
+> 2025-03-14 | Observed two nesting pairs
+
+= zzle09 docx letter
+@ 2025-03-30
+Response to your parcel inquiry
+March 10, 2025 — Our driver found your parcel behind a gate.
+2025-03-15 — We handed the package to your neighbour.
+> 2025-03-10 | Our driver found your parcel behind a gate.
+> 2025-03-15 | We handed the package to your neighbour.
+
+= zzle10 pdf plan
+@ 2025-03-30
+Draft orchard contract dates
+2025-04-02 — Expected start of pruning
+April 3, 2025 — Proposed review of fruit yield
+
+= zzle11 docx minutes
+@ 2025-03-30
+Weavers guild decisions
+| Date | Entry |
+| March 3, 2025 | Approved a new loom purchase |
+| March 8, 2025 | Elected a deputy chair |
+| 2025-04-04 | Next ballot scheduled |
+> 2025-03-03 | Approved a new loom purchase
+> 2025-03-08 | Elected a deputy chair
+
+= zzle12 pdf journal
+@ 2025-03-30
+Studio notebook
+March 4, 2025 — I mixed a batch of silver ink.
+2025-03-09 — I printed four trial sheets.
+March 14, 2025 — The last sheet dried flat.
+> 2025-03-04 | I mixed a batch of silver ink.
+> 2025-03-09 | I printed four trial sheets.
+> 2025-03-14 | The last sheet dried flat.
+
+= zzle13 docx ledger
+@ 2025-03-30
+Canteen petty cash
+| Date | Entry |
+| 2025-03-05 | Bought a tin opener |
+| March 10, 2025 | Reimbursed the soup cook |
+> 2025-03-05 | Bought a tin opener
+> 2025-03-10 | Reimbursed the soup cook
+
+= zzle14 pdf incident
+@ 2025-03-30
+Riverside trail report
+March 6, 2025 — A jogger found a fallen tree.
+March 11, 2025 — Rangers marked a detour.
+2025-03-16 — A crew cleared the trunk.
+> 2025-03-06 | A jogger found a fallen tree.
+> 2025-03-11 | Rangers marked a detour.
+> 2025-03-16 | A crew cleared the trunk.
+
+= zzle15 docx schedule
+@ 2025-03-30
+Tentative ceramics fair dates
+April 2, 2025 — Stall assignments due
+2025-04-03 — Public opening planned
+
+= zzle16 pdf inventory
+@ 2025-03-30
+Parcel room stocktake
+| Date | Entry |
+| 2025-03-08 | Counted twenty label rolls |
+| March 13, 2025 | Discarded torn envelopes |
+| April 4, 2025 | Tape order due |
+> 2025-03-08 | Counted twenty label rolls
+> 2025-03-13 | Discarded torn envelopes
+
+= zzle17 docx bulletin
+@ 2025-03-30
+News from the climbing wall
+March 9, 2025 — We replaced the yellow holds.
+March 14, 2025 — The junior team completed its first ascent.
+> 2025-03-09 | We replaced the yellow holds.
+> 2025-03-14 | The junior team completed its first ascent.
+
+= zzle18 pdf record
+@ 2025-03-30
+Oral history project
+| Date | Entry |
+| March 10, 2025 | Recorded a retired pilot |
+| 2025-03-15 | Transcribed the harbour interview |
+| March 20, 2025 | Filed the consent forms |
+> 2025-03-10 | Recorded a retired pilot
+> 2025-03-15 | Transcribed the harbour interview
+> 2025-03-20 | Filed the consent forms
+
+= zzle19 docx statement
+@ 2025-03-30
+Account of an escaped pony
+2025-03-02 — I saw the pony beside the creek.
+March 7, 2025 — I led it back to the paddock.
+> 2025-03-02 | I saw the pony beside the creek.
+> 2025-03-07 | I led it back to the paddock.
+
+= zzle20 pdf proposal
+@ 2025-03-30
+Fountain restoration bid
+April 2, 2025 — Projected pump removal
+April 3, 2025 — Estimated completion of mosaic repairs
+
+= zzle21 docx chart
+@ 2025-03-30
+Sprout tray observations
+| Date | Entry |
+| March 4, 2025 | Seed coats split |
+| 2025-03-09 | First leaves appeared |
+| April 4, 2025 | Planned transfer to pots |
+> 2025-03-04 | Seed coats split
+> 2025-03-09 | First leaves appeared
+
+= zzle22 pdf email
+@ 2025-03-30
+Update from the clock shop
+2025-03-05 — I removed the chipped dial.
+March 10, 2025 — I polished the hands.
+March 15, 2025 — I fitted the replacement face.
+> 2025-03-05 | I removed the chipped dial.
+> 2025-03-10 | I polished the hands.
+> 2025-03-15 | I fitted the replacement face.
+
+= zzle23 docx invoice
+@ 2025-03-30
+Bicycle service payments
+| Date | Entry |
+| March 6, 2025 | Settled tyre bill |
+| March 11, 2025 | Paid for brake adjustment |
+> 2025-03-06 | Settled tyre bill
+> 2025-03-11 | Paid for brake adjustment
+
+= zzle24 pdf note
+@ 2025-03-30
+House sitting handover
+March 7, 2025 — I fed the goldfish.
+2025-03-12 — I emptied the porch mailbox.
+March 17, 2025 — I watered the fern.
+> 2025-03-07 | I fed the goldfish.
+> 2025-03-12 | I emptied the porch mailbox.
+> 2025-03-17 | I watered the fern.
+
+= zzle25 docx notice
+@ 2025-03-30
+Proposed overnight roadworks
+2025-04-02 — Traffic diversion planned
+April 3, 2025 — Scheduled reopening
+
+= zzle26 pdf dispatch
+@ 2025-03-30
+Cabinet shop delivery sheet
+| Date | Entry |
+| March 9, 2025 | Sent drawer fronts to depot |
+| March 14, 2025 | Delivered oak shelves to showroom |
+> 2025-03-09 | Sent drawer fronts to depot
+> 2025-03-14 | Delivered oak shelves to showroom
+
+= zzle27 docx summary
+@ 2025-03-30
+Library outreach visit
+March 10, 2025 — Our van reached the island.
+2025-03-15 — Children borrowed eighteen books.
+April 4, 2025 — A return visit is pencilled in.
+> 2025-03-10 | Our van reached the island.
+> 2025-03-15 | Children borrowed eighteen books.
+
+= zzle28 pdf ticket
+@ 2025-03-30
+Concert venue repair history
+| Date | Entry |
+| 2025-03-02 | Reported a loose seat |
+| March 7, 2025 | Tightened the floor bolts |
+| March 12, 2025 | Closed the maintenance request |
+> 2025-03-02 | Reported a loose seat
+> 2025-03-07 | Tightened the floor bolts
+> 2025-03-12 | Closed the maintenance request
+
+= zzle29 docx review
+@ 2025-03-30
+My first sailing course
+March 3, 2025 — I learned the bowline knot.
+March 8, 2025 — I steered past the buoy.
+2025-03-13 — I passed the docking test.
+> 2025-03-03 | I learned the bowline knot.
+> 2025-03-08 | I steered past the buoy.
+> 2025-03-13 | I passed the docking test.
+
+= zzle30 pdf checklist
+@ 2025-03-30
+Cider press cleanup
+| Date | Entry |
+| March 4, 2025 | Washed the hopper |
+| 2025-03-09 | Sanitised collection buckets |
+| April 4, 2025 | Motor inspection booked |
+> 2025-03-04 | Washed the hopper
+> 2025-03-09 | Sanitised collection buckets
+
+= zzle31 docx certificate
+@ 2025-03-30
+Apprentice training record
+2025-03-05 — The apprentice completed lathe instruction.
+March 10, 2025 — The supervisor signed the assessment.
+> 2025-03-05 | The apprentice completed lathe instruction.
+> 2025-03-10 | The supervisor signed the assessment.
+
+= zzle32 pdf timeline
+@ 2025-03-30
+Community bakery milestones
+| Date | Entry |
+| March 6, 2025 | Opened the bread counter |
+| March 11, 2025 | Hired a pastry chef |
+| 2025-03-16 | Introduced weekend deliveries |
+| March 21, 2025 | Sold the thousandth loaf |
+> 2025-03-06 | Opened the bread counter
+> 2025-03-11 | Hired a pastry chef
+> 2025-03-16 | Introduced weekend deliveries
+> 2025-03-21 | Sold the thousandth loaf

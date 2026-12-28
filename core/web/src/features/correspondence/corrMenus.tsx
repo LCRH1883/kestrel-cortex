@@ -9,7 +9,7 @@ import {
   LinkOutlined,
   MailOutlined,
   RollbackOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import type { App } from "antd";
 import { fileUrl } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
@@ -17,6 +17,7 @@ import { correspondenceUrl, evidenceUrl, readerUrl } from "@caseorg/ui/links/url
 import { openInDefaultApp } from "../settings/desktopBridge";
 import type { Attachment } from "./types";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
+import { OPEN_NEW } from "../settings/newWindow";
 
 export type MessageInstance = ReturnType<typeof App.useApp>["message"];
 
@@ -60,7 +61,7 @@ export function messageMenuItems(
   const url = correspondenceUrl(code, m.label);
   return [
     { key: "open", label: "Open", icon: <MailOutlined />, onSelect: a.onOpen },
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => newTab(url) },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => newTab(url) },
     ...(a.onTask
       ? [{ type: "divider" } as const, { key: "task", label: "Task…", icon: <CheckSquareOutlined />, onSelect: a.onTask }]
       : []),
@@ -90,7 +91,12 @@ export function attachmentUrl(code: string, a: Attachment) {
 export function attachmentMenuItems(
   code: string,
   att: Attachment,
-  a: EditActions & { onOpen: () => void; onDetails: () => void; message: MessageInstance },
+  a: EditActions & {
+    onOpen: () => void;
+    onDetails: () => void;
+    message: MessageInstance;
+    letterAction?: { label: string; onSelect: () => void };
+  },
 ): ContextMenuItem[] {
   const url = attachmentUrl(code, att);
   return [
@@ -112,7 +118,8 @@ export function attachmentMenuItems(
           );
       },
     },
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => newTab(url) },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => newTab(url) },
+    ...(a.letterAction ? [{ key: "letter", ...a.letterAction }] : []),
     ...(att.kind === "email"
       ? []
       : [{ key: "details", label: "File details", icon: <FileSearchOutlined />, onSelect: a.onDetails }]),

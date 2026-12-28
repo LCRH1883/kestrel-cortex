@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { ManageLinks, connectionQuery } from "./ManageLinks";
 import { Button, Popover } from "antd";
-import { LinkOutlined } from "@ant-design/icons";
+import { FormOutlined, LinkOutlined } from "@caseorg/ui/icons";
+import { useNoteWindow } from "@caseorg/ui/notes/noteWindow";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { evidenceUrl } from "@caseorg/ui/links/urls";
 import "./recordLinks.css";
@@ -23,8 +24,11 @@ type Props = {
   badge?: string;
   name?: string;
 };
+/** A note opens in the note window, beside the record; ⌘-click still opens its page. */
+const noteAt = (url: string) => Number(/\/notes\/(\d+)$/.exec(url)?.[1]) || null;
 
-function Card({ code, source, links = [], labels = [], manage }: Props & { manage: () => void }) {
+function Card({ code, source, links = [], labels = [], manage, done }: Props & { manage: () => void; done: () => void }) {
+  const notes = useNoteWindow();
   const keys = source ? [source] : [...new Set(labels.map(label => `evidence:${label}`))];
   const results = useQueries({ queries: keys.map(key => connectionQuery(code, key)) });
   const active = source ? results[0]?.data?.source.url : undefined;
@@ -40,7 +44,12 @@ function Card({ code, source, links = [], labels = [], manage }: Props & { manag
     <div className="record-links-card">
       {[...grouped].map(([group, records]) => <section key={group}>
         <strong>{group}</strong>
-        {[...records.values()].map(d => <RefLink key={d.url} to={d.url}>
+        {[...records.values()].map(d => <RefLink key={d.url} to={d.url} onClick={notes && noteAt(d.url) ? e => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+          e.preventDefault();
+          notes.openNote(code, noteAt(d.url)!);
+          done();
+        } : undefined}>
           {d.title || "Open record"}{d.reference && <small>{d.reference}</small>}
         </RefLink>)}
       </section>)}
@@ -49,6 +58,8 @@ function Card({ code, source, links = [], labels = [], manage }: Props & { manag
       {!loading && !failed && !grouped.size && <span>No linked records yet.</span>}
     </div>
     {source && active && <Button size="small" type="link" className="record-manage" onClick={manage}>Manage links</Button>}
+    {source && notes && !source.startsWith("draft:") && <Button size="small" type="link" className="record-manage" icon={<FormOutlined aria-hidden />}
+      onClick={() => { done(); notes.newNote({ code, source }); }}>New note</Button>}
   </>;
 }
 
@@ -99,7 +110,7 @@ export function RecordLinks(props: Props) {
         setOpen(value && !editing);
       }} destroyOnHidden title="Linked records"
       content={open ? <div ref={panel}>
-        <Card {...props} manage={() => { setOpen(false); setEditing(true); }} />
+        <Card {...props} manage={() => { setOpen(false); setEditing(true); }} done={() => setOpen(false)} />
       </div> : null}>
       <button ref={button} type="button" onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
         aria-expanded={open} aria-label={props.name ?? "Show linked records"}>

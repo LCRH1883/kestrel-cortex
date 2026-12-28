@@ -2,6 +2,8 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import * as vis from "vis-timeline/standalone";
 import type { DataGroup, DataItem, DataSetDataGroup, DataSetDataItem, TimelineOptions } from "vis-timeline/standalone";
 import "vis-timeline/styles/vis-timeline-graph2d.min.css";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
+import { fitItems, groupLabel } from "../timeline/TimelineCanvas";
 import { isoDay, localDate } from "../timeline/adapter";
 import "../timeline/timeline.css";
 import { uncertainText } from "./api";
@@ -27,6 +29,8 @@ interface Props {
   onSelect: (id: string) => void;
   onRange: (from: string, to: string) => void;
   summary: string;
+  code: string;
+  onOpenIncident: (localId: string) => void;
 }
 
 const { Timeline } = vis;
@@ -58,11 +62,11 @@ const itemOf = (vid: string) => vid.split("@@")[0];
 function content(it: StorylineItem): HTMLElement {
   const box = el("span", "tl-c sl-c");
   box.dataset.item = it.id;
-  for (const t of storylineTags(it)) {
-    const cls = t === "Disputed" ? " tl-tag--disputed" : /counterexample/i.test(t) ? " sl-tag--counter" : "";
-    box.appendChild(el("span", `tl-tag${cls}`, t === "Disputed" ? "⚠ Disputed" : t));
-  }
+  const [role, ...others] = it.role ? storylineTags(it) : ["", ...storylineTags(it)];
+  for (const t of others) box.appendChild(el("span", `tl-tag${t === "Disputed" ? " tl-tag--disputed" : ""}`, t));
   box.appendChild(el("span", "tl-label", it.label));
+  // The role comes last, so a long one never pushes the event's own words out of the box.
+  if (role) box.appendChild(el("span", `tl-tag sl-role${/counterexample/i.test(role) ? " sl-tag--counter" : ""}`, role));
   return box;
 }
 
@@ -94,7 +98,7 @@ interface Line {
  * an SVG overlay from the items' DOM boxes after every redraw (the Links table under it lists the same links).
  */
 export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function StorylineCanvas(
-  { items, lanes, links, selected, linked, from, to, onSelect, onRange, summary },
+  { items, lanes, links, selected, linked, from, to, onSelect, onRange, summary, code, onOpenIncident },
   ref,
 ) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -102,8 +106,10 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
   const tl = useRef<vis.Timeline | null>(null);
   const itemSet = useRef(new DataSet<DataSetDataItem>());
   const groupSet = useRef(new DataSet<DataSetDataGroup>());
-  const handlers = useRef({ onSelect, onRange });
-  handlers.current = { onSelect, onRange };
+  const handlers = useRef({ onSelect, onRange, onOpenIncident });
+  handlers.current = { onSelect, onRange, onOpenIncident };
+  const drawn = useRef(items);
+  drawn.current = items;
   const fitted = useRef(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [clip, setClip] = useState<{
@@ -131,7 +137,8 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
     w.querySelectorAll<HTMLElement>(".sl-c[data-item]").forEach((c) => {
       const item = c.closest(".vis-item");
       const id = c.dataset.item!;
-      if (item && !boxes.has(id)) boxes.set(id, item.getBoundingClientRect());
+      // A point's mark, not its text: a line starts and ends at the date.
+      if (item && !boxes.has(id)) boxes.set(id, (item.querySelector(".vis-dot") ?? item).getBoundingClientRect());
     });
     const { links: ls, selected: sel } = linkRef.current;
     const out: Line[] = [];
@@ -164,6 +171,9 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
       multiselect: false,
       stack: true,
       showCurrentTime: false,
+      // Between days and months the axis would otherwise show no dates at all.
+      showWeekScale: true,
+      format: { minorLabels: { week: "D MMM" } },
       groupOrder: "order",
       align: "left",
       orientation: { axis: "top", item: "top" },
@@ -178,6 +188,8 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
       xss: { disabled: false },
     };
     const t = new Timeline(box.current!, itemSet.current, groupSet.current, options);
+    // vis-timeline would fit the marks alone once it has data; fitItems leaves room for their text.
+    (t as unknown as { initialFitDone: boolean }).initialFitDone = true;
     t.on("select", (p: { items: (string | number)[] }) => {
       if (p.items.length) handlers.current.onSelect(itemOf(String(p.items[0])));
     });
@@ -207,6 +219,7 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
       ro.disconnect();
       t.destroy();
       tl.current = null;
+      fitted.current = false;
     };
   }, [drawLinks]);
 
@@ -216,7 +229,8 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
     const laneIds = new Set(lanes.map((l) => l.id));
     const usedFallback = items.some((i) => !laneIds.has(i.lane));
     const nextGroups: DataGroup[] = lanes.map((l) => {
-      const c = el("span", "tl-group sl-lane", l.label);
+      const c = groupLabel(l.label, code, (id) => handlers.current.onOpenIncident(id));
+      c.classList.add("sl-lane");
       if (l.note) c.appendChild(el("span", "sl-lane-note", l.note));
       return {
         id: l.id,
@@ -237,9 +251,9 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
         group: laneIds.has(it.lane) ? it.lane : FALLBACK_LANE,
         start: it.start,
         ...(range ? { end: it.end! } : {}),
-        type: range ? "range" : "box",
+        type: range ? "range" : "point",
         content: content(it) as unknown as string,
-        title: [it.date_label, ...storylineTags(it), it.label].filter(Boolean).join("\n"),
+        title: [dateText(it.date_label), ...storylineTags(it), it.label].filter(Boolean).join("\n"),
         className: className(it, selected, linked),
       };
     });
@@ -252,7 +266,7 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
     t.setSelection(selected ? items.filter((i) => i.id === selected).map(visId) : []);
     if (!fitted.current && items.length) {
       fitted.current = true;
-      if (!from || !to) t.fit({ animation: false });
+      if ((!from || !to) && box.current) fitItems(t, box.current, items);
     }
     requestAnimationFrame(drawLinks);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -271,7 +285,7 @@ export const StorylineCanvas = forwardRef<StorylineCanvasHandle, Props>(function
   }, [from, to]);
 
   useImperativeHandle(ref, () => ({
-    fit: () => tl.current?.fit({ animation: false }),
+    fit: () => tl.current && box.current && fitItems(tl.current, box.current, drawn.current),
     zoomIn: () => tl.current?.zoomIn(0.5, { animation: false }),
     zoomOut: () => tl.current?.zoomOut(0.5, { animation: false }),
     focus: (id: string) => {

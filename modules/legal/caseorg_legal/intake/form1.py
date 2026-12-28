@@ -8,16 +8,33 @@ prescribed wording of the form is not reproduced: placeholders point the user to
 from __future__ import annotations
 
 import io
+from dataclasses import dataclass
 
 import docx
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.opc.constants import RELATIONSHIP_TYPE
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import RGBColor
 
 from caseorg_core.drafts import wordfile
 
-from .content import Form1Content
+from .content import Form1Content, Party
 
 GUIDE_COLOUR = RGBColor(0x59, 0x59, 0x59)
+OFFICIAL_FORMS = "https://www.bclaws.gov.bc.ca/civix/document/id/lc/statreg/168_2009_04"
+
+
+@dataclass
+class AdditionalClaim:
+    form_number: int
+    response_number: int
+    filers: list[str]
+    recipients: list[str]
+    extra_parties: list[Party]
+    extra_role: str
+    claim_heading: str
+    service_heading: str
 
 
 def _guide(document, text: str) -> None:
@@ -38,11 +55,23 @@ def _centred(document, text: str, bold: bool = False) -> None:
 
 def _style_names(parties, role: str) -> list[str]:
     if not parties:
-        return [f"[{role.upper()} — add on the Case page]"]
+        return [f"[{role.upper()} — add under People → Parties & groups]"]
     return [p.name + (f", by {p.representative}" if p.representative else "") for p in parties]
 
 
-def build(title: str, c: Form1Content) -> wordfile.DocxBuilt:
+def _official_form_link(document, form_number: int) -> None:
+    paragraph = document.add_paragraph("Guide: Complete the prescribed wording using ")
+    url = f"{OFFICIAL_FORMS}#Form{form_number}"
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), paragraph.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True))
+    run = paragraph.add_run(f"BC Supreme Court Civil Rules, Appendix A, Form {form_number}")
+    run.underline = True
+    run.font.color.rgb = RGBColor(0x1F, 0x4E, 0x9A)
+    link.append(run._r)
+    paragraph._p.append(link)
+
+
+def build(title: str, c: Form1Content, additional: AdditionalClaim | None = None) -> wordfile.DocxBuilt:
     document = docx.Document()
     props = document.core_properties
     props.title = title[:250]
@@ -63,17 +92,32 @@ def build(title: str, c: Form1Content) -> wordfile.DocxBuilt:
     for name in _style_names(c.defendants, "defendant"):
         _centred(document, name)
     _centred(document, "Defendant" if len(c.defendants) <= 1 else "Defendants")
-    if any(p.proposed for p in c.plaintiffs + c.defendants):
-        _guide(document, "parties marked Proposed in the case become Named when the filed copy is recorded.")
-    document.add_heading("Notice of Civil Claim", level=1)
-    _placeholder(document, "Insert Form 1's notice to the defendants and time for response, as prescribed.")
-
-    document.add_heading("Claim of the plaintiff" + ("s" if len(c.plaintiffs) > 1 else ""), level=1)
+    if additional and additional.extra_parties:
+        _centred(document, "and")
+        for name in _style_names(additional.extra_parties, additional.extra_role):
+            _centred(document, name)
+        _centred(document, additional.extra_role)
+    document.add_heading(title, level=1)
+    if additional:
+        document.add_paragraph(f"Filed by: {', '.join(additional.filers) or '[filing parties]'}")
+        document.add_paragraph(f"To: {', '.join(additional.recipients) or '[recipients]'}")
+        _placeholder(
+            document,
+            f"Insert Form {additional.form_number}'s prescribed notice and time for responding in Form {additional.response_number}.",
+        )
+        _official_form_link(document, additional.form_number)
+        document.add_heading(additional.claim_heading, level=1)
+    else:
+        if any(p.proposed for p in c.plaintiffs + c.defendants):
+            _guide(document, "parties marked Proposed in the case become Named when the filed copy is recorded.")
+        _placeholder(document, "Insert Form 1's notice to the defendants and time for response, as prescribed.")
+        document.add_heading("Claim of the plaintiff" + ("s" if len(c.plaintiffs) > 1 else ""), level=1)
 
     # Part 1: facts, one heading per claim, evidence as a guide underneath.
     document.add_heading("Part 1: Statement of Facts", level=2)
     n = 1
-    document.add_paragraph(f"{n}. [The parties: who each plaintiff and defendant is.]")
+    party_prompt = "The parties and any representative capacity." if additional else "The parties: who each plaintiff and defendant is."
+    document.add_paragraph(f"{n}. [{party_prompt}]")
     n += 1
     for term in c.defined_terms:
         document.add_paragraph(f"{n}. {term}.")
@@ -104,7 +148,7 @@ def build(title: str, c: Form1Content) -> wordfile.DocxBuilt:
             document.add_paragraph(f"{i}. {r.wording}")
             _guide(document, r.detail)
     else:
-        _placeholder(document, "Relief sought: add items on the Case page under Relief sought.")
+        _placeholder(document, "Relief sought: add items under Court case → Details → What is being asked for.")
 
     # Part 3: legal basis, per claim.
     document.add_heading("Part 3: Legal Basis", level=2)
@@ -114,20 +158,24 @@ def build(title: str, c: Form1Content) -> wordfile.DocxBuilt:
     else:
         _placeholder(document, "Legal basis for each claim.")
 
-    # Service, place of trial, signature.
+    # Service and signature.
     document.add_paragraph("")
-    if c.service_addresses:
-        for a in c.service_addresses:
-            document.add_paragraph(f"Plaintiff's address for service: {a}")
-    else:
-        document.add_paragraph("Plaintiff's address for service: [address]")
+    service_label = additional.service_heading if additional else "Plaintiff's address for service"
+    for address in c.service_addresses or ["[address]"]:
+        document.add_paragraph(f"{service_label}: {address}")
     document.add_paragraph("Fax number address for service (if any): [ ]")
     document.add_paragraph("E-mail address for service (if any): [ ]")
-    document.add_paragraph("Place of trial: [ ]")
+    if not additional:
+        document.add_paragraph("Place of trial: [ ]")
     document.add_paragraph("The address of the registry is: [ ]")
     document.add_paragraph("Date: [ ]")
-    document.add_paragraph("Signature of [ ] plaintiff [ ] lawyer for plaintiff(s): ____________________")
-    _placeholder(document, "Add the remaining parts of Form 1 (Rule 7-1(1) notice, endorsements, Appendix) as prescribed.")
+    if additional:
+        document.add_paragraph("Signature of [ ] filing party [ ] lawyer for filing parties: ____________________")
+        document.add_paragraph("Printed name: [ ]")
+        _placeholder(document, f"Add the Rule 7-1(1) notice prescribed in Form {additional.form_number}.")
+    else:
+        document.add_paragraph("Signature of [ ] plaintiff [ ] lawyer for plaintiff(s): ____________________")
+        _placeholder(document, "Add the remaining parts of Form 1 (Rule 7-1(1) notice, endorsements, Appendix) as prescribed.")
 
     # Checklist: everything the case is still missing.
     document.add_heading("Checklist before filing (remove this section)", level=2)

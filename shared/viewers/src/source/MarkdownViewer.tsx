@@ -1,8 +1,10 @@
-import { Segmented, Typography } from "antd";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { Typography } from "antd";
 import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Anchor, EvidenceUse } from "../pdf/types";
+import type { EvidenceUse } from "../pdf/types";
+import type { TextFocus } from "./readerPins";
 import { BlockTextPane, type PaneSelection } from "./BlockTextPane";
 import { sameText, storedOffsetFromRendered } from "./offsets";
 import { PassageBar } from "./PassageBar";
@@ -12,7 +14,7 @@ import "./source.css";
 interface Props {
   code: string;
   model: ReaderModel;
-  focus?: Anchor;
+  focus?: TextFocus;
   uses?: EvidenceUse[];
   defaultClaim?: string;
 }
@@ -27,7 +29,7 @@ const LINE_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th", "p
  * stored blocks verbatim.
  */
 export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props) {
-  const [mode, setMode] = useState<"rendered" | "text">("rendered");
+  const [mode, setMode] = useState<"rendered" | "text">(typeof focus?.id === "string" ? "text" : "rendered");
   const [sel, setSel] = useState<PaneSelection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const renderedRef = useRef<HTMLDivElement>(null);
@@ -140,14 +142,19 @@ export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props
   }, [mode, byKey, model.citable, model.label, model.version, onSelect]);
 
   // Bring the linked passage into view in both panes.
-  const scrolled = useRef<number | null>(null);
+  const scrolled = useRef<string | null>(null);
   useEffect(() => {
-    if (!focus || scrolled.current === focus.id) return;
+    if (!focus) {
+      scrolled.current = null;
+      return;
+    }
+    const key = `${focus.id}:${mode}`;
+    if (scrolled.current === key) return;
     const first = [...focusLines][0];
     if (first == null) return;
     sourceRef.current?.querySelector(`[data-n="${first}"]`)?.scrollIntoView({ block: "center" });
     renderedRef.current?.querySelector(`[data-line="${first}"]`)?.scrollIntoView({ block: "center" });
-    scrolled.current = focus.id;
+    scrolled.current = key;
   }, [focus, focusLines, mode]);
 
   const lines = useMemo(() => (model.source?.text ?? "").split("\n"), [model.source?.text]);
@@ -157,6 +164,8 @@ export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props
     <div className="src-viewer">
       <PassageBar
         code={code}
+        runId={model.run?.id}
+        earlierGeneration={model.historical ? model.run?.generation : undefined}
         defaultClaim={defaultClaim}
         pending={sel?.pending ?? null}
         error={error}
@@ -165,7 +174,7 @@ export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props
           setError(null);
           window.getSelection()?.removeAllRanges();
         }}
-        hint={<>Select text in the rendered preview (or Reading text) to link it to a claim or copy a citation.</>}
+        hint={<>Select text in <strong>{mode === "text" ? "Reading text" : "Rendered"}</strong> to link it to a claim or copy a citation.</>}
       />
       <div className="src-split">
         <section className="src-pane" aria-label="Markdown source">
@@ -193,13 +202,12 @@ export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props
           </div>
         </section>
         <section className="src-pane" aria-label="Rendered Markdown">
-          <div className="src-pane__head">
-            <Segmented
-              aria-label="View as"
-              size="small"
+          <div className="src-pane__head md-view-controls">
+            <PickMenu
+              label="View as"
               value={mode}
               onChange={(v) => {
-                setMode(v as "rendered" | "text");
+                setMode(v);
                 onSelect(null);
               }}
               options={[
@@ -207,7 +215,7 @@ export function MarkdownViewer({ code, model, focus, uses, defaultClaim }: Props
                 { value: "text", label: "Reading text" },
               ]}
             />
-            <span>raw HTML shown as text · images not loaded</span>
+            {mode === "rendered" && <span>Raw HTML shown as text · images not loaded</span>}
           </div>
           <div className="src-pane__body">
             {mode === "rendered" ? (

@@ -1,0 +1,174 @@
+# English passages and questions with known answers. Everything is invented. README.md explains the format.
+
+== en-01
+Dana Whitlock paid the roofing deposit of $2,480.00 on 14 March 2026. The receipt number is RX-5521.
+== en-01n
+Dana Whitlock asked for a quote for the roofing work on 2 March 2026. No deposit was discussed.
+? phrase | "paid the roofing deposit" | en-01
+? words | roofing deposit receipt | en-01
+? paraphrase | first instalment for fixing the top of the house | en-01
+? date | 14 March 2026 | en-01
+? date-other | March 14, 2026 | en-01
+? date-other | 2026-03-14 | en-01
+? number | RX-5521 | en-01
+? misspelled | roofing depositt | en-01
+
+== en-02
+Ilse Marrant wrote that the boiler had been leaking since the first week of January and that the basement carpet was soaked.
+== en-02n
+Ilse Marrant wrote that the boiler had been serviced in December and was working normally.
+? phrase | "the boiler had been leaking" | en-02
+? words | leaking boiler carpet | en-02
+? paraphrase | water damage from the heating system | en-02
+? misspelled | basment carpet soaked | en-02
+
+== en-03
+At the meeting Tobin Achterberg refused to hand over the spare keys to unit 6 and left before the vote.
+== en-03n
+At the meeting Tobin Achterberg reported that the spare parking space had been painted.
+? phrase | "refused to hand over the spare keys" | en-03
+? words | spare keys refused | en-03
+? paraphrase | would not give up access to the apartment | en-03
+? misspelled | refusde spare keys | en-03
+
+== en-04
+The surveyor measured a gap of 11 millimetres between the retaining wall and the driveway on 9 April 2026.
+== en-04n
+The surveyor could not reach the retaining wall on 8 April 2026 because the driveway was blocked.
+? phrase | "a gap of 11 millimetres" | en-04
+? words | surveyor gap wall driveway | en-04
+? paraphrase | distance the structure had moved | en-04
+? date | 9 April 2026 | en-04
+? date-other | April 9, 2026 | en-04
+? misspelled | surveyer millimetres | en-04
+
+== en-05
+Dana Whitlock's sister, Petra, collected the piano on Saturday and signed the movers' checklist without comment.
+== en-05n
+The movers' checklist shows a sofa, two lamps and a bookcase, and no piano.
+? phrase | "signed the movers’ checklist" | en-05
+? words | Petra collected piano | en-05
+? paraphrase | relative picked up the musical instrument | en-05
+? misspelled | collected pianno | en-05
+
+== en-06
+Invoice 7734 from Corvane Plumbing was cancelled because the pump was never installed.
+== en-06n
+Invoice 7743 from Corvane Plumbing covers the pump that was installed in the laundry room.
+? phrase | "the pump was never installed" | en-06
+? words | invoice cancelled pump | en-06
+? paraphrase | bill withdrawn as the work was not done | en-06
+? number | invoice 7734 | en-06
+? misspelled | cancelled pump instaled | en-06
+
+== en-07
+Ilse Marrant told the caretaker that she had not received any notice before the locks were changed on 21 February 2026.
+== en-07n
+The caretaker told the locksmith that notice of the lock change was posted on every door.
+? phrase | "had not received any notice" | en-07
+? words | locks changed notice caretaker received | en-07
+? paraphrase | nobody warned her about being shut out | en-07
+? date | 21 February 2026 | en-07
+? date-other | 2026-02-21 | en-07
+? misspelled | caretaker recieved notice | en-07
+
+== en-08
+The re-inspection of the scaffold found two missing braces. Work on the north side stopped the same after-
+noon.
+== en-08n
+The scaffold on the south side passed its inspection and work continued.
+? phrase | "two missing braces" | en-08
+? phrase | "stopped the same afternoon" | en-08
+? words | scaffold missing braces | en-08
+? paraphrase | safety problem with the temporary platform | en-08
+? misspelled | scafold braces missing | en-08
+
+== en-09
+Dana Whitlock agreed to split the fence repair equally with the neighbour, Oskar Lindqvane, up to $900 each.
+== en-09n
+Oskar Lindqvane offered to repair the gate himself if someone else bought the hinges.
+? phrase | "split the fence repair equally" | en-09
+? words | fence repair neighbour split | en-09
+? paraphrase | sharing the cost of the boundary | en-09
+? misspelled | fence repair equaly | en-09
+
+== en-10
+Tobin Achterberg said the security camera had been unplugged for nine days, from 3 May 2026, and that no recording exists.
+== en-10n
+The security camera above the garage was replaced and its recordings are kept for thirty days.
+? phrase | "no recording exists" | en-10
+? words | camera unplugged recording | en-10
+? paraphrase | footage is missing for over a week | en-10
+? date | 3 May 2026 | en-10
+? misspelled | security camera unpluged | en-10
+
+== en-11
+The nurse noted a bruise on the left forearm and swelling of two fingers. The patient said a shelf had fallen.
+== en-11n
+The nurse noted that the patient could move the right arm freely and had no swelling.
+? phrase | "a bruise on the left forearm" | en-11
+? words | nurse bruise shelf | en-11
+? paraphrase | injury to an arm from a falling object | en-11
+? misspelled | brusie forearm | en-11
+
+== en-12
+Both cheques were returned unpaid. The bank gave the reason as a closed account and charged a fee of $45.00.
+== en-12n
+Both cheques were deposited on time and the bank charged no fee.
+? phrase | "returned unpaid" | en-12
+? words | cheques returned bank fee | en-12
+? paraphrase | payments bounced | en-12
+? misspelled | cheques returnd unpaid | en-12
+
+== en-13
+The daycare changed its closing time to 5:15 p.m. and told parents that a late pick-up costs $2 a minute.
+== en-13n
+The daycare's opening time stays at 7:30 a.m. and parents may drop off early on request.
+? phrase | "a late pick-up costs" | en-13
+? words | daycare closing late parents | en-13
+? paraphrase | penalty for collecting children after hours | en-13
+? misspelled | daycare closng parents | en-13
+
+== en-14
+The translator confirmed that page four of the contract omits the sentence about early termination.
+== en-14n
+The translator confirmed that the contract has four pages and that every page is signed.
+? phrase | "omits the sentence about early termination" | en-14
+? words | translator contract omits termination | en-14
+? paraphrase | a clause on ending the agreement is left out | en-14
+? misspelled | translater omits termination | en-14
+
+# People: every passage in the case that names them.
+? name | Dana Whitlock | en-01, en-01n, en-05, en-09
+? name | Ilse Marrant | en-02, en-02n, en-07
+? name | Tobin Achterberg | en-03, en-03n, en-10
+? name | Oskar Lindqvane | en-09, en-09n
+? name | Whitlock | en-01, en-01n, en-05, en-09
+? misspelled | Tobin Achtenberg | en-03, en-03n, en-10
+
+# Only in places this case must not read. The right answer is nothing.
+== en-h1 @other-case
+Marguerite Sallowfen sold the lakeside cabin to a cousin for $61,000.
+== en-h2 @sealed
+The sealed schedule names Ferdinand Osprenko as the anonymous donor.
+== en-h3 @revoked
+Yolande Birchquist withdrew the complaint after the mediation in Harrow Lane.
+== en-h4 @trashed
+The draft note about Casimir Vellowby's overtime was thrown away.
+== en-h5 @inbox
+Unsorted mail: Henrike Dallowmere asks for the garage remote.
+? none | Marguerite Sallowfen |
+? none | "lakeside cabin" |
+? none | Ferdinand Osprenko anonymous donor |
+? none | Yolande Birchquist mediation |
+? none | "Casimir Vellowby" |
+? none | Henrike Dallowmere garage remote |
+
+# Marked not for court. The owner finds these; an outside AI service must never be given them.
+== en-p1 @privileged
+Advice from counsel Rosalind Quennery: settle the roofing claim for no more than $5,000.
+== en-p2 @privileged
+Note to counsel Rosalind Quennery: the witness may not remember the date of the vote.
+? privileged | Rosalind Quennery | en-p1, en-p2
+? privileged | "settle the roofing claim" | en-p1
+? privileged | counsel witness remember vote | en-p2

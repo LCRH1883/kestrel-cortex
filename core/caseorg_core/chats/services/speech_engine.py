@@ -30,7 +30,12 @@ class EngineUnavailable(Exception):
 
 
 class Stopped(Exception):
-    """``should_stop`` said so while a file was being worked on; nothing of that file is kept."""
+    """``should_stop`` said so while a file was being worked on. ``result`` is what was heard until then: a voice note's
+    is dropped, a long recording goes on from there."""
+
+    def __init__(self, result: Result | None = None):
+        super().__init__("stopped")
+        self.result = result
 
 
 @dataclass
@@ -39,6 +44,7 @@ class Result:
     segments: list[tuple[float, float, str]] = field(default_factory=list)
     language_probability: float | None = None
     duration: float | None = None
+    words: list[list[tuple[float, float, str]]] = field(default_factory=list)  # per segment, when asked for
 
     @property
     def text(self) -> str:
@@ -52,9 +58,10 @@ class Engine(Protocol):
         """Whether the engine can run on this installation."""
 
     def transcribe(self, audio: BinaryIO, *, model_dir: Path, language: str | None,
-                   should_stop: Callable[[], bool]) -> Result:
+                   should_stop: Callable[[], bool], words: bool = False) -> Result:
         """The speech in ``audio`` (any sound or video file, as a seekable stream). ``language`` None = detect.
-        ``should_stop`` is asked between segments. Raises SpeechError, EngineUnavailable or Stopped."""
+        ``should_stop`` is asked between segments. ``words`` asks for the timing of each word as well (evidence
+        recordings; voice notes do without). Raises SpeechError, EngineUnavailable or Stopped."""
 
 
 class FasterWhisperEngine:
@@ -83,30 +90,36 @@ class FasterWhisperEngine:
         return model
 
     def transcribe(self, audio: BinaryIO, *, model_dir: Path, language: str | None,
-                   should_stop: Callable[[], bool]) -> Result:
+                   should_stop: Callable[[], bool], words: bool = False) -> Result:
         model = self._model(model_dir)
         known = getattr(model, "supported_languages", None)
         if language and known and language not in known:
             raise SpeechError(f"This speech model does not know the language code {language!r}.")
         try:  # the sound is decoded here; the segments are produced as they are read below
-            parts, info = model.transcribe(audio, language=language or None, vad_filter=True)
+            parts, info = model.transcribe(audio, language=language or None, vad_filter=True,
+                                           **getattr(settings, "SPEECH_DECODE_OPTIONS", {}),
+                                           **({"word_timestamps": True} if words else {}))
         except Exception as exc:  # noqa: BLE001 - PyAV raises many kinds for a file it can't decode
             raise SpeechError("No sound could be read from this file.") from exc
         out: list[tuple[float, float, str]] = []
+        timed: list[list[tuple[float, float, str]]] = []
         try:
             for part in parts:
                 if should_stop():
-                    raise Stopped()
+                    raise Stopped(Result(language=info.language or "", segments=out, words=timed))
                 text = (part.text or "").strip()
                 if text:
                     out.append((round(float(part.start), 2), round(float(part.end), 2), text))
+                    if words:
+                        timed.append([(round(float(w.start), 2), round(float(w.end), 2), (w.word or "").strip())
+                                      for w in getattr(part, "words", None) or [] if (w.word or "").strip()])
         except Stopped:
             raise
         except Exception as exc:  # noqa: BLE001
             raise SpeechError(f"The speech could not be transcribed ({type(exc).__name__}).") from exc
         probability = getattr(info, "language_probability", None)
         return Result(language=info.language or "", segments=out, duration=getattr(info, "duration", None),
-                      language_probability=None if language else probability)
+                      language_probability=None if language else probability, words=timed)
 
 
 engine: Engine = FasterWhisperEngine()

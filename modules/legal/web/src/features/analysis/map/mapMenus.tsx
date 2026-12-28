@@ -1,4 +1,4 @@
-import { AimOutlined, FileTextOutlined, NodeExpandOutlined, PushpinOutlined } from "@ant-design/icons";
+import { AimOutlined, FileTextOutlined, NodeExpandOutlined, PushpinOutlined } from "@caseorg/ui/icons";
 import { useNavigate } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
@@ -18,6 +18,7 @@ interface MapActions {
   onRemoveRoot: (id: string) => void;
   onFindFrom: (id: string) => void;
   onUnpin: (id: string) => void;
+  actionsFor: (node: GraphNode) => ContextMenuItem[];
 }
 
 /**
@@ -71,6 +72,7 @@ export function useMapMenu(a: MapActions) {
         onSelect: () => a.onRemoveRoot(n.id),
       },
       a.pinned.has(n.id) && { key: "unpin", label: "Unpin", icon: <PushpinOutlined />, onSelect: () => a.onUnpin(n.id) },
+      ...a.actionsFor(n),
       { type: "divider" },
       copyItem(kit, "copy-label", "Copy label", n.sublabel ? `${n.label} (${n.sublabel})` : n.label),
     ]);

@@ -143,6 +143,9 @@ export function useSaveSettings(r: ChatRef) {
     onSuccess: (detail) => {
       // The response describes the current parse; a viewed older generation keeps its own entry.
       client.setQueryData(chatKeys.detail({ ...r, gen: undefined }), detail);
+      // The open URL may omit the version or pin a generation. Refresh its own
+      // detail (including pending state) without overwriting a pinned reading.
+      client.invalidateQueries({ queryKey: [...chatKeys.source(r.code, r.label), "detail"] });
       client.invalidateQueries({ queryKey: chatKeys.list(r.code) });
     },
   });
@@ -240,6 +243,8 @@ export function useChanges(r: ChatRef, from: number | null, to: number | null, e
     queryKey: [...chatKeys.source(r.code, r.label), "changes", r.v ?? null, from, to],
     queryFn: () => api<ChatChanges>(`${base(r.code, r.label)}/changes${qs({ v: r.v, gen: r.gen, from, to })}`),
     enabled,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 

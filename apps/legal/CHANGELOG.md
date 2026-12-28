@@ -4,12 +4,6 @@ All notable changes to Cortex Case are documented in this file.
 
 ## [Unreleased]
 
-### Changes since 0.9.24
-
-- Review imported chats before creating evidence. Filter by multiple people across chats and combine selected messages in a single evidence item.
-- Link senders to case people, open linked records and return to the source messages. Exclude ignored, confidential and privileged sections from new chat evidence.
-- Install signed offline updates from Settings. See the [upgrade instructions](../../docs/operations/updates.md) before moving to 0.9.26.
-
 ### Changed
 - Reorganised repository into modular monorepo layout (`apps/legal/`, `core/`, `modules/legal/`, `shared/`).
 - Rebranded application UI to **Cortex Case**.

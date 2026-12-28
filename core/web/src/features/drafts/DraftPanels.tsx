@@ -1,14 +1,15 @@
-import { CopyOutlined, DeleteOutlined, ExportOutlined, FileTextOutlined, PlusOutlined } from "@ant-design/icons";
-import { App as AntApp, Button, Tag, Tooltip } from "antd";
+import { CopyOutlined, DeleteOutlined, ExportOutlined, FileTextOutlined, PlusOutlined } from "@caseorg/ui/icons";
+import { App as AntApp, Button, Tooltip } from "antd";
 import { useMemo, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { absoluteUrl, copyText, openInNewTab } from "@caseorg/ui/menus/copy";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { ListRow, PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { ListRow, PanelSection, Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
 import { ArchiveAction } from "./ArchiveControls";
 import type { BlockTargetKind, DraftDetail, DraftRow, NoteBlockLink, SourceLink } from "./draftsApi";
 import { RestrictionDetails } from "./RestrictionBanner";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { OPEN_NEW } from "../settings/newWindow";
 
 export const ORIGIN: Record<DraftRow["origin"], string> = {
   blank: "Blank",
@@ -55,7 +56,7 @@ export function DetailsPanel({
             <span className="num">{revision}</span>
           </Prop>
           <Prop label="Privacy">
-{draft.privacy === "private" ? "Private" : draft.privacy}
+            {draft.privacy === "private" ? "Private" : draft.privacy}
           </Prop>
           <Prop label="Sources">
             <span className="num">{links.length}</span>
@@ -75,16 +76,14 @@ export function DetailsPanel({
           <ArchiveAction code={code} draft={draft} />
         </div>
       </PanelSection>
-      <PanelSection title="Derived use">
+      <PanelSection title="Where it may go">
         <RestrictionDetails code={code} draft={draft} onChanged={onChanged} />
         {uses.length > 0 && (
           <ul className="u4-uses" aria-label="Where this draft may go">
             {uses.map((u) => (
               <li key={u!.destination}>
-                <span className={`dot ${u!.allowed ? "u4-dot-ok" : "u4-dot-bad"}`} aria-hidden />
-                <span>
-                  {u!.allowed ? "Allowed" : "Blocked"}: {u!.destination_label}
-                </span>
+                <StatusChip tone={u!.allowed ? "ok" : "bad"}>{u!.allowed ? "Allowed" : "Blocked"}</StatusChip>{" "}
+                <span>{u!.destination_label}</span>
                 {u!.approval && <span className="muted"> · approved</span>}
                 {!u!.allowed && u!.blocked_sources.length > 0 && (
                   <Tooltip title={u!.blocked_sources.map((b) => b.display).join(", ")}>
@@ -141,7 +140,7 @@ export function OutlinePanel({ text, onJump }: { text: string; onJump: (line: nu
             { key: "jump", label: `Go to line ${h.line}`, icon: <FileTextOutlined />, onSelect: () => onJump(h.line) },
             { key: "copy", label: "Copy heading", icon: <CopyOutlined />, onSelect: () => copyText(message, h.text, "Heading") },
           ])}
-          style={{ paddingLeft: 10 + (h.level - top) * 14 }}
+          className={`u4-outline-${Math.min(h.level - top, 3)}`}
           title={h.text}
           meta={<span className="num">{h.line}</span>}
           onClick={() => onJump(h.line)}
@@ -152,12 +151,12 @@ export function OutlinePanel({ text, onJump }: { text: string; onJump: (line: nu
   );
 }
 
-const BLOCK_KIND_COLOR: Record<BlockTargetKind, string> = {
-  claim: "blue",
-  evidence: "geekblue",
-  correspondence: "purple",
-  authority: "gold",
-  chronology: "cyan",
+const BLOCK_KIND: Record<BlockTargetKind, string> = {
+  claim: "Claim",
+  evidence: "Evidence",
+  correspondence: "Letter",
+  authority: "Case law",
+  chronology: "Chronology",
 };
 
 /** Right panel section showing NoteBlockLink items linked from blocks in this note to case items. */
@@ -178,7 +177,7 @@ export function BlockLinksPanel({
   const linkMenu = (bl: NoteBlockLink) =>
     bind(() => [
       { key: "open", label: `Open ${bl.target_label}`, icon: <FileTextOutlined />, onSelect: () => navigate(bl.target_url) },
-      { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(bl.target_url) },
+      { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => openInNewTab(bl.target_url) },
       { type: "divider" },
       { key: "copy-link", label: "Copy link", icon: <CopyOutlined />, onSelect: () => copyText(message, absoluteUrl(bl.target_url), "Link") },
       ...(bl.block_excerpt
@@ -227,9 +226,7 @@ export function BlockLinksPanel({
           {links.map((bl) => (
             <li key={bl.id} className="rn-block-link-row" {...linkMenu(bl)}>
               <div className="rn-block-link-head">
-                <Tag color={BLOCK_KIND_COLOR[bl.target_kind]} style={{ marginInlineEnd: 0 }}>
-                  {bl.target_kind}
-                </Tag>
+                <span className="muted">{BLOCK_KIND[bl.target_kind] ?? bl.target_kind}</span>
                 <Link to={bl.target_url} className="rn-block-link-target">
                   {bl.target_label}
                 </Link>

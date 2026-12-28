@@ -10,6 +10,7 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from caseorg_core.cases.merge_models import kept_id
 from caseorg_core.cases.models import Proceeding
 
 from .services import projection
@@ -32,10 +33,10 @@ def _not_found() -> Response:
 
 def _node_id(value: str) -> str:
     try:
-        projection.parse_node_id(value)
+        kind, pk = projection.parse_node_id(value)
     except AnalysisError as exc:
         raise serializers.ValidationError(str(exc)) from exc
-    return value
+    return f"party:{kept_id(pk)}" if kind == "party" else value
 
 
 class NodeIdField(serializers.CharField):

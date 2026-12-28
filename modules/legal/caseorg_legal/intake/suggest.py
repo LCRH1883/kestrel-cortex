@@ -2,7 +2,7 @@
 
 Nothing is saved here. Each suggestion says how it compares with the case (already recorded, missing, or
 different) so the UI offers only the useful step; the steps themselves use the ordinary case APIs.
-The pleading's text is read through the case's evidence scope (register.paragraph_detect.version_pages).
+The pleading's text is read through the case's evidence scope (register.paragraph_detect.version_run).
 """
 
 from __future__ import annotations
@@ -11,7 +11,8 @@ import re
 
 from caseorg_core.cases import parties as party_services
 from caseorg_core.cases.models import PartyAddress, PartyIdentifier, Proceeding, ProceedingParty
-from caseorg_legal.register import paragraph_detect
+from caseorg_core.cases.roles import counted, shown, standing
+from caseorg_legal.register import paragraph_detect, paragraph_marks
 from caseorg_legal.register.models import DocumentFamily, DocumentFamilyVersion
 
 from . import pleading_text
@@ -70,7 +71,7 @@ def _court(proceeding: Proceeding, header: pleading_text.PleadingHeader) -> list
 
 def _parties(proceeding: Proceeding, family: DocumentFamily, header) -> list[dict]:
     in_case = list(
-        ProceedingParty.objects.filter(proceeding=proceeding)
+        counted(ProceedingParty.objects.filter(proceeding=proceeding))
         .exclude(status=ProceedingParty.Status.REMOVED)
         .select_related("party")
     )
@@ -119,7 +120,7 @@ def _filer(family: DocumentFamily, parties: list[dict]) -> dict | None:
 
 def _service(proceeding: Proceeding, family: DocumentFamily, header, parties: list[dict]) -> list[dict]:
     role = FILER_ROLE.get(family.doc_type.code)
-    lead = family.party if family.party_id else None
+    lead = shown(family.party)
     if lead is None:
         hit = next((p for p in parties if p["role"] == role and p["proceeding_party_id"]), None)
         lead = ProceedingParty.objects.filter(pk=hit["proceeding_party_id"]).select_related("party").first() if hit else None
@@ -155,8 +156,8 @@ def _lawyers(proceeding: Proceeding, family: DocumentFamily, header) -> list[dic
 
     role = FILER_ROLE.get(family.doc_type.code)
     clients = list(
-        ProceedingParty.objects.filter(pk=family.party_id) if family.party_id
-        else ProceedingParty.objects.filter(proceeding=proceeding, role=role).exclude(status=ProceedingParty.Status.REMOVED)
+        [shown(family.party)] if family.party_id
+        else counted(ProceedingParty.objects.filter(proceeding=proceeding, role=role)).exclude(status=ProceedingParty.Status.REMOVED)
     )
     clients = [pp for pp in clients if pp.proceeding_id == proceeding.id]
     out = []
@@ -167,7 +168,7 @@ def _lawyers(proceeding: Proceeding, family: DocumentFamily, header) -> list[dic
             CaseRole.objects.filter(proceeding=proceeding, role=CaseRole.Role.LAWYER, party=person).prefetch_related("acts_for").first()
             if person else None
         )
-        acting = {pp.id for pp in recorded.acts_for.all()} if recorded else set()
+        acting = {pp.id for pp in standing(recorded.acts_for.all())} if recorded else set()
         missing = [pp for pp in clients if pp.id not in acting]
         out.append({
             "name": signer.name,
@@ -238,11 +239,15 @@ def suggestions(proceeding: Proceeding, family: DocumentFamily) -> dict:
         base["message"] = "This document has no file in the case yet, so there is no text to read."
         return base
     try:
-        _, pages = paragraph_detect.version_pages(proceeding, family.id, version.id)
+        _, run = paragraph_detect.version_run(proceeding, family.id, version.id)
+        pages = paragraph_detect.reading_pages(run)
+        marks = paragraph_marks.reviewed_marks(
+            paragraph_marks.reviewed_rows(version), pages, paragraph_detect.reading_marks(run),
+        )
     except ValueError as exc:
         base["message"] = str(exc)
         return base
-    header = pleading_text.parse(pages)
+    header = pleading_text.parse(paragraph_detect.without_struck_pages(pages, marks))
     parties = _parties(proceeding, family, header)
     base.update(
         court=_court(proceeding, header),

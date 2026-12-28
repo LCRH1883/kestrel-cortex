@@ -1,0 +1,46 @@
+parties
+Anne Petrie Voss | Anne Voss | plaintiff
+Ann Petrie-Voss | Ann Petrie-Voss | defendant
+page
+SUPREME COURT OF SOUTH AUSTRALIA
+CIVIL JURISDICTION
+CASE NO: CIV-27-004471
+
+ANNE PETRIE VOSS
+Applicant
+v
+ANN PETRIE-VOSS
+Respondent
+
+RECORD OF OUTCOME
+
+Judicial officer: Associate Judge Tregilgas
+Date of hearing: 20 September 2027
+
+Appearances:
+Applicant: Mr Duxbury, solicitor
+Respondent: Ms Karras, solicitor
+
+Remarks: The parties are cousins with nearly the same name. To avoid mistakes the Court refers to them as the applicant and the respondent.
+
+Orders:
+
+1. The applicant is to file and serve an affidavit of service in relation to the originating application by 27 September 2027.
+
+2. The respondent is to file a defence within 21 days.
+
+3. The respondent is to serve on the applicant, by 18 October 2027, copies of the family trust deeds dated 1 May 1998 and 14 February 2006.
+
+4. Neither party is to approach the trustee, Mr Bohdan Laskowski, except through solicitors.
+
+5. Mr Laskowski is to retain all trust ledgers in his possession until further order.
+
+6. Permission to the applicant to issue a subpoena to the trust's accountant.
+
+7. Adjourned to 1 November 2027 at 9.30am.
+expect
+1 | 2027-09-27 | Anne Petrie Voss
+2 | - | Ann Petrie-Voss
+3 | 2027-10-18 | Ann Petrie-Voss
+4 | - | -
+5 | - | -

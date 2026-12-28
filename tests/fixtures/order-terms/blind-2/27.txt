@@ -1,0 +1,43 @@
+parties
+Ambrose Tillinghast | Tillinghast | plaintiff
+Verena Stroud | Stroud | defendant
+Lowell Stroud | Lowell | defendant
+page
+STATE OF RHODE ISLAND
+WINDHAM COUNTY SUPERIOR COURT
+
+AMBROSE TILLINGHAST
+v.
+VERENA STROUD and LOWELL STROUD
+
+C.A. No. WC-2026-0887
+
+SCHEDULING ORDER
+
+After conference with counsel, it is hereby
+
+ORDERED, ADJUDGED AND DECREED
+
+1. All fact discovery shall be completed by August 31, 2027.
+
+2. Plaintiff shall disclose his expert witnesses by September 17, 2027, and shall make each of them available for deposition on or before October 15, 2027.
+
+3. Defendant Verena Stroud shall sit for her deposition at the offices of Plaintiff's counsel on July 8, 2027.
+
+4. Defendant Lowell Stroud's deposition, begun on March 2, 2027, is deemed concluded.
+
+5. Dispositive motions are due by November 12, 2027. Opposition briefs shall be filed within 20 days of service of the motion.
+
+6. A pretrial conference will be held on January 18, 2028 at 2:00 p.m.
+
+7. The assented-to motion for a jury view is taken under advisement.
+
+ENTERED as an Order of this Court on the 3rd day of June, 2027.
+
+Whitcomb, J.
+expect
+1 | 2027-08-31 | -
+2 | ? | Ambrose Tillinghast
+3 | 2027-07-08 | Verena Stroud
+5 | 2027-11-12 | -
+5 | - | -

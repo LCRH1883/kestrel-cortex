@@ -21,16 +21,20 @@ USES = [
 
 
 def seed(user) -> list[str]:
-    anchor = ev0042_anchor()
-    if anchor is None:
+    c1_anchor = ev0042_anchor("C1")
+    if c1_anchor is None:
         return ["EV-0042 anchor missing; evidence uses not seeded"]
-    version = anchor.version
     out = []
     for code, local_id, direction, explanation in USES:
         proceeding = Proceeding.objects.filter(code=code, is_synthetic=True).first()
         claim = ClaimIssue.objects.filter(proceeding=proceeding, local_id=local_id).first()
         if claim is None:
             continue
+        anchor = ev0042_anchor(code)
+        if anchor is None:
+            out.append(f"{code}: EV-0042 not permitted; use not seeded")
+            continue
+        version = anchor.version
         acquisition = (
             scope.visible_acquisitions(proceeding)
             .filter(evidence_item=version.evidence_item, blob_id=version.blob_id)
@@ -49,7 +53,7 @@ def seed(user) -> list[str]:
             },
         )
         out.append(f"{code} {local_id}: EV-0042 p.5 {direction}{'' if created else ' (exists)'}")
-    out += _seed_a12(user, anchor)
+    out += _seed_a12(user, c1_anchor)
     return out
 
 

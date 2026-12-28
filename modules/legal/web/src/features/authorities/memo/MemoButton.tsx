@@ -1,4 +1,4 @@
-import { RobotOutlined } from "@ant-design/icons";
+import { AiIcon } from "@caseorg/ui/icons";
 import { Button, Tooltip } from "antd";
 import { useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -9,10 +9,10 @@ import { MemoPanel } from "./MemoPanel";
 export const MEMO_PARAM = "memo";
 
 /**
- * "Draft research memo (AI)" for the claims workbench header. The form lives in the workbench's
- * right panel; whether it is open is kept in the URL.
+ * The research memo form for an allegation. It lives in the workbench's right panel and whether it is open is
+ * kept in the URL, so this hook must stay mounted with the allegation; `open` shows the form.
  */
-export function MemoButton({ code, localId }: { code: string; localId: string }) {
+export function useResearchMemo(code: string, localId: string) {
   const panel = usePanelForm();
   const [params, setParams] = useSearchParams();
   const want = params.get(MEMO_PARAM) === "1";
@@ -58,10 +58,15 @@ export function MemoButton({ code, localId }: { code: string; localId: string })
           return next;
         });
 
+  return { open, want };
+}
+
+/** "Draft research memo" — offered in the ✦ AI view while an allegation is open. */
+export function MemoButton({ memo }: { memo: { open: () => void; want: boolean } }) {
   return (
     <Tooltip title="An AI drafts a research memo from the authorities, sections and arguments on this allegation">
-      <Button size="small" icon={<RobotOutlined />} onClick={open} aria-pressed={want}>
-        Draft research memo (AI)
+      <Button size="small" icon={<AiIcon />} onClick={memo.open} aria-pressed={memo.want}>
+        Draft research memo
       </Button>
     </Tooltip>
   );

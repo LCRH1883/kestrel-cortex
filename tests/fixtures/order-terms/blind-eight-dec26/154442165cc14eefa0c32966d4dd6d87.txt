@@ -1,0 +1,24 @@
+parties
+Sable Moor | Moor | plaintiff
+Frostfern Nurseries Inc. | Frostfern | defendant
+page
+No. S-458425
+Chilliwack Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: SABLE MOOR, PLAINTIFF
+AND: FROSTFERN NURSERIES INC., DEFENDANT
+ORDER OF THE COURT
+By consent of counsel appearing on April 14, 2026,
+THIS COURT ORDERS THAT:
+1. The order made February 16, 2026 is varied as follows.
+2. The plaintiff must file a replacement schedule of losses by May 1, 2026.
+3. No later than May 8, 2026, Frostfern shall disclose the names of the three contractors who sprayed the north lot.
+page
+4. Service by email is permitted.
+5. The plaintiff is required to return the defendant's field notebook immediately.
+BY THE COURT
+Registrar
+expect
+2 | 2026-05-01 | Sable Moor
+3 | 2026-05-08 | Frostfern Nurseries Inc.
+5 | - | Sable Moor

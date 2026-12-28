@@ -50,6 +50,10 @@ class ReliefSought(models.Model):
     order = models.PositiveIntegerField(default=0)
     against_joinder = models.CharField(max_length=16, choices=Joinder.choices, default=Joinder.NOT_STATED)
     notes = models.TextField(blank=True)
+    calculation = models.TextField(
+        blank=True, default="", db_default="",
+        help_text="How the amount is worked out; kept apart from the wording and from what the relief rests on",
+    )
     # When taken from a pleading served on us: the paragraph of its relief part it came from.
     source_paragraph = models.ForeignKey(
         "register.ParagraphAnchor", null=True, blank=True, on_delete=models.SET_NULL, related_name="relief_items"

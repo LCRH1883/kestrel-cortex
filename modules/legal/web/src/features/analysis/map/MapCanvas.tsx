@@ -1,17 +1,23 @@
 import cytoscape, { type Core, type ElementDefinition, type LayoutOptions, type StylesheetJson } from "cytoscape";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import type { GraphEdge, GraphNode, GraphPosition } from "../api";
+import { groupedRecords } from "./displayFilters";
 import type { MapMenu } from "./mapMenus";
-import { edgeText, KIND_SHAPE } from "./model";
+import { mapLayers } from "./layers";
+import { edgeText, KIND_LABEL, KIND_SHAPE } from "./model";
 
 export interface MapCanvasHandle {
   fit: () => void;
+  focus: (id: string) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
   relayout: () => void;
   /** Current positions of every node; pinned = moved by hand or pinned in the saved view. */
   positions: () => { node_id: string; x: number; y: number; pinned: boolean }[];
 }
 
 interface Props {
+  group?: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
   /** Saved positions (from a view); applied when a node first appears. */
@@ -31,80 +37,102 @@ interface Props {
   menu?: MapMenu;
 }
 
-function token(name: string, fallback: string): string {
-  if (typeof window === "undefined") return fallback;
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+/** A colour role's value now. Cytoscape draws on a canvas and cannot read CSS variables itself. */
+function role(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "gray";
+}
+
+/** Call `redraw` when the theme changes, by the setting or by the system. */
+function onThemeChange(redraw: () => void): () => void {
+  const watch = new MutationObserver(redraw);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+  const system = window.matchMedia("(prefers-color-scheme: dark)");
+  system.addEventListener("change", redraw);
+  return () => {
+    watch.disconnect();
+    system.removeEventListener("change", redraw);
+  };
 }
 
 function style(): StylesheetJson {
-  const text = token("--c-text", "#1c1e21");
-  const text2 = token("--c-text-2", "#4b5058");
-  const line = token("--c-line-strong", "#d8d6d0");
-  const accent = token("--c-accent", "#2f5d8a");
-  const paper = token("--c-paper", "#fbfaf6");
-  const selected = token("--c-selected", "#e7eef7");
-  const centre = token("--c-centre", "#ffffff");
+  const text = role("--c-text");
+  const text2 = role("--c-text-2");
+  const line = role("--c-line-strong");
+  const accent = role("--c-accent");
+  const selected = role("--c-selected");
+  const centre = role("--c-centre");
   const font = "Inter Variable, Inter, system-ui, sans-serif";
   return [
     {
+      // A card with its kind and name inside.
       selector: "node",
       style: {
         shape: "data(shape)" as never,
         label: "data(text)",
         "font-family": font,
         "font-size": 12,
+        "line-height": 1.3,
         color: text,
         "text-wrap": "wrap",
-        "text-max-width": "150px",
-        "text-valign": "bottom",
-        "text-margin-y": 4,
-        width: 30,
-        height: 30,
-        "background-color": paper,
+        "text-max-width": "158px",
+        "text-valign": "center",
+        "text-halign": "center",
+        width: 184,
+        height: "data(height)" as never,
+        "background-color": centre,
         "border-width": 1.5,
-        "border-color": text2,
+        "border-color": line,
       },
     },
-    { selector: "node[?root]", style: { "border-width": 3, "border-style": "double", width: 36, height: 36 } },
-    { selector: "node[kind = 'incident']", style: { width: 44, height: 30 } },
-    { selector: "node[kind = 'pin']", style: { width: 26, height: 26 } },
+    { selector: "node[kind = 'event']", style: { "corner-radius": "24px" } as never },
+    { selector: "node[kind = 'claim'], node[kind = 'party'], node[kind = 'use'], node[kind = 'anchor']", style: { width: 208 } },
+    { selector: "node[?root]", style: { "border-width": 5, "border-style": "double", "border-color": text2 } },
     {
       selector: "edge",
       style: {
         width: 1.5,
         "curve-style": "bezier",
+        "control-point-step-size": 56,
         "line-color": text2,
         "target-arrow-color": text2,
         "target-arrow-shape": "triangle",
-        "arrow-scale": 0.9,
+        "arrow-scale": 1,
         label: "data(text)",
         "font-family": font,
         "font-size": 12,
         color: text2,
-        "text-rotation": "autorotate",
         "text-background-color": centre,
-        "text-background-opacity": 0.85,
-        "text-background-padding": "1px",
+        "text-background-opacity": 1,
+        "text-background-shape": "roundrectangle",
+        "text-background-padding": "3px",
+        "text-border-width": 1,
+        "text-border-color": line,
+        "text-border-opacity": 1,
       },
     },
     { selector: "edge[review = 'proposed']", style: { "line-style": "dashed", "line-dash-pattern": [6, 4] } },
-    { selector: "edge[review = 'rejected']", style: { "line-style": "dotted", "line-color": line, "target-arrow-color": line } },
+    { selector: "edge[review = 'rejected']", style: { "line-style": "dotted" } },
     { selector: "edge[?disputed]", style: { "font-weight": 600 } },
-    { selector: ".path", style: { "border-width": 4, "border-color": accent } },
-    { selector: "edge.path", style: { width: 4, "line-color": accent, "target-arrow-color": accent, color: accent } },
+    { selector: ".path", style: { "border-width": 3, "border-color": accent } },
+    { selector: "edge.path", style: { width: 3, "line-color": accent, "target-arrow-color": accent, color: accent } },
     { selector: ".faded", style: { opacity: 0.35 } },
+    { selector: "node.sel", style: { "background-color": selected, "border-color": accent, "border-width": 3, "font-weight": 600 } },
     {
-      selector: "node.sel",
-      style: { "background-color": selected, "border-color": accent, "border-width": 4, "font-weight": 600 },
+      selector: "edge.sel",
+      style: {
+        width: 3, "line-color": accent, "target-arrow-color": accent, "font-weight": 600, color: accent,
+        "text-background-color": selected, "text-border-color": accent,
+      },
     },
-    { selector: "edge.sel", style: { width: 4, "line-color": accent, "target-arrow-color": accent, "font-weight": 600 } },
   ];
 }
 
 function nodeData(n: GraphNode, showCases: boolean) {
   const cases = showCases && n.cases.length ? `\n${n.cases.join(" · ")}` : "";
-  const label = n.label.length > 60 ? `${n.label.slice(0, 57)}…` : n.label;
-  return { id: n.id, kind: n.kind, shape: KIND_SHAPE[n.kind] ?? "ellipse", root: !!n.root, text: `${label}${cases}` };
+  const label = n.label.length > 52 ? `${n.label.slice(0, 49).trimEnd()}…` : n.label;
+  const text = `${KIND_LABEL[n.kind] ?? n.kind}${n.root ? " · start" : ""}\n${label}${cases}`;
+  const lines = 1 + Math.ceil(label.length / 26) + (cases ? 1 : 0);
+  return { id: n.id, kind: n.kind, shape: KIND_SHAPE[n.kind] ?? "round-rectangle", root: !!n.root, text, height: 18 + lines * 16 };
 }
 
 function edgeData(e: GraphEdge) {
@@ -121,11 +149,19 @@ function edgeData(e: GraphEdge) {
 /** Fit everything, without blowing a small map up past a readable zoom. */
 function fitAll(cy: Core) {
   if (cy.width() === 0 || cy.height() === 0) return;
-  cy.fit(undefined, 30);
-  if (cy.zoom() > 1.4) {
-    cy.zoom(1.4);
-    cy.center();
-  }
+  const all = cy.elements().boundingBox();
+  if (!all.w || !all.h) return;
+  // The key along the bottom covers the canvas: leave it room.
+  const [side, top, bottom] = [30, 30, 70];
+  const room = { w: cy.width() - side * 2, h: cy.height() - top - bottom };
+  const zoom = Math.max(cy.minZoom(), Math.min(1.2, room.w / all.w, room.h / all.h));
+  cy.viewport({
+    zoom,
+    pan: {
+      x: side + room.w / 2 - (all.x1 + all.w / 2) * zoom,
+      y: top + room.h / 2 - (all.y1 + all.h / 2) * zoom,
+    },
+  });
 }
 
 const COSE: LayoutOptions = {
@@ -133,14 +169,15 @@ const COSE: LayoutOptions = {
   animate: false,
   randomize: false,
   nodeDimensionsIncludeLabels: true,
-  idealEdgeLength: () => 110,
-  nodeRepulsion: () => 9000,
+  idealEdgeLength: () => 130,
+  nodeRepulsion: () => 40000,
+  nodeOverlap: 40,
   padding: 30,
 } as LayoutOptions;
 
 /** The Cytoscape map. Single click selects; layout is cose with hand-placed nodes held still. */
 export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
-  { nodes, edges, positions, pinned, selected, path, showCases, onSelect, onMove, summary, menu },
+  { group, nodes, edges, positions, pinned, selected, path, showCases, onSelect, onMove, summary, menu },
   ref,
 ) {
   const box = useRef<HTMLDivElement>(null);
@@ -148,6 +185,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
   const lastSaved = useRef("");
+  const lastGroup = useRef(group);
   const handlers = useRef({ onSelect, onMove });
   handlers.current = { onSelect, onMove };
   /** The record or connection under the last right-click (Cytoscape reports it before the browser's contextmenu). */
@@ -158,7 +196,41 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
     if (!cy || cy.nodes().length === 0) return;
     const held = cy.nodes().filter((n) => pinnedRef.current.has(n.id()));
     held.lock();
-    const layout = cy.layout({ ...COSE, randomize } as LayoutOptions);
+    if (group) {
+      const lanes = groupedRecords(nodes, edges, group);
+      let top = 0;
+      cy.batch(() => {
+        for (const [name, records] of lanes) {
+          const columns = Math.ceil(Math.sqrt(records.length));
+          records.forEach((node, index) => {
+            const element = cy.getElementById(node.id);
+            const { text: label, height } = nodeData(node, showCases);
+            element.data({ text: name ? `${label}\n${name}` : label, height: height + (name ? 16 : 0) });
+            if (!element.locked()) element.position({ x: index % columns * 230, y: top + Math.floor(index / columns) * 120 });
+          });
+          top += Math.ceil(records.length / columns) * 120 + 80;
+        }
+      });
+      held.unlock();
+      fitAll(cy);
+      return;
+    }
+    const rows = randomize ? undefined : mapLayers(nodes, edges);
+    if (rows) {
+      cy.batch(() => rows.forEach((row, y) => row.forEach((id, x) => {
+        const element = cy.getElementById(id);
+        // Every other row stands half a place aside, so lines pass between records instead of through them.
+        const aside = y > 1 && rows[y - 1].length % 2 === row.length % 2 ? 85 : 0;
+        if (!element.locked()) element.position({ x: (x - (row.length - 1) / 2) * 320 + (y % 2 ? aside : -aside), y: y * 160 });
+      })));
+      held.unlock();
+      fitAll(cy);
+      return;
+    }
+    // Force-directed layout blocks the main thread on large expanded neighbourhoods.
+    const layout = cy.nodes().length > 200
+      ? cy.layout({ name: "grid", animate: false, avoidOverlap: true, nodeDimensionsIncludeLabels: true })
+      : cy.layout({ ...COSE, randomize } as LayoutOptions);
     layout.one("layoutstop", () => {
       held.unlock();
       fitAll(cy);
@@ -172,7 +244,6 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
       style: style(),
       autounselectify: true,
       boxSelectionEnabled: false,
-      wheelSensitivity: 0.3,
       minZoom: 0.15,
       maxZoom: 3,
     });
@@ -188,6 +259,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
       handlers.current.onMove?.(ev.target.id());
     });
     cyRef.current = cy;
+    const stopTheme = onThemeChange(() => cy.style(style()));
     // Panels resize and the map may be hidden behind the table: keep the canvas size right.
     let wasEmpty = true;
     const ro = new ResizeObserver(() => {
@@ -200,6 +272,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
     if (box.current) ro.observe(box.current);
     return () => {
       ro.disconnect();
+      stopTheme();
       cy.destroy();
       cyRef.current = null;
     };
@@ -217,6 +290,15 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
       });
     });
     const added: ElementDefinition[] = [];
+    // Only previously rendered neighbours have positions at this point in the batch.
+    const neighbours = new Map<string, { x: number; y: number }>();
+    for (const edge of edges) {
+      for (const [id, other] of [[edge.source, edge.target], [edge.target, edge.source]]) {
+        if (neighbours.has(id)) continue;
+        const existing = cy.getElementById(other);
+        if (existing.nonempty()) neighbours.set(id, existing.position());
+      }
+    }
     let unplaced = 0;
     for (const n of nodes) {
       const existing = cy.getElementById(n.id);
@@ -229,11 +311,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
         added.push({ group: "nodes", data: nodeData(n, showCases), position: { x: saved.x, y: saved.y } });
       } else {
         unplaced++;
-        const neighbour = edges
-          .filter((e) => e.source === n.id || e.target === n.id)
-          .map((e) => cy.getElementById(e.source === n.id ? e.target : e.source))
-          .find((el) => el.nonempty());
-        const p = neighbour ? neighbour.position() : { x: 0, y: 0 };
+        const p = neighbours.get(n.id) ?? { x: 0, y: 0 };
         added.push({
           group: "nodes",
           data: nodeData(n, showCases),
@@ -260,10 +338,12 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
         }
       }
     }
-    if (unplaced) runLayout(false);
+    const groupChanged = lastGroup.current !== group;
+    lastGroup.current = group;
+    if (unplaced || groupChanged || group) runLayout(false);
     else if (added.length || moved) fitAll(cy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, edges, positions, showCases]);
+  }, [nodes, edges, positions, showCases, group]);
 
   useEffect(() => {
     const cy = cyRef.current;
@@ -281,6 +361,13 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
 
   useImperativeHandle(ref, () => ({
     fit: () => cyRef.current && fitAll(cyRef.current),
+    focus: (id) => {
+      const cy = cyRef.current;
+      const node = cy?.getElementById(id);
+      if (node?.nonempty()) cy?.center(node);
+    },
+    zoomIn: () => zoomBy(cyRef.current, 1.25),
+    zoomOut: () => zoomBy(cyRef.current, 0.8),
     relayout: () => runLayout(true),
     positions: () =>
       cyRef.current
@@ -296,3 +383,10 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
   const bound = menu?.bind(() => (pointed.current ? menu.menuFor(pointed.current) : []));
   return <div ref={box} className="mp-canvas" role="img" aria-label={summary} onContextMenu={bound?.onContextMenu} />;
 });
+
+/** Zoom about the middle of the canvas (the controls in its corner; the wheel zooms about the pointer). */
+function zoomBy(cy: Core | null, factor: number) {
+  if (!cy) return;
+  const level = Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * factor));
+  cy.zoom({ level, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+}

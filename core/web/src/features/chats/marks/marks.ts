@@ -4,6 +4,8 @@ import type { SeqMarks, SeqRange } from "../notes/api";
 export interface CourtMark {
   id: number;
   anchor_id: number | null;
+  /** Blank: named by its messages. Shown in the chat timeline list. */
+  name: string;
   reason: string;
   created_by: string | null;
   created_at: string;
@@ -17,8 +19,9 @@ export interface CourtMark {
 export interface CourtMarkLogEntry {
   id: number;
   mark: number;
-  action: "set" | "removed";
+  action: "set" | "renamed" | "removed";
   action_label: string;
+  name: string;
   reason: string;
   by: string | null;
   at: string;

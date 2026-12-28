@@ -15,11 +15,13 @@ from django.db import IntegrityError, transaction
 
 from .models import Party, PartyIdentifier, Proceeding, ProceedingParty
 from .parties import NOT_A_PARTY_ROLES
+from .roles import counted
 
 Members = Callable[[Proceeding], dict[int, str]]  # party id -> role label in that case
 Adder = Callable[..., str]  # (proceeding=, party=, user=, note=) -> what was recorded, in words
 
 _members: dict[str, Members] = {}
+_related_members: dict[str, Callable[[Proceeding], set[int]]] = {}
 _adder: list[Adder] = []
 
 
@@ -35,6 +37,10 @@ def register_members(name: str, fn: Members) -> None:
     _members[name] = fn
 
 
+def register_related_members(name: str, fn: Callable[[Proceeding], set[int]]) -> None:
+    _related_members[name] = fn
+
+
 def register_adder(fn: Adder) -> None:
     _adder[:] = [fn]
 
@@ -42,7 +48,7 @@ def register_adder(fn: Adder) -> None:
 def members(proceeding: Proceeding) -> dict[int, str]:
     """Every person of the case with how they are involved; parties to the claim first."""
     out: dict[int, str] = {}
-    rows = list(ProceedingParty.objects.filter(proceeding=proceeding))  # a party taken off the claim is still a person
+    rows = list(counted(ProceedingParty.objects.filter(proceeding=proceeding)))  # a party taken off the claim is still a person
     for pp in rows:
         if pp.role not in NOT_A_PARTY_ROLES:
             out.setdefault(pp.party_id, pp.get_role_display())
@@ -58,6 +64,22 @@ def members(proceeding: Proceeding) -> dict[int, str]:
 
 def party_ids(proceeding: Proceeding) -> set[int]:
     return set(members(proceeding))
+
+
+def connected_party_ids(proceeding: Proceeding) -> set[int]:
+    """Case participants, their associated organizations and their direct links."""
+    from django.db.models import Q
+
+    from .models import PartyLink
+
+    ids = party_ids(proceeding)
+    for fn in _related_members.values():
+        ids.update(fn(proceeding))
+    for left, right in PartyLink.objects.filter(Q(from_party_id__in=ids) | Q(to_party_id__in=ids)).values_list(
+        "from_party_id", "to_party_id",
+    ):
+        ids.update((left, right))
+    return ids
 
 
 def is_member(proceeding: Proceeding, party_id: int) -> bool:
@@ -100,7 +122,8 @@ def add_mentioned(*, proceeding: Proceeding, party: Party, user=None, note: str 
 
 
 @transaction.atomic
-def create_mentioned_person(*, proceeding: Proceeding, name: str, user=None, note: str = "") -> tuple[Party, str]:
+def create_mentioned_person(*, proceeding: Proceeding, name: str, user=None, note: str = "",
+                            kind: str = Party.Kind.PERSON) -> tuple[Party, str]:
     """A new person recorded as mentioned in this case (proposed), on a reviewer's explicit choice.
 
     Without a product module to record the person in the case, nothing is created (``CannotAdd``). Existing people and
@@ -109,7 +132,9 @@ def create_mentioned_person(*, proceeding: Proceeding, name: str, user=None, not
     name = (name or "").strip()[:200]
     if not name:
         raise ValueError("A name is required.")
-    person = Party.objects.create(name=name, kind=Party.Kind.PERSON)
+    if kind not in Party.Kind.values:
+        raise ValueError("Unknown kind of person.")
+    person = Party.objects.create(name=name, kind=kind)
     return person, add_mentioned(proceeding=proceeding, party=person, user=user, note=note)
 
 

@@ -1,0 +1,9 @@
+parties
+Kessa Trentwell | Trentwell | claimant
+Ivo Dunmead | Dunmead | defendant
+page
+1. The minute of 5 May 2026 recorded that the claimant was to lodge a security deposit.
+2. That direction is discharged in full, with immediate effect.
+3. Ivo Dunmead's request for a substitute guarantee is refused.
+4. Either side may restore the matter to the list on notice.
+expect

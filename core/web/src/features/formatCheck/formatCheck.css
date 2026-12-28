@@ -1,0 +1,9 @@
+/* Format check dialog. Tokens only (shared/ui/src/shell/shell.css). */
+.fc-note { margin: 0 0 10px; font-size: 13px; line-height: 18px; color: var(--c-text-2); }
+.fc-alert { margin-top: 10px; }
+.fc-result { margin-top: 12px; }
+.fc-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 10px 0; }
+.fc-title { margin: 12px 0 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--c-text-2); }
+.fc-lines { list-style: none; margin: 0 0 10px; padding: 0; border-top: 1px solid var(--c-line); }
+.fc-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--c-line-soft); }
+.fc-lines small { display: block; font-size: 12px; line-height: 16px; color: var(--c-text-3); overflow-wrap: anywhere; }

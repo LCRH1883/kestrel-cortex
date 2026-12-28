@@ -31,7 +31,11 @@ def _flag(value) -> bool:
 
 @api_view(["GET"])
 def cite_format(request: Request, code: str) -> Response:
-    """?authority=<id>[&pinpoint=<id>][&form=full|short][&short_name=][&establish_short=1] or ?section=<id>[&form=]."""
+    """?authority=<id>[&pinpoint=<id>][&form=full|short][&short_name=][&establish_short=1] or ?section=<id>[&form=].
+
+    Without a saved pinpoint: &pin_kind=para|page&pin_start=[&pin_end=]. A paragraph number is accepted when the app
+    read it with certainty in the copy, or when the person typed it (&typed=1). A page is always typed.
+    """
     proceeding = get_object_or_404(Proceeding, code=code)
     qp = request.query_params
     form = qp.get("form") or "full"
@@ -43,6 +47,11 @@ def cite_format(request: Request, code: str) -> Response:
             pin = None
             if qp.get("pinpoint"):
                 pin = get_object_or_404(AuthorityPinpoint, id=_id(qp.get("pinpoint")) or 0, authority=authority)
+            elif qp.get("pin_start"):
+                pin = services.unsaved_pinpoint(
+                    proceeding, authority, request.user, kind=qp.get("pin_kind") or "para", start=qp["pin_start"],
+                    end=qp.get("pin_end", ""), typed=_flag(qp.get("typed")),
+                )
             return Response(services.format_authority(
                 proceeding, authority, pin, form=form, short_name=qp.get("short_name", "")[:120],
                 establish_short=_flag(qp.get("establish_short")),

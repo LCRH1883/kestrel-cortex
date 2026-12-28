@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Capture page for OSINT</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Capture page</h1>
+    <p id="page"></p>
+    <div id="options">
+      <label><input type="checkbox" id="screenshot" checked> Include a viewport screenshot</label>
+      <p>The screenshot records everything visible in the tab.</p>
+      <button id="capture" type="button" disabled>Capture this page</button>
+    </div>
+    <div id="delivery" hidden>
+      <button id="open" type="button">Open in OSINT</button>
+      <a id="file">Save capture file</a>
+      <details>
+        <summary>Workspace address</summary>
+        <label for="port">Local port on 127.0.0.1</label>
+        <input id="port" type="number" required min="1" max="65535" step="1" value="5184">
+      </details>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

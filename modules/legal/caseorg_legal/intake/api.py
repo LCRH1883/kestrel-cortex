@@ -1,8 +1,10 @@
-"""Pleadings in a case: our drafts (Form 1, and responses Form 2 / 4), suggestions from a registered pleading,
+"""Pleadings in a case: our drafts, suggestions from a registered pleading,
 the answers a response is built from, rebuilding and recording the filing."""
 
+from collections import Counter
 from datetime import date
 
+from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view
@@ -10,10 +12,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.cases.roles import kept_roles
 from caseorg_core.documents import scope
-from caseorg_legal.register.models import DocumentFamily
+from caseorg_legal.register.models import DocumentFamily, ParagraphAnchor
+from caseorg_legal.register.visibility import current_pleading_versions, permitted_pleading_paragraphs
 
-from . import response, services, suggest
+from . import additional_claims, local_confirm, local_suggest, response, services, suggest
 from .models import PleadingDraft
 
 
@@ -25,11 +29,19 @@ def _draft(code: str, draft_id: int) -> PleadingDraft:
 
 @api_view(["GET", "POST"])
 def pleading_drafts(request: Request, code: str) -> Response:
-    """GET: the case's pleading drafts with what is still missing. POST: start a Notice of Civil Claim draft."""
+    """List the case's pleading drafts or start one from its current records."""
     proceeding = get_object_or_404(Proceeding, code=code)
-    if request.method == "POST" and (request.data or {}).get("form") == PleadingDraft.Form.RESPONSE:
-        return _start_response(request, proceeding)
     if request.method == "POST":
+        data = request.data
+        if not isinstance(data, dict):
+            return Response({"detail": "Send a pleading draft request as an object."}, status=400)
+        form = data.get("form", PleadingDraft.Form.NOTICE_OF_CIVIL_CLAIM)
+        if form == PleadingDraft.Form.RESPONSE:
+            return _start_response(request, proceeding)
+        if isinstance(form, str) and form in additional_claims.FORMS:
+            return _start_additional_claim(request, proceeding, form)
+        if form != PleadingDraft.Form.NOTICE_OF_CIVIL_CLAIM:
+            return Response({"detail": "Choose a supported pleading form."}, status=400)
         existing = services.open_draft(proceeding)
         if existing is not None:
             return Response(
@@ -41,7 +53,7 @@ def pleading_drafts(request: Request, code: str) -> Response:
             return Response({"detail": str(exc)}, status=400)
         return Response(services.draft_payload(draft), status=201)
     drafts = PleadingDraft.objects.filter(proceeding=proceeding).select_related(
-        "family__doc_type", "document__head", "filed_version", "answers"
+        "family__doc_type", "family__related_family", "document__head", "filed_version", "answers"
     )
     return Response([services.draft_payload(d) for d in drafts])
 
@@ -113,6 +125,30 @@ def _start_response(request: Request, proceeding: Proceeding) -> Response:
     return Response(services.draft_payload(draft), status=201)
 
 
+def _start_additional_claim(request: Request, proceeding: Proceeding, form: str) -> Response:
+    data = request.data
+    parent_id = data.get("related_family_id")
+    parent = None
+    if parent_id is not None:
+        parent = _visible_family(proceeding, parent_id)
+        if parent is None or parent.doc_type.code != "nocc":
+            return Response({"detail": "Choose a notice of civil claim in this case."}, status=400)
+    try:
+        draft = services.create_additional_claim(
+            proceeding,
+            request.user,
+            form=form,
+            filer_ids=data.get("party_ids"),
+            recipient_ids=data.get("recipient_ids"),
+            related_family=parent,
+        )
+    except services.IntakeConflict as exc:
+        return Response({"detail": str(exc), "draft_id": exc.draft_id}, status=409)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(services.draft_payload(draft), status=201)
+
+
 def _visible_family(proceeding: Proceeding, family_id) -> DocumentFamily | None:
     """A register entry of this case whose file (if any) the case may see; paper-only entries count."""
     if not isinstance(family_id, int) or isinstance(family_id, bool):
@@ -141,14 +177,21 @@ def pleadings(request: Request, code: str) -> Response:
         .prefetch_related("versions__document_version", "response_drafts")
         .order_by("id")
     )
+    active = current_pleading_versions(proceeding)
+    available = set(active.values_list("family_id", flat=True))
+    rows = permitted_pleading_paragraphs(proceeding, active).filter(
+        kind=ParagraphAnchor.Kind.PARAGRAPH, left_out=False,
+    ).only("text", "corrected_text", "marks", "family_version__family_id").select_related("family_version")
+    counts = Counter(row.family_version.family_id for row in rows.iterator() if row.effective_text.strip())
     out = []
+    kept = kept_roles(f.party for f in families)
     for f in families:
+        party = kept.get(f.party_id, f.party)
         versions = list(f.versions.all())
         files = [v for v in versions if v.document_version_id]
         if files and not any(v.document_version.evidence_item_id in visible for v in files):
             continue
         current = next((v for v in versions if v.is_current), versions[-1] if versions else None)
-        served = response.served_version(f)
         drafts = sorted(f.response_drafts.all(), key=lambda d: d.id)
         out.append({
             "id": f.id,
@@ -156,12 +199,12 @@ def pleadings(request: Request, code: str) -> Response:
             "type": f.doc_type.name,
             "type_code": f.doc_type.code,
             "filed_by": f.filed_by,
-            "party": {"id": f.party_id, "name": f.party.party.name, "side": f.party.side} if f.party_id else None,
+            "party": {"id": party.id, "name": party.party.name, "side": party.side} if party else None,
             "date": current.meaningful_date if current else None,
             "date_kind": current.get_date_kind_display() if current else "",
             "has_file": bool(files),
-            "paragraphs": served.paragraphs.count() if served else 0,
-            "can_answer": response.can_answer(f),
+            "paragraphs": counts[f.id],
+            "can_answer": f.id in available and response.can_answer(f),
             "responses": [{"draft_id": d.id, "filed": d.filed_version_id is not None} for d in drafts],
         })
     return Response(out)
@@ -174,6 +217,39 @@ def pleading_suggestions(request: Request, code: str, family_id: int) -> Respons
     if family is None:
         raise Http404("No such pleading in this case.")
     return Response(suggest.suggestions(proceeding, family))
+
+
+@api_view(["POST"])
+def local_pleading_suggestions(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    family = _visible_family(proceeding, family_id)
+    if family is None or not family.doc_type.is_pleading:
+        raise Http404("No such pleading in this case.")
+    data = request.data if isinstance(request.data, dict) else {}
+    try:
+        return Response(local_suggest.generate(
+            request.user, proceeding, family, profile_id=data.get("profile_id"),
+            version_id=data.get("version_id"), consent=data.get("consent"),
+        ))
+    except local_suggest.SuggestionError as exc:
+        return Response({"detail": str(exc)}, status=exc.status)
+
+
+@api_view(["POST"])
+def confirm_local_pleading_suggestion(request: Request, code: str, family_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    family = _visible_family(proceeding, family_id)
+    if family is None or not family.doc_type.is_pleading:
+        raise Http404("No such pleading in this case.")
+    data = request.data if isinstance(request.data, dict) else {}
+    try:
+        return Response(local_confirm.confirm(
+            request.user, proceeding, family, token=data.get("token"), side=data.get("side"),
+        ))
+    except local_suggest.SuggestionError as exc:
+        return Response({"detail": str(exc)}, status=exc.status)
+    except IntegrityError:
+        return Response({"detail": "The case changed while recording this suggestion. Review it and try again."}, status=409)
 
 
 def _response_draft(code: str, draft_id: int) -> PleadingDraft:

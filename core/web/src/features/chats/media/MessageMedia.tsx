@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, DownloadOutlined, PaperClipOutlined } from "@caseorg/ui/icons";
 import { Button } from "antd";
 import { useState, type ReactNode } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
@@ -7,6 +7,7 @@ import type { ChatRef } from "../api";
 import { MediaTranscript } from "../transcripts/MediaTranscript";
 import { mediaFileUrl, mediaPreviewUrl, useAddAsEvidence, useDecideLink } from "./api";
 import { canAdd, linkWords, sizeWords, whereWords, type MediaFile, type MediaFlag, type MediaLink, type MessageMediaEntry } from "./words";
+import { NEW_PLACE } from "../../settings/newWindow";
 import "./media.css";
 
 /** Review flags in words, each with its shape; never colour alone. */
@@ -29,14 +30,14 @@ export function MediaView({ chat, file }: { chat: ChatRef; file: MediaFile }) {
   const href = mediaFileUrl(chat, file.id);
   if (file.kind === "photo" && !broken)
     return (
-      <a href={href} target="_blank" rel="noreferrer" title="Open the photo in a new tab">
+      <a href={href} target="_blank" rel="noreferrer" title={`Open the photo in a new ${NEW_PLACE}`}>
         <img className="chat-media-thumb" src={mediaPreviewUrl(chat, file.id)} alt={`Photo ${file.name}`} loading="lazy" onError={() => setBroken(true)} />
       </a>
     );
   if (file.kind === "audio") return <audio className="chat-media-audio" controls preload="none" src={href} aria-label={`Sound ${file.name}`} />;
   if (file.kind === "video") return <video className="chat-media-video" controls preload="none" src={href} aria-label={`Video ${file.name}`} />;
   return (
-    <a href={mediaFileUrl(chat, file.id, true)} className="chat-media-link">
+    <a href={mediaFileUrl(chat, file.id, true)} download className="chat-media-link">
       {file.kind === "photo" ? <PaperClipOutlined aria-hidden /> : <DownloadOutlined aria-hidden />} {file.kind === "photo" ? "No preview · open " : "Save "}
       {file.name}
     </a>
@@ -95,7 +96,7 @@ function One({ chat, file, link, partOf }: { chat: ChatRef; file: MediaFile; lin
           </span>
         )}
       </div>
-      {(file.kind === "audio" || file.kind === "video") && <MediaTranscript chat={chat} file={file} />}
+      {(file.kind === "audio" || file.kind === "video") && <MediaTranscript chat={chat} file={file} seq={link.seq} />}
     </div>
   );
 }

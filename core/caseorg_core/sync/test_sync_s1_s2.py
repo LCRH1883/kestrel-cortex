@@ -399,3 +399,57 @@ def test_an_unreferenced_file_is_never_served(device):
     temp = vault.receive(io.BytesIO(b"orphan bytes"))
     blob, _ = vault.commit(temp, "text/plain")
     assert device.get(f"{V1}/blobs/{blob.sha256}").status_code == 403
+
+
+def test_local_shared_identity_is_captured_and_scoped_to_insert():
+    from caseorg_core.sync.identity import insert_with_uuid
+
+    shared = uuid.uuid4()
+    with insert_with_uuid(shared):
+        party = Party.objects.create(name="Shared", kind="person")
+    assert uuid_for(party) == shared
+    assert _changes(party) == [("I", shared)]
+    with pytest.raises(ValueError), insert_with_uuid(uuid.uuid4()):
+        raise ValueError("aborted")
+    other = Party.objects.create(name="Ordinary", kind="person")
+    assert uuid_for(other).version == 7
+
+
+def test_peer_alias_is_reference_only_scoped_and_cannot_replace_an_identity(monkeypatch):
+    from caseorg_core.sync import aliases, applier, hooks
+    from caseorg_core.sync.models import SyncIdentityAlias
+
+    party = Party.objects.create(name="Origin", kind="person")
+    other = Party.objects.create(name="Independent", kind="person")
+    local, remote, peer = uuid_for(party), uuid.uuid4(), uuid.uuid4()
+
+    class Adapter:
+        @staticmethod
+        def match_identity(change, model, scope, replica):
+            if not change.get("proof"):
+                return None
+            aliases.check_pair(replica, remote, local)
+            return {**change, "uuid": str(local)}
+
+    monkeypatch.setitem(hooks._SNAPSHOTS, Party, Adapter)
+    original = {"uuid": str(remote), "op": "U", "proof": True}
+    translated = aliases.translate(Party, original, None, peer)
+    for _ in range(2):
+        aliases.remember(Party, original, translated, peer)
+    assert SyncIdentityAlias.objects.filter(replica_uuid=peer).count() == 1
+    assert aliases.referenced_pk(Party, remote, peer) == party.pk
+    assert aliases.referenced_pk(Party, remote, uuid.uuid4()) is None
+    assert aliases.referenced_pk(Proceeding, remote, peer) is None
+    unverified = {"uuid": str(remote), "op": "U"}
+    with pytest.raises(applier.Alarm):
+        aliases.translate(Party, unverified, None, peer)
+    assert aliases.translate(Party, unverified, None, uuid.uuid4()) == unverified
+    assert aliases.translate(Party, {**original, "op": "D"}, None, peer)["uuid"] == str(remote)
+    with pytest.raises(applier.Alarm):
+        aliases.check_pair(peer, remote, uuid_for(other))
+    with pytest.raises(applier.Alarm):
+        aliases.check_pair(peer, uuid_for(other), local)
+    party.delete()
+    assert aliases.referenced_pk(Party, remote, peer) is None
+    with pytest.raises(applier.Alarm):
+        aliases.check_pair(peer, local, uuid_for(other))

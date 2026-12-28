@@ -19,7 +19,7 @@ from collections import defaultdict
 from itertools import combinations
 
 from ..models import ChatParticipant, ChatSource
-from . import assist_prompt, groups
+from . import assist_left_out, assist_prompt, groups
 
 KIND = "import_grouping"
 MAX_CHATS = 300
@@ -54,13 +54,14 @@ def chat_rows(sources: list[ChatSource]) -> list[dict]:
 
 def prepare(this: ChatSource, sources: list[ChatSource]) -> dict:
     """``this`` is only the chat the question was asked from; every chat in ``sources`` is treated alike."""
-    rows = chat_rows(sources)
-    lines = [json.dumps({"n": i, "label": r["label"], "app": r["platform"], "title": r["title"][:120],
-                         "people": r["people"], "first": r["first"], "last": r["last"],
-                         "messages": r["message_count"], "file": r["file"][:200]}, ensure_ascii=False)
+    rows, clean = chat_rows(sources), assist_left_out.field
+    left = assist_left_out.note(names=sum(clean(x) != x for r in rows for x in (r["title"], r["file"], *r["people"])))
+    lines = [json.dumps({"n": i, "label": r["label"], "app": r["platform"], "title": clean(r["title"])[:120],
+                         "people": [clean(p) for p in r["people"]], "first": r["first"], "last": r["last"],
+                         "messages": r["message_count"], "file": clean(r["file"])[:200]}, ensure_ascii=False)
              for i, r in enumerate(rows, 1)]
-    prompt = "<chats>\n" + "\n".join(lines) + "\n</chats>"
-    return {"system": SYSTEM, "prompt": prompt, "checks": {"list": rows, "chats": len(rows)}}
+    prompt = "<chats>\n" + "\n".join(lines) + "\n</chats>" + (assist_left_out.ASK if left else "")
+    return {"system": SYSTEM, "prompt": prompt, "checks": {"list": rows, "chats": len(rows), **left}}
 
 
 def finish(this: ChatSource, rows: list[dict], answer: str) -> tuple[dict, list[str], bool]:

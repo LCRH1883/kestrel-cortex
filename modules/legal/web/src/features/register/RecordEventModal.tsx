@@ -1,4 +1,5 @@
-import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { DeleteOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Checkbox, Input, Modal, Select } from "antd";
 import { useEffect, useState } from "react";
@@ -20,10 +21,25 @@ const EVENT_KINDS = [
   { value: "pronounced", label: "Pronounced" },
   { value: "entered", label: "Order entered" },
   { value: "amended_orally", label: "Oral amendment granted" },
+  { value: "struck_in_part", label: "Struck out in part" },
+  { value: "struck_out", label: "Struck out" },
+  { value: "withdrawn", label: "Withdrawn or discontinued" },
+  { value: "replaced", label: "Replaced by another document" },
+  { value: "reinstated", label: "Put back in force" },
   { value: "direction", label: "Court direction" },
   { value: "complied", label: "Compliance / production" },
   { value: "note", label: "Procedural note" },
 ];
+
+/** What an event does to the document, shown under the event type. */
+const EFFECTS: Record<string, string> = {
+  amended_orally: "Say in the notes what was allowed. Pleading history mentions it until an amended version is added.",
+  struck_in_part: "Say in the notes which paragraphs. Pleading history mentions it until an amended version is added.",
+  struck_out: "From this date the document is no longer in force. Its versions and links stay.",
+  withdrawn: "From this date the document is no longer in force. Its versions and links stay.",
+  replaced: "From this date the other document is in force instead, for example a consolidated claim.",
+  reinstated: "From this date the document is in force again.",
+};
 
 const METHODS = [
   { value: "email", label: "Email service" },
@@ -71,6 +87,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
   const [recipients, setRecipients] = useState<RecipientDraft[]>([]);
   const [docFamilyId, setDocFamilyId] = useState<number | null>(null);
   const [claimLocalId, setClaimLocalId] = useState<string>("");
+  const [replacedBy, setReplacedBy] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,6 +96,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
   useEffect(() => {
     if (!open) return;
     setDocFamilyId(null);
+    setReplacedBy(editing?.replaced_by?.id ?? null);
     setError(null);
     if (editing) {
       setEventKind(editing.event_kind);
@@ -120,7 +138,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
   const familiesQuery = useQuery({
     queryKey: ["register", code, "picker"],
     queryFn: () => listRegister(code),
-    enabled: open && !family,
+    enabled: open && (!family || eventKind === "replaced"),
   });
   const claimsQuery = useQuery({
     queryKey: ["claims", code],
@@ -159,6 +177,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
       const payload = {
         family_version_id: versionId,
         event_kind: eventKind,
+        ...(eventKind === "replaced" ? { replaced_by_id: replacedBy } : {}),
         actor_id: actorId,
         event_date: eventDate || null,
         certainty: eventDate ? certainty : "unknown",
@@ -231,12 +250,12 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
         <div className="reg-form-row2">
           <div className="reg-field">
             <span className="reg-field-label">Event type</span>
-            <Select value={eventKind} onChange={setEventKind} options={EVENT_KINDS} />
+            <Select aria-label="Event type" value={eventKind} onChange={setEventKind} options={EVENT_KINDS} />
           </div>
           {family && family.versions.length > 0 && (
             <div className="reg-field">
               <span className="reg-field-label">Version</span>
-              <Select
+              <Select aria-label="Version"
                 allowClear
                 value={versionId ?? undefined}
                 onChange={(v) => setVersionId(v ?? null)}
@@ -249,10 +268,29 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
           )}
         </div>
 
+        {EFFECTS[eventKind] && <p className="muted reg-event-effect">{EFFECTS[eventKind]}</p>}
+        {eventKind === "replaced" && (
+          <div className="reg-field">
+            <span className="reg-field-label">Document that replaced it</span>
+            <Select aria-label="Document that replaced it"
+              showSearch
+              value={replacedBy ?? undefined}
+              onChange={setReplacedBy}
+              placeholder="Choose the new document"
+              loading={familiesQuery.isPending}
+              filterOption={(input, opt) => String(opt?.label ?? "").toLowerCase().includes(input.toLowerCase())}
+              options={(familiesQuery.data?.items ?? []).filter((f) => f.id !== (family?.id ?? docFamilyId)).map((f) => ({
+                value: f.id,
+                label: f.meaningful_date ? `${f.display_label} (${formatDate(f.meaningful_date)})` : f.display_label,
+              }))}
+            />
+          </div>
+        )}
+
         {!family && (
           <div className="reg-field">
             <span className="reg-field-label">Document (optional)</span>
-            <Select
+            <Select aria-label="Document (optional)"
               allowClear
               showSearch
               value={docFamilyId ?? undefined}
@@ -262,7 +300,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
               filterOption={(input, opt) => String(opt?.label ?? "").toLowerCase().includes(input.toLowerCase())}
               options={(familiesQuery.data?.items ?? []).map((f) => ({
                 value: f.id,
-                label: f.meaningful_date ? `${f.display_label} (${f.meaningful_date})` : f.display_label,
+                label: f.meaningful_date ? `${f.display_label} (${formatDate(f.meaningful_date)})` : f.display_label,
               }))}
             />
           </div>
@@ -271,11 +309,11 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
         <div className="reg-form-row2">
           <div className="reg-field">
             <span className="reg-field-label">Date (leave blank if unknown)</span>
-            <Input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+            <Input aria-label="Date" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
           </div>
           <div className="reg-field">
             <span className="reg-field-label">Date certainty</span>
-            <Select
+            <Select aria-label="Date certainty"
               value={certainty}
               onChange={setCertainty}
               options={[
@@ -294,13 +332,13 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
           </div>
           <div className="reg-field">
             <span className="reg-field-label">Correspondence proof (EV-label)</span>
-            <Input value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
+            <Input aria-label="Correspondence proof (EV-label)" value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
           </div>
         </div>
 
         <div className="reg-field">
           <span className="reg-field-label">Related claim (optional)</span>
-          <Select
+          <Select aria-label="Related claim (optional)"
             allowClear
             showSearch
             value={claimLocalId || undefined}
@@ -313,7 +351,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
 
         <div className="reg-field">
           <span className="reg-field-label">Summary / title</span>
-          <Input
+          <Input aria-label="Summary / title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Document served, recipients and method"
@@ -365,13 +403,13 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
                     )
                   }
                 />
-                <Select
+                <Select aria-label="Service method"
                   size="small"
                   value={rec.method}
                   onChange={(v) => setRecipients((l) => l.map((it, i) => (i === idx ? { ...it, method: v } : it)))}
                   options={METHODS}
                 />
-                <Input
+                <Input aria-label="Served on"
                   size="small"
                   type="date"
                   value={rec.served_on}
@@ -404,7 +442,7 @@ export function RecordEventModal({ code, family, open, onClose, parties, onSaved
 
         <div className="reg-field">
           <span className="reg-field-label">Notes</span>
-          <Input.TextArea
+          <Input.TextArea aria-label="Notes"
             autoSize={{ minRows: 2, maxRows: 4 }}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

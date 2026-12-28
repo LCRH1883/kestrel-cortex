@@ -1,7 +1,8 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import type { UseReaderSelectionAction } from "@caseorg/core-web/features/reader/readerSelectionAction";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp } from "antd";
+import { useAsMenu, useCaseDetailFromText } from "../../case/details/useCaseDetailFromText";
 import { listVersionParagraphs, pleadingVersionsForSource } from "../api";
 import { addSelectionAsParagraph } from "./selectionToParagraph";
 import { useParagraphEdits } from "./useParagraphEdits";
@@ -23,10 +24,12 @@ export const useReaderParagraphAction: UseReaderSelectionAction = ({ code, label
   const familyId = target?.family_id ?? 0;
   const versionId = target?.version_id ?? 0;
   const edits = useParagraphEdits(code, familyId, versionId);
+  const useAs = useCaseDetailFromText(code);
   if (!target) return undefined;
   return {
     label: "Add as pleading paragraph",
     icon: <PlusOutlined />,
+    more: useAsMenu(useAs),
     onSelect: async (sel) => {
       const list = await queryClient.fetchQuery({
         queryKey: ["register-paragraphs", code, familyId, versionId],

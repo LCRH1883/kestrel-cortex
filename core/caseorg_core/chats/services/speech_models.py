@@ -27,6 +27,8 @@ from django.db import transaction
 from django.utils import timezone
 from django_q.tasks import async_task
 
+from caseorg_core.platform.files import replace
+
 from ..models import SpeechModel
 from . import speech_engine
 from .speech_fetch import HubFetcher, ModelError, RemoteFile  # noqa: F401  (ModelError is raised from here too)
@@ -285,7 +287,7 @@ def _fetch_all(row: SpeechModel, deadline: float) -> None:
             fetcher.fetch(entry.repo, revision, f.name, part, offset, tick)
         if part.stat().st_size != f.size:
             raise ModelError(f"{f.name} did not download completely. Start the download again to go on.")
-        os.replace(part, final)
+        replace(part, final)
     files = []
     for f in remote:
         digest = sha256_file(folder / f.name)

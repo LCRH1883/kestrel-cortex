@@ -1,7 +1,9 @@
+import { ArrowRightOutlined } from "@caseorg/ui/icons";
 import type { KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { withMenu } from "../../claims/menuKit";
 import type { ProofMenu } from "./proofMenus";
-import { edgeText, nodeFacts, nodeLine } from "./nodes";
+import { edgeText, linkReviewWords, MADE_BY_COURT, nodeFacts, nodeLine } from "./nodes";
 import type { ProofEdge, ProofNode } from "./types";
 
 interface Props {
@@ -18,6 +20,7 @@ function rowKeys(id: string, onSelect: (id: string) => void) {
     tabIndex: 0,
     onClick: () => onSelect(id),
     onKeyDown: (e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return; // a link inside the row keeps its own keys
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         onSelect(id);
@@ -57,9 +60,14 @@ export function ProofTable({ nodes, edges, byId, selected, onSelect, menu }: Pro
                 <td>
                   <div className="mp-cell-title">{n.label}</div>
                   {n.sublabel && <div className="cl-meta">{n.sublabel}</div>}
+                  {n.kind === "ruling" && typeof n.detail?.scope === "string" && <div className="cl-meta">Scope: {n.detail.scope}</div>}
+                  {n.kind === "ruling" && typeof n.detail?.context === "string" && <div className="cl-meta">{n.detail.context}</div>}
+                  {(n.kind === "relief" || n.kind === "ruling") && n.href && (
+                    <Link to={n.href} onClick={(e) => e.stopPropagation()}>Open record</Link>
+                  )}
                 </td>
                 <td>{[...f.tags, f.proponent].filter(Boolean).join(" · ") || "—"}</td>
-                <td>{f.review ?? "—"}</td>
+                <td>{n.kind === "ruling" ? MADE_BY_COURT : (f.review ?? "—")}</td>
                 <td>
                   {n.flags.length === 0 ? (
                     "None"
@@ -94,11 +102,14 @@ export function ProofTable({ nodes, edges, byId, selected, onSelect, menu }: Pro
               <td>{nodeLine(byId.get(e.source), e.source)}</td>
               <td>
                 <div className="mp-cell-title">{edgeText(e)}</div>
-                <div className="cl-meta">{e.label && e.label !== edgeText(e) ? `${e.label} →` : "→"}</div>
+                <div className="cl-meta">
+                  {e.label && e.label !== edgeText(e) ? e.label + " " : null}
+                  <ArrowRightOutlined aria-hidden />
+                </div>
               </td>
               <td>{e.group ? `${e.group.label} · ${e.group.kind_label}` : "—"}</td>
               <td>{nodeLine(byId.get(e.target), e.target)}</td>
-              <td>{e.review_status ? e.review_status[0].toUpperCase() + e.review_status.slice(1) : "—"}</td>
+              <td>{e.kind === "RULING_ON" || e.kind === "RELIEF_BASIS" ? linkReviewWords(e.review_status) : e.review_status ? e.review_status[0].toUpperCase() + e.review_status.slice(1) : "—"}</td>
             </tr>
           ))}
         </tbody>

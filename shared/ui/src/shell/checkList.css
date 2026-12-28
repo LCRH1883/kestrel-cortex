@@ -1,0 +1,26 @@
+/* CheckList: a mark, a sentence and at most one link on each line. */
+.check-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--c-line); }
+.check-list > li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: start;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--c-line);
+}
+.check-mark { display: inline-flex; height: 20px; align-items: center; font-size: 16px; }
+.check-mark--look, .check-mark--check { color: var(--c-warn); }
+.check-mark--ready { color: var(--c-ok); }
+.check-words { overflow-wrap: anywhere; }
+.check-text { font-size: 13px; line-height: 18px; color: var(--c-text-3); }
+button.check-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-link);
+  cursor: pointer;
+}
+button.check-link:hover { text-decoration: underline; }
+button.check-link:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
+.check-details { grid-column: 2 / -1; margin-top: 8px; }

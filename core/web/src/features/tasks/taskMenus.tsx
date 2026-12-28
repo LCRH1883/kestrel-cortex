@@ -1,10 +1,11 @@
-import { CheckSquareOutlined, CopyOutlined, DeleteOutlined, ExportOutlined, EyeOutlined, LinkOutlined } from "@ant-design/icons";
+import { CheckSquareOutlined, CopyOutlined, DeleteOutlined, ExportOutlined, EyeOutlined, LinkOutlined } from "@caseorg/ui/icons";
 import type { App } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { taskUrl } from "@caseorg/ui/links/urls";
 import type { Task } from "./types";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
+import { OPEN_NEW } from "../settings/newWindow";
 
 type AppApi = ReturnType<typeof App.useApp>;
 
@@ -28,7 +29,7 @@ export function taskMenuItems(
   const copy = (text: string, what: string) => sharedCopy(a.app.message, text, what);
   return [
     { key: "open", label: "Open", icon: <EyeOutlined />, onSelect: a.onOpen },
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
     {
       key: "source",
       label: task.source_label ? `Open ${task.source_label}` : "Open source",

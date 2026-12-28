@@ -536,3 +536,75 @@ def test_run_offers_and_runs_only_the_analysis_tools(w, monkeypatch, run_sync, d
     for tu, name in (("tu_law", "search_case_law"), ("tu_leg", "search_legislation"), ("tu_case", "search_case")):
         assert refused[tu] == {"error": f"The tool {name!r} is not available in this run."}
     assert "suggestion" in refused["tu_4"]
+
+
+def test_hosted_proof_excludes_marked_anchor(w, monkeypatch):
+    from caseorg_core.review import policy
+
+    marked = w["open_a"].pk
+    monkeypatch.setattr(policy, "anchor_blocked", lambda a, dest: dest == policy.HOSTED_AI and a.pk == marked)
+    brief = call(w, "get_issue_matrix", {"claim": "claim:A1"}, destination="hosted_ai")
+    assert "claim:A1" in str(brief)
+    assert f"anchor:{marked}" not in str(brief)
+    assert "Access was suspended on 1 May." not in str(brief)
+
+
+@pytest.mark.parametrize("kind", ["claim", "incident", "event"])
+def test_local_structured_graph_candidates(w, monkeypatch, run_sync, django_capture_on_commit_callbacks, kind):
+    profile = AiProfile.objects.create(name="Local", kind=AiProfile.Kind.LOCAL_OLLAMA, destination="local_ai",
+                                       model_id="qwen3.5:4b-q4_K_M", supports_tools=True)
+    key = {"claim": "A1", "event": str(w["e1"].id), "incident": "INC-1"}[kind]
+    target = f"{kind}:{key}"
+
+    def complete(self, profile, system, prompt, **options):
+        assert target in prompt and target in json.dumps(options["json_schema"])
+        choices = [{"kind": "search_term", "payload": {"term": "Access", "target": ref}}
+                   for ref in ("claim:INVENTED", target, target)]
+        choices.append({"kind": "search_term", "payload": {"term": "NOT IN BRIEF", "target": target}})
+        if kind == "event":
+            choices.insert(0, {"kind": "incident_link", "payload": {"incident": "incident:INC-1", "event": target}})
+        return json.dumps(choices)
+
+    monkeypatch.setattr(providers.LocalCompatibleAdapter, "complete", complete)
+    resp = _start(w, django_capture_on_commit_callbacks,
+                  {"profile_id": profile.id, "scope": {"kind": kind, "id": key}})
+    assert resp.status_code == 202, resp.content
+    run = SuggestionRun.objects.get(run_id=resp.json()["run_id"])
+    assert (run.status, run.created_count) == ("done", 1), run.error
+    assert GraphSuggestion.objects.get(run_id=run.run_id).payload["target"] == target
+
+
+def test_bad_candidates_are_not_an_empty_success(w, monkeypatch, run_sync, django_capture_on_commit_callbacks):
+    profile = AiProfile.objects.create(name="Local", kind=AiProfile.Kind.LOCAL_OLLAMA, destination="local_ai",
+                                       model_id="qwen3.5:4b-q4_K_M")
+    monkeypatch.setattr(providers.LocalCompatibleAdapter, "complete",
+                        lambda *a, **kw: '[{"kind":"search_term","payload":{"target":"claim:A1"}}]')
+    resp = _start(w, django_capture_on_commit_callbacks,
+                  {"profile_id": profile.id, "scope": {"kind": "claim", "id": "A1"}})
+    run = SuggestionRun.objects.get(run_id=resp.json()["run_id"])
+    assert run.status == "failed" and "could not be matched" in run.error
+    assert not GraphSuggestion.objects.filter(run_id=run.run_id).exists()
+
+
+def test_local_facts_use_only_the_selected_passage():
+    from .services import local_candidates
+
+    record = {"ref": "claim:A1", "evidence": [
+        {"anchor": "anchor:2", "quote": "The request is pending."},
+        {"anchor": "anchor:3"}]}
+    refs, quotes = local_candidates.references(record)
+    raw = {"kind": "proposition", "source": "anchor:2", "payload": {"claim": "claim:A1", "text": "Refused"}}
+    checked = local_candidates.grounded(raw, refs, quotes, record)
+    assert checked["payload"]["text"] == "The request is pending."
+    assert checked["citations"] == [{"ref": "anchor:2", "role": "describes"}]
+    assert local_candidates.grounded({**raw, "source": "anchor:3"}, refs, quotes, record) is None
+    assert local_candidates.grounded({**raw, "payload": {"claim": "claim:A9"}}, refs, quotes, record) is None
+
+
+def test_long_sentences_are_not_search_terms():
+    from .services import local_candidates
+
+    sentence = "The contractor was told to leave the site."
+    record = {"ref": "claim:A1", "text": sentence}
+    raw = {"kind": "search_term", "payload": {"term": sentence, "target": "claim:A1"}}
+    assert local_candidates.grounded(raw, {"claim:A1"}, {}, record) is None

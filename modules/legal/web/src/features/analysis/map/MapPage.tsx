@@ -1,18 +1,31 @@
-import { ExclamationCircleOutlined, ExpandOutlined, ReloadOutlined } from "@ant-design/icons";
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Result, Segmented, Select, Skeleton } from "antd";
+import { AimOutlined, ExclamationCircleOutlined } from "@caseorg/ui/icons";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, App as AntApp, Button, Result, Select, Skeleton } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { Toolbar } from "@caseorg/ui/shell/parts";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { CanvasControls } from "@caseorg/ui/shell/CanvasControls";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
 import { apiDelete } from "../../claims/legalApi";
 import { graphApi, graphSearch, type GraphEdge, type GraphNode, type GraphPosition, type GraphRequest, type GraphView } from "../api";
+import { copyLinkItem, useMenuKit } from "../../claims/menuKit";
+import { PresentButton } from "../AnalysisLayout";
+import "../../claims/claims.css";
 import "../analysis.css";
+import "../timeline/timeline.css";
+import { DISPLAY_KEYS, displayGraph, type DisplayFilters } from "./displayFilters";
 import { MapCanvas, type MapCanvasHandle } from "./MapCanvas";
-import { MapFilters } from "./MapFilters";
+import { MapBar } from "./MapBar";
+import { MapLegend } from "./MapLegend";
 import { MapInspector, type PathState } from "./MapInspector";
+import { useAnalysisRecordActions } from "../recordActions";
+import { MapRecordDialog, type RecordDialog } from "./MapRecordDialog";
 import { MapTable } from "./MapTable";
 import { useMapMenu } from "./mapMenus";
 import { configRequest, KIND_LABEL, readRequest, writeRequest } from "./model";
@@ -22,7 +35,8 @@ const NO_POSITIONS: Record<string, GraphPosition> = {};
 
 /**
  * Relationship map.
- * Left: starting points, cases, filters, saved views · centre: Cytoscape map or its table · right: details or source.
+ * Filter bar: starting points, steps, filters, dates, Display (saved views, grouping, compared cases) · centre:
+ * Cytoscape map or its table · right: details or source.
  * URL: /c/:code/analysis/map?root=incident:3&compare=C2&mode=union&depth=1&family=…&review=…&rejected=1&view=…&sel=…
  * (plus the reader's ?source=&v=&page=&anchor=).
  */
@@ -37,11 +51,16 @@ export function MapPage() {
   const sel = params.get("sel") ?? undefined;
   const [rightTab, setRightTab] = useState<RightTab>(source.label ? "source" : "details");
   const [display, setDisplay] = useState<"map" | "table">("map");
-  const [path, setPath] = useState<PathState>();
+  const [pathResponse, setPathResponse] = useState<PathState & { scope: string }>();
+  const pathScope = JSON.stringify([code, req.compare, req.mode, req.families, req.review, req.include_rejected]);
+  const path = pathResponse?.scope === pathScope ? pathResponse : undefined;
   const [pathFrom, setPathFrom] = useState<string>();
   const [pathTo, setPathTo] = useState<string>();
+  const [recordDialog, setRecordDialog] = useState<RecordDialog>();
+  const recordActions = useAnalysisRecordActions(code);
   const [pins, setPins] = useState<Record<string, boolean>>({});
   const canvas = useRef<MapCanvasHandle>(null);
+  const kit = useMenuKit();
 
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const proceeding = proceedings.data?.find((p) => p.code === code);
@@ -69,7 +88,6 @@ export function MapPage() {
     queryKey: ["graph", code, graphSearch(req, viewId)],
     queryFn: () => graphApi.graph(code, req, viewId),
     enabled: !!proceeding && (req.roots.length > 0 || !!viewId),
-    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
@@ -119,14 +137,22 @@ export function MapPage() {
   }
 
   // What is drawn: the neighbourhood plus any path found (paths may reach beyond it).
+  const displayFilters = useMemo<DisplayFilters>(() => Object.fromEntries(
+    DISPLAY_KEYS.map((key) => [key, params.get(key) ?? undefined]),
+  ), [params]);
   const { nodes, edges, nodeMap, edgeMap } = useMemo(() => {
     const nodeMap = new Map<string, GraphNode>();
     const edgeMap = new Map<string, GraphEdge>();
     for (const n of [...(graph.data?.nodes ?? []), ...(path?.result?.nodes ?? [])]) if (!nodeMap.has(n.id)) nodeMap.set(n.id, n);
     for (const e of [...(graph.data?.edges ?? []), ...(path?.result?.edges ?? [])])
       if (!edgeMap.has(e.id) && nodeMap.has(e.source) && nodeMap.has(e.target)) edgeMap.set(e.id, e);
-    return { nodes: [...nodeMap.values()], edges: [...edgeMap.values()], nodeMap, edgeMap };
-  }, [graph.data, path?.result]);
+    const shown = displayGraph([...nodeMap.values()], [...edgeMap.values()], displayFilters);
+    return {
+      ...shown,
+      nodeMap: new Map(shown.nodes.map((n) => [n.id, n])),
+      edgeMap: new Map(shown.edges.map((e) => [e.id, e])),
+    };
+  }, [graph.data, path?.result, displayFilters]);
 
   const savedPositions = graph.data?.positions ?? NO_POSITIONS;
   const pinned = useMemo(
@@ -141,20 +167,20 @@ export function MapPage() {
   const showCases = (graph.data?.cases.length ?? 0) > 1 || req.compare.length > 0;
 
   const findPath = useMutation({
-    mutationFn: ({ from, to }: { from: string; to: string }) => graphApi.paths(code, from, to, req),
-    onMutate: ({ from, to }) => {
-      setPath({ from, to, active: 0 });
+    mutationFn: ({ from, to }: { from: string; to: string; scope: string }) => graphApi.paths(code, from, to, req),
+    onMutate: ({ from, to, scope }) => {
+      setPathResponse({ from, to, scope, active: 0 });
       setRightTab("details");
     },
-    onSuccess: (result, { from, to }) => setPath({ from, to, result, active: 0 }),
-    onError: (e: Error, { from, to }) =>
-      setPath({ from, to, active: 0, error: e instanceof ApiError && e.status === 404 ? e.message : `Could not search: ${e.message}` }),
+    onSuccess: (result, { from, to, scope }) => setPathResponse({ from, to, scope, result, active: 0 }),
+    onError: (e: Error, { from, to, scope }) =>
+      setPathResponse({ from, to, scope, active: 0, error: e instanceof ApiError && e.status === 404 ? e.message : `Could not search: ${e.message}` }),
   });
 
   // ---- saved views ----
   const saveView = useMutation({
     mutationFn: async (name?: string) => {
-      const config = req;
+      const config = { ...req, display: displayFilters };
       const positions = canvas.current?.positions() ?? [];
       const current = views.data?.find((v) => v.id === viewId);
       const view =
@@ -188,8 +214,9 @@ export function MapPage() {
   });
   function openView(v: GraphView) {
     setPins({});
-    setPath(undefined);
-    setRequest(configRequest(v.config), { view: String(v.id), sel: undefined });
+    setPathResponse(undefined);
+    const displayParams = Object.fromEntries(DISPLAY_KEYS.map((key) => [key, v.config.display?.[key]]));
+    setRequest(configRequest(v.config), { ...displayParams, view: String(v.id), sel: undefined });
   }
 
   const nodeActions = {
@@ -201,7 +228,34 @@ export function MapPage() {
     },
     onUnpin: (id: string) => setPins((p) => ({ ...p, [id]: false })),
   };
-  const mapMenu = useMapMenu({ nodes: nodeMap, edges: edgeMap, roots: req.roots, pinned, onSelect: select, ...nodeActions });
+  function actionsFor(node: GraphNode): ContextMenuItem[] {
+    const inCase = node.cases.includes(code);
+    const items: ContextMenuItem[] = [];
+    if (inCase) {
+      const ref = new URLSearchParams({ root: node.id, sel: node.id });
+      items.push({ key: "analysis-task", label: "Create analysis task…", onSelect: () =>
+        recordActions.task(node.label, `/c/${encodeURIComponent(code)}/analysis/map?${ref}`) });
+      const linkedIssue = node.kind === "prop"
+        ? graph.data?.edges.filter((e) => e.source === node.id && e.kind === "RELATES_TO_ISSUE")
+          .map((e) => graph.data?.nodes.find((n) => n.id === e.target)).find((n) => n?.cases.includes(code))
+        : node;
+      const issue = linkedIssue?.kind === "claim" ? linkedIssue.detail?.local_id
+        : linkedIssue?.kind === "element" ? linkedIssue.detail?.claim : undefined;
+      if (typeof issue === "string") items.push(...recordActions.claimItems(
+        issue,
+        linkedIssue?.kind === "element" ? Number(linkedIssue.id.split(":")[1]) : undefined,
+        node.kind === "prop" ? Number(node.id.split(":")[1]) : undefined,
+      ));
+    }
+    if (node.kind === "event") {
+      if (inCase) items.push({ key: "propose-relation", label: "Add proposed relation…", onSelect: () =>
+        setRecordDialog({ mode: "relation", node, code }) });
+      items.push({ key: "compare-accounts", label: "Compare accounts…", onSelect: () =>
+        setRecordDialog({ mode: "compare", node, code: inCase ? code : node.cases[0] }) });
+    }
+    return items;
+  }
+  const mapMenu = useMapMenu({ actionsFor, nodes: nodeMap, edges: edgeMap, roots: req.roots, pinned, onSelect: select, ...nodeActions });
 
   if (proceedings.isSuccess && !proceeding) {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
@@ -220,30 +274,8 @@ export function MapPage() {
   return (
     <Workspace
       id="analysis-map"
-      limits={{ left: { def: 300, max: 480 }, right: { def: 420, min: 320, max: 900 } }}
+      limits={{ right: { def: 348, min: 320, max: 900 } }}
       reveal={{ right: [source.label, source.anchor, sel, path?.to].filter(Boolean).join("|") || undefined }}
-      left={{
-        label: "Filters",
-        title: "Filters",
-        content: (
-          <MapFilters
-            req={req}
-            onChange={(next) => setRequest(next)}
-            nodes={nodeMap}
-            selected={sel}
-            onSelectNode={(id) => select(id)}
-            incidents={incidentChoices}
-            views={views.data}
-            viewId={viewId}
-            saving={saveView.isPending}
-            onOpenView={openView}
-            onCloseView={() => update({ view: undefined })}
-            onSaveView={(name) => saveView.mutate(name)}
-            onRenameView={(v, name) => renameView.mutate({ v, name })}
-            onDeleteView={(v) => deleteView.mutate(v)}
-          />
-        ),
-      }}
       right={{
         label: "Details and source",
         title: "Details and source",
@@ -263,8 +295,8 @@ export function MapPage() {
                 path={path}
                 onSelect={select}
                 {...nodeActions}
-                onPathActive={(i) => setPath((p) => (p ? { ...p, active: i } : p))}
-                onClearPath={() => setPath(undefined)}
+                onPathActive={(i) => setPathResponse((p) => (p ? { ...p, active: i } : p))}
+                onClearPath={() => setPathResponse(undefined)}
               />
             ),
           },
@@ -275,83 +307,81 @@ export function MapPage() {
       }}
     >
       <div className="an-centre">
-        <Toolbar>
-          <span className="an-tb-title">Relationship map</span>
-          <Segmented
-            size="small"
-            aria-label="Show as"
-            value={display}
-            onChange={(v) => setDisplay(v as "map" | "table")}
-            options={[
-              { value: "map", label: "Map" },
-              { value: "table", label: "Table" },
-            ]}
-          />
-          {display === "map" && (
-            <>
-              <Button size="small" icon={<ExpandOutlined />} onClick={() => canvas.current?.fit()}>
-                Fit
-              </Button>
-              <Button size="small" icon={<ReloadOutlined />} onClick={() => canvas.current?.relayout()}>
-                Re-layout
-              </Button>
-            </>
-          )}
-          {pathFrom ? (
-            <span className="mp-pathbar">
-              <span className="cl-meta">Path from</span>
-              <span className="mp-pathfrom" title={nodeMap.get(pathFrom)?.label ?? pathFrom}>
-                {nodeMap.get(pathFrom)?.label ?? pathFrom}
-              </span>
-              <span className="cl-meta">to</span>
-              <Select
-                size="small"
-                showSearch
-                optionFilterProp="label"
-                placeholder="Choose a record"
-                aria-label="Find path to"
-                style={{ width: 220 }}
-                value={pathTo}
-                onChange={(v: string) => setPathTo(v)}
-                options={targetOptions}
-              />
-              <Button
-                size="small"
-                type="primary"
-                disabled={!pathTo}
-                loading={findPath.isPending}
-                onClick={() => pathTo && findPath.mutate({ from: pathFrom, to: pathTo })}
-              >
-                Find
-              </Button>
-              <Button size="small" type="text" onClick={() => setPathFrom(undefined)}>
-                Cancel
-              </Button>
+        <PageHeader title="Relationship map" sub={graph.data && <>{nodes.length} records<span className="mp-edge-count"> · {edges.length} connections</span></>} actions={<>
+          <PickMenu label="View" outlined value={display} onChange={setDisplay}
+            options={[{ value: "map", label: "Map" }, { value: "table", label: "Table" }]} />
+          <Button icon={<AimOutlined />} disabled={!selectedNode || !!pathFrom} title={selectedNode ? undefined : "Select a record first"}
+            onClick={() => selectedNode && setPathFrom(selectedNode.id)}>
+            Find path
+          </Button>
+          <PresentButton />
+          <MoreMenu label="More for this view" items={[
+            copyLinkItem(kit, `${window.location.pathname}${window.location.search}`, "Copy link to this view"),
+          ]} />
+        </>} />
+        <MapBar
+          req={req}
+          onChange={(next) => setRequest(next)}
+          filters={displayFilters}
+          onFilters={(changes) => {
+            update(changes);
+            if (changes.group) setDisplay("table");
+          }}
+          all={graph.data?.nodes ?? []}
+          shown={nodes}
+          incidents={incidentChoices}
+          onFind={(id) => {
+            setDisplay("map");
+            select(id);
+            requestAnimationFrame(() => canvas.current?.focus(id));
+          }}
+          views={views.data}
+          viewId={viewId}
+          saving={saveView.isPending}
+          onOpenView={openView}
+          onCloseView={() => update({ view: undefined })}
+          onSaveView={(name) => saveView.mutate(name)}
+          onRenameView={(v, name) => renameView.mutate({ v, name })}
+          onDeleteView={(v) => deleteView.mutate(v)}
+        />
+        {pathFrom && (
+          <div className="mp-pathbar" role="group" aria-label="Find path">
+            <span className="cl-meta">Path from</span>
+            <span className="mp-pathfrom" title={nodeMap.get(pathFrom)?.label ?? pathFrom}>
+              {nodeMap.get(pathFrom)?.label ?? pathFrom}
             </span>
-          ) : (
-            <Button
-              size="small"
-              disabled={!selectedNode}
-              title={selectedNode ? undefined : "Select a record first"}
-              onClick={() => selectedNode && setPathFrom(selectedNode.id)}
-            >
-              Find path
+            <span className="cl-meta">to</span>
+            <Select
+              showSearch
+              autoFocus
+              optionFilterProp="label"
+              placeholder="Choose a record"
+              aria-label="Find path to"
+              className="mp-pathto"
+              popupMatchSelectWidth={false}
+              value={pathTo}
+              onChange={(v: string) => setPathTo(v)}
+              options={targetOptions}
+            />
+            <Button disabled={!pathTo} loading={findPath.isPending}
+              onClick={() => pathTo && findPath.mutate({ from: pathFrom, to: pathTo, scope: pathScope })}>
+              Find
             </Button>
-          )}
-          {graph.data?.truncated && (
-            <span className="mp-truncated" role="status">
-              <ExclamationCircleOutlined aria-hidden /> Showing the closest records only. Narrow the filters to see the rest.
-            </span>
-          )}
-        </Toolbar>
+            <Button type="text" onClick={() => setPathFrom(undefined)}>Cancel</Button>
+          </div>
+        )}
+        {graph.data?.truncated && (
+          <p className="mp-truncated tl-note" role="status">
+            <ExclamationCircleOutlined aria-hidden /> Showing the closest records only. Add a filter to see the rest.
+          </p>
+        )}
         <div className="an-body mp-body">
           {!hasRoots ? (
-            <div className="mp-empty">
-              <p>Choose a starting point: add an incident under Filters, or open a saved view.</p>
-              <p className="an-note">The map starts small and grows one step at a time; select a record and choose Expand.</p>
-            </div>
+            <EmptyState title="Choose a starting point">
+              Add an incident above, or open a saved view under Display. The map grows one step at a time.
+            </EmptyState>
           ) : graph.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
+            <div className="u5-pad"><Skeleton active /></div>
           ) : graph.isError ? (
             <Alert type="error" showIcon banner title={(graph.error as Error).message} />
           ) : (
@@ -360,35 +390,41 @@ export function MapPage() {
                 <Alert type="info" showIcon banner title="Nothing to show within these filters." />
               )}
               <div className="mp-map" hidden={display !== "map"}>
-                <MapCanvas
-                  key={viewId ?? "none"}
-                  ref={canvas}
-                  nodes={nodes}
-                  edges={edges}
-                  positions={savedPositions}
-                  pinned={pinned}
-                  selected={sel}
-                  path={pathIds}
-                  showCases={showCases}
-                  onSelect={select}
-                  onMove={(id) => setPins((p) => ({ ...p, [id]: true }))}
-                  summary={summary}
-                  menu={mapMenu}
-                />
-                <p className="mp-legend">
-                  Shapes: incident rounded box · event circle · source passage tag · evidence use slanted box · allegation
-                  hexagon · element barrel · proposition box · party octagon · authority star. Double border: starting
-                  point. Lines: solid reviewed or recorded · dashed proposed · dotted rejected; arrows point the recorded
-                  way. Thick outline: on the selected path. Drag a record to pin it.
-                </p>
+                <div className="cv-wrap">
+                  <MapCanvas
+                    key={viewId ?? "none"}
+                    ref={canvas}
+                    group={displayFilters.group}
+                    nodes={nodes}
+                    edges={edges}
+                    positions={savedPositions}
+                    pinned={pinned}
+                    selected={sel}
+                    path={pathIds}
+                    showCases={showCases}
+                    onSelect={select}
+                    onMove={(id) => setPins((p) => ({ ...p, [id]: true }))}
+                    summary={summary}
+                    menu={mapMenu}
+                  />
+                  <CanvasControls
+                    label="Relationship map controls"
+                    onZoomIn={() => canvas.current?.zoomIn()}
+                    onZoomOut={() => canvas.current?.zoomOut()}
+                    onFit={() => canvas.current?.fit()}
+                    onRelayout={() => canvas.current?.relayout()}
+                  />
+                  <MapLegend />
+                </div>
               </div>
               {display === "table" && (
-                <MapTable nodes={nodes} edges={edges} byId={nodeMap} selected={sel} path={pathIds} onSelect={select} menu={mapMenu} />
+                <MapTable group={displayFilters.group} nodes={nodes} edges={edges} byId={nodeMap} selected={sel} path={pathIds} onSelect={select} menu={mapMenu} />
               )}
             </>
           )}
         </div>
         {mapMenu.menu}
+        {recordDialog && <MapRecordDialog dialog={recordDialog} nodes={nodes} onClose={() => setRecordDialog(undefined)} />}
       </div>
     </Workspace>
   );

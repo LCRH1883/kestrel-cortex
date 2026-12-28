@@ -1,0 +1,37 @@
+# Synthetic development controls for bilingual records. Each claim requires both passages.
+
+= ref01 dev cross
+T | The water pump passed inspection.
+P | report | Evan Vale | 2025-07-10 | The water pump was tagged MK-725.
+P | letter | 김해진 | 2025-07-12 | MK-725는 최종 검사에 합격했다.
+N:prefix | 2 | letter | 김해진 | 2025-07-12 | MK-7251은 최종 검사에 합격했다.
+
+= ref02 dev cross
+T | The winter uniforms reached the club.
+P | report | Fern Liu | 2025-08-10 | The winter uniforms were sent in parcel JP-81.
+P | report | 장은호 | 2025-08-12 | 구단에서 JP-81을 수령했다.
+N:wrong | 2 | report | 장은호 | 2025-08-12 | 구단에서 JP-18을 수령했다.
+
+= ref03 dev cross
+T | The blue van was sold.
+P | report | Sam Reed | 2025-06-02 | The blue van is fleet vehicle NV249.
+P | letter | 김연수 | 2025-06-09 | 차량 NV249 매각 완료.
+N:plan | 2 | letter | 김연수 | 2025-06-09 | 차량 NV249 매각 예정.
+
+= ref04 dev cross
+T | The canvas shipment was damaged.
+P | letter | Amy Bell | 2025-02-14 | I marked the canvas shipment as “Silver Peak”.
+P | report | 오현아 | 2025-02-15 | Silver Peak 화물은 운반 도중 파손됐다.
+N:reversed | 2 | report | 오현아 | 2025-02-15 | Silver Peak 화물은 손상 없이 도착했다.
+
+= ref05 dev cross
+T | The crane repair invoice was paid.
+P | letter | Tyler Reid | 2025-04-03 | The crane repair invoice number is RX-490.
+P | report | 조희수 | 2025-04-12 | RX-490은 전액 입금되었다.
+N:similar | 2 | report | 조희수 | 2025-04-12 | RX-490A는 전액 입금되었다.
+
+= ref06 dev cross
+T | The missing handbag was returned.
+P | report | Emil Gray | 2025-05-21 | The missing handbag was entered in the register as BF-103.
+P | report | 주경희 | 2025-05-22 | BF-103을 주인에게 돌려주었다.
+N:notyet | 2 | report | 주경희 | 2025-05-22 | BF-103은 아직 보관 중이다.

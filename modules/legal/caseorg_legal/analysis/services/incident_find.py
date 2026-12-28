@@ -32,9 +32,9 @@ from .incidents import (
     account_anchor,
     date_sort_key,
     event_brief,
-    pages_label,
     period_end,
     source_label,
+    source_place,
     workspace,
 )
 
@@ -261,7 +261,7 @@ def find_common(ws: Workspace, views: list[View], *, strict: bool) -> dict:
         for anchor_id in order:
             src = anchors[anchor_id]
             shared.append({"anchor_id": anchor_id, "label": src["label"], "version": src["version"],
-                           "pages": pages_label(src["page_start"], src["page_end"]),
+                           "pages": source_place(src),
                            "events": sorted(found[inc_id]["shared"][anchor_id]),
                            "this_events": src["events"]})
         case = inc.proceeding.code

@@ -10,10 +10,12 @@ import {
   InboxOutlined,
   LinkOutlined,
   UndoOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { draftUrl } from "@caseorg/ui/links/urls";
 import { draftsApi, type DraftRow } from "./draftsApi";
+import { saveFile } from "../downloads/saveFile";
+import { OPEN_NEW } from "../settings/newWindow";
 
 const READ_ONLY = "Read-only while a source is not permitted here";
 
@@ -26,16 +28,6 @@ export interface DraftMenuActions {
   copy: (text: string, what: string) => void;
   /** An archive or restore is in flight. */
   busy: boolean;
-}
-
-/** Start a download of a server URL (the same links the Details tab's buttons use). */
-function download(href: string) {
-  const a = document.createElement("a");
-  a.href = href;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
 }
 
 /** The context menu of one row in the notes list (live or archived). */
@@ -58,7 +50,7 @@ export function draftMenuItems(code: string, row: DraftRow, a: DraftMenuActions)
           },
         ]
       : []),
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
     { type: "divider" },
     { key: "rename", label: "Rename", icon: <EditOutlined />, disabled: row.restricted, reason: READ_ONLY, onSelect: a.rename },
     row.archived_at
@@ -71,7 +63,7 @@ export function draftMenuItems(code: string, row: DraftRow, a: DraftMenuActions)
       icon: <DownloadOutlined />,
       disabled: !!exportBlock,
       reason: exportBlock,
-      onSelect: () => rev && download(draftsApi.downloadUrl(code, row.id, rev)),
+      onSelect: () => rev && saveFile(draftsApi.downloadUrl(code, row.id, rev)),
     },
   ];
   if (!word) {
@@ -81,7 +73,7 @@ export function draftMenuItems(code: string, row: DraftRow, a: DraftMenuActions)
       icon: <FilePdfOutlined />,
       disabled: !!exportBlock,
       reason: exportBlock,
-      onSelect: () => download(draftsApi.exportPdfUrl(code, row.id)),
+      onSelect: () => saveFile(draftsApi.exportPdfUrl(code, row.id)),
     });
   }
   items.push(
@@ -99,7 +91,9 @@ export function draftMenuItems(code: string, row: DraftRow, a: DraftMenuActions)
 export function focusTitleOf(id: number) {
   const started = performance.now();
   const tick = () => {
-    const input = document.querySelector<HTMLInputElement>(`.draft-editor[data-draft="${id}"] input.u4-title:not([disabled])`);
+    const input = document.querySelector<HTMLInputElement>(
+      `.draft-editor[data-draft="${id}"] input.u4-title:not([disabled]):not([readonly])`,
+    );
     if (input) {
       input.focus();
       input.select();

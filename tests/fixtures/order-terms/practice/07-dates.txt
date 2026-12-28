@@ -1,0 +1,20 @@
+parties
+Noor Haddad | Haddad | plaintiff
+Tidewater Rentals Ltd. | Tidewater | defendant
+page
+ORDER MADE AFTER APPLICATION
+THIS COURT ORDERS that:
+1. The time for the defendant to file its response to civil claim is extended to September 18, 2026.
+2. The plaintiff shall serve his list of documents by October 2.
+3. The defendant shall pay $4,500 to the plaintiff in two parts, the first by October 1, 2026 and the second by November 2, 2026.
+4. The defendant shall comply with paragraph 3 of the order made June 11, 2026.
+5. The plaintiff shall attend an examination for discovery on October 21, 2026 at 10:00 a.m. at the offices of the court reporter.
+6. The defendant shall produce by 4:00 p.m. on Friday, October 9, 2026 the lease signed on April 1, 2023.
+7. The order made June 11, 2026 otherwise remains in effect.
+expect
+1 | 2026-09-18 | Tidewater Rentals Ltd.
+2 | ? | Noor Haddad
+3 | ? | Tidewater Rentals Ltd.
+4 | - | Tidewater Rentals Ltd.
+5 | 2026-10-21 | Noor Haddad
+6 | 2026-10-09 | Tidewater Rentals Ltd.

@@ -1,6 +1,8 @@
-import { PlusOutlined, RobotOutlined, StopOutlined } from "@ant-design/icons";
+import { PlusOutlined, RobotOutlined, StopOutlined, WarningOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Input, InputNumber, Popconfirm, Progress, Select, Space, Spin } from "antd";
 import { useEffect, useId, useMemo, useState } from "react";
+import { RefLink } from "@caseorg/ui/links/RefLink";
+import { chatUrl } from "@caseorg/ui/links/urls";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { AiModelSelector } from "../../ai/AiModelSelector";
 import type { ReasoningEffort } from "../../ai/types";
@@ -29,6 +31,8 @@ const PROBLEM: Record<TranslationJob["problems"][number]["code"], string> = {
   extra: "The AI answered for messages it was not asked about:",
   repeated: "The AI answered more than once for",
   empty: "The AI gave no text for",
+  left_out: "",
+  transcript_left_out: "",
   transcript: "The AI gave no usable translation for the transcript of",
   transcript_long: "Too long to send in one piece, the transcript of",
 };
@@ -180,7 +184,24 @@ function LayerSection({ chat, layer, range }: { chat: ChatRef; layer: Translatio
               )}
               {job.problems.length > 0 && (
                 <ul className="chat-warnings" aria-label="What the AI's answers left open">
-                  {job.problems.map((p, i) => (
+                  {job.problems.map((p, i) => p.code === "left_out" || p.code === "transcript_left_out" ? (
+                    <li key={i}>
+                      <WarningOutlined aria-hidden />
+                      <span>
+                        Not translated in full, because a part is addressed to an AI and was not given to it:{" "}
+                        {p.code === "transcript_left_out" ? <>the transcript of {p.messages.join(", ")}</> : (
+                          <>
+                            {p.messages.length === 1 ? "message " : "messages "}
+                            {p.messages.slice(0, 50).map((n, at) => (
+                              <span key={n}>{at > 0 && ", "}<RefLink to={chatUrl(chat.code, chat.label, { v: chat.v, msg: Number(n) })}>{n}</RefLink></span>
+                            ))}
+                            {p.messages.length > 50 && ` and ${p.messages.length - 50} more`}
+                          </>
+                        )}
+                        . The rest is translated, with a marker where the part was. The app finds common wordings of such text, not every one.
+                      </span>
+                    </li>
+                  ) : (
                     <li key={i}>
                       <span className="dot m-warn" aria-hidden />
                       <span>

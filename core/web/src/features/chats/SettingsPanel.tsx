@@ -1,6 +1,6 @@
-import { ClockCircleOutlined, EditOutlined, EyeOutlined, RobotOutlined, SaveOutlined } from "@ant-design/icons";
+import { EditOutlined, EyeOutlined, SaveOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Checkbox, Input, Select, Space, Spin } from "antd";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { usePreview, useSaveSettings, type ChatRef } from "./api";
 import { DATE_ORDER_OPTIONS, KindMarkers, localFull, plural } from "./format";
@@ -9,6 +9,7 @@ import { PeopleSection } from "./profiles/PeopleSection";
 import { ProfileEditor } from "./profiles/ProfileEditor";
 import { TimezoneHintModal } from "./profiles/TimezoneHintModal";
 import type { ChatDetail, ChatSettings, DateOrder } from "./types";
+import type { SettingsJob } from "./ChatAiJobs";
 
 function timeZones(): string[] {
   try {
@@ -34,7 +35,21 @@ const fromDetail = (d: ChatDetail): ChatSettings => ({
  * detail polls until it is read. Preview parses a sample with the changed settings, saving nothing.
  * Remount (key) when the source changes.
  */
-export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDetail }) {
+/**
+ * A chat's reading settings. The AI helpers for them (how to read this chat, which time zone) start from the ✦ AI
+ * view as `job`; their answer fills this form, which you then save.
+ */
+export function SettingsPanel({
+  chat,
+  detail,
+  job,
+  onJobTaken,
+}: {
+  chat: ChatRef;
+  detail: ChatDetail;
+  job?: SettingsJob | null;
+  onJobTaken?: () => void;
+}) {
   const saved = useMemo(() => fromDetail(detail), [detail]);
   const [form, setForm] = useState<ChatSettings>(saved);
   const set = (patch: Partial<ChatSettings>) => setForm((f) => ({ ...f, ...patch }));
@@ -54,6 +69,16 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
     return out;
   }, [form, saved]);
   const dirty = Object.keys(changes).length > 0;
+
+  // ✦ AI → "How to read this chat…" or "Work out the time zone…". A format change waits for unsaved changes.
+  const jobSeq = job?.seq;
+  useEffect(() => {
+    if (!job) return;
+    if (job.kind === "timezone") setTzHint(true);
+    else if (!dirty) setAsking(true);
+    onJobTaken?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobSeq]);
 
   const owners = useMemo(() => {
     const names = detail.participants.map((p) => p.name).filter(Boolean);
@@ -93,12 +118,9 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
           <Checkbox checked={form.timezone_confirmed} onChange={(e) => set({ timezone_confirmed: e.target.checked })}>
             Timezone confirmed
           </Checkbox>
-          <Button size="small" icon={<ClockCircleOutlined />} onClick={() => setTzHint(true)}>
-            Which timezone? Ask AI…
-          </Button>
           <p className="muted chat-small">
             Times in the export are the exporting phone's clock. Until you confirm the zone, times are marked
-            “assumed”.
+            “assumed”. <span aria-hidden>✦ </span>AI → Work out the time zone can suggest one.
           </p>
 
           <label htmlFor="chat-order">Date order</label>
@@ -118,9 +140,6 @@ export function SettingsPanel({ chat, detail }: { chat: ChatRef; detail: ChatDet
           <Space size={8} wrap>
             <Button size="small" icon={<EditOutlined />} onClick={() => setEditing("")} disabled={dirty}>
               See or change the format…
-            </Button>
-            <Button size="small" icon={<RobotOutlined />} onClick={() => setAsking(true)} disabled={dirty}>
-              Ask AI…
             </Button>
           </Space>
           {dirty && <p className="muted chat-small">Save or undo your changes above before changing the format.</p>}

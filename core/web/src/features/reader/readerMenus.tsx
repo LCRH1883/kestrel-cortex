@@ -11,7 +11,8 @@ import {
   PlusOutlined,
   ReadOutlined,
   RedoOutlined,
-} from "@ant-design/icons";
+  UserAddOutlined,
+} from "@caseorg/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { useNavigate } from "react-router-dom";
@@ -21,6 +22,7 @@ import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import type { SourceComment } from "@caseorg/viewers/pdf/PdfReader";
 import { deleteUse, readerHref, targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { absolute, copyText, openInNewTab } from "../evidence/evidenceMenus";
+import { NEW_PLACE } from "../settings/newWindow";
 
 /** The same passage actions in Evidence and every reader tab. */
 export function usePassageMenu(code: string, from?: string) {
@@ -71,7 +73,7 @@ function evidenceUseItems(
       icon: <ReadOutlined />,
       onSelect: () => (a.onOpen ? a.onOpen() : a.navigate(passage)),
     },
-    { key: "open-tab", label: "Open passage in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(passage) },
+    { key: "open-tab", label: `Open passage in new ${NEW_PLACE}`, icon: <ExportOutlined />, onSelect: () => openInNewTab(passage) },
     { type: "divider" },
   ];
   const targets = [...new Map(group.map((g) => [g.target, g])).values()];
@@ -81,7 +83,7 @@ function evidenceUseItems(
   if (targets.length === 1)
     items.push({
       key: "t-tab",
-      label: `Open ${u.target} in new tab`,
+      label: `Open ${u.target} in new ${NEW_PLACE}`,
       icon: <ExportOutlined />,
       onSelect: () => openInNewTab(targetHref(code, u)),
     });
@@ -153,7 +155,11 @@ export function commentMenuItems(
  * buttons, so nothing about anchoring or saving is duplicated here. Returns [] when nothing in
  * `root` is selected, so the browser's own menu shows instead.
  */
-export function selectionMenuItems(root: HTMLElement | null, message: Notify): ContextMenuItem[] {
+export function selectionMenuItems(
+  root: HTMLElement | null,
+  message: Notify,
+  extra: { newName?: (text: string) => void } = {},
+): ContextMenuItem[] {
   const sel = window.getSelection();
   if (!root || !sel || sel.isCollapsed || !sel.rangeCount) return [];
   const range = sel.getRangeAt(0);
@@ -179,6 +185,16 @@ export function selectionMenuItems(root: HTMLElement | null, message: Notify): C
   if (own?.textContent?.trim()) items.push({ key: "own", label: own.textContent.trim(), icon: <PlusOutlined />, onSelect: () => own.click() });
   add("comment", "Comment…", <CommentOutlined />, ["Comment on passage"]);
   add("link", "Link to claim…", <LinkOutlined />, ["Link to claim"]);
+  // Passage tools label themselves: New event reads "Add to this event" while the reader's event form is open.
+  for (const key of ["event", "existing", "flag", "proposition"]) {
+    const button = root.querySelector<HTMLButtonElement>(`button[data-passage-tool="${key}"]:not([disabled])`);
+    const label = button?.textContent?.trim();
+    if (button?.getClientRects().length && label) items.push({ key, label: `${label}…`, onSelect: () => button.click() });
+  }
+  if (extra.newName && text.trim()) {
+    const newName = extra.newName;
+    items.push({ key: "new-name", label: "New person or thing…", icon: <UserAddOutlined />, onSelect: () => newName(text) });
+  }
   add("note", "Extract to note", <FileTextOutlined />, ["Extract to note"]);
   add("task", "Turn into task", <CheckSquareOutlined />, ["Turn into task"]);
   if (items.length) items.push({ type: "divider" });

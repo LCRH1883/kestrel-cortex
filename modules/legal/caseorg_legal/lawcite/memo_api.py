@@ -35,7 +35,7 @@ def start(request: Request, code: str, local_id: str) -> Response:
     except memo.MemoError as exc:
         return _error(exc)
     run = memo.run_or_404(proceeding, run.id)
-    payload = memo.run_payload(run)
+    payload = memo.run_payload(run, request.user)
     return Response({**payload, "run": payload}, status=202)
 
 
@@ -43,14 +43,16 @@ def start(request: Request, code: str, local_id: str) -> Response:
 def runs(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     claim = (request.query_params.get("claim") or "").strip()[:20]
-    return Response({"results": memo.list_runs(proceeding, claim)})
+    document = request.query_params.get("document") or ""
+    return Response({"results": memo.list_runs(proceeding, claim, request.user,
+                                               int(document) if document.isdecimal() and len(document) < 18 else None)})
 
 
 @api_view(["GET"])
 def run_detail(request: Request, code: str, run_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     try:
-        return Response(memo.run_payload(memo.run_or_404(proceeding, run_id)))
+        return Response(memo.run_payload(memo.run_or_404(proceeding, run_id), request.user))
     except memo.MemoError as exc:
         return _error(exc)
 
@@ -63,5 +65,5 @@ def run_cancel(request: Request, code: str, run_id: int) -> Response:
     except memo.MemoError as exc:
         return _error(exc)
     if not memo.cancel(run):
-        return Response({"detail": "This run has already finished.", "run": memo.run_payload(run)}, status=409)
-    return Response(memo.run_payload(memo.run_or_404(proceeding, run_id)))
+        return Response({"detail": "This run has already finished.", "run": memo.run_payload(run, request.user)}, status=409)
+    return Response(memo.run_payload(memo.run_or_404(proceeding, run_id), request.user))

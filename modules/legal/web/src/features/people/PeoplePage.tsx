@@ -1,27 +1,25 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button } from "antd";
+import { Button } from "antd";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useActiveCode } from "@caseorg/ui/AppHeader";
-import { PersonDetails } from "@caseorg/ui/people/PersonDetails";
+import { PageHeader, PageTabs } from "@caseorg/ui/shell/PageHeader";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import { AddPersonModal } from "./AddPersonModal";
-import { peopleAcrossApi, type PeopleFilter } from "./api";
-import { PeopleList } from "./PeopleList";
-import { PersonCentre } from "./PersonCentre";
+import { peopleAcrossApi, personOf, type PeopleFilter } from "./api";
+import { PeopleTable } from "./PeopleTable";
+import { peopleTab } from "./peopleTabWords";
+import { PeopleTabs } from "./PeopleTabs";
+import { usePersonTabs } from "./PersonProfile";
 import "./people-page.css";
 
-const NOT_LISTED =
-  "This record is not a person of this case, or it was merged into another record. Its details are on the right.";
-const INTRO =
-  "Parties, lawyers, witnesses and other people in this case. Choose someone to see their role and where they " +
-  "appear in this case's chats.";
+const NOT_LISTED = "This record is not a person of this case, or it was merged into another record.";
+const INTRO = "Parties, lawyers, witnesses and other people in this case, with their role, contact details and links.";
 
 /**
- * People in the active case: everyone who is a party to a claim or has a case role in this proceeding.
- * Left: search, filters and the list · centre: the person's role and chat appearances in this case ·
- * right: their contact details, addresses, links and merging.
+ * People in the active case: everyone who is a party to a claim or has a case role in this proceeding. The People & things
+ * tabs (?tab=parties|witnesses), one filter bar and the list; the open person (?person=) shows in the details panel.
  */
 export function PeoplePage() {
   const { code: routeCode } = useParams();
@@ -40,8 +38,9 @@ export function PeoplePage() {
   const filtered = Boolean(filter.q || filter.role || filter.side || filter.kind || (!caseCode && filter.case));
   const set = (change: Record<string, string | undefined>, replace = false) =>
     setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
+      () => {
+        // Build on the address as it is now: a delayed search update must not bring back filters cleared since.
+        const next = new URLSearchParams(window.location.search);
         for (const [k, v] of Object.entries(change)) {
           if (k === "case" && caseCode) {
             next.delete(k);
@@ -69,87 +68,27 @@ export function PeoplePage() {
     placeholderData: (prev) => prev,
   });
   const shown = filtered ? list : everyone;
-  const person = everyone.data?.people.find((p) => p.party_id === personId);
+  const person = personOf(everyone.data, personId);
+  const tab = peopleTab(params.get("tab"));
+  const panel = usePersonTabs(person, caseCode || undefined);
+  const count = everyone.data?.people.length;
 
   return (
-    <Workspace
-      id="people"
-      limits={{ left: { def: 300, min: 220, max: 440 }, right: { def: 380, min: 300, max: 560 } }}
-      reveal={{ right: person?.party_id }}
-      left={{
-        title: "People",
-        label: caseCode ? "People in this case" : "People",
-        extra: (
-          <Button
-            type="primary"
-            size="small"
-            icon={<PlusOutlined />}
-            onClick={() => setAddOpen(true)}
-          >
-            Add person
-          </Button>
-        ),
-        content: (
-          <PeopleList
-            caseCode={caseCode || undefined}
-            data={shown.data}
-            options={everyone.data}
-            loading={shown.isPending}
-            filter={filter}
-            onFilter={(change) => set(change, true)}
-            selectedId={person?.party_id}
-            onSelect={(id) => set({ person: String(id) })}
-          />
-        ),
-      }}
-      right={{
-        title: person?.kind === "organization" ? "Organization" : "Person",
-        label: "Names, identifiers, addresses and links",
-        content: person ? (
-          <div className="pw-detail">
-            <PersonDetails
-              key={`${caseCode}:${person.party_id}`}
-              partyId={person.party_id}
-              caseCode={caseCode || undefined}
-              name={person.name}
-            />
-          </div>
-        ) : (
-          <p className="pw-detail pw-empty">Choose someone to see their names, numbers, addresses and links.</p>
-        ),
-      }}
-    >
-      <div className="pw-centre">
-        {shown.isError || everyone.isError ? (
-          <div className="pw-body">
-            <Alert type="error" showIcon message="Could not load the people." />
-          </div>
-        ) : person ? (
-          <PersonCentre key={`${caseCode}:${person.party_id}`} person={person} caseCode={caseCode || undefined} />
-        ) : (
-          <div className="pw-body">
-            <h1 className="pw-title">People</h1>
-            <p className="pw-sub">
-              {personId && !everyone.isPending ? NOT_LISTED : INTRO}
-            </p>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setAddOpen(true)}
-              style={{ marginTop: 12 }}
-            >
-              Add person or organization
-            </Button>
-          </div>
-        )}
-      </div>
-      <AddPersonModal
-        open={addOpen}
-        defaultCaseCode={caseCode || filter.case || undefined}
-        lockCase={Boolean(caseCode)}
-        onClose={() => setAddOpen(false)}
-        onCreated={(id) => set({ person: String(id) })}
-      />
+    <Workspace id="people" limits={{ right: { def: 348, min: 300, max: 560 } }} reveal={{ right: person?.party_id }}
+      right={panel ?? {
+        title: "Details", label: "Names, identifiers, addresses and links",
+        content: <p className="panel-hint">{personId && everyone.isSuccess ? NOT_LISTED : "Choose someone to see their role, contact details and links."}</p>,
+      }}>
+      <PageHeader title={caseCode ? "People & things" : "People"}
+        sub={count !== undefined && `${count} ${count === 1 ? "person or organization" : "people and organizations"}${caseCode ? " in this case" : ""}`}
+        actions={<Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={() => setAddOpen(true)}>Add person</Button>} />
+      <PageTabs><PeopleTabs active={tab} onSelect={(t) => set({ tab: t === "everyone" ? "" : t }, true)} /></PageTabs>
+      <PeopleTable caseCode={caseCode || undefined} tab={tab} data={shown.data} options={everyone.data} loading={shown.isPending}
+        error={shown.isError || everyone.isError} filter={filter} selectedId={person?.party_id}
+        onFilter={(change) => set(change, true)} onSelect={(id) => set({ person: String(id) })}
+        onAdd={() => setAddOpen(true)} intro={INTRO} />
+      <AddPersonModal open={addOpen} defaultCaseCode={caseCode || filter.case || undefined} lockCase={Boolean(caseCode)}
+        onClose={() => setAddOpen(false)} onCreated={(id) => set({ person: String(id) })} />
     </Workspace>
   );
 }

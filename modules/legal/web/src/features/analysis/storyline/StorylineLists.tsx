@@ -2,6 +2,7 @@ import { RefLink } from "@caseorg/ui/links/RefLink";
 import { useNavigate } from "react-router-dom";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { ListRow } from "@caseorg/ui/shell/parts";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
 import { useMenuKit } from "../../claims/menuKit";
 import { itemItems } from "./storylineMenus";
 import { storylineTags } from "./StorylineCanvas";
@@ -38,7 +39,7 @@ function ItemButton({
   if (!it) return <span className="an-none">Not on this storyline</span>;
   return (
     <RefLink to={itemHref(it)} className={selected === id ? "sl-item-sel" : undefined} onClick={onFollow}>
-      <span className="num sl-date">{it.date_label || "Undated"}</span> {it.label}
+      <span className="num sl-date">{dateText(it.date_label) || "Undated"}</span> {it.label}
     </RefLink>
   );
 }
@@ -56,9 +57,7 @@ export function StorylineLists({ code, data, byId, selected, linked, onSelect, i
         <h3 className="tl-ctx-head">
           Links <span className="num tl-ctx-count">{data.links.length}</span>
         </h3>
-        <p className="tl-ctx-note">
-          Recorded relations between items on this storyline. A link is a recorded relation, not a finding of cause.
-        </p>
+        <p className="tl-ctx-note">Recorded relations between items on this storyline.</p>
         {data.links.length === 0 ? (
           <p className="tl-ctx-none">No recorded relations between these items.</p>
         ) : (
@@ -105,7 +104,7 @@ export function StorylineLists({ code, data, byId, selected, linked, onSelect, i
           <ol className="sl-changes">
             {data.changes.map((c, i) => (
               <li key={i}>
-                <span className="num sl-date">{c.date_label || "Undated"}</span>
+                <span className="num sl-date">{dateText(c.date_label) || "Undated"}</span>
                 <span>{c.text}</span>
               </li>
             ))}
@@ -121,7 +120,7 @@ export function StorylineLists({ code, data, byId, selected, linked, onSelect, i
         {data.undated.length === 0 ? (
           <p className="tl-ctx-none">No undated items.</p>
         ) : (
-          <div className="tl-ctx-rows">
+          <div className="sl-undated">
             {data.undated.map((it) => (
               <ListRow
                 key={`${it.id}@${it.lane}`}

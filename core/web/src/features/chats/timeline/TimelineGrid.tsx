@@ -38,15 +38,31 @@ export function TimelineGrid({
   onExtend,
   messagesRef,
   layers = "",
+  reveal = "",
+  scopeOpen = "",
   onLayer,
+  pickedChat,
+  onPickChat,
+  onMove,
+  onRemove,
   onSlice,
 }: {
   code: string;
   sources: string[];
   /** The translation layer shown per column, as the API takes it ("12,,7"); "" for none. */
   layers?: string;
+  /** Private imports' sections shown message by message ("4,9"); the others are folded bars. */
+  reveal?: string;
+  /** Case scope: keys of out-of-scope stretches shown message by message; the others are one row each. */
+  scopeOpen?: string;
   /** A column's layer was chosen (null = show no translation there). */
   onLayer?: (label: string, layer: number | null) => void;
+  /** The chat shown in the Chat tab, and picking one from its column's name. */
+  pickedChat?: string;
+  onPickChat?: (label: string) => void;
+  /** Move a column by one place (−1 left, 1 right), or take it off the screen. */
+  onMove?: (label: string, by: number) => void;
+  onRemove?: (label: string) => void;
   grouping: Grouping;
   gapMinutes: number;
   tz: string;
@@ -69,16 +85,17 @@ export function TimelineGrid({
   const [origin, setOrigin] = useState<Origin>(() => (jump.msg ? { msg: jump.msg } : jump.at ? { at: jump.at } : null));
   // Another layer is another window: load it around the message now at the top, so the place is kept.
   const topId = useRef<string | undefined>(undefined);
-  const [shownLayers, setShownLayers] = useState(layers);
+  const [shown, setShown] = useState({ layers, reveal, scopeOpen });
   const pending = useRef<Jump | null>(jump.at || jump.msg ? jump : null);
-  if (shownLayers !== layers) {
-    setShownLayers(layers);
+  // Opening or folding a section is another window too, loaded around the same place.
+  if (shown.layers !== layers || shown.reveal !== reveal || shown.scopeOpen !== scopeOpen) {
+    setShown({ layers, reveal, scopeOpen });
     if (topId.current && !pending.current) {
       setOrigin({ msg: topId.current });
       pending.current = { msg: topId.current, n: jump.n };
     }
   }
-  const query = useTimeline(code, sources, origin, shownLayers);
+  const query = useTimeline(code, sources, origin, shown.layers, shown.reveal, shown.scopeOpen);
   const client = useQueryClient();
   const loaded = query.data?.pages;
   // Keep stale messages out of the inspector, selection actions and clipboard as well as the grid.
@@ -103,9 +120,12 @@ export function TimelineGrid({
     }),
     [columns, opened],
   );
+  const folds = pages?.[pages.length - 1]?.folds;
+  const hasBefore = !!pages?.[0]?.has_before;
+  const hasAfter = !!pages?.[pages.length - 1]?.has_after;
   const rows = useMemo(
-    () => buildRows(messages, columns, { grouping, gapMinutes, tz }),
-    [messages, columns, grouping, gapMinutes, tz],
+    () => buildRows(messages, columns, { grouping, gapMinutes, tz, folds, hasBefore, hasAfter }),
+    [messages, columns, grouping, gapMinutes, tz, folds, hasBefore, hasAfter],
   );
   const index = useMemo(() => messageIndex(rows), [rows]);
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
@@ -130,12 +150,17 @@ export function TimelineGrid({
   useEffect(() => onLoaded(columns, selectedMessage), [columns, selectedMessage, onLoaded]);
 
   // ---- jumps: scroll when the target is in the loaded window, otherwise load a window around it.
-  const { hasPreviousPage, hasNextPage } = query;
+  const { hasPreviousPage, hasNextPage, isFetching } = query;
   const scrollTo = useCallback(
     (target: Jump): "done" | "reload" | "wait" => {
       if (!pages) return "wait";
       if (target.msg) {
-        const i = index.get(target.msg);
+        let i = index.get(target.msg);
+        // A message folded into a Confidential / Ignored section: the window loaded around it is anchored on the bar.
+        if (i == null && origin && "msg" in origin && origin.msg === target.msg && !isFetching) {
+          const bar = pages.find(p => p.anchor)?.anchor;
+          if (bar) i = index.get(bar);
+        }
         if (i == null) return "reload";
         const range = virtualizer.range;
         const inView = range && i > range.startIndex && i < range.endIndex;
@@ -157,7 +182,7 @@ export function TimelineGrid({
       }
       return "done";
     },
-    [pages, index, messages, rows, hasPreviousPage, hasNextPage, virtualizer],
+    [pages, index, messages, rows, hasPreviousPage, hasNextPage, virtualizer, origin, isFetching],
   );
 
   // A new jump request (URL change, search hit, density click, jump to date).
@@ -175,24 +200,33 @@ export function TimelineGrid({
   }, [jump, scrollTo]);
 
   // A window finished loading: go to the waiting target.
+  const [landing, setLanding] = useState(false);
+  const landed = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const target = pending.current;
     if (!target || query.isFetching || !pages) return;
     // One try: a message that is still missing (no longer in these chats) is left alone.
-    scrollTo(target);
+    const result = scrollTo(target);
     pending.current = null;
+    if (result !== "done") return;
+    // The scroll takes a few frames. Until it lands the view still reads as the top of the window, and loading
+    // earlier messages then would shift the rows under it and leave the view near the top instead of at the target.
+    setLanding(true);
+    clearTimeout(landed.current);
+    landed.current = setTimeout(() => setLanding(false), 300);
   }, [pages, query.isFetching, scrollTo]);
+  useEffect(() => () => clearTimeout(landed.current), []);
 
   // ---- loading more near either end. One request at a time.
   const items = virtualizer.getVirtualItems();
   const firstIndex = items[0]?.index;
   const lastIndex = items[items.length - 1]?.index;
-  const { isFetching, fetchPreviousPage, fetchNextPage } = query;
+  const { fetchPreviousPage, fetchNextPage } = query;
   useEffect(() => {
-    if (isFetching || pending.current || firstIndex == null || lastIndex == null) return;
+    if (isFetching || landing || pending.current || firstIndex == null || lastIndex == null) return;
     if (firstIndex <= 3 && hasPreviousPage) fetchPreviousPage();
     else if (lastIndex >= rows.length - 4 && hasNextPage) fetchNextPage();
-  }, [firstIndex, lastIndex, rows.length, isFetching, hasPreviousPage, hasNextPage, fetchPreviousPage, fetchNextPage]);
+  }, [firstIndex, lastIndex, rows.length, isFetching, landing, hasPreviousPage, hasNextPage, fetchPreviousPage, fetchNextPage]);
 
   // ---- the row at the top of the view: its bands are the pinned labels, its day the density mark.
   const top = virtualizer.range?.startIndex ?? firstIndex ?? 0;
@@ -240,7 +274,7 @@ export function TimelineGrid({
   };
 
   if (mixed) {
-    const queryKey = timelineKeys.window(code, sourcesKey, origin, shownLayers);
+    const queryKey = timelineKeys.window(code, sourcesKey, origin, shown.layers, shown.reveal, shown.scopeOpen);
     return <Alert type="warning" title="The timeline changed. Reload before continuing."
       action={<Button onClick={() => client.resetQueries({ queryKey, exact: true })}>Reload</Button>} />;
   }
@@ -269,7 +303,7 @@ export function TimelineGrid({
   return (
     <div className="ctl-main" style={style}>
       <div ref={headRef} className="ctl-head">
-        <ColumnHeaders code={code} columns={columns} zone={tz} onLayer={onLayer} />
+        <ColumnHeaders code={code} columns={columns} zone={tz} onLayer={onLayer} picked={pickedChat} onPick={onPickChat} onMove={onMove} onRemove={onRemove} />
       </div>
       {!rows.length ? (
         <p className="muted chat-pad">These chats have no messages with a readable time.</p>

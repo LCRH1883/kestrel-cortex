@@ -1,0 +1,23 @@
+parties
+Linden Vale | Vale | plaintiff
+Nettle Bay Outfitters Ltd. | Nettle Bay | defendant
+page
+No. S-572042
+Nanaimo Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: LINDEN VALE, PLAINTIFF
+AND: NETTLE BAY OUTFITTERS LTD., DEFENDANT
+ORDER OF THE COURT
+Following the hearing at Nanaimo on February 4, 2025, and on reading the second affidavit of Linden Vale,
+THIS COURT ORDERS THAT:
+1. Leave to amend the defence is granted.
+2. By February 21, 2025, Nettle Bay must file its amended response.
+3. The plaintiff is to make the torn canopy available for inspection within ten days after service of the amended response.
+4. Nettle Bay shall supply the original fitting sheet dated June 6, 2023 to the plaintiff's counsel.
+5. Costs are reserved.
+BY THE COURT
+Registrar
+expect
+2 | 2025-02-21 | Nettle Bay Outfitters Ltd.
+3 | - | Linden Vale
+4 | - | Nettle Bay Outfitters Ltd.

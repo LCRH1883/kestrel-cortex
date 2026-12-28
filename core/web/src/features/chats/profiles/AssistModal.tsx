@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, EditOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, EditOutlined } from "@caseorg/ui/icons";
 import { App as AntApp, Alert, Button, Modal, Space, Spin } from "antd";
 import { useEffect } from "react";
 import { useDecideAssist, usePreview, useSaveSettings, type ChatRef } from "../api";
@@ -132,7 +132,7 @@ function RunView({
 
   return (
     <div className="chat-assist">
-      <RunHead run={run} working={working} onAgain={onAgain} />
+      <RunHead chat={chat} run={run} working={working} onAgain={onAgain} />
       {run.reason && (
         <p>
           <b>The AI's reason:</b> {run.reason}

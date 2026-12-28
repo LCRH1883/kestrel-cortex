@@ -63,15 +63,21 @@ const allBefore = new Set(((await getJson(`${T}?status=all`)).results ?? []).map
 
 try {
   // 1. The gaps page lists the premise and the absent authority as neutral prompts.
-  await page.goto(`${base}/c/C1/analysis/gaps`);
+  // With a state in the address the page does not go back to the filters used last.
+  await page.goto(`${base}/c/C1/analysis/gaps?state=open`);
   await row(premise.key).waitFor({ timeout: 30000 });
-  const premiseText = await row(premise.key).innerText();
+  // The row carries the short sentence; its details carry the server's whole wording.
+  await row(premise.key).click();
+  await page.locator(".gp-message").waitFor();
+  const premiseText = await page.locator(".gp-pane").first().innerText();
   check("premise gap worded as a coverage gap, not a finding", /coverage gap, not proof it is false/i.test(premiseText), premiseText.split("\n")[1]);
   check("absent authority listed", (await row(authority[0].key).count()) === 1);
   check("no cards", (await page.locator(".ant-card").count()) === 0);
   const body = await page.locator(".an-centre").innerText();
   check("no adverse wording in the table", !/\b(fails|failed|false\b(?!,)|weak|disproved|proved)\b/i.test(body.replace(/not proof it is false/gi, "")));
-  check("gap type counts in the left panel", (await page.getByRole("button", { name: /No authority recorded/ }).count()) > 0);
+  await page.getByRole("button", { name: "Add filter" }).click();
+  check("gap types can be filtered", (await page.getByText(/No authority recorded/).count()) > 0);
+  await page.keyboard.press("Escape");
   await page.screenshot({ path: `${out}/gaps-1-gaps.png` });
 
   // Keyboard: focus the first row and Enter selects it.
@@ -84,14 +90,14 @@ try {
   await row(gapA.key).click();
   await page.getByRole("tab", { name: "Gap", exact: true }).click();
   await page.getByRole("button", { name: "Create task" }).last().click();
-  await row(gapA.key).getByText(/^Task: /).waitFor({ timeout: 15000 });
-  check("gap A now shows its task status in words", /Task: To do/.test(await row(gapA.key).innerText()));
+  await row(gapA.key).getByText("To do", { exact: true }).waitFor({ timeout: 15000 });
+  check("gap A now shows its task status in words", /To do/.test(await row(gapA.key).innerText()));
   await page.getByRole("link", { name: "Open in Tasks" }).waitFor({ timeout: 10000 });
   await page.screenshot({ path: `${out}/gaps-2-task-created.png` });
 
   // 3. Record gap B as not pursued: refused without a rationale (form and API), accepted with one.
   await row(gapB.key).click();
-  await page.locator(".gp-form .ant-segmented").getByText("Not pursued", { exact: true }).click();
+  await page.locator(".gp-form").getByRole("radio", { name: "Not pursued" }).click();
   await page.getByRole("button", { name: "Record as not pursued" }).click();
   const refusal = page.getByRole("alert").filter({ hasText: "Give a rationale" });
   check("form refuses not pursued without a rationale", await refusal.isVisible());
@@ -102,14 +108,14 @@ try {
   await page.getByRole("button", { name: "Record as not pursued" }).click();
   await row(gapB.key).waitFor({ state: "detached", timeout: 15000 });
   check("not-pursued gap leaves the open list", (await row(gapB.key).count()) === 0);
-  await page.locator(".gp-filters").getByRole("button", { name: /^Not pursued/ }).click();
+  await page.getByRole("tab", { name: /^Not pursued/ }).click();
   await row(gapB.key).waitFor({ timeout: 15000 });
   const bText = await row(gapB.key).innerText();
   check("not-pursued gap shows its status and rationale", /Not pursued/.test(bText) && /covered elsewhere/.test(bText));
   await page.screenshot({ path: `${out}/gaps-3-not-pursued.png` });
 
   // 4. Review impact for the premise.
-  await page.locator(".gp-filters").getByRole("button", { name: /^Open/ }).click();
+  await page.getByRole("tab", { name: /^Open/ }).click();
   await row(premise.key).click();
   await page.getByRole("tab", { name: "Review impact" }).click();
   const impactPanel = page.locator(".gp-impact");
@@ -127,7 +133,7 @@ try {
   check("SO1 reviewed as one origin, counted once", /Reviewed: one origin/.test(so1Text) && /counted as 1 origin/.test(so1Text), so1Text.split("\n").slice(0, 2).join(" | "));
   const so2Text = await page.locator('[data-origin="SO2"]').innerText().catch(() => "");
   check("SO2 proposed, not merged", /Proposed|not reviewed/i.test(so2Text) && !/counted as 1 origin/.test(so2Text), so2Text.split("\n").slice(0, 2).join(" | "));
-  const so2Candidate = await page.locator(".gp-block[data-candidate]", { hasText: "In SO2, proposed" }).count();
+  const so2Candidate = await page.locator(".gp-block[data-candidate]", { hasText: "in SO2" }).count();
   check("SO2 shown as a candidate still to review", so2Candidate > 0);
   const origins = await getJson(`${A}/source-origins`);
   check("a candidate to review is listed", (origins.candidates ?? []).some((c) => !c.counted_once), (origins.candidates ?? []).map((c) => `${c.key}:${c.reason}${c.group ? `→${c.group}` : ""}`).join(" "));

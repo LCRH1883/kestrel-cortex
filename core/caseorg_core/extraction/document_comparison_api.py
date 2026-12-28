@@ -80,22 +80,30 @@ def matches(request, code):
         return Counter(p.key for p in rows)
 
     needle = sample(reference)
+    query_terms = comparison.shingles(needle)
     ranked = []
     if needle:
         for candidate in candidates[:MAX_RANKED]:
             if _allowed(request.user, proceeding, candidate):
-                shared, score = comparison.overlap(needle, sample(candidate))
-                if shared >= 2 and score is not None and score >= .55:
-                    ranked.append((score, candidate))
-    ids = [reference.pk, *(v.pk for v in exact[:MAX_CHOICES]), *(v.pk for _, v in ranked)]
+                other = sample(candidate)
+                shared, score = comparison.overlap(needle, other)
+                # Very short fragments cannot qualify a version by containment alone.
+                contained = None
+                if len(query_terms) >= 5:
+                    contained = len(query_terms & comparison.shingles(other)) / len(query_terms)
+                if score is not None and ((shared >= 2 and score >= .55) or (contained or 0) >= .8):
+                    ranked.append((score, contained, candidate))
+    ids = [reference.pk, *(v.pk for v in exact[:MAX_CHOICES]), *(v.pk for _, _, v in ranked)]
     visible = set(scope.all_visible_versions(proceeding).filter(pk__in=ids).values_list("pk", flat=True))
     if reference.pk not in visible or not _allowed(request.user, proceeding, reference):
         raise Http404("No such version")
     return Response({
         "exact": [_choice(v) for v in exact[:MAX_CHOICES]
                   if v.pk in visible and _allowed(request.user, proceeding, v)],
-        "similar": [{**_choice(v), "overlap": score}
-                    for score, v in sorted(ranked, key=lambda item: (-item[0], -item[1].pk))
+        "similar": [{**_choice(v), "overlap": score, "containment": contained}
+                    for score, contained, v in sorted(
+                        ranked, key=lambda item: (-max(item[0], item[1] or 0), -item[0], -item[2].pk)
+                    )
                     if v.pk in visible and _allowed(request.user, proceeding, v)],
         "exact_limited": len(exact) > MAX_CHOICES,
         "sampled_up_to": MAX_RANKED,

@@ -1,0 +1,22 @@
+parties
+Reed Birch | Birch | plaintiff
+Fogbound Transit Ltd. | Fogbound | defendant
+page
+No. S-927158
+Nanaimo Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: REED BIRCH, PLAINTIFF
+AND: FOGBOUND TRANSIT LTD., DEFENDANT
+ORDER MADE AFTER APPLICATION
+Upon considering the plaintiff's application for particulars on August 19, 2025,
+THIS COURT ORDERS THAT:
+1. Fogbound is directed to identify the route supervisor on duty on February 20, 2025.
+2. By August 29, 2025, the defendant shall deliver the daily roster to counsel for Birch.
+3. The passenger list may be redacted to remove addresses.
+4. The plaintiff must give a written undertaking as to the use of the roster before taking a copy.
+BY THE COURT
+Registrar
+expect
+1 | - | Fogbound Transit Ltd.
+2 | 2025-08-29 | Fogbound Transit Ltd.
+4 | - | Reed Birch

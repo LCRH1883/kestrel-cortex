@@ -1,0 +1,396 @@
+# Synthetic controlled evaluation.
+
+= dec25en00 docx log
+@ 2023-02-13
+| Date | Activity |
+| 2023-01-22 | I gave the keys to the concierge. |
+| 2023-02-10 | The mechanic replaced the seal. |
+> 2023-01-22 | I gave the keys to the concierge
+> 2023-02-10 | The mechanic replaced the seal
+
+= dec25en01 pdf diary
+@ 2023-09-22
+Notebook
+2023-09-14
+We tested the smoke detectors.
+2023-09-19
+The mechanic replaced the seal.
+> 2023-09-14 | We tested the smoke detectors
+> 2023-09-19 | The mechanic replaced the seal
+
+= dec25en02 docx statement
+@ 2023-07-12
+Statement of events
+On 2023-06-22 We tested the smoke detectors.
+On 2023-07-09 A technician reset the router.
+> 2023-06-22 | We tested the smoke detectors
+> 2023-07-09 | A technician reset the router
+
+= dec25en03 pdf planned
+@ 2023-03-11
+Provisional timetable
+2023-03-03 – proposed site visit
+2023-03-08 – scheduled roof inspection
+
+= dec25en04 docx form
+@ 2025-02-07
+Visit date: 2025-01-27
+Notes: We tested the smoke detectors.
+Visit date: 2025-02-04
+Notes: The accountant sent the balance sheet.
+> 2025-01-27 | We tested the smoke detectors
+> 2025-02-04 | The accountant sent the balance sheet
+
+= dec25en05 pdf register
+@ 2024-10-10
+| Date | Entry |
+| 2024-09-19 | The foreman stopped the crane. |
+| 2024-10-07 | Waiting for a response |
+> 2024-09-19 | The foreman stopped the crane
+
+= dec25en06 docx list
+@ 2024-04-14
+Activity summary
+2024-03-29 – I photographed the wheel marks.
+2024-04-11 – A technician reset the router.
+> 2024-03-29 | I photographed the wheel marks
+> 2024-04-11 | A technician reset the router
+
+= dec25en07 pdf receipt
+@ 2023-09-10
+Receipt
+Printed: 2023-09-10
+Payment date: 2023-08-19
+Amount paid: $91.75
+> 2023-08-19 | $91.75
+
+= dec25en08 docx notice
+@ 2025-06-09
+Application instructions
+Please submit your forms by 2025-05-27.
+Interviews are planned for 2025-06-06.
+
+= dec25en09 pdf record
+@ 2024-05-16
+Service history
+| Date | Time | Description |
+| 2024-05-07 | 09:30 | The mechanic replaced the seal. |
+| 2024-05-13 | 13:15 | The cashier counted the drawer. |
+> 2024-05-07 | The mechanic replaced the seal
+> 2024-05-13 | The cashier counted the drawer
+
+= dec25en10 pdf log
+@ 2023-08-29
+| Date | Activity |
+| 09 August 2023 | The cashier counted the drawer. |
+| 26 August 2023 | A neighbour reported the leak. |
+> 2023-08-09 | The cashier counted the drawer
+> 2023-08-26 | A neighbour reported the leak
+
+= dec25en11 docx diary
+@ 2024-03-23
+Notebook
+01 March 2024
+The mechanic replaced the seal.
+20 March 2024
+The foreman stopped the crane.
+> 2024-03-01 | The mechanic replaced the seal
+> 2024-03-20 | The foreman stopped the crane
+
+= dec25en12 pdf statement
+@ 2024-05-22
+Statement of events
+On 13 May 2024 I photographed the wheel marks.
+On 19 May 2024 The cashier counted the drawer.
+> 2024-05-13 | I photographed the wheel marks
+> 2024-05-19 | The cashier counted the drawer
+
+= dec25en13 docx planned
+@ 2023-10-02
+Provisional timetable
+18 September 2023 – proposed site visit
+29 September 2023 – scheduled roof inspection
+
+= dec25en14 pdf form
+@ 2023-06-27
+Visit date: 08 June 2023
+Notes: I recorded a voice message.
+Visit date: 24 June 2023
+Notes: The driver collected the uniforms.
+> 2023-06-08 | I recorded a voice message
+> 2023-06-24 | The driver collected the uniforms
+
+= dec25en15 docx register
+@ 2023-10-19
+| Date | Entry |
+| 07 October 2023 | I photographed the wheel marks. |
+| 16 October 2023 | Waiting for a response |
+> 2023-10-07 | I photographed the wheel marks
+
+= dec25en16 pdf list
+@ 2023-08-17
+Activity summary
+31 July 2023 – The supervisor collected my badge.
+14 August 2023 – I recorded a voice message.
+> 2023-07-31 | The supervisor collected my badge
+> 2023-08-14 | I recorded a voice message
+
+= dec25en17 docx receipt
+@ 2023-10-26
+Receipt
+Printed: 26 October 2023
+Payment date: 11 October 2023
+Amount paid: $221.75
+> 2023-10-11 | $221.75
+
+= dec25en18 pdf notice
+@ 2023-05-27
+Application instructions
+Please submit your forms by 09 May 2023.
+Interviews are planned for 24 May 2023.
+
+= dec25en19 docx record
+@ 2024-04-26
+Service history
+| Date | Time | Description |
+| 09 April 2024 | 09:30 | The rider collected the delivery. |
+| 23 April 2024 | 13:15 | The bank released the funds. |
+> 2024-04-09 | The rider collected the delivery
+> 2024-04-23 | The bank released the funds
+
+= dec25en20 docx log
+@ 2024-09-21
+| Date | Activity |
+| September 03, 2024 | The driver collected the uniforms. |
+| September 18, 2024 | The cashier counted the drawer. |
+> 2024-09-03 | The driver collected the uniforms
+> 2024-09-18 | The cashier counted the drawer
+
+= dec25en21 pdf diary
+@ 2025-02-10
+Notebook
+January 25, 2025
+The mechanic replaced the seal.
+February 07, 2025
+The bank released the funds.
+> 2025-01-25 | The mechanic replaced the seal
+> 2025-02-07 | The bank released the funds
+
+= dec25en22 docx statement
+@ 2023-10-04
+Statement of events
+On September 15, 2023 The steward signed the manifest.
+On October 01, 2023 The supervisor collected my badge.
+> 2023-09-15 | The steward signed the manifest
+> 2023-10-01 | The supervisor collected my badge
+
+= dec25en23 pdf planned
+@ 2024-12-04
+Provisional timetable
+November 27, 2024 – proposed site visit
+December 01, 2024 – scheduled roof inspection
+
+= dec25en24 docx form
+@ 2023-10-20
+Visit date: October 10, 2023
+Notes: The landlord returned my cheque.
+Visit date: October 17, 2023
+Notes: The rider collected the delivery.
+> 2023-10-10 | The landlord returned my cheque
+> 2023-10-17 | The rider collected the delivery
+
+= dec25en25 pdf register
+@ 2023-03-09
+| Date | Entry |
+| February 23, 2023 | The foreman stopped the crane. |
+| March 06, 2023 | Waiting for a response |
+> 2023-02-23 | The foreman stopped the crane
+
+= dec25en26 docx list
+@ 2024-03-26
+Activity summary
+March 06, 2024 – The cashier counted the drawer.
+March 23, 2024 – We stored the equipment in the shed.
+> 2024-03-06 | The cashier counted the drawer
+> 2024-03-23 | We stored the equipment in the shed
+
+= dec25en27 pdf receipt
+@ 2024-03-22
+Receipt
+Printed: March 22, 2024
+Payment date: March 15, 2024
+Amount paid: $351.75
+> 2024-03-15 | $351.75
+
+= dec25en28 docx notice
+@ 2023-10-03
+Application instructions
+Please submit your forms by September 13, 2023.
+Interviews are planned for September 30, 2023.
+
+= dec25en29 pdf record
+@ 2023-02-14
+Service history
+| Date | Time | Description |
+| January 24, 2023 | 09:30 | We changed the keypad code. |
+| February 11, 2023 | 13:15 | The foreman stopped the crane. |
+> 2023-01-24 | We changed the keypad code
+> 2023-02-11 | The foreman stopped the crane
+
+= dec25en30 pdf log
+@ 2025-02-18
+| Date | Activity |
+| 2025-02-04 | The accountant sent the balance sheet. |
+| 2025-02-15 | I photographed the wheel marks. |
+> 2025-02-04 | The accountant sent the balance sheet
+> 2025-02-15 | I photographed the wheel marks
+
+= dec25en31 docx diary
+@ 2023-11-03
+Notebook
+2023-10-17
+The bank released the funds.
+2023-10-31
+A locksmith opened the safe.
+> 2023-10-17 | The bank released the funds
+> 2023-10-31 | A locksmith opened the safe
+
+= dec25en32 pdf statement
+@ 2023-07-22
+Statement of events
+On 2023-07-06 The mechanic replaced the seal.
+On 2023-07-19 A neighbour reported the leak.
+> 2023-07-06 | The mechanic replaced the seal
+> 2023-07-19 | A neighbour reported the leak
+
+= dec25en33 docx planned
+@ 2025-03-08
+Provisional timetable
+2025-02-21 – proposed site visit
+2025-03-05 – scheduled roof inspection
+
+= dec25en34 pdf form
+@ 2023-02-12
+Visit date: 2023-01-29
+Notes: A neighbour reported the leak.
+Visit date: 2023-02-09
+Notes: The rider collected the delivery.
+> 2023-01-29 | A neighbour reported the leak
+> 2023-02-09 | The rider collected the delivery
+
+= dec25en35 docx register
+@ 2025-01-01
+| Date | Entry |
+| 2024-12-14 | The cashier counted the drawer. |
+| 2024-12-29 | Waiting for a response |
+> 2024-12-14 | The cashier counted the drawer
+
+= dec25en36 pdf list
+@ 2023-02-25
+Activity summary
+2023-02-16 – We changed the keypad code.
+2023-02-22 – A locksmith opened the safe.
+> 2023-02-16 | We changed the keypad code
+> 2023-02-22 | A locksmith opened the safe
+
+= dec25en37 docx receipt
+@ 2025-04-02
+Receipt
+Printed: 2025-04-02
+Payment date: 2025-03-19
+Amount paid: $481.75
+> 2025-03-19 | $481.75
+
+= dec25en38 pdf notice
+@ 2023-03-15
+Application instructions
+Please submit your forms by 2023-02-23.
+Interviews are planned for 2023-03-12.
+
+= dec25en39 docx record
+@ 2025-03-16
+Service history
+| Date | Time | Description |
+| 2025-02-23 | 09:30 | We stored the equipment in the shed. |
+| 2025-03-13 | 13:15 | The foreman stopped the crane. |
+> 2025-02-23 | We stored the equipment in the shed
+> 2025-03-13 | The foreman stopped the crane
+
+= dec25en40 docx log
+@ 2025-05-05
+| Date | Activity |
+| 18 April 2025 | I gave the keys to the concierge. |
+| 02 May 2025 | The bank released the funds. |
+> 2025-04-18 | I gave the keys to the concierge
+> 2025-05-02 | The bank released the funds
+
+= dec25en41 pdf diary
+@ 2025-01-14
+Notebook
+03 January 2025
+We changed the keypad code.
+11 January 2025
+I recorded a voice message.
+> 2025-01-03 | We changed the keypad code
+> 2025-01-11 | I recorded a voice message
+
+= dec25en42 docx statement
+@ 2024-03-28
+Statement of events
+On 08 March 2024 The supervisor collected my badge.
+On 25 March 2024 The steward signed the manifest.
+> 2024-03-08 | The supervisor collected my badge
+> 2024-03-25 | The steward signed the manifest
+
+= dec25en43 pdf planned
+@ 2024-05-13
+Provisional timetable
+23 April 2024 – proposed site visit
+10 May 2024 – scheduled roof inspection
+
+= dec25en44 docx form
+@ 2024-09-23
+Visit date: 05 September 2024
+Notes: The cashier counted the drawer.
+Visit date: 20 September 2024
+Notes: We stored the equipment in the shed.
+> 2024-09-05 | The cashier counted the drawer
+> 2024-09-20 | We stored the equipment in the shed
+
+= dec25en45 pdf register
+@ 2024-10-21
+| Date | Entry |
+| 10 October 2024 | The cashier counted the drawer. |
+| 18 October 2024 | Waiting for a response |
+> 2024-10-10 | The cashier counted the drawer
+
+= dec25en46 docx list
+@ 2024-04-24
+Activity summary
+02 April 2024 – I recorded a voice message.
+21 April 2024 – A locksmith opened the safe.
+> 2024-04-02 | I recorded a voice message
+> 2024-04-21 | A locksmith opened the safe
+
+= dec25en47 pdf receipt
+@ 2023-03-14
+Receipt
+Printed: 14 March 2023
+Payment date: 20 February 2023
+Amount paid: $611.75
+> 2023-02-20 | $611.75
+
+= dec25en48 docx notice
+@ 2023-03-24
+Application instructions
+Please submit your forms by 02 March 2023.
+Interviews are planned for 21 March 2023.
+
+= dec25en49 pdf record
+@ 2023-06-24
+Service history
+| Date | Time | Description |
+| 04 June 2023 | 09:30 | The bank released the funds. |
+| 21 June 2023 | 13:15 | I photographed the wheel marks. |
+> 2023-06-04 | The bank released the funds
+> 2023-06-21 | I photographed the wheel marks

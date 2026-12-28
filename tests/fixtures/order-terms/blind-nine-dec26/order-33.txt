@@ -1,0 +1,12 @@
+parties
+Elva Greymoor | Greymoor | applicant
+Garin Stoneheath | Stoneheath | respondent
+page
+1. The respondent has withdrawn the objection to supervised access to the map room.
+2. It is ordered that Garin Stoneheath afford the applicant a two-hour inspection on either 14 October 2027 or 15 October 2027, as agreed between them.
+3. Elva Greymoor must leave all ink pens outside the map room during inspection.
+4. The applicant may take notes in pencil.
+5. There is no order concerning reproduction fees.
+expect
+2 | ? | Garin Stoneheath
+3 | - | Elva Greymoor

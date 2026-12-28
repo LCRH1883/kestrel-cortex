@@ -106,3 +106,24 @@ fn verification_failures_do_not_display_remote_content() {
     assert!(!message.contains("remote text"));
     assert!(!update_error(Error::Network("remote data".into())).contains("remote data"));
 }
+
+#[test]
+fn replacement_requires_shutdown_and_distinguishes_failed_rollback() {
+    use replacement::Outcome;
+    assert_eq!(
+        replacement::attempt(false, || panic!("database is still running")),
+        Outcome::RestartPrevious
+    );
+    assert_eq!(replacement::attempt(true, || Ok(())), Outcome::Installed);
+    assert_eq!(
+        replacement::attempt(true, || Err(Error::TempDirNotOnSameMountPoint)),
+        Outcome::RestartPrevious
+    );
+    let recovery = std::path::PathBuf::from("/tmp/synthetic/Cortex Case.app");
+    assert_eq!(
+        replacement::attempt(true, || Err(Error::PreviousAppNotRestored(
+            recovery.clone()
+        ))),
+        Outcome::RestoreManually(recovery)
+    );
+}

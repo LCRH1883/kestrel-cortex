@@ -1,0 +1,33 @@
+/* Archived drafts at the foot of the list, and each row's menu. */
+
+/* Archived drafts: a toggle at the foot of the list. */
+.u4-archived-toggle:hover {
+  background: var(--c-hover);
+}
+
+.u4-archived-toggle:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.u4-archived-chevron {
+  font-size: 12px;
+  transition: transform 0.15s;
+}
+
+.u4-archived-toggle[aria-expanded="true"] .u4-archived-chevron {
+  transform: rotate(90deg);
+}
+
+/* The Restore button sits above the row's stretched hit area. */
+.u4-archived .lr-trailing {
+  position: relative;
+  z-index: 1;
+}
+
+/* The list: the context menu's "⋯" sits at the row's lower right, clear of the format and Restore. */
+.u4-row-menu > .cm-more {
+  top: auto;
+  bottom: 4px;
+  right: 6px;
+}

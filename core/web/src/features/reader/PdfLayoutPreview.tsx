@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Modal, Spin } from "antd";
-import { useState } from "react";
 import { pageText } from "@caseorg/viewers/pdf/types";
 import { previewLayout } from "./layoutPreview";
 
@@ -19,17 +18,8 @@ const unavailable = {
   unclear: "No single, clear two-column region was found. Tables and more complex layouts need manual review.",
 };
 
-export function PdfLayoutPreview(props: PageRef) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="small" onClick={() => setOpen(true)}>Compare page layout</Button>
-      {open && <LayoutDialog {...props} close={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function LayoutDialog({ code, label, version, page, runId, close }: PageRef & { close: () => void }) {
+/** Compare page layout: opened from the reader's ⋯ menu (ReaderPage), so it has no button of its own. */
+export function PdfLayoutDialog({ code, label, version, page, runId, close }: PageRef & { close: () => void }) {
   const comparison = useQuery({
     queryKey: ["pdf-layout-preview", code, label, version, page, runId],
     queryFn: async ({ signal }) => {

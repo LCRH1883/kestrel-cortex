@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Select, Skeleton, Space } from "antd";
 import { useEffect, useId, useState } from "react";
 import { api } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
 import {
   choiceProblem,
   inUseWords,
@@ -12,6 +11,7 @@ import {
   sameLanguages,
   type ChatLanguageSetting,
 } from "../chats/languages/words";
+import { Block, SectionHead } from "./SettingsParts";
 
 const KEY = ["settings", "chat-languages"] as const;
 
@@ -55,24 +55,16 @@ export function ChatLanguagesCentre({ data, isPending, error }: { data: ChatLang
 
   return (
     <>
-      <div className="settings-block">
-        <h2>Languages told apart in chats</h2>
-        <p className="settings-lead">
-          The app works out, on this computer, which language each chat message is written in. That is what marks and
-          filters messages by language and keeps a translation run from sending what is already in the language asked
-          for. The detector only ever chooses among the languages listed here.
-        </p>
-        <p className="settings-lead">
-          A language that is not in the list is never named: a message written in it is read as one of the languages
-          that are in the list, or as too short to tell. Add every language your chats are written in. A short list is
-          quicker and more often right on short messages, so leave out languages you do not expect.
-        </p>
+      <SectionHead
+        title="Chat languages"
+        lead="The languages the app tells apart in chat messages, worked out on this computer."
+        how={<ChatLanguagesHow />}
+      />
+      <Block>
         {!data.available && (
           <Alert type="warning" showIcon title="Language detection is not installed on this installation, so there is nothing to choose and messages carry no language." />
         )}
-        <p className="settings-status-line" role="status">
-          {inUseWords(data)}
-        </p>
+        <p className="set-first" role="status">{inUseWords(data)}</p>
         {data.available && (
           <>
             <label htmlFor={`${fid}-languages`} className="settings-field-label">
@@ -81,7 +73,7 @@ export function ChatLanguagesCentre({ data, isPending, error }: { data: ChatLang
             <Select
               id={`${fid}-languages`}
               mode="multiple"
-              style={{ width: "100%", maxWidth: 560 }}
+              className="set-languages"
               value={picked}
               onChange={setPicked}
               options={languageOptions(data.supported)}
@@ -90,7 +82,7 @@ export function ChatLanguagesCentre({ data, isPending, error }: { data: ChatLang
               disabled={busy}
             />
             {changed && problem && <p className="settings-note">{problem}</p>}
-            <Space wrap style={{ marginTop: 12 }}>
+            <Space wrap className="set-gap">
               <Button type="primary" loading={save.isPending} disabled={!changed || !!problem || reset.isPending} onClick={() => save.mutate(picked)}>
                 Save
               </Button>
@@ -112,20 +104,15 @@ export function ChatLanguagesCentre({ data, isPending, error }: { data: ChatLang
           </>
         )}
         {(save.error ?? reset.error) && <Alert type="error" showIcon title={(save.error ?? reset.error)!.message} />}
-      </div>
+      </Block>
       {data.available && (
-        <div className="settings-block">
-          <h2>Chats already read</h2>
-          <p className="settings-lead">
-            Changing the list changes nothing by itself: a chat keeps the language marks it has until its languages are
-            detected again. Detecting again works through each chat&rsquo;s messages on this computer and replaces the marks
-            made with another list. No message, and nothing in the original file, is changed.
-          </p>
-          <p className="settings-status-line" role="status">
-            {outdatedWords(data)}
-          </p>
+        <Block
+          title="Chats already read"
+          hint="A chat keeps the language marks it has until its languages are detected again. No message is ever changed."
+        >
+          <p className="set-first" role="status">{outdatedWords(data)}</p>
           <Space wrap>
-            <Button type={data.outdated ? "primary" : "default"} loading={detect.isPending} disabled={!data.chats || changed} onClick={() => detect.mutate()}>
+            <Button loading={detect.isPending} disabled={!data.chats || changed} onClick={() => detect.mutate()}>
               Detect again
             </Button>
             {changed && <span className="settings-proc-meta">Save the list first.</span>}
@@ -137,29 +124,40 @@ export function ChatLanguagesCentre({ data, isPending, error }: { data: ChatLang
             )}
           </Space>
           {detect.error && <Alert type="error" showIcon title={detect.error.message} />}
-        </div>
+        </Block>
       )}
     </>
   );
 }
 
-export function ChatLanguagesRight() {
+function ChatLanguagesHow() {
   return (
-    <PanelSection title="How chat languages work">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
-        <p style={{ margin: "0 0 10px" }}>
+    <>
+        <p>
+          The language of each message is what marks and filters messages by language, and keeps a translation run from
+          sending what is already in the language asked for. The detector only ever chooses among the languages listed.
+        </p>
+        <p>
+          A language that is not in the list is never named: a message written in it is read as one of the languages that
+          are in the list, or as too short to tell. Add every language your chats are written in. A short list is quicker
+          and more often right on short messages, so leave out languages you do not expect.
+        </p>
+        <p>
+          Changing the list changes nothing by itself. Detecting again works through each chat&rsquo;s messages on this
+          computer and replaces the marks made with another list; the original file is not changed.
+        </p>
+        <p>
           Each message gets a language mark beside it, such as <strong>Korean</strong> or <strong>Korean + English</strong>. The
           message itself is never changed, and nothing is sent anywhere.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           A word or two, a name, a link, numbers or emoji are too little to tell: those messages are marked as too short to
           tell, never guessed.
         </p>
-        <p style={{ margin: 0 }}>
+        <p>
           A language missing from the list is the usual reason for a wrong mark: a French message is read as English when
           French is not listed. Add the language, then choose <strong>Detect again</strong>.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

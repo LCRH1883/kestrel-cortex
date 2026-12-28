@@ -1,0 +1,30 @@
+parties
+Quillfeather Capital LLC | Quillfeather | plaintiff
+Radomir Estevane | Estevane | defendant
+page
+UNITED STATES DISTRICT COURT
+WESTERN DISTRICT OF MARLOWE
+
+QUILLFEATHER CAPITAL LLC, Plaintiff,
+v.
+RADOMIR ESTEVANE, Defendant.
+
+Case No. 3:26-cv-07718-TKB
+
+ORDER DENYING MOTION TO DISMISS
+
+Before the Court is Defendant Radomir Estevane's motion to dismiss the complaint under Rule 12(b)(6). Dkt. 14. The matter is fully briefed and the Court finds it suitable for decision without oral argument.
+
+To survive a motion to dismiss, a complaint must contain sufficient factual matter, accepted as true, to state a claim that is plausible on its face. The plaintiff must plead more than labels and conclusions. On the other hand, the Court must draw all reasonable inferences in the plaintiff's favor.
+
+The complaint alleges that Estevane signed a personal guaranty on October 2, 2024, that the guaranty required him to pay all sums due within ten days of demand, that demand was made on July 15, 2026, and that he did not pay. Estevane answers that the guaranty was to be kept in escrow until a second lender had signed. That is a question of fact. It cannot be resolved on the pleadings.
+
+Accordingly, the motion to dismiss, Dkt. 14, is DENIED. The hearing noticed for March 19, 2027 is VACATED.
+
+IT IS SO ORDERED.
+
+Dated: March 8, 2027
+
+Theodora K. Brannigan
+United States District Judge
+expect

@@ -18,7 +18,7 @@ from rest_framework.test import APIClient
 
 from caseorg_core.audit import actions
 from caseorg_core.audit.models import AuditEvent
-from caseorg_core.platform import backups, desktop_config, desktop_server, headers
+from caseorg_core.platform import backups, desktop_config, desktop_server, headers, version
 from caseorg_core.platform.models import BackupRecord
 
 pytestmark = pytest.mark.django_db
@@ -129,7 +129,10 @@ def test_setup_lifecycle_and_session_needs_setup():
     # Session now authenticated and needs_setup is False
     sess_after = client.get("/api/auth/session")
     assert sess_after.status_code == 200
-    assert sess_after.json() == {"authenticated": True, "username": "owner", "needs_setup": False}
+    body = sess_after.json()
+    body.pop("limits")  # when this sign-in ends: test_session_limits.py
+    assert body == {"authenticated": True, "username": "owner", "needs_setup": False,
+                    "server_owner": version.EDITION == "server"}
 
     # Second setup attempt rejected with 403
     again = client.post(
@@ -273,7 +276,15 @@ def test_serve_desktop_socket_binding_and_ready_payload():
 # ---------------------------------------------------------------- manage.py backup & restore
 
 
-def test_restore_dry_run_verifies_directory_and_archive(tmp_path):
+@pytest.fixture
+def readable_dump():
+    """These backups hold no real database part; reading one is covered by test_backup_check.py."""
+    facts = {"counts": {"auth_user": 1}, "django_migrations": [], "documents_blob": []}
+    with patch("caseorg_core.platform.backup_check.dump_facts", return_value=facts):
+        yield
+
+
+def test_restore_dry_run_verifies_directory_and_archive(tmp_path, readable_dump):
     bdir = _make_backup_dir(tmp_path / "dir-backup")
     archive = _pack_backup_archive(bdir, tmp_path / "backup.tar.gz")
 
@@ -317,7 +328,7 @@ def test_restore_rejects_tampered_checksum_and_tar_traversal(tmp_path):
         call_command("restore", str(bad_outer))
 
 
-def test_restore_refuses_non_empty_target_without_force(tmp_path):
+def test_restore_refuses_non_empty_target_without_force(tmp_path, readable_dump):
     bdir = _make_backup_dir(tmp_path / "non-empty-check")
     with pytest.raises(backups.BackupError, match="not empty"):
         backups.restore_backup(bdir, yes=True, force=False)

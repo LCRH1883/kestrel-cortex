@@ -34,7 +34,7 @@ export function onConnectionChange(listener: (s: ConnectionState) => void): () =
 }
 
 /** Plain words for an error the server sent, or for no answer at all. Never the server's raw text. */
-export const RECONNECTING = "Cortex Case is reconnecting to your data. It will be back in a moment.";
+export const RECONNECTING = "The app is reconnecting to your data. It will be back in a moment.";
 export const SERVER_ERROR = "Something went wrong on our side. Nothing you saved was lost.";
 
 export function friendlyMessage(status: number, data: Record<string, unknown> | undefined, statusText: string): string {
@@ -44,7 +44,8 @@ export function friendlyMessage(status: number, data: Record<string, unknown> | 
     const ref = typeof data?.reference === "string" ? ` (reference ${data.reference})` : "";
     return (data?.code === "server_error" && detail ? detail : SERVER_ERROR) + ref;
   }
-  if (detail) return detail;
+  // Django's own words for a missing record name the table.
+  if (detail && !/ matches the given query\.$/.test(detail)) return detail;
   if (status === 404) return "Not found.";
   if (status === 403) return "You don't have access to this.";
   if (status === 401) return "Please sign in again.";

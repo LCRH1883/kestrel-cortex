@@ -1,0 +1,34 @@
+parties
+Crispin Ollerenshaw | Ollerenshaw | plaintiff
+Thessaly Nkemelu | Nkemelu | defendant
+page
+IN THE HIGH COURT OF NEW HARDING
+CIVIL DIVISION
+
+HC 2027/338
+
+Crispin Ollerenshaw v Thessaly Nkemelu
+
+Minute of Judge Applewhite (telephone conference, 26 October 2027)
+
+This is what I decided today. I have put it in ordinary language because Mr Ollerenshaw has no lawyer.
+
+1) Mr Ollerenshaw has until 19 November 2027 to file his statement of claim. This replaces the old date of 22 October 2027.
+
+2) After that, Ms Nkemelu has 20 working days to file her defence.
+
+3) Ms Nkemelu's lawyer, Ms Baptiste-Crowe, is to email Mr Ollerenshaw a plain list of the papers she says are missing. She is to do that by this Friday.
+
+4) Please do not send emails to my personal assistant about the merits of the case, either of you.
+
+5) Mr Ollerenshaw can bring a support person to the next conference if he wishes.
+
+6) We will talk again on 3 December 2027 at 2 pm. The registry will ring everyone.
+
+7) I have not decided anything about costs.
+expect
+1 | 2027-11-19 | Crispin Ollerenshaw
+2 | - | Thessaly Nkemelu
+3 | - | -
+3 | - | -
+4 | - | -

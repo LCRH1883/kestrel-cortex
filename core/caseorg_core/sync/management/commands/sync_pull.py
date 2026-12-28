@@ -23,6 +23,8 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps(result, default=str))
         elif result["status"] == "unpaired":
             self.stdout.write("This computer is not paired with a server.")
+        elif result["status"] == "paused":
+            self.stdout.write(result["detail"])
         else:
             self.stdout.write(
                 f"{result['status']}: sent {result.get('pushed', 0)} changes, {result.get('blobs_uploaded', 0)} files; "
@@ -30,5 +32,5 @@ class Command(BaseCommand):
                 + (f"; {len(result['conflicts'])} conflicts for the server to resolve" if result.get("conflicts") else "")
                 + (f" — {result['detail']}" if result.get("detail") else "")
             )
-        if result["status"] not in ("unpaired", "synced"):
+        if result["status"] not in ("unpaired", "synced", "paused"):
             raise CommandError(result.get("detail") or result["status"], returncode=1)

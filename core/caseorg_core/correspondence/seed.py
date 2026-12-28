@@ -39,13 +39,12 @@ def seed(user) -> list[str]:
                            request_id="seed-mail-msg-c1", options=options)
     out.append(f"{res.label}: Outlook .msg in C1 ({res.parse_status}), {len(res.children)} attachment item(s)")
 
-    # The reply (b), independently obtained for C2: same item, its own acquisition and grant.
-    item_b = EvidenceItem.objects.get(label=labels["b"])
-    import_mail_file(user=user, stream=io.BytesIO(fixtures.email_b()), filename="reply (own copy).eml",
-                     request_id="seed-mail-b-c2", attach_to=item_b,
-                     options=MailOptions(proceeding=c2, received_from="Northgate, list of documents",
-                                         method=M.DOCUMENT_DISCLOSURE, synthetic=True))
-    out.append(f"{labels['b']}: also acquired for C2 (its parent stays C1-only)")
+    # The reply (b), independently obtained for C2: separate per-case item, blob, acquisition and grant.
+    res_b_c2 = import_mail_file(user=user, stream=io.BytesIO(fixtures.email_b()), filename="reply (own copy).eml",
+                                request_id="seed-mail-b-c2",
+                                options=MailOptions(proceeding=c2, received_from="Northgate, list of documents",
+                                                    method=M.DOCUMENT_DISCLOSURE, synthetic=True))
+    out.append(f"{res_b_c2.label}: independently acquired for C2 (its C1 copy {labels['b']} and parent stay C1-only)")
 
     res = import_mail_file(user=user, stream=io.BytesIO(fixtures.mbox_archive()), filename="site-visit.mbox",
                            request_id="seed-mail-mbox-c1", options=options)

@@ -1,0 +1,314 @@
+/* The sidebar (Rail.tsx, AppHeader.tsx). */
+
+/* Labelled by default (236px); icons only when collapsed (56px). The places scroll; the top and foot stay. */
+.rail {
+  grid-area: rail;
+  box-sizing: border-box;
+  width: 236px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px 8px;
+  background: var(--c-side);
+  border-right: 1px solid var(--c-line-pane);
+}
+
+.rail--collapsed {
+  width: 56px;
+  align-items: center;
+}
+
+.rail-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.rail-acts {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.rail-acts .ant-btn {
+  flex: 1;
+}
+
+.rail--collapsed .rail-acts {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.rail--collapsed .rail-acts .ant-btn {
+  flex: none;
+  width: 36px;
+  height: 32px;
+}
+
+.rail--collapsed .case-switch {
+  padding: 0;
+  justify-content: center;
+}
+
+.rail-nav {
+  flex: 1;
+  width: 100%;
+  min-height: 60px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.rail-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.rail-group,
+.rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-foot {
+  flex: none;
+  width: 100%;
+  padding-top: 6px;
+}
+
+.rail--collapsed :is(.rail-group, .rail-foot, .rail-last) {
+  align-items: center;
+}
+
+.rail-rule {
+  width: 20px;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--c-line-strong);
+}
+
+/* Group names: 12px sentence case, never capitals. */
+.nav-group {
+  padding: 14px 10px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+
+.nav-places,
+.nav-subs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-place {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--c-radius-ctl);
+  color: var(--c-text-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nav-icon {
+  width: 16px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+
+.nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail--collapsed .nav-place {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+.rail--collapsed .nav-icon {
+  font-size: 16px;
+}
+
+/* Hover colours ease in; nothing else animates. */
+.nav-place,
+.nav-sub,
+.nav-collapse,
+.rail-sync,
+.rail-user,
+.ps-toggle,
+.lr {
+  transition: background-color var(--c-ease), color var(--c-ease);
+}
+
+.nav-place:hover,
+.nav-sub:hover,
+.nav-collapse:hover,
+.rail-sync:hover,
+.rail-user:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+/* The open place: a fill, a blue icon and semibold text. When its screens show below, the fill moves to the screen. */
+.nav-place.is-open {
+  background: var(--c-active);
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.nav-place.is-open.has-subs:not(:hover) {
+  background: transparent;
+}
+
+.nav-place.is-open .nav-icon {
+  color: var(--c-link);
+}
+
+/* How many items wait on a screen (or in a place, while its screens are hidden). */
+.nav-count {
+  margin-left: auto;
+  min-width: 20px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--c-active);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text-2);
+}
+
+.nav-sub[aria-current="page"] .nav-count {
+  background: var(--c-centre);
+}
+
+/* Collapsed: the total sits on the icon's corner. */
+.rail--collapsed .nav-count {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  padding: 0 4px;
+  min-width: 16px;
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  line-height: 16px;
+}
+
+/* The open place's screens, indented under it. The current one: a fill and semibold text. */
+.nav-subs {
+  gap: 1px;
+  margin: 2px 0 6px 26px;
+}
+
+.nav-sub {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--c-text-2);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.nav-sub[aria-current="page"] {
+  color: var(--c-text);
+  font-weight: 600;
+  background: var(--c-active);
+}
+
+/* In the collapsed sidebar a place's screens open beside its icon. */
+.nav-flyout .nav-subs {
+  margin: 0;
+  min-width: 160px;
+}
+
+.nav-collapse {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--c-radius-ctl);
+  background: none;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+
+.rail-last {
+  display: flex;
+  gap: 2px;
+}
+
+.rail--collapsed .rail-last {
+  flex-direction: column;
+}
+
+.rail-sync,
+.rail-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--c-radius-ctl);
+  background: none;
+  color: var(--c-text-3);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rail-user {
+  flex: 1;
+  padding: 0 6px;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.rail--collapsed :is(.rail-sync, .rail-user) {
+  flex: none;
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.rail-avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c-active);
+  color: var(--c-text-2);
+  font-size: 11px;
+  line-height: 24px;
+  font-weight: 600;
+  text-align: center;
+}

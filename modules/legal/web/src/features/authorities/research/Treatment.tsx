@@ -1,237 +1,26 @@
-import {
-  ArrowLeftOutlined,
-  BellOutlined,
-  CheckCircleOutlined,
-  ExportOutlined,
-  FileTextOutlined,
-  InfoCircleOutlined,
-  RiseOutlined,
-  WarningOutlined,
-} from "@ant-design/icons";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Input, Popconfirm, Radio, Segmented, Select, Skeleton } from "antd";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeftOutlined, BellOutlined, ExportOutlined, WarningOutlined } from "@caseorg/ui/icons";
+import { Alert, Button, Input, Select, Skeleton } from "antd";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState, PanelSection, Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
 import { arrowNav } from "../listNav";
 import type { AuthorityDetail } from "../types";
 import "./research.css";
-import { ResearchReader } from "./ResearchView";
-import { isDisabled, researchError } from "./types";
+import { ResearchReader } from "./ResearchReader";
 import {
-  clearCitingReview,
-  getTreatment,
   PAGE_SIZE,
-  runTreatmentCheck,
-  saveCitingReview,
-  treatmentInfo,
   TREATMENTS,
   type CitingRow,
-  type Treatment,
   type TreatmentFilter,
   type TreatmentOut,
   type TreatmentQuery,
-  type TreatmentSummary,
 } from "./treatmentTypes";
-import { formatDate } from "@caseorg/ui/time/zoneTime";
-
-/*
- * Treatment check (Arguments & law, ?view=treatment&id=<authority>): the later cases citing a saved authority,
- * listed by A2AJ, and how each treated it, as recorded by the user. View state lives in the URL so Back/Forward work:
- *   tf  all|new|unreviewed|reviewed|appeal_hint (default all)   tc  court code   ty  from year   tp  page
- *   tsel  the selected citing case (citation)   tdoc  the citing case open in the reader (citation)
- *
- * Only "Check for citing cases" reaches A2AJ (it sends the citation and nothing else); the list itself comes from
- * the last stored check. Opening a citing case's text is a read through Find case law, also on a click.
- */
-
-type Update = (next: Record<string, string | undefined>, replace?: boolean) => void;
-
-export const TREATMENT_KEYS = ["tf", "tc", "ty", "tp", "tsel", "tdoc"];
-
-const FILTERS: { value: TreatmentFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "new", label: "New" },
-  { value: "unreviewed", label: "Unreviewed" },
-  { value: "reviewed", label: "Reviewed" },
-  { value: "appeal_hint", label: "Possible appeal" },
-];
-
-export function isTreatmentView(params: URLSearchParams) {
-  return params.get("view") === "treatment";
-}
-
-function readQuery(params: URLSearchParams): TreatmentQuery {
-  const f = params.get("tf");
-  return {
-    filter: FILTERS.some((x) => x.value === f) ? (f as TreatmentFilter) : "all",
-    court: params.get("tc") ?? "",
-    year_from: params.get("ty") ?? "",
-    page: Math.max(1, Number(params.get("tp")) || 1),
-  };
-}
-
-function useTreatment(code: string, authorityId: number, q: TreatmentQuery) {
-  return useQuery({
-    queryKey: ["treatment", code, authorityId, q],
-    queryFn: () => getTreatment(code, authorityId, q),
-    placeholderData: keepPreviousData,
-    retry: false,
-  });
-}
-
-/** The local calendar date (YYYY-MM-DD) of a server timestamp, so it matches dates kept as local days. */
-function day(iso: string | null) {
-  if (!iso) return "";
-  return formatDate(iso, iso.slice(0, 10));
-}
-
-/** Everything that shows treatment counts: the authority, the list, and the stored check. */
-function useRefreshTreatment(code: string, authorityId: number) {
-  const qc = useQueryClient();
-  return () => {
-    qc.invalidateQueries({ queryKey: ["treatment", code, authorityId] });
-    qc.invalidateQueries({ queryKey: ["authority", code, authorityId] });
-    qc.invalidateQueries({ queryKey: ["authorities", code] });
-  };
-}
-
-function search(params: URLSearchParams, next: Record<string, string | undefined>) {
-  const s = new URLSearchParams(params);
-  for (const [k, v] of Object.entries(next)) {
-    if (v) s.set(k, v);
-    else s.delete(k);
-  }
-  return `?${s}`;
-}
-
-// ---------------------------------------------------------------- marks (word + icon or shaped mark, never colour alone)
-
-export function TreatmentFlag({ treatment }: { treatment: Treatment }) {
-  const t = treatmentInfo(treatment);
-  return (
-    <span className="u5-flag tr-flag">
-      <span className={`dot ${t.dot}`} aria-hidden />
-      {t.label}
-    </span>
-  );
-}
-
-function NewMark() {
-  return (
-    <span className="tr-tag" title="Not in the previous check">
-      <BellOutlined aria-hidden /> New
-    </span>
-  );
-}
-
-function AppealMark() {
-  return (
-    <span className="tr-tag" title="A higher court cites this decision: it may be an appeal of it. Read it to check.">
-      <RiseOutlined aria-hidden /> Possible appeal — check
-    </span>
-  );
-}
-
-/** Small markers for an authority list row: negative treatment recorded, new citing cases. */
-export function TreatmentListMarks({ t }: { t?: TreatmentSummary }) {
-  if (!t || (!t.negative_count && !t.new_count)) return null;
-  return (
-    <>
-      {t.negative_count > 0 && (
-        <span
-          className="num tr-list-mark tr-neg"
-          title="Negative treatment recorded"
-          aria-label={`Negative treatment recorded: ${t.negative_count}`}
-        >
-          <WarningOutlined aria-hidden />
-          {t.negative_count}
-        </span>
-      )}
-      {t.new_count > 0 && (
-        <span
-          className="num tr-list-mark"
-          title={`${t.new_count} new citing case(s) from the last check`}
-          aria-label={`${t.new_count} new citing case(s)`}
-        >
-          <BellOutlined aria-hidden />
-          {t.new_count}
-        </span>
-      )}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- the check (one outbound request, on a click)
-
-function checkError(e: unknown) {
-  if (e instanceof ApiError && e.status === 400) return e.message || "This authority has no neutral citation to check.";
-  if (e instanceof ApiError && e.status === 404) return e.message || "A2AJ doesn't know this citation.";
-  return researchError(e);
-}
-
-function TreatmentCheckButton({ code, authority, primary }: { code: string; authority: AuthorityDetail; primary?: boolean }) {
-  const refresh = useRefreshTreatment(code, authority.id);
-  const [result, setResult] = useState<TreatmentOut | null>(null);
-  const check = useMutation({
-    mutationFn: () => runTreatmentCheck(code, authority.id),
-    onMutate: () => setResult(null),
-    onSuccess: (r) => {
-      setResult(r);
-      refresh();
-    },
-  });
-  const cite = authority.neutral_citation;
-  return (
-    <div className="tr-check">
-      <Button
-        size="small"
-        type={primary ? "primary" : "default"}
-        loading={check.isPending}
-        disabled={!cite}
-        onClick={() => check.mutate()}
-      >
-        Check for citing cases
-      </Button>
-      <div className="tr-hint">
-        <InfoCircleOutlined aria-hidden />{" "}
-        {cite ? (
-          <>
-            Sends only the citation <span className="mono">{cite}</span> to A2AJ — nothing from your case files. A2AJ
-            lists the cases that cite it; you record how each one treated it.
-          </>
-        ) : (
-          "Needs a neutral citation (e.g. 2014 SCC 71). Add one with Edit."
-        )}
-      </div>
-      {result && (
-        <div className="rs-done" role="status">
-          <CheckCircleOutlined aria-hidden />{" "}
-          <span>
-            <b>Checked.</b> <span className="num">{result.citing_total}</span> citing case(s),{" "}
-            <span className="num">{result.new_count}</span> new.
-          </span>
-        </div>
-      )}
-      {check.isError &&
-        (isDisabled(check.error) ? (
-          <p className="warn-line tr-warn">
-            <span className="dot m-warn" aria-hidden />
-            <span>
-              <strong>Case-law search is off.</strong> Turn it on in <Link to="?view=research">Find case law</Link>, then
-              check again.
-            </span>
-          </p>
-        ) : (
-          <Alert type="error" showIcon title="Could not check" description={checkError(check.error)} />
-        ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- right: Details → Treatment section
+import { type Update, TREATMENT_KEYS, FILTERS, readQuery, useTreatment, day, search, TreatmentFlag, NewMark, AppealMark, TreatmentCheckButton } from "./treatmentParts";
 
 export function TreatmentSection({
   code,
@@ -245,13 +34,26 @@ export function TreatmentSection({
   const t = authority.treatment;
   const checked = !!t?.checked_at;
   return (
-    <PanelSection title="Treatment">
-      <PropertyList>
-        <Prop label="Last checked">
-          {checked ? <span className="num">{day(t!.checked_at)}</span> : <span className="muted">Never checked</span>}
-        </Prop>
-        {checked && (
-          <>
+    <PanelSection title="Still good law?">
+      <div className="tr-state">
+        {!checked ? <StatusChip tone="warn">Never checked</StatusChip>
+          : t!.negative_count ? <StatusChip tone="bad">{t!.negative_count} negative</StatusChip>
+            : t!.unreviewed_count ? <StatusChip tone="info">{t!.unreviewed_count} to review</StatusChip>
+              : <StatusChip tone="ok">No negative treatment recorded</StatusChip>}
+        <Link
+          to={search(params, {
+            view: "treatment",
+            tf: t?.new_count ? "new" : undefined,
+            ...Object.fromEntries(TREATMENT_KEYS.filter((k) => k !== "tf").map((k) => [k, undefined])),
+          })}
+          className="tr-open"
+        >
+          Open treatment list
+        </Link>
+      </div>
+      {checked && (
+        <PropertyList>
+          <Prop label="Last checked">{day(t!.checked_at)}</Prop>
             <Prop label="New">
               {t!.new_count ? (
                 <span className="tr-count">
@@ -273,21 +75,8 @@ export function TreatmentSection({
                 <span className="muted">None recorded</span>
               )}
             </Prop>
-          </>
-        )}
-      </PropertyList>
-      <div className="tr-actions">
-        <Link
-          to={search(params, {
-            view: "treatment",
-            tf: t?.new_count ? "new" : undefined,
-            ...Object.fromEntries(TREATMENT_KEYS.filter((k) => k !== "tf").map((k) => [k, undefined])),
-          })}
-          className="tr-open"
-        >
-          <FileTextOutlined aria-hidden /> Open treatment list
-        </Link>
-      </div>
+        </PropertyList>
+      )}
       <TreatmentCheckButton code={code} authority={authority} />
     </PanelSection>
   );
@@ -302,6 +91,7 @@ export function TreatmentCentre({
   params,
   update,
   onSelect,
+  pageItems,
 }: {
   code: string;
   authority?: AuthorityDetail;
@@ -310,7 +100,10 @@ export function TreatmentCentre({
   update: Update;
   /** A citing case was selected: show the right panel's Treatment tab. */
   onSelect: () => void;
+  /** The entries of Case law's ⋯ menu, the same on every view. */
+  pageItems: ContextMenuItem[];
 }) {
+  const more = <MoreMenu label="More case law actions" items={pageItems} />;
   const q = useMemo(() => readQuery(params), [params]);
   const data = useTreatment(code, authorityId, q);
   const sel = params.get("tsel") ?? "";
@@ -321,15 +114,9 @@ export function TreatmentCentre({
   if (doc) {
     return (
       <>
-        <Toolbar>
-          <Link to={search(params, { tdoc: undefined })} className="rs-back">
-            <ArrowLeftOutlined aria-hidden /> Citing cases
-          </Link>
-          <h1 className="au-title rs-title" title={`${doc} cites ${name}`}>
-            <span className="mono">{doc}</span> <span className="muted">cites</span> <i>{name}</i>
-          </h1>
-          <span className="u5-tb-fill" />
-        </Toolbar>
+        <PageHeader
+          lead={<Link to={search(params, { tdoc: undefined })} className="rs-back"><ArrowLeftOutlined aria-hidden /> Citing cases</Link>}
+          title={<>{doc} cites <i>{name}</i></>} name={`${doc} cites ${name}`} actions={more} />
         <div className="au-scroll">
           <ResearchReader code={code} citation={doc} />
         </div>
@@ -340,18 +127,12 @@ export function TreatmentCentre({
   const d = data.data;
   return (
     <>
-      <Toolbar>
-        <Link to={backToAuthority} className="rs-back">
-          <ArrowLeftOutlined aria-hidden /> Authority
-        </Link>
-        <h1 className="au-title rs-title" title={`Treatment of ${name}`}>
-          Treatment of <i>{name}</i>
-        </h1>
-        <span className="mono muted u5-tb-fill">{authority?.neutral_citation}</span>
-      </Toolbar>
+      <PageHeader
+        lead={<Link to={backToAuthority} className="rs-back"><ArrowLeftOutlined aria-hidden /> Authority</Link>}
+        title={<>Treatment of <i>{name}</i></>} name={`Treatment of ${name}`} sub={authority?.neutral_citation} actions={more} />
       <div className="au-scroll">
         {data.isPending ? (
-          <div style={{ padding: 16 }}>
+          <div className="rs-block">
             <Skeleton active />
           </div>
         ) : data.isError ? (
@@ -359,14 +140,10 @@ export function TreatmentCentre({
             <Alert type="error" showIcon title="Could not load the treatment list" description={data.error.message} />
           </div>
         ) : !d!.checked_at ? (
-          <div className="rs-off">
-            <h2 className="rs-off-title">Never checked</h2>
-            <p>
-              A check asks A2AJ which later decisions cite <i>{name}</i>. You then read them and record how each one treated
-              it. Recorded treatment is shared across all cases.
-            </p>
-            {authority && <TreatmentCheckButton code={code} authority={authority} primary />}
-          </div>
+          <EmptyState title="Never checked" actions={authority && <TreatmentCheckButton code={code} authority={authority} primary />}>
+            A check asks A2AJ which later decisions cite <i>{name}</i>. You read them and record how each one treated it.
+            Recorded treatment is shared across all cases.
+          </EmptyState>
         ) : (
           <TreatmentList d={d!} q={q} sel={sel} params={params} update={update} onSelect={onSelect} />
         )}
@@ -439,9 +216,9 @@ function TreatmentList({
         </p>
       )}
       <div className="rs-filters tr-filters">
-        <Segmented<TreatmentFilter>
-          size="small"
-          aria-label="Show"
+        <PickMenu<TreatmentFilter>
+          outlined
+          label="Show"
           value={q.filter}
           onChange={(v) => update({ tf: v === "all" ? undefined : v, tp: undefined }, true)}
           options={FILTERS.map((f) => {
@@ -478,7 +255,7 @@ function TreatmentList({
             maxLength={4}
             aria-label="From year"
             placeholder="Year"
-            style={{ width: 80 }}
+            className="tr-year-from"
             value={year}
             onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))}
             onPressEnter={commitYear}
@@ -552,173 +329,3 @@ function TreatmentList({
 }
 
 // ---------------------------------------------------------------- right: Treatment tab (the selected citing case)
-
-export function TreatmentReviewPanel({
-  code,
-  authorityId,
-  params,
-}: {
-  code: string;
-  authorityId: number;
-  params: URLSearchParams;
-}) {
-  const citation = params.get("tsel") ?? "";
-  const q = useMemo(() => readQuery(params), [params]);
-  const data = useTreatment(code, authorityId, q);
-  // Kept after a save, so the case stays here when the filter (e.g. "Unreviewed") drops it from the list.
-  const [saved, setSaved] = useState<CitingRow | null>(null);
-  if (!citation) return <p className="u5-hint">Select a citing case in the list to record how it treated this authority.</p>;
-  const row = data.data?.citing.find((r) => r.citation === citation) ?? (saved?.citation === citation ? saved : undefined);
-  if (!row && data.isPending) return <p className="u5-hint">Loading…</p>;
-  if (!row)
-    return (
-      <p className="u5-hint">
-        <span className="mono">{citation}</span> is not in the list shown. Change the filters to find it.
-      </p>
-    );
-  return (
-    <ReviewForm
-      key={row.citation}
-      code={code}
-      authorityId={authorityId}
-      row={row}
-      params={params}
-      onSaved={setSaved}
-    />
-  );
-}
-
-function ReviewForm({
-  code,
-  authorityId,
-  row,
-  params,
-  onSaved,
-}: {
-  code: string;
-  authorityId: number;
-  row: CitingRow;
-  params: URLSearchParams;
-  onSaved: (r: CitingRow | null) => void;
-}) {
-  const refresh = useRefreshTreatment(code, authorityId);
-  const [treatment, setTreatment] = useState<Treatment | undefined>(row.review?.treatment);
-  const [note, setNote] = useState(row.review?.note ?? "");
-  const [done, setDone] = useState<"saved" | "cleared" | null>(null);
-
-  const save = useMutation({
-    mutationFn: () => saveCitingReview(code, authorityId, { citation: row.citation, treatment: treatment!, note: note.trim() }),
-    onSuccess: (r) => {
-      onSaved(r);
-      setDone("saved");
-      refresh();
-    },
-  });
-  const clear = useMutation({
-    mutationFn: () => clearCitingReview(code, authorityId, row.citation),
-    onSuccess: () => {
-      onSaved({ ...row, review: null });
-      setTreatment(undefined);
-      setNote("");
-      setDone("cleared");
-      refresh();
-    },
-  });
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!treatment) return;
-    setDone(null);
-    save.mutate();
-  }
-
-  const error = save.error ?? clear.error;
-  return (
-    <>
-      <div className="au-detail-head">
-        <div className="au-name mono">{row.citation}</div>
-        <div className="muted">{[row.court || row.court_code, row.year].filter(Boolean).join(" · ")}</div>
-        {(row.is_new || row.higher_or_same_court_appeal_hint) && (
-          <div className="tr-marks">
-            {row.is_new && <NewMark />}
-            {row.higher_or_same_court_appeal_hint && <AppealMark />}
-          </div>
-        )}
-        <div className="rs-doc-links">
-          <Link to={search(params, { tdoc: row.citation })} className="rs-ext">
-            <FileTextOutlined aria-hidden /> Read the decision
-          </Link>
-          {row.canlii_url && (
-            <a href={row.canlii_url} target="_blank" rel="noopener noreferrer" title={row.canlii_url} className="rs-ext">
-              <ExportOutlined aria-hidden /> Open on CanLII
-            </a>
-          )}
-        </div>
-      </div>
-      {done && (
-        <div className="rs-done" role="status">
-          <CheckCircleOutlined aria-hidden /> <b>{done === "saved" ? "Saved" : "Cleared"}</b>
-        </div>
-      )}
-      <PanelSection title="Treatment">
-        {row.review && (
-          <div className="au-sub">
-            Recorded{row.review.reviewed_by ? ` by ${row.review.reviewed_by}` : ""}
-            {row.review.reviewed_at && (
-              <>
-                {" "}
-                on <span className="num">{day(row.review.reviewed_at)}</span>
-              </>
-            )}
-          </div>
-        )}
-        <form className="u5-form" onSubmit={submit}>
-          <Radio.Group
-            className="tr-choices"
-            aria-label="How this case treated the authority"
-            value={treatment}
-            onChange={(e) => setTreatment(e.target.value as Treatment)}
-          >
-            {TREATMENTS.map((t) => (
-              <Radio key={t.value} value={t.value} className="tr-choice">
-                <span className="u5-flag">
-                  <span className={`dot ${t.dot}`} aria-hidden />
-                  {t.label}
-                </span>
-                <span className="tr-def">{t.help}</span>
-              </Radio>
-            ))}
-          </Radio.Group>
-          <label className="au-paste-label" htmlFor="tr-note" style={{ marginTop: 12 }}>
-            Note
-          </label>
-          <div className="au-sub">Shared across all cases — about the law, not this case's strategy</div>
-          <Input.TextArea
-            id="tr-note"
-            autoSize={{ minRows: 2, maxRows: 8 }}
-            maxLength={20000}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Paragraph and how the decision was applied"
-          />
-          {error && <Alert type="error" showIcon title={researchError(error)} style={{ marginTop: 12 }} />}
-          <div className="u5-form-actions" style={{ marginTop: 12 }}>
-            <Button type="primary" htmlType="submit" loading={save.isPending} disabled={!treatment}>
-              Save
-            </Button>
-            {row.review && (
-              <Popconfirm
-                title="Clear the recorded treatment?"
-                description="Removes the treatment and note for every case."
-                okText="Clear"
-                onConfirm={() => clear.mutate()}
-              >
-                <Button loading={clear.isPending}>Clear</Button>
-              </Popconfirm>
-            )}
-          </div>
-        </form>
-      </PanelSection>
-    </>
-  );
-}

@@ -6,6 +6,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiDelete, ApiError, type ClaimRow, type ProceedingParty } from "@caseorg/api-client/api";
 import type { ArgumentRow } from "../../claims/legalApi";
+import { shownWords } from "@caseorg/viewers/pdf/cite";
 import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { matrixQuery } from "../api";
 import type { GroupKind, InferencePayload } from "./types";
@@ -160,6 +161,7 @@ export function useAfterWrite(code: string, onChanged: () => void) {
     qc.invalidateQueries({ queryKey: ["proof-challenge", code], predicate: keep });
     qc.invalidateQueries({ queryKey: ["proof-inferences", code] });
     qc.invalidateQueries({ queryKey: ["matrix", code] });
+    qc.invalidateQueries({ queryKey: ["court-records", code] });
     onChanged();
   };
 }
@@ -250,7 +252,11 @@ export const REVIEW_TEXT: Record<string, string> = {
   final: "Final",
 };
 
-export const useLabel = (u: Pick<EvidenceUse, "label" | "page_start" | "target" | "direction_label" | "quote">) =>
-  `${u.label}${u.page_start ? ` p. ${u.page_start}` : ""} · ${u.direction_label} ${u.target}${u.quote ? ` · “${u.quote.slice(0, 70)}${u.quote.length > 70 ? "…" : ""}”` : ""}`;
+/** "EV-0042 PDF p. 5", "EV-0111 TR-0002 45:4". */
+export const evidencePlace = (u: Pick<EvidenceUse, "label" | "locator_label" | "page_start">) =>
+  `${u.label} ${u.locator_label ?? (u.page_start ? `p. ${u.page_start}` : "")}`.trim();
+
+export const useLabel = (u: Pick<EvidenceUse, "label" | "locator_label" | "page_start" | "target" | "direction_label" | "quote" | "words">) =>
+  `${evidencePlace(u)} · ${u.direction_label} ${u.target}${u.quote ? ` · “${shownWords(u, 70)}”` : ""}`;
 
 export const shorten = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n)}…` : s);

@@ -1,8 +1,11 @@
-import { CloudDownloadOutlined, DeleteOutlined, FolderOpenOutlined, StopOutlined } from "@ant-design/icons";
+import { CloudDownloadOutlined, StopOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntApp, Button, Progress, Skeleton } from "antd";
 import { api } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { StatusChip } from "@caseorg/ui/shell/parts";
+import { Block, SectionHead } from "./SettingsParts";
 
 type ModelStatus = "none" | "queued" | "downloading" | "installed" | "failed" | "cancelled";
 
@@ -65,16 +68,43 @@ export function SpeechModelsCentre({ data, isPending, error }: { data: SpeechMod
   if (error) return <Alert type="error" showIcon title={error.message} />;
   if (isPending || !data) return <Skeleton active paragraph={{ rows: 4 }} />;
   const doing = (m: SpeechModel, action: string) => act.isPending && act.variables?.name === m.name && act.variables.action === action;
+  const menu = (m: SpeechModel): ContextMenuItem[] => [
+    ...(m.status !== "installed" && !busy(m)
+      ? [{
+          key: "check",
+          label: "Check the folder for a copied model",
+          disabled: act.isPending,
+          reason: "Busy",
+          onSelect: () => act.mutate({ name: m.name, action: "check" }),
+        }]
+      : []),
+    ...(m.status === "installed" || m.status === "failed" || m.status === "cancelled"
+      ? [{
+          key: "remove",
+          label: "Remove…",
+          danger: true,
+          disabled: act.isPending,
+          reason: "Busy",
+          onSelect: () =>
+            void modal.confirm({
+              title: `Remove the speech model ${m.name}?`,
+              content: "Its files are deleted from the models folder. Transcripts it wrote are kept, with its name and sha256.",
+              okText: "Remove",
+              okButtonProps: { danger: true },
+              onOk: () => act.mutateAsync({ name: m.name, action: "remove" }),
+            }),
+        }]
+      : []),
+  ];
 
   return (
     <>
-      <div className="settings-block">
-        <h2>Speech models (voice-note transcripts)</h2>
-        <p className="settings-lead">
-          A speech model writes down what is said in the voice notes of a chat. It runs on this computer: sound is never sent
-          anywhere. Models are not part of the app; download one here when you want transcripts. After that, transcribing
-          works without an internet connection.
-        </p>
+      <SectionHead
+        title="Local AI: speech"
+        lead="Writes down what is said in voice notes. It runs on this computer: sound is never sent anywhere."
+        how={<SpeechModelsHow />}
+      />
+      <Block title="Speech models" hint="Download one when you want transcripts. After that, no internet connection is needed.">
         {!data.engine.available && (
           <Alert type="warning" showIcon title="The speech-to-text engine (faster-whisper) is not installed on this installation. Models can be downloaded, but nothing can be transcribed until it is." />
         )}
@@ -83,14 +113,16 @@ export function SpeechModelsCentre({ data, isPending, error }: { data: SpeechMod
           {data.models.map((m) => (
             <li key={m.name} className="settings-backup-row">
               <div className="settings-backup-main">
-                <strong>
-                  {m.name}
-                  {m.recommended ? " (recommended)" : ""}
-                </strong>
+                <span className="set-name">
+                  <strong>{m.name}</strong>
+                  {m.recommended && <span className="chip--tag">Recommended</span>}
+                  <StatusChip tone={m.status === "installed" ? "ok" : m.status === "failed" ? "bad" : busy(m) ? "info" : "neutral"}>
+                    {m.status_label}
+                  </StatusChip>
+                </span>
                 <span className="settings-proc-meta">
-                  {m.status_label}
-                  {m.status === "installed" && data.default === m.name ? " · used for transcripts" : ""}
-                  {m.copied_in ? " · copied in by hand" : ""} · {m.status === "installed" ? sizeWords(m.size) : `about ${sizeWords(m.approx_bytes)}`} · {m.note}
+                  {m.status === "installed" && data.default === m.name ? "Used for transcripts · " : ""}
+                  {m.copied_in ? "Copied in by hand · " : ""}{m.status === "installed" ? sizeWords(m.size) : `about ${sizeWords(m.approx_bytes)}`} · {m.note}
                 </span>
                 {busy(m) && (
                   <Progress
@@ -136,68 +168,41 @@ export function SpeechModelsCentre({ data, isPending, error }: { data: SpeechMod
                     Stop
                   </Button>
                 )}
-                {m.status !== "installed" && !busy(m) && (
-                  <Button icon={<FolderOpenOutlined />} loading={doing(m, "check")} onClick={() => act.mutate({ name: m.name, action: "check" })} title="Use a model you copied into the models folder yourself">
-                    Check the folder
-                  </Button>
-                )}
-                {(m.status === "installed" || m.status === "failed" || m.status === "cancelled") && (
-                  <Button
-                    danger
-                    icon={<DeleteOutlined />}
-                    loading={doing(m, "remove")}
-                    onClick={() =>
-                      modal.confirm({
-                        title: `Remove the speech model ${m.name}?`,
-                        content: "Its files are deleted from the models folder. Transcripts it wrote are kept, with its name and sha256.",
-                        okText: "Remove",
-                        okButtonProps: { danger: true },
-                        onOk: () => act.mutateAsync({ name: m.name, action: "remove" }),
-                      })
-                    }
-                  >
-                    Remove
-                  </Button>
-                )}
+                {menu(m).length > 0 && <MoreMenu label={`More actions for ${m.name}`} items={menu(m)} />}
               </div>
             </li>
           ))}
         </ul>
         {act.error && <Alert type="error" showIcon title={act.error.message} />}
-      </div>
-      <div className="settings-block">
-        <h2>Models folder</h2>
-        <p className="settings-lead">
-          <code>{data.folder.path}</code>
-          {data.folder.ok ? "" : ` (${data.folder.detail})`}
-        </p>
-        <p className="settings-note">
-          Set <code>SPEECH_MODELS_DIR</code> to keep models somewhere else. The folder is never inside the evidence store. On a
-          computer that is never online, copy a model into <code>faster-whisper/&lt;name&gt;</code> in this folder and choose
-          “Check the folder”.
-        </p>
-      </div>
+      </Block>
+      <Block
+        title="Models folder"
+        hint={<><code>{data.folder.path}</code>{data.folder.ok ? "" : ` (${data.folder.detail})`}</>}
+      />
     </>
   );
 }
 
-export function SpeechModelsRight() {
+function SpeechModelsHow() {
   return (
-    <PanelSection title="How transcripts work">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
-        <p style={{ margin: "0 0 10px" }}>
+    <>
+        <p>
+          Set <code>SPEECH_MODELS_DIR</code> to keep models somewhere else. The folder is never inside the evidence store. On a
+          computer that is never online, copy a model into <code>faster-whisper/&lt;name&gt;</code> in this folder and choose
+          “Check the folder” in the model&rsquo;s ⋯ menu.
+        </p>
+        <p>
           In a chat, choose <strong>Transcribe</strong> under a voice note, or <strong>Transcribe voice notes</strong> in the
           Media tab for the whole chat.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           A transcript is a proposal, labelled with the model that wrote it and “not checked” until you check, correct or
           reject it. The recording stays the evidence.
         </p>
-        <p style={{ margin: 0 }}>
+        <p>
           The app records the sha256 of every model file when it is installed and refuses a model whose files have changed.
           Nothing is downloaded unless you press Download.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

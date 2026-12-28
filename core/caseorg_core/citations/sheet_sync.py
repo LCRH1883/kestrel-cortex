@@ -1,8 +1,9 @@
-"""Carry spreadsheet passage locations by reading UUID and stable row keys, never database-local IDs."""
+"""Carry spreadsheet and section locations by reading UUID and stable keys, never database-local IDs."""
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
-from caseorg_core.documents.models import DocumentVersion, UseGrant
+from caseorg_core.documents.models import UseGrant
+from caseorg_core.documents.reading import SECTION_READERS, SHEET_KINDS, reader_kind
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 from caseorg_core.sync import applier
 
@@ -10,8 +11,9 @@ from .models import Anchor
 from .services import MAX_QUOTE_CHARS, MAX_SEGMENTS, verify_anchor
 from .spreadsheets import pinned_ranges
 
-KINDS = (DocumentVersion.Kind.CSV, DocumentVersion.Kind.XLSX)
 CAPABILITY = "sheet-anchors-v1"
+READING_CAPABILITY = "reading-anchors-v1"
+READINGS = ("ods", *SECTION_READERS)
 
 
 def _visible(version, policy):
@@ -26,7 +28,7 @@ def _visible(version, policy):
                for case in Proceeding.objects.filter(pk__in=ids))
 
 
-def _local_segments(anchor, *, exporting):
+def _local_segments(anchor, *, exporting, section):
     """Resolve only within the exact decoded run. No lookup against the latest generation or by quote."""
     segments = anchor.segments
     if (anchor.kind != Anchor.Kind.TEXT or not anchor.run_id or anchor.run.version_id != anchor.version_id
@@ -51,36 +53,49 @@ def _local_segments(anchor, *, exporting):
     if not exporting:
         anchor.segments = [{**s, "block_id": b.pk} for s, b in zip(segments, blocks)]
     by_id = {b.pk: b for b in blocks}
-    if not pinned_ranges(anchor, by_id) or verify_anchor(anchor, blocks=by_id)["status"] != "resolved":
+    if section:
+        if any(b.page is not None or b.block_type not in ("paragraph", "heading", "table") for b in blocks):
+            return None
+    elif not pinned_ranges(anchor, by_id):
+        return None
+    if verify_anchor(anchor, blocks=by_id)["status"] != "resolved":
         return None
     return anchor.segments
 
 
 def prepare(anchor, policy, change):
-    if anchor.version.kind not in KINDS:
+    kind = reader_kind(anchor.version)
+    if kind not in (*SHEET_KINDS, *READINGS):
         return True
     if not _visible(anchor.version, policy):
         return False
-    segments = _local_segments(anchor, exporting=True)
+    segments = _local_segments(anchor, exporting=True, section=kind in SECTION_READERS)
     if segments is None:
         return False
-    change["sheet_anchor"] = True
+    if kind in READINGS:
+        change["reading_anchor"] = kind
+    else:
+        change["sheet_anchor"] = True
     change["fields"]["segments"] = [{**s, "block_id": None} for s in segments]
     return True
 
 
 def receive(values, change, policy):
-    # Older producers may have supplied an integer. Discard it and derive a local ID from the same row key.
-    if values.get("kind") != Anchor.Kind.TEXT and "sheet_anchor" not in change:
+    # Older producers may have supplied an integer. Resolve the same key within the exact run instead.
+    tagged = "sheet_anchor" in change or "reading_anchor" in change
+    if values.get("kind") != Anchor.Kind.TEXT and not tagged:
         return False
     anchor = Anchor(**values)
-    if not anchor.version_id or anchor.version.kind not in KINDS:
-        if "sheet_anchor" in change:
-            raise applier.Alarm(["sheet_anchor"])
+    kind = reader_kind(anchor.version) if anchor.version_id else None
+    if "sheet_anchor" in change and (kind not in SHEET_KINDS or change["sheet_anchor"] is not True):
+        raise applier.Alarm(["sheet_anchor"])
+    if "reading_anchor" in change and (kind not in READINGS or change["reading_anchor"] != kind):
+        raise applier.Alarm(["reading_anchor"])
+    if kind not in (*SHEET_KINDS, *READINGS):
         return False
     if not _visible(anchor.version, policy):
-        raise applier.Skip("This spreadsheet is unavailable in the selected cases.")
-    segments = _local_segments(anchor, exporting=False)
+        raise applier.Skip("This reading is unavailable in the selected cases.")
+    segments = _local_segments(anchor, exporting=False, section=kind in SECTION_READERS)
     if segments is None:
         raise applier.Alarm(["segments"])
     values["segments"] = segments

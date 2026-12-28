@@ -34,10 +34,10 @@ def api_client(api_user):
 @pytest.fixture
 def proceeding_setup(db, api_user):
     p1 = Proceeding.objects.create(
-        code="A1", court="BCSC", court_file_number="S-000004", title="Main Action"
+        code="A1", court="BCSC", court_file_number="S-260101", title="Main Action"
     )
     p2 = Proceeding.objects.create(
-        code="A2", court="BCSC", court_file_number="S-000005", title="Unrelated Action"
+        code="A2", court="BCSC", court_file_number="S-260102", title="Unrelated Action"
     )
     alice = Party.objects.create(name="Alice Applicant", kind=Party.Kind.PERSON, short_name="Alice")
     bob = Party.objects.create(name="Bob Respondent", kind=Party.Kind.PERSON, short_name="Bob")
@@ -392,7 +392,9 @@ def test_walkthrough_steps_6_and_7_applications_hearings_determinations_and_task
     assert t1_data["created"] is True
     assert t1_data["task"]["source_kind"] == "order_term"
     assert t1_data["task"]["source_url"] == f"/c/{p1.code}/applications/{app_id}"
-    assert t1_data["task"]["assignee"] == "Bob"
+    # Bob is on the other side: the task is ours to check on him, so it is nobody's until a person chooses.
+    assert t1_data["task"]["assignee"] == ""
+    assert t1_data["task"]["title"].startswith("Check that Bob has done this: ")
     assert t1_data["task"]["due_date"] == "2026-11-12"
     assert t1_data["task"]["claim_local_id"] == "C1"
     assert t1_data["term"]["linked_task_id"] == t1_data["task"]["id"]

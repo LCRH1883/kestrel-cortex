@@ -1,4 +1,4 @@
-import { UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@caseorg/ui/icons";
 import { Alert, Input, Modal, Select, Upload } from "antd";
 import type { UploadFile } from "antd";
 import { useEffect, useState } from "react";

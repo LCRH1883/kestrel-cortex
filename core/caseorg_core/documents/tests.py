@@ -79,6 +79,7 @@ def test_retried_upload_with_same_request_id_creates_nothing_new(client, simple_
 
 def test_spreadsheet_switch_refuses_new_uploads_without_blocking_existing_readings(client, settings):
     from caseorg_core.extraction.fixtures import statement_xlsx
+    from caseorg_core.extraction.test_opendocument_layout import ledger
 
     csv = b"Date,Amount\n2025-01-12,10.25\n"
     first = upload(client, csv, name="prior.csv", request_id="prior-import")
@@ -87,7 +88,7 @@ def test_spreadsheet_switch_refuses_new_uploads_without_blocking_existing_readin
     label = first.json()["label"]
     settings.CASEORG_DOCUMENT_INTELLIGENCE_DISABLED = {"spreadsheet-import"}
 
-    for data, name in ((csv + b"2025-01-13,12.25\n", "new.csv"), (statement_xlsx(), "new.xlsx")):
+    for data, name in ((csv + b"2025-01-13,12.25\n", "new.csv"), (statement_xlsx(), "new.xlsx"), (ledger(), "new.ods")):
         rejected = upload(client, data, name=name)
         assert rejected.status_code == 400
         assert "spreadsheet imports are disabled" in rejected.json()["detail"]
@@ -125,8 +126,8 @@ def test_checked_import_pauses_before_creating_a_second_item(client, simple_pdf)
 def test_duplicate_check_requires_access_to_matching_version_in_same_area(client, simple_pdf):
     first = upload(client, simple_pdf).json()
     other = fixtures.text_pdf([["Another file"]])
-    upload(client, other, proceeding="C2", attach_to=first["label"])
-    # C1 sees the item but has no grant on the matching version.
+    # Same bytes exist in another case (C2), not visible in C1.
+    assert upload(client, other, proceeding="C2").status_code == 201
     response = upload(client, other, check_duplicate=True)
     assert response.status_code == 201
     assert response.json()["duplicate_of"] == [] and response.json()["duplicate_elsewhere"]
@@ -155,7 +156,12 @@ def test_identical_bytes_from_two_acquisitions_keep_separate_scope(client, simpl
     c1 = upload(client, simple_pdf, proceeding="C1", received_from="Disclosed in C1").json()
     c2 = upload(client, simple_pdf, proceeding="C2", received_from="Our own records").json()
 
-    assert Blob.objects.count() == 1, "bytes are stored once"
+    # Each case stores its own isolated vault copy on disk; numbers are per-case too.
+    assert Blob.objects.count() == 2
+    blobs = list(Blob.objects.order_by("id"))
+    assert blobs[0].sha256 == blobs[1].sha256
+    assert blobs[0].relative_path != blobs[1].relative_path
+    assert blobs[0].relative_path.startswith("cases/") and blobs[1].relative_path.startswith("cases/")
     assert Acquisition.objects.count() == 2
     # C2's import is told an identical file exists elsewhere, but not its label.
     assert c2["duplicate_of"] == [] and c2["duplicate_elsewhere"] is True
@@ -165,19 +171,26 @@ def test_identical_bytes_from_two_acquisitions_keep_separate_scope(client, simpl
 
     detail = client.get(f"/api/proceedings/C2/evidence/{c2['label']}").json()
     assert [a["received_from"] for a in detail["acquisitions"]] == ["Our own records"]
-    # C1's item cannot be opened from C2, even by guessing its label.
-    assert client.get(f"/api/proceedings/C2/evidence/{c1['label']}").status_code == 404
-    assert client.get(f"/api/proceedings/C2/evidence/{c1['label']}/versions/1/file").status_code == 404
-    assert client.get(f"/api/proceedings/C2/evidence/{c1['label']}/versions/1/text").status_code == 404
+    # A label that exists only in C1 cannot be opened from C2.
+    c1_second = upload(client, fixtures.text_pdf([["Only in C1"]]), proceeding="C1").json()
+    assert client.get(f"/api/proceedings/C2/evidence/{c1_second['label']}").status_code == 404
+    assert client.get(f"/api/proceedings/C2/evidence/{c1_second['label']}/versions/1/file").status_code == 404
+    assert client.get(f"/api/proceedings/C2/evidence/{c1_second['label']}/versions/1/text").status_code == 404
 
 
 @pytest.mark.django_db(transaction=True)
 def test_attaching_a_copy_only_exposes_its_own_acquisition(client, simple_pdf):
     c1 = upload(client, simple_pdf, proceeding="C1", received_from="Disclosed in C1",
                 conditions="Implied undertaking").json()
-    upload(client, simple_pdf, proceeding="C2", received_from="Our own records", attach_to=c1["label"])
+    # Evidence items are per-case: attaching from C2 to C1's item is refused.
+    assert upload(client, simple_pdf, proceeding="C2", received_from="Our own records",
+                  attach_to=c1["label"]).status_code == 404
+    # Within C1, revoking the first acquisition hides its provenance when a second approved acquisition exists.
+    UseGrant.objects.filter(acquisition_id=c1["acquisition_id"]).update(status=UseGrant.Status.REVOKED)
+    attached = upload(client, simple_pdf, proceeding="C1", received_from="Our own records", attach_to=c1["label"])
+    assert attached.status_code == 201
     assert EvidenceItem.objects.count() == 1
-    detail = client.get(f"/api/proceedings/C2/evidence/{c1['label']}").json()
+    detail = client.get(f"/api/proceedings/C1/evidence/{c1['label']}").json()
     assert [a["received_from"] for a in detail["acquisitions"]] == ["Our own records"]
     assert all("undertaking" not in a["conditions"] for a in detail["acquisitions"])
 
@@ -363,8 +376,11 @@ def test_vault_receive_hashes_stream(isolated_vault):
 @pytest.mark.django_db(transaction=True)
 def test_seeded_ev0042_is_one_file_with_three_scoped_acquisitions(client):
     call_command("seed_demo", "--reset")
-    assert Blob.objects.filter(versions__evidence_item__label="EV-0042").distinct().count() == 1
-    assert ExtractionRun.objects.filter(version__evidence_item__label="EV-0042").count() == 1
+    ev42_blobs = Blob.objects.filter(versions__evidence_item__label="EV-0042").distinct()
+    assert ev42_blobs.count() == 3
+    assert len(set(ev42_blobs.values_list("sha256", flat=True))) == 1
+    assert len(set(ev42_blobs.values_list("relative_path", flat=True))) == 3
+    assert ExtractionRun.objects.filter(version__evidence_item__label="EV-0042").count() == 3
     assert Acquisition.objects.filter(evidence_item__label="EV-0042").count() == 3
     for code, source in [("C1", "Northgate, list of documents"), ("C2", "Jordan Lee's own mailbox")]:
         detail = client.get(f"/api/proceedings/{code}/evidence/EV-0042").json()
@@ -379,8 +395,9 @@ def test_seeded_ev0042_is_one_file_with_three_scoped_acquisitions(client):
     call_command("seed_demo")
     assert Acquisition.objects.filter(evidence_item__label="EV-0042").count() == 3
     call_command("seed_demo", "--reset")
-    # Other feature seeders add their own synthetic items; check ours exactly once each.
-    for label in ("EV-0042", "EV-0043", "EV-0901"):
+    # EV-0042 has one per-case synthetic item in each of C1, C2, C3; EV-0043 in C1; EV-0901 in C3.
+    assert EvidenceItem.objects.filter(label="EV-0042", is_synthetic=True).count() == 3
+    for label in ("EV-0043", "EV-0901"):
         assert EvidenceItem.objects.filter(label=label, is_synthetic=True).count() == 1
     assert Acquisition.objects.filter(evidence_item__label="EV-0042").count() == 3
 

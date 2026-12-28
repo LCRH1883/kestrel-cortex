@@ -1,10 +1,11 @@
-import { RobotOutlined } from "@ant-design/icons";
+import { RobotOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Space, Spin } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { AiModelSelector } from "../../ai/AiModelSelector";
 import type { ReasoningEffort } from "../../ai/types";
 import { useAiProfiles, useAssistRun, useAssistRuns, useStartAssist, type ChatRef } from "../api";
 import type { AssistKind, AssistRun } from "../types";
+import { AssistLeftOut } from "./AssistLeftOut";
 
 export const WHERE = { local_ai: "on this computer", hosted_ai: "hosted, outside this computer" } as const;
 
@@ -117,11 +118,14 @@ export function AskPanel({ flow, sends, label = "Ask AI" }: { flow: ReturnType<t
 
 /** Who was asked, where the run is, and the problems found with the answer. */
 export function RunHead({
+  chat,
   run,
   working,
   onAgain,
   readyText,
 }: {
+  /** The chat asked about, for links to its messages. */
+  chat: ChatRef;
   run: AssistRun;
   working: boolean;
   onAgain: () => void;
@@ -138,6 +142,7 @@ export function RunHead({
           {working ? "waiting for the answer…" : state === "pending" && readyText ? readyText : OUTCOME[state]}
         </span>
       </p>
+      <AssistLeftOut chat={chat} left={run.checks.left_out} />
       {run.status === "failed" && <Alert type="error" showIcon title={run.error} />}
       {run.problems.length > 0 && (
         <ul className="chat-warnings" aria-label="Problems with the answer">

@@ -8,7 +8,7 @@ import { sideSummary } from "../case/parties/sides";
 import { updateApplication } from "./api";
 import type { ApplicationDetail } from "./types";
 
-/** "Against: the Defendants" in the application header, with a dialog to change it using the party picker. */
+/** Who the application is against, in its details, with a dialog to change it using the party picker. */
 export function Respondents({ code, application, parties }: { code: string; application: ApplicationDetail; parties: ProceedingParty[] }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -35,12 +35,12 @@ export function Respondents({ code, application, parties }: { code: string; appl
   return (
     <>
       <span>
-        Against: {summary || "not chosen"}
+        {summary || "Not chosen"}
         {later.length > 0 && ` (includes ${later.join(", ")}, added later)`}{" "}
         <Button
           type="link"
           size="small"
-          style={{ padding: 0, height: "auto" }}
+          className="apps-link"
           onClick={() => {
             setValue({ party_ids: side?.party_ids ?? application.respondent_ids ?? [], group_ids: side?.group_ids ?? [] });
             setError(null);
@@ -51,7 +51,7 @@ export function Respondents({ code, application, parties }: { code: string; appl
         </Button>
       </span>
       <Modal open={open} title="Who the application is against" okText="Save" confirmLoading={save.isPending} onOk={() => save.mutate()} onCancel={() => setOpen(false)} destroyOnHidden>
-        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+        {error && <Alert type="error" showIcon title={error} />}
         <PartyPicker label="Against" groups={groups.data ?? []} parties={parties} value={value} onChange={setValue} />
       </Modal>
     </>

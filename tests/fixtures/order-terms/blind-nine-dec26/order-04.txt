@@ -1,0 +1,13 @@
+parties
+Rhea Fallowby | Fallowby | claimant
+Niko Eversden | Eversden | defendant
+page
+1. The parties disagree about the colour of the replacement shutters. Sample C is approved.
+2. On or before 2 June 2027, Niko Eversden must supply six shutters matching Sample C.
+3. The claimant shall arrange for installation within fourteen calendar days of delivery.
+4. The defendant may attend the installation.
+5. The claimant is directed to release the retained balance of £290 on completion of the installation.
+expect
+2 | 2027-06-02 | Niko Eversden
+3 | - | Rhea Fallowby
+5 | - | Rhea Fallowby

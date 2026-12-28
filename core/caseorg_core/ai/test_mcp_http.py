@@ -266,3 +266,26 @@ def test_mcp_http_protocol_negotiation_notifications_trailing_slash_and_unpinned
     assert list_default.status_code == 200
     search_tool_default = next(t for t in list_default.json()["result"]["tools"] if t["name"] == "search_case")
     assert "proceeding" not in search_tool_default["inputSchema"]["required"]
+
+
+def test_mcp_string_page_and_version_still_require_access(ai_world):
+    client = Client()
+    _, token = McpToken.mint(name="passage", created_by=ai_world["user"],
+                             destination=AiProfile.Destination.HOSTED_AI, proceeding=ai_world["C1"])
+
+    def read(label, **overrides):
+        args = {"label": label, "page": "1", "version": "1", **overrides}
+        response = _post_mcp(client, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                     "params": {"name": "open_passage", "arguments": args}}, token=token)
+        return response.json()["result"]
+
+    result = read("EV-9501")
+    assert not result["isError"]
+    passage = json.loads(result["content"][0]["text"])
+    assert passage["page"] == passage["version"] == 1
+    assert "approval request remains pending" in passage["text"]
+    assert read("EV-9502")["isError"]
+    assert read("EV-9501", page="1.0")["isError"]
+    assert read("EV-9501", page="0")["isError"]
+    UseGrant.objects.filter(acquisition__evidence_item__label="EV-9501").update(status="revoked")
+    assert read("EV-9501")["isError"]

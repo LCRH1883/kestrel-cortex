@@ -8,8 +8,9 @@ from rest_framework.response import Response
 
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 
-from . import services
-from .models import ClaimEvent, Event, EventAccount, EventRelation, EventRole, Precision, RangeMeaning
+from . import grid, services
+from .account_marks import MAX_PEOPLE
+from .models import ClaimEvent, DateQualifier, Event, EventAccount, EventRelation, EventRole, Precision, RangeMeaning
 
 
 class DatesIn(serializers.Serializer):
@@ -20,11 +21,14 @@ class DatesIn(serializers.Serializer):
     time = serializers.TimeField(required=False, allow_null=True)
     timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
     date_text = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    date_qualifier = serializers.ChoiceField(DateQualifier.choices, required=False)
+    manual_order = serializers.IntegerField(required=False, allow_null=True, min_value=-1_000_000, max_value=1_000_000)
 
 
 class EventIn(DatesIn):
     description = serializers.CharField(max_length=5000)
     kind = serializers.ChoiceField(Event.Kind.choices, required=False)
+    notes = serializers.CharField(max_length=20000, required=False, allow_blank=True)
     claim = serializers.CharField(max_length=20, required=False, allow_blank=True)
     claim_role = serializers.ChoiceField(ClaimEvent.Role.choices, required=False)
 
@@ -37,8 +41,20 @@ class SourceIn(serializers.Serializer):
     wording = serializers.CharField(max_length=10000, required=False, allow_blank=True)
 
 
+class PersonRoleIn(serializers.Serializer):
+    party_id = serializers.IntegerField(min_value=1)
+    role = serializers.ChoiceField(EventRole.Role.choices, required=False, default=EventRole.Role.MENTIONED)
+
+
+class ThingIn(serializers.Serializer):
+    thing_id = serializers.IntegerField(min_value=1)
+
+
 class EventCreateIn(EventIn):
     source = SourceIn(required=False)
+    more_sources = SourceIn(many=True, required=False)
+    people = PersonRoleIn(many=True, required=False)
+    things = ThingIn(many=True, required=False)
 
 
 class AccountIn(DatesIn):
@@ -88,10 +104,15 @@ def _one(proceeding: Proceeding, event_id: int) -> dict:
 @api_view(["GET"])
 def chronology(request: Request, code: str) -> Response:
     """GET ?claim=A12&party=<party id>&party_group=<group id>&kind=core|context&compare=C2,C3&mode=all|strict
+           &filters=<JSON filter rows>&archived=hide|include|only&sort=date|-date|added|-added|event
+           &from=YYYY-MM-DD&to=YYYY-MM-DD&columns=date,event,...&marks=<party id>,<party id>
 
     compare adds other proceedings; each row lists the cases it is visible in.
     mode=all (default): everything each compared case may see. mode=strict: only what
     this proceeding may see; compared cases only add "also in" badges.
+    filters: [{"field": "issue", "op": "any", "values": ["A2"]}, ...] (``grid.FIELDS``); "total" counts the rows
+    before the filters, so the grid can say "18 of 212 events". columns is echoed back as the grid's column set.
+    marks: two to four people; adds "account_marks", their accounts against the first person's (``account_marks``).
     """
     proceeding = get_object_or_404(Proceeding, code=code)
     params = request.query_params
@@ -110,10 +131,68 @@ def chronology(request: Request, code: str) -> Response:
     mode = params.get("mode", "all")
     if mode not in ("all", "strict"):
         return Response({"detail": "mode must be all or strict."}, status=400)
-    return Response(services.timeline(
-        proceeding, compare=compare, claim=claim, party_ids=[int(raw) for raw in parties],
-        group_ids=[int(raw) for raw in groups], kind=kind, mode=mode,
-    ))
+    try:
+        choices = grid.clean_query(params)
+    except services.ChronologyError as exc:
+        return _error(exc)
+    columns = [c for c in (params.get("columns") or "").split(",") if c]
+    if any(c not in grid.COLUMNS for c in columns):
+        return Response({"detail": "One of the columns is not in this list."}, status=400)
+    marks = [m for m in (params.get("marks") or "").split(",") if m]
+    if any(not m.isascii() or not m.isdigit() for m in marks) or len(marks) == 1 or len(marks) > MAX_PEOPLE:
+        return Response({"detail": "marks must name two to four people by ID."}, status=400)
+    body = services.timeline(
+        proceeding, marks=[int(m) for m in marks], compare=compare, claim=claim, party_ids=[int(raw) for raw in parties],
+        group_ids=[int(raw) for raw in groups], kind=kind, mode=mode, **choices,
+    )
+    body["columns"] = columns or list(grid.COLUMNS[:7])
+    return Response(body)
+
+
+def _flag(request: Request, name: str) -> bool:
+    value = request.data.get(name) if isinstance(request.data, dict) else None
+    return value is True
+
+
+def _body(request: Request) -> dict:
+    return request.data if isinstance(request.data, dict) else {}
+
+
+@api_view(["POST"])
+def events_bulk(request: Request, code: str) -> Response:
+    """POST {"op", "ids", "tag"|"issue"|"person", "role"?, "preview": true|false}: one change to many events.
+    POST {"undo": [steps]}: put back an earlier change (its "undo" answer)."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    data = _body(request)
+    try:
+        if "undo" in data:
+            return Response({"results": grid.bulk_undo(request.user, proceeding, data["undo"])})
+        return Response(grid.bulk_change(request.user, proceeding, data, preview=_flag(request, "preview")))
+    except services.ChronologyError as exc:
+        return _error(exc)
+
+
+@api_view(["POST"])
+def events_merge(request: Request, code: str) -> Response:
+    """POST {"ids": [base, ...], "preview": true|false}. The first event is the base. POST {"undo": {...}} undoes."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    data = _body(request)
+    try:
+        if "undo" in data:
+            return Response(grid.undo_merge(request.user, proceeding, data["undo"]))
+        return Response(grid.merge(request.user, proceeding, data, preview=_flag(request, "preview")))
+    except services.ChronologyError as exc:
+        return _error(exc)
+
+
+@api_view(["POST"])
+def event_copy(request: Request, code: str, event_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        copy = grid.copy_event(request.user, proceeding, event_id)
+    except services.ChronologyError as exc:
+        return _error(exc)
+    return Response(_one(proceeding, copy.id), status=201)
 
 
 @api_view(["POST"])
@@ -130,6 +209,8 @@ def events(request: Request, code: str) -> Response:
             proceeding=proceeding, user=request.user, description=data["description"],
             kind=data.get("kind") or Event.Kind.CORE, dates=data, claim=claim,
             claim_role=data.get("claim_role") or ClaimEvent.Role.CORE, source=data.get("source"),
+            more_sources=data.get("more_sources"), people=data.get("people"), things=data.get("things"),
+            notes=data.get("notes") or "",
         )
     except services.ChronologyError as exc:
         return _error(exc)

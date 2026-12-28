@@ -1,0 +1,12 @@
+parties
+Edda Stillwater | Stillwater | plaintiff
+Reuben Ashcombe | Ashcombe | defendant
+page
+1. On the appeal against the order for delivery of the carved screen, the time for compliance is varied as set out below.
+2. The former deadline of 10 December 2026 is vacated.
+3. Reuben Ashcombe shall deliver the screen to the plaintiff no later than 10 January 2027.
+4. Pending delivery the defendant is forbidden to detach any panel of the screen.
+5. The plaintiff may waive delivery in writing.
+expect
+3 | 2027-01-10 | Reuben Ashcombe
+4 | - | Reuben Ashcombe

@@ -19,7 +19,7 @@ from rest_framework.test import APIClient
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import fixtures, scope
 from caseorg_core.documents.intake import ImportMeta, import_file
-from caseorg_core.documents.models import Acquisition, CaseEvidence, FamilyLink, UseGrant
+from caseorg_core.documents.models import Acquisition, CaseEvidence, EvidenceItem, FamilyLink, UseGrant
 from caseorg_core.extraction import jobs
 from caseorg_core.extraction.models import ExtractionRun
 from caseorg_core.review import policy, services
@@ -66,6 +66,14 @@ def imp(user, data, proceeding=None, name="doc.pdf", **kw):
         user=user, stream=io.BytesIO(data), filename=name, proceeding=proceeding,
         request_id=uuid.uuid4().hex, synthetic=True, **kw,
     )
+
+
+def imp_shared(user, data, proceeding, name, item):
+    """Another copy on ``item`` that only ``proceeding`` may use, as cases shared items before evidence was per case."""
+    out = imp(user, data, item.proceeding, name, attach_to=item)
+    out.acquisition.grants.update(proceeding=proceeding)
+    CaseEvidence.objects.get_or_create(proceeding=proceeding, evidence_item=item)
+    return out
 
 
 def grant(acq, proceeding, audience=UseGrant.Audience.PRIVATE):
@@ -432,6 +440,7 @@ def test_sealed_restriction_hides_from_case_work_except_review_mode(client, user
     assert resp.json()["latest_change"]["action"] == "created"
     assert resp.json()["latest_change"]["reason"] == "Order of Mar 3"
     assert_invisible(client, "C1", label)
+    assert not client.get("/api/inbox?files=1&proceeding=C1&item_id=" + str(res.acquisition.pk)).json()["results"]
     d = policy.decide(user, cases["C1"], item=item, destination=policy.UI)
     assert (d.allowed, d.reason_code) == (False, policy.SEALED)
     for dest in (policy.LOCAL_AI, policy.HOSTED_AI, policy.EXPORT_PRIVATE, policy.EXPORT_SHARED):
@@ -498,7 +507,7 @@ def test_restriction_service_changes_audit_and_append_only_guard(user, cases):
 def test_seal_scoped_to_one_proceeding_and_one_copy(client, user, cases):
     data = pdf("Two copies (synthetic)")
     first = imp(user, data, cases["C1"], "first.pdf")
-    second = imp(user, data, cases["C2"], "second.pdf", attach_to=first.acquisition.evidence_item)
+    second = imp_shared(user, data, cases["C2"], "second.pdf", first.acquisition.evidence_item)
     grant(second.acquisition, cases["C1"])
     label = first.acquisition.evidence_item.label
 
@@ -607,6 +616,29 @@ def test_processing_jobs_scoped_by_proceeding_and_no_case(client, user, cases):
     assert set(all_names) == {"c1.pdf", "c2.pdf", "inbox.pdf"}
 
 
+def test_inbox_count_only_counts_any_queue(client, user, cases):
+    """The Inbox's queue counts: &count_only=1 answers {total} for any filter, not only failed processing."""
+    imp(user, pdf("C1 file"), cases["C1"], "c1.pdf")
+    imp(user, pdf("Unassigned one"), None, "one.pdf")
+    imp(user, pdf("Unassigned two"), None, "two.pdf")
+    assert client.get("/api/inbox?no_case=1&count_only=1").json() == {"total": 2}
+    assert client.get("/api/inbox?proceeding=C1&count_only=1").json() == {"total": 1}
+    assert client.get("/api/inbox?no_case=1&status=unreviewed&count_only=1").json() == {"total": 2}
+    assert client.get("/api/inbox?no_case=1&status=deferred&count_only=1").json() == {"total": 0}
+
+
+def test_inbox_files_leaves_out_mail(client, user, cases):
+    """Inbox -> Files (&files=1) lists everything but emails and letters, which wait under Inbox -> Mail."""
+    imp(user, pdf("A file"), None, "file.pdf")
+    mail = imp(user, pdf("An email"), None, "mail.pdf").acquisition
+    EvidenceItem.objects.filter(pk=mail.evidence_item_id).update(area="correspondence")
+    assert client.get("/api/inbox?no_case=1&count_only=1").json() == {"total": 2}
+    assert client.get("/api/inbox?no_case=1&files=1&count_only=1").json() == {"total": 1}
+    body = client.get("/api/inbox?no_case=1&files=1").json()
+    assert [r["original_filename"] for r in body["results"]] == ["file.pdf"]
+    assert sum(body["status_counts"].values()) == 1
+
+
 # ---------------------------------------------------------------- review endpoint, tags
 
 
@@ -682,19 +714,26 @@ def test_seed_and_remove_synthetic(user, cases):
     assert not InboxEntry.objects.exists() and not PrivilegeAssessment.objects.exists()
 
 
-def test_policy_privilege_override_only_applies_to_hosted_ai_and_never_sealed_or_ungranted(user, cases, family):
+def test_legacy_waivers_never_release_protected_evidence(user, cases, family):
     c1 = cases["C1"]
     c2 = cases["C2"]
     item = family["email"]
     services.record_assessment(item=item, user=user, state="asserted", private_rationale="Solicitor-client")
 
-    # Default hosted_ai denied; with override_item_ids allowed (flags preserved)
-    assert not policy.decide(user, c1, item=item, destination=policy.HOSTED_AI).allowed
-    dec = policy.decide(
-        user, c1, item=item, destination=policy.HOSTED_AI, override_item_ids={item.id}
+    version = item.versions.get()
+    for source in ({"item": item}, {"version": version}):
+        denied = policy.decide(user, c1, destination=policy.HOSTED_AI, **source)
+        assert not denied.allowed and denied.reason_code == policy.PRIVILEGE_ASSERTED
+        assert policy.PRIVILEGE_ASSERTED in denied.flags
+        for waiver in ({"override_item_ids": {item.id}}, {"override_version_ids": {version.id}}):
+            assert policy.decide(user, c1, destination=policy.HOSTED_AI, **source, **waiver) == denied
+
+    restricted = family["independent"]
+    Restriction.objects.create(item=restricted, category="personal_sensitive", audience="shared", created_by=user)
+    decision = policy.decide(
+        user, c1, item=restricted, destination=policy.HOSTED_AI, override_item_ids={restricted.id}
     )
-    assert dec.allowed is True
-    assert policy.PRIVILEGE_ASSERTED in dec.flags
+    assert not decision.allowed and decision.reason_code == policy.RESTRICTED
 
     # Override never applies to export_shared
     assert not policy.decide(
@@ -712,3 +751,68 @@ def test_policy_privilege_override_only_applies_to_hosted_ai_and_never_sealed_or
         user, c1, item=item, destination=policy.HOSTED_AI, override_item_ids={item.id}
     )
     assert dec_sealed.allowed is False and dec_sealed.reason_code == policy.SEALED
+
+
+def test_bulk_read_policy_matches_individual_decisions(user, cases, family, django_assert_num_queries):
+    from caseorg_core.documents.models import DocumentVersion
+
+    case = cases["C1"]
+    services.record_assessment(item=family["email"], user=user, state="asserted", private_rationale="Synthetic")
+    Restriction.objects.create(acquisition=family["invoice_acq"], category="private", audience="all", created_by=user)
+    for proceeding in (case, cases["C2"]):
+        for dest in (policy.UI, policy.HOSTED_AI, policy.LOCAL_AI):
+            versions = DocumentVersion.objects.all()
+            expected = {v.pk for v in versions if policy.decide(user, proceeding, version=v, destination=dest).allowed}
+            # One indexed derivative probe and one bulk query, independent of the ordinary version count.
+            with django_assert_num_queries(2):
+                actual = set(policy.readable_versions(user, proceeding, versions, dest).values_list("pk", flat=True))
+            assert actual == expected
+
+
+def test_this_case_excludes_other_case_duplicate_metadata_and_trashed_rows(client, user, cases):
+    data = pdf("Matching bytes in separate proceedings")
+    first = imp(user, data, cases["C1"])
+    second = imp(user, data, cases["C2"])
+    query = "/api/inbox?files=1&proceeding=C1"
+    rows = client.get(query).json()["results"]
+    assert [row["id"] for row in rows] == [first.acquisition.pk]
+    assert rows[0]["duplicates"] == []
+    assert not client.get(f"{query}&item_id={second.acquisition.pk}").json()["results"]
+    EvidenceItem.objects.filter(pk=first.acquisition.evidence_item_id).update(trashed_at=timezone.now())
+    assert client.get(query).json()["results"] == []
+    assert client.get(query + "&count_only=1").json()["total"] == 0
+
+
+def test_processing_jobs_scope_matches_the_version_bytes(client, user, cases):
+    first = imp(user, pdf("Only in C1"), cases["C1"], "first.pdf")
+    second = imp_shared(user, pdf("Only in C2"), cases["C2"], "second.pdf", first.version.evidence_item)
+    imp(user, pdf("Awaiting assignment"), name="unassigned.pdf", attach_to=first.version.evidence_item)
+
+    def names(query=""):
+        return {row["original_name"] for row in client.get(f"/api/processing-jobs{query}").json()}
+
+    assert names("?proceeding=C1") == {"first.pdf"}
+    assert names("?proceeding=C2") == {"second.pdf"}
+    assert names("?no_case=1") == {"unassigned.pdf"}
+    assert names() == {"first.pdf", "second.pdf", "unassigned.pdf"}
+
+
+def test_correspondence_inbox_scopes_attachment_flag_to_visible_child_version(client, user, cases):
+    parent = imp(user, pdf("Container"), cases["C1"], "mail.pdf", area="correspondence")
+    child = imp(user, pdf("Attached version"), cases["C2"], "attached.pdf")
+    imp_shared(user, pdf("Other version"), cases["C1"], "different.pdf", child.version.evidence_item)
+    FamilyLink.objects.create(
+        parent_version=parent.version, child_item=child.version.evidence_item, child_version=child.version,
+        child_acquisition=child.acquisition, role=FamilyLink.Role.ATTACHMENT, locator="1.2",
+        filename="attached.pdf",
+    )
+
+    def has_attachments(query=""):
+        rows = client.get(f"/api/inbox?correspondence=1&item_id={parent.acquisition.pk}{query}").json()["results"]
+        row, = rows
+        return row["has_attachments"]
+
+    assert has_attachments()
+    assert not has_attachments("&proceeding=C1")
+    grant(child.acquisition, cases["C1"])
+    assert has_attachments("&proceeding=C1")

@@ -126,3 +126,105 @@ def test_hosted_ai_needs_the_policy(client, chats, user):
 def test_activity_needs_enough_messages(chats):
     act = tz_hint.activity(source_for(chats["whatsapp"]))
     assert sum(act["hours"]) == act["messages"] == 8 and act["quiet_from"] is None
+
+
+@pytest.mark.parametrize("kind", ["timezone_hint", "participant_match"])
+def test_access_revoked_while_queued(client, user, chats, local_ai, answers, kind):
+    from caseorg_core.chats.services import assist
+    from .test_linked_evidence import revoke
+
+    label = chats["whatsapp"]
+    resp = client.post(f"{chat_base(label)}/assist", {"kind": kind}, format="json")
+    assert resp.status_code == 202
+    revoke(label if kind == "timezone_hint" else chats["sms"], user)
+    assist.execute(resp.json()["run_id"])
+    assert not answers.prompts
+    assert ChatAssistRun.objects.get(run_id=resp.json()["run_id"]).status == "failed"
+
+
+def test_case_window_applies_to_queued_chat_and_saved_anchor(client, user, chats, local_ai, answers):
+    from caseorg_core.ai.services import scope
+    from caseorg_core.cases.models import Proceeding
+    from caseorg_core.chats.services import assist
+    from caseorg_core.citations.models import Anchor
+    from .test_case_scope import _add
+
+    base = chat_base(chats["whatsapp"])
+    case = Proceeding.objects.get(code="C1")
+    aid = client.post(f"{base}/anchor", {"from_seq": 2, "to_seq": 2}, format="json").json()["id"]
+    anchor = Anchor.objects.get(pk=aid)
+    assert scope.is_anchor_allowed(user, anchor, case)
+    response = client.post(f"{base}/assist", {"kind": "timezone_hint"}, format="json")
+    run_id = response.json()["run_id"]
+    _add(client, mode="exclude", end="2040-01-01T00:00:00Z")
+    assert not scope.is_anchor_allowed(user, anchor, case)
+    assist.execute(run_id)
+    assert not answers.prompts
+    assert ChatAssistRun.objects.get(run_id=run_id).status == "failed"
+
+
+def test_local_assist_uses_constrained_answers(client, chats, local_ai, monkeypatch, django_capture_on_commit_callbacks):
+    from caseorg_core.ai.services import providers
+    from caseorg_core.chats.services import assist
+
+    local_ai.model_id = "qwen3.5:4b-q4_K_M"
+    local_ai.save()
+    label = chats["whatsapp"]
+    formats = []
+
+    def complete(self, profile, system, prompt, **options):
+        fields = options["json_schema"]["properties"]
+        formats.append(fields)
+        if "timezone" in fields:
+            assert "(assumed)" not in prompt
+            return json.dumps({"timezone": "UTC", "confidence": "high", "reasons": [
+                {"message": 2, "quote": "12:06", "why": "Timestamp only"},
+                {"message": 999, "quote": "Running late", "why": "Unsent message"}]})
+        if "names" in fields:
+            assert "#2: Running late" in prompt
+            return '{"names":[{"message":2,"name":"Invented Person","note":""}]}'
+        if "groups" in fields:
+            assert "Running late" not in prompt and fields["groups"]["maxItems"] == 5
+            return '{"groups":[]}'
+        if "matches" in fields:
+            ids = fields["matches"]["items"]["properties"]
+            assert set(ids["this"]["enum"]).isdisjoint(ids["other"]["enum"])
+            return '{"matches":[]}'
+        assert "strip_leading" not in fields["spec"]["properties"]
+        return '{"base":"whatsapp-android","spec":{"strip_leading":"true"},"reason":"Already recognised"}'
+
+    monkeypatch.setattr(providers.LocalCompatibleAdapter, "complete", complete)
+    for kind in assist.KINDS:
+        result = ask(client, label, django_capture_on_commit_callbacks, kind=kind)
+        assert result["status"] == "done", result
+        if kind == "name_proposals":
+            assert not result["proposal"]["names"] and "Invented Person" not in str(result)
+        if kind == "format_profile":
+            assert result["proposal"].get("strip_leading") != "true"
+        if kind == "timezone_hint":
+            assert result["outcome"] == "invalid" and not result["proposal"]["timezone"]
+    assert len(formats) == len(assist.KINDS)
+
+
+def test_unrelated_short_sender_names_are_not_a_match():
+    from caseorg_core.chats.services.assist import _supported_match
+
+    def sender(name):
+        return {"name": name, "phone": "", "handle": ""}
+
+    assert not _supported_match({"this": sender("Cy"), "other": sender("Dee")})
+    assert not _supported_match({"this": sender("Alex Kim"), "other": sender("Alex Brown")})
+    assert _supported_match({"this": sender("Alex Doe"), "other": sender("Alexander Doe")})
+
+
+def test_import_groups_need_matching_metadata():
+    from caseorg_core.chats.services.assist import _supported_group
+
+    group = {"chats": [{"source": 1}, {"source": 2}]}
+    rows = {i: {"title": str(i), "platform": "sms", "file": "", "people": ["Cy"]} for i in (1, 2)}
+    assert not _supported_group(group, rows)
+    for row in rows.values():
+        row["people"].append("Dee")
+    assert _supported_group(group, rows)
+    rows[2]["platform"] = "whatsapp"
+    assert not _supported_group(group, rows)

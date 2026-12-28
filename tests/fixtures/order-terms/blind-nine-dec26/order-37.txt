@@ -1,0 +1,9 @@
+parties
+Silen Rowcombe | Rowcombe | applicant
+Orla Mosslake | Mosslake | respondent
+page
+1. The interim appeal is allowed.
+2. The order requiring Orla Mosslake to vacate the workshop on 7 June 2026 is set aside.
+3. Permission is granted to the applicant to rely on the survey dated 10 June 2026.
+4. The proposed further site visit is unnecessary. No directions are made for one.
+expect

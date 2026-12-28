@@ -1,18 +1,23 @@
-import { DownloadOutlined } from "@ant-design/icons";
+import { passageText } from "../pdf/cite";
+import { DownloadOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Skeleton } from "antd";
+import { RefLink } from "@caseorg/ui/links/RefLink";
 import { fileUrl } from "@caseorg/api-client/api";
 import { PdfReader, type SelectionAction } from "../pdf/PdfReader";
 import { getAnchor, sourceUses } from "../pdf/types";
-import { HtmlViewer } from "./HtmlViewer";
+import { TextSectionsViewer } from "./TextSectionsViewer";
 import { ImageViewer } from "./ImageViewer";
 import { SheetViewer } from "./SheetViewer";
 import { MarkdownViewer } from "./MarkdownViewer";
-import { OcrButton } from "./OcrButton";
+import { MediaViewer } from "./MediaViewer";
+import { OcrButton, OcrMenu } from "./OcrButton";
 import { ProcessingState } from "./ProcessingState";
-import { useReadOnly } from "./readOnly";
+import { ReadOnlyContext, useReadOnly } from "./readOnly";
+import { transcriptLines } from "./transcriptHref";
 import { readerQuery } from "./types";
+import { opensText, sectionMatch } from "./readerPins";
 import "./source.css";
 
 export interface SourceViewerProps {
@@ -26,14 +31,19 @@ export interface SourceViewerProps {
   readingId?: number;
   readingLine?: number;
   readingPassage?: number;
+  searchHit?: string;
   rowId?: number;
   cell?: string;
   onPageChange: (page: number) => void;
   defaultClaim?: string;
   /** Screen-specific action on a selected PDF passage (PDFs only). */
   selectionAction?: SelectionAction;
+  /** Opens the screen's "Find in this document" from a paged source's toolbar. */
+  onFind?: () => void;
   /** A new reading was explicitly published outside this viewer. */
   readingRevision?: number;
+  /** Let the full reader switch its outline and pages together with the cited text. */
+  sectionView?: { pdfFor?: number | string; selectPdf: (passage?: number | string) => void };
 }
 
 /** "Where am I" text for SourceHeader, by kind. */
@@ -45,12 +55,24 @@ export function viewerWhere(kind: string | undefined, page: number): string | un
       return "HTML (sanitized preview)";
     case "markdown":
       return "Markdown";
+    case "ods":
+      return "OpenDocument spreadsheet";
+    case "odt":
+      return "OpenDocument text";
+    case "rtf":
+      return "Rich Text";
     case "xlsx":
       return "Excel workbook";
     case "csv":
       return "CSV";
     case "image":
       return "image";
+    case "audio":
+      return "audio recording";
+    case "video":
+      return "video recording";
+    case "other":
+      return "original file";
     case "email":
       return `email fixed PDF page ${page}`;
     default:
@@ -62,6 +84,8 @@ export function viewerWhere(kind: string | undefined, page: number): string | un
 export function SourceViewer(props: SourceViewerProps) {
   const { code, label, version: v, kind, page, anchorId, readingId, onPageChange, defaultClaim, selectionAction } = props;
   const paged = kind === "pdf";
+  const [localPdf, selectLocalPdf] = useState<number | string>();
+  const { pdfFor, selectPdf } = props.sectionView ?? { pdfFor: localPdf, selectPdf: selectLocalPdf };
   const readOnly = useReadOnly();
   const model = useQuery({
     ...readerQuery(code, label, v, kind, anchorId, props.rowId, readingId),
@@ -111,7 +135,8 @@ export function SourceViewer(props: SourceViewerProps) {
         rev={props.readingRevision == null ? rev : `${props.readingRevision}-${rev}`}
         selectionAction={selectionAction}
         latestRun={model.data?.latest_run}
-        toolbarExtra={<OcrButton code={code} label={label} version={v} run={model.data?.latest_run} />}
+        onFind={props.onFind}
+        toolbarExtra={<OcrMenu code={code} label={label} version={v} run={model.data?.latest_run} />}
       />
     );
   }
@@ -119,9 +144,15 @@ export function SourceViewer(props: SourceViewerProps) {
   if (model.isError) return <Alert type="error" showIcon banner title={`Could not open this source: ${model.error.message}`} />;
 
   const m = model.data;
-  const state = m.historical || readOnly ? null
+  const format = m.reader_kind ?? m.kind;
+  const media = m.kind === "audio" || m.kind === "video";
+  const state = m.historical || readOnly || media ? null
     : <ProcessingState code={code} label={label} version={v} run={m.latest_run} />;
   const common = { code, model: m, focus: focus.data, uses: uses.data, defaultClaim };
+  const requestedHit = anchorId || readingId || props.rowId ? undefined : props.searchHit;
+  const match = sectionMatch(m, requestedHit);
+  const textProps = { ...common, focus: match ?? focus.data };
+  const readingKey = `${code}:${label}:${v}:${m.run?.id}`;
   const focusNote =
     focus.isError ? (
       <Alert type="error" showIcon banner title="The linked passage is not available in this proceeding." />
@@ -134,8 +165,27 @@ export function SourceViewer(props: SourceViewerProps) {
       />
     ) : null;
 
+  const linked = focus.data?.locator?.kind === "section" && (m.kind === "docx" || m.kind === "email")
+    && focus.data.label === label && focus.data.version === v ? focus.data
+    : m.kind === "docx" || m.kind === "email" ? match : undefined;
+  const textOpen = opensText(m.kind, linked, pdfFor);
+  const hint = linked?.locator.kind === "section" ? linked.locator.page_hint : null;
+  const fixedPage = hint && hint > 0 && hint <= (m.run?.page_count ?? 0) ? hint : null;
+  const sectionSwitch = linked && m.rendition && (
+    <div className="src-note" role="note">
+      <span>{match ? "Search result in the reading text" : textOpen ? "Cited text" : "The citation points to the reading text."}
+        {fixedPage ? " · Approximate PDF page " + fixedPage : " · No PDF page recorded"}</span>
+      <Button size="small" type="link" onClick={() => {
+        selectPdf(textOpen ? linked.id : undefined);
+        if (textOpen && fixedPage) onPageChange(fixedPage);
+      }}>{textOpen ? "Show fixed PDF" : match ? "Show result" : "Show cited text"}</Button>
+    </div>
+  );
+
   let body;
-  if (m.kind === "docx") {
+  if (textOpen && (m.kind !== "email" || m.rendition)) {
+    body = <TextSectionsViewer key={readingKey} {...textProps} />;
+  } else if (m.kind === "docx") {
     const tracked = m.run?.details?.tracked_changes;
     const passage = readingId && props.readingPassage
       ? m.blocks.find((block) => block.id === props.readingPassage)
@@ -178,6 +228,7 @@ export function SourceViewer(props: SourceViewerProps) {
               anchorId={anchorId}
               readingId={readingId}
               onPageChange={onPageChange}
+              onFind={props.onFind}
               defaultClaim={defaultClaim}
               latestRun={null}
             />
@@ -185,14 +236,14 @@ export function SourceViewer(props: SourceViewerProps) {
         ) : null}
       </>
     );
-  } else if (m.kind === "email" && m.rendition) {
+  } else if (m.kind === "email" && (m.rendition || m.blocks.length > 0)) {
     body = (
       <>
         <div className="src-note" role="note">
-          <span>
+          {m.rendition ? <span>
             Fixed PDF reading copy of the email. Page numbers and highlights refer to this frozen rendering
             {m.run?.details?.rendering ? ` (${String(m.run.details.rendering.converter ?? "")})` : ""}.
-          </span>
+          </span> : <span>No fixed PDF is available. Showing the saved email text.</span>}
           <Button
             size="small"
             type="link"
@@ -202,7 +253,7 @@ export function SourceViewer(props: SourceViewerProps) {
             Original email
           </Button>
         </div>
-        <div style={{ flex: 1, minHeight: 0 }}>
+        {m.rendition ? <div style={{ flex: 1, minHeight: 0 }}>
           <PdfReader
             key={`${label}:${v}:${m.rendition.id}`}
             code={code}
@@ -214,16 +265,22 @@ export function SourceViewer(props: SourceViewerProps) {
             defaultClaim={defaultClaim}
             latestRun={null}
           />
-        </div>
+        </div> : (
+          <ReadOnlyContext.Provider value>
+            <TextSectionsViewer key={readingKey} {...textProps} />
+          </ReadOnlyContext.Provider>
+        )}
       </>
     );
-  } else if (m.kind === "html") {
-    body = <HtmlViewer {...common} />;
-  } else if (m.kind === "xlsx" || m.kind === "csv") {
+  } else if (format === "html" || format === "rtf" || format === "odt") {
+    body = <TextSectionsViewer key={readingKey} {...textProps} />;
+  } else if (format === "xlsx" || format === "csv" || format === "ods") {
     body = <SheetViewer key={`${code}:${label}:${v}:${m.run?.id}:${!!m.historical}`}
       rowId={anchorId ? undefined : props.rowId} cell={anchorId ? undefined : props.cell} {...common} />;
   } else if (m.kind === "markdown") {
-    body = <MarkdownViewer {...common} />;
+    body = <MarkdownViewer key={readingKey + (match?.id ?? "")} {...textProps} />;
+  } else if (media) {
+    body = <MediaViewer key={`${code}:${label}:${v}`} code={code} model={m} focus={focus.data} uses={uses.data} defaultClaim={defaultClaim} />;
   } else if (m.kind === "image") {
     body = (
       <>
@@ -233,6 +290,17 @@ export function SourceViewer(props: SourceViewerProps) {
         </div>
         <ImageViewer key={rev} {...common} />
       </>
+    );
+  } else if (focus.data && transcriptLines(code, focus.data)) {
+    const lines = transcriptLines(code, focus.data)!;
+    body = (
+      <div className="src-note" role="note">
+        <div>
+          <strong>{lines.where}</strong>
+          <blockquote>{passageText(focus.data)}</blockquote>
+          {!readOnly && <RefLink to={lines.href}>Open these lines in the transcript</RefLink>}
+        </div>
+      </div>
     );
   } else {
     body = (
@@ -247,8 +315,13 @@ export function SourceViewer(props: SourceViewerProps) {
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", minHeight: 0 }}>
       {state}
-      {m.kind !== "docx" && focusNote}
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{body}</div>
+      {requestedHit && !match && <Alert type="warning" showIcon banner
+        title="This search result no longer matches the current reading. Search again to locate the words." />}
+      {(m.kind !== "docx" || textOpen) && focusNote}
+      {sectionSwitch}
+      <ReadOnlyContext.Provider value={readOnly || !!m.historical || !!readingId || (textOpen && m.kind === "email")}>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{body}</div>
+      </ReadOnlyContext.Provider>
     </div>
   );
 }

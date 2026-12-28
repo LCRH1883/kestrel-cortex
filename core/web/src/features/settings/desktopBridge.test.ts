@@ -9,6 +9,7 @@ import {
   showUpdates,
   isDesktopApp,
   openInDefaultApp,
+  restoreBackup,
   type DesktopHost,
 } from "./desktopBridge.ts";
 
@@ -23,12 +24,22 @@ describe("desktopBridge", () => {
       },
     };
     assert.equal(isDesktopApp(desktopHost), true);
+    assert.equal(isDesktopApp({ ...desktopHost, __CORTEX_NO_COMMANDS__: true }), false);
   });
 
   it("throws a clear error when called outside the desktop app", async () => {
     await assert.rejects(() => getDesktopInfo({}), /desktop application/i);
     await assert.rejects(() => showUpdates({}), /desktop application/i);
     await assert.rejects(() => createSupportBundle({}), /desktop application/i);
+  });
+
+  it("hands a confirmed restore to the desktop app with its key", async () => {
+    const said = await restoreBackup({ plan: "p", word: "RESTORE", key: "k" }, { __TAURI_INTERNALS__: { invoke: async (cmd, args) => {
+      assert.equal(cmd, "restore_backup");
+      assert.deepEqual(args, { request: { plan: "p", word: "RESTORE", key: "k" } });
+      return { state: "done", message: null, server_url: "http://127.0.0.1:1" } as never;
+    } } });
+    assert.equal(said.state, "done");
   });
 
   it("requests only the native file picker from Settings", async () => {

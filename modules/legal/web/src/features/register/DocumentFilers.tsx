@@ -41,7 +41,7 @@ export function DocumentFilers({ code, document, parties, groups }: {
 
   return (
     <>
-      <span>{documentFilerNames(document).join(", ") || "—"}</span>
+      {documentFilerNames(document).map((name) => <span key={name} className="chip chip--person">{name}</span>)}
       <Button size="small" type="link" onClick={open}>Edit filers</Button>
       {selection && (
         <Modal
@@ -52,7 +52,7 @@ export function DocumentFilers({ code, document, parties, groups }: {
           onOk={() => save.mutate(selection)}
           onCancel={() => setSelection(null)}
         >
-          {save.error && <Alert type="error" message={save.error.message} showIcon />}
+          {save.error && <Alert type="error" title={save.error.message} showIcon />}
           <PartySelectionSelect
             label="Filed / sent by"
             parties={parties}

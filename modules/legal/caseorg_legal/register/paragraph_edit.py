@@ -20,11 +20,13 @@ from django.http import Http404
 
 from caseorg_core import audit
 
+from . import paragraph_marks as marks_mod
 from . import paragraph_numbering as numbering
 from . import paragraph_pages as pages_mod
 from .models import (
     ParagraphAnchor,
     ParagraphClaimLink,
+    ParagraphFactLink,
     ParagraphMapping,
     ResponseMatch,
 )
@@ -34,7 +36,10 @@ RENUMBERED = "register.paragraphs_renumbered"
 EDITABLE_FIELDS = [
     "part", "kind", "level", "label", "label_pinned", "source_label", "order", "text", "corrected_text",
     "anchor", "pleading_paragraph", "page", "page_end", "page_manual", "source_offset", "page_spans",
+    "marks", "left_out",
 ]
+LEFT_OUT = "register.paragraph_left_out"
+STRUCK = "register.paragraph_struck"
 
 
 class Edit:
@@ -52,6 +57,7 @@ class Edit:
         self.paras: list[ParagraphAnchor] = list(dfv.paragraphs.order_by("order", "id"))
         self.starts: list[tuple[str, int]] = []
         self.deleted: list[ParagraphAnchor] = []
+        self.notes: list[tuple[str, ParagraphAnchor, dict]] = []  # activity-log entries for hand marks
 
     # ---- lookups -------------------------------------------------------------------------
     def get(self, paragraph_id: int) -> ParagraphAnchor:
@@ -153,6 +159,7 @@ class Edit:
         if len(pieces) < 2:
             raise ValueError("Each part of a split needs some text.")
         spans, fallback = p.page_spans, p.page
+        whole = p.marks
         made: list[ParagraphAnchor] = []
         prev = p
         for n, (a, b, raw, body) in enumerate(pieces):
@@ -162,8 +169,10 @@ class Edit:
                 level, printed, rest = numbering.guess_level_and_label(body, prev.level, prev.label)
             dropped = lead + (body.find(rest) if rest and printed else 0)
             piece_spans = pages_mod.slice_spans(spans, a, b, fallback, shift=dropped)
+            piece_marks = marks_mod.sliced(whole, a, b, dropped, first=n == 0)
             if n == 0:
                 p.text = rest
+                p.marks = piece_marks
                 p.page_spans = piece_spans
                 pages_mod.apply_spans(p)
                 continue
@@ -172,6 +181,7 @@ class Edit:
                 level=p.level if level is None else level, label=self._temp_label(), source_label=printed,
                 text=rest, page_spans=piece_spans, page=pages_mod.page_at(spans, a, fallback), created_by=self.actor,
                 source_offset=pages_mod.offset_on_page(spans, a + lead, fallback, p.source_offset),
+                marks=piece_marks, left_out=p.left_out,
             )
             pages_mod.apply_spans(new)
             new.save()
@@ -189,8 +199,9 @@ class Edit:
         keep, drop = (self.paras[j], p) if j < i else (p, self.paras[j])
         self.ensure_spans(keep, drop)
         if keep.corrected_text or drop.corrected_text:
-            keep.corrected_text = f"{keep.corrected_text or keep.text}\n{drop.corrected_text or drop.text}"
+            keep.corrected_text = f"{keep.effective_text}\n{drop.effective_text}"
         keep.page_spans = pages_mod.join_spans(keep, drop)
+        keep.marks = marks_mod.joined(keep, drop, len(keep.text) + 1)
         keep.text = f"{keep.text}\n{drop.text}".strip()
         last = drop.page_end or drop.page
         if keep.page_manual and last and keep.page and last > keep.page:
@@ -284,6 +295,24 @@ class Edit:
         if p.page_end and p.page_end <= page:
             p.page_end = None
 
+    def set_left_out(self, p: ParagraphAnchor, left_out: bool) -> None:
+        """Keep the row but take it out of the pleading's content (or put it back)."""
+        if p.left_out == bool(left_out):
+            return
+        p.left_out = bool(left_out)
+        self.notes.append((LEFT_OUT, p, {"left_out": p.left_out}))
+
+    def set_struck(self, p: ParagraphAnchor, start: int, end: int, struck: bool) -> None:
+        """Strike out text[start:end] by hand, or take the strike-out off it."""
+        marks_mod.strike(p, start, end, struck)
+        self.notes.append((STRUCK, p, {"struck": bool(struck), "from": start, "to": end}))
+
+    def reset_marks(self, p: ParagraphAnchor) -> None:
+        """Back to what the PDF prints struck out and underlined."""
+        if marks_mod.is_manual(p):
+            p.marks = None  # worked out again when the edit is saved
+            self.notes.append((STRUCK, p, {"reset": True}))
+
     def set_style(self, part: str, style: dict) -> None:
         styles = dict(self.dfv.paragraph_styles or {})
         styles[part or ""] = numbering.clean_style(style)
@@ -312,7 +341,7 @@ class Edit:
         return into
 
     # ---- saving --------------------------------------------------------------------------
-    def finish(self, dry_run: bool = False) -> list[dict]:
+    def finish(self, dry_run: bool = False, *, reading: marks_mod.Reading | None = None) -> list[dict]:
         """Save everything: document order, renumbered labels, and the activity-log entry."""
         for n, p in enumerate(self.paras, start=1):
             p.order = n
@@ -341,11 +370,17 @@ class Edit:
         ]
         for p in self.deleted:
             p.delete()
+        marks_mod.refresh(self.proceeding, self.dfv, self.paras, reading=reading)
         # Two steps so swapping labels never trips the "one label per Part" rule.
         ParagraphAnchor.objects.filter(
             id__in=[p.id for p in self.paras], kind=ParagraphAnchor.Kind.PARAGRAPH
         ).update(label=Concat(Value("~"), Cast("id", CharField())))
         ParagraphAnchor.objects.bulk_update(self.paras, EDITABLE_FIELDS)
+        for action, p, detail in [] if dry_run else self.notes:
+            audit.record(
+                self.actor, action, target=("document_version", self.dfv.id, str(self.dfv)),
+                proceeding=self.proceeding, detail={"paragraph": p.label or f"#{p.id}", "part": p.part, **detail},
+            )
         if changes and not dry_run:
             audit.record(
                 self.actor, RENUMBERED, target=("document_version", self.dfv.id, str(self.dfv)),
@@ -384,7 +419,7 @@ def _item(p: ParagraphAnchor) -> numbering.Item:
 def _has_links(p: ParagraphAnchor) -> bool:
     return (
         p.claim_links.exists() or p.response_matches.exists() or p.answered_paragraphs.exists()
-        or p.relief_items.exists()
+        or p.relief_items.exists() or p.fact_links.exists()
     )
 
 
@@ -397,6 +432,12 @@ def move_links(src: ParagraphAnchor, dst: ParagraphAnchor) -> None:
             if link.note and link.note not in existing.note:
                 existing.note = f"{existing.note} {note} {link.note}".strip()[:300]
                 existing.save(update_fields=["note"])
+            link.delete()
+        else:
+            link.paragraph = dst
+            link.save(update_fields=["paragraph"])
+    for link in ParagraphFactLink.objects.filter(paragraph=src):
+        if ParagraphFactLink.objects.filter(paragraph=dst, proposition_id=link.proposition_id).exists():
             link.delete()
         else:
             link.paragraph = dst

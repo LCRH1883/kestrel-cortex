@@ -1,5 +1,4 @@
 import {
-  CheckCircleFilled,
   CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
@@ -7,13 +6,19 @@ import {
   LoginOutlined,
   LogoutOutlined,
   ReloadOutlined,
+  RollbackOutlined,
   WarningFilled,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Input, Space, Spin, Tag } from "antd";
+import { Alert, App as AntApp, Button, Input, Space, Spin } from "antd";
 import { useState } from "react";
 import { api } from "@caseorg/api-client/api";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { confinementBadgeLabel } from "../ai/agentRuns";
+import { AiKeyField } from "./AiKeyField";
+import { GeminiKeyNote } from "./GeminiKeyNote";
 import type { AgentRegistryEntry, ManagedAgentId } from "../ai/types";
 
 interface RegistryResponse {
@@ -21,7 +26,7 @@ interface RegistryResponse {
 }
 
 export function ManagedAgentsInstallBlock() {
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
   const qc = useQueryClient();
   const [apiKeyOpen, setApiKeyOpen] = useState<string | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
@@ -52,6 +57,19 @@ export function ManagedAgentsInstallBlock() {
       message.info("Download started. This runs in Cortex Case's isolated folder.");
     },
     onError: (err: Error) => message.error(err.message || "Could not start install."),
+  });
+
+  const versionMut = useMutation({
+    mutationFn: ({ agentId, version }: { agentId: ManagedAgentId; version: string }) =>
+      api(`ai/agents/${agentId}/version`, { method: "POST", body: JSON.stringify({ version }) }),
+    onSuccess: (_res, { version }) => {
+      refresh();
+      message.success(`New runs now use v${version}.`);
+    },
+    onError: (err: Error) => {
+      refresh();
+      message.error(err.message || "Could not switch version.");
+    },
   });
 
   const uninstallMut = useMutation({
@@ -119,22 +137,83 @@ export function ManagedAgentsInstallBlock() {
 
   const agents = registry.data?.agents ?? [];
 
+  /** Installed and signed in (or with a key), your own copy, or nothing yet. */
+  function state(a: AgentRegistryEntry): { tone: "ok" | "warn" | "info" | "neutral"; word: string; line: string } {
+    if (!a.managed_installed) {
+      return a.available
+        ? { tone: "info", word: "Your own copy found", line: a.system_version ? `Version ${a.system_version}` : "On this computer" }
+        : { tone: "neutral", word: "Not installed", line: "Installs a separate copy, just for this app." };
+    }
+    const version = a.installed_version ? ` · version ${a.installed_version}` : "";
+    if (a.auth?.signed_in) return { tone: "ok", word: "Ready", line: `${a.auth.detail || "Signed in"}${version}` };
+    if (a.key?.source === "saved") return { tone: "ok", word: "Ready", line: `API key saved${version}` };
+    if (a.has_api_key) return { tone: "ok", word: "Ready", line: `API key set${version}` };
+    return a.can_sign_in === false
+      ? { tone: "warn", word: "API key needed", line: `Installed${version}` }
+      : { tone: "warn", word: "Not signed in", line: `Installed${version}` };
+  }
+
+  function menu(a: AgentRegistryEntry): ContextMenuItem[] {
+    const installing = a.install_state?.status === "installing";
+    const signedIn = Boolean(a.auth?.signed_in);
+    const old = a.kept_versions?.[0];
+    const items: ContextMenuItem[] = [];
+    if (a.managed_installed && a.can_install_in_app && !a.up_to_date)
+      items.push({
+        key: "update",
+        label: a.up_to_date === false ? `Update to v${a.pinned_version}` : "Update",
+        icon: <DownloadOutlined />,
+        disabled: installing || installMut.isPending,
+        reason: "Busy",
+        onSelect: () => installMut.mutate(a.id),
+      });
+    if (a.managed_installed && old)
+      items.push({
+        key: "version",
+        label: `Use v${old} again…`,
+        icon: <RollbackOutlined />,
+        disabled: installing || versionMut.isPending,
+        reason: "Busy",
+        onSelect: () =>
+          void modal.confirm({
+            title: `Use v${old} again?`,
+            content: `v${a.installed_version} stays on this computer, so you can switch back. A run under way is not affected.`,
+            okText: `Use v${old}`,
+            onOk: () => versionMut.mutateAsync({ agentId: a.id, version: old }).catch(() => undefined),
+          }),
+      });
+    if ((a.available && a.key) || (a.managed_installed && a.id === "codex" && !signedIn))
+      items.push({ key: "key", label: "API key…", icon: <KeyOutlined />, onSelect: () => setApiKeyOpen(a.id) });
+    if (a.managed_installed && signedIn)
+      items.push({
+        key: "sign-out",
+        label: "Sign out",
+        icon: <LogoutOutlined />,
+        disabled: logoutMut.isPending,
+        reason: "Busy",
+        onSelect: () => logoutMut.mutate(a.id),
+      });
+    if (a.managed_installed)
+      items.push({
+        key: "remove",
+        label: "Remove",
+        icon: <DeleteOutlined />,
+        danger: true,
+        disabled: installing || uninstallMut.isPending,
+        reason: "Busy",
+        onSelect: () => uninstallMut.mutate(a.id),
+      });
+    return [
+      ...items,
+      ...(items.length ? [{ type: "divider" as const }] : []),
+      { key: "refresh", label: "Check again", icon: <ReloadOutlined />, onSelect: refresh },
+    ];
+  }
+
   return (
-    <div className="settings-block">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>Managed agent CLIs (isolated)</h2>
-        <Button size="small" icon={<ReloadOutlined />} loading={registry.isFetching} onClick={refresh}>
-          Refresh
-        </Button>
-      </div>
-      <p className="settings-lead">
-        Download and sign in to Codex CLI and Claude Code directly inside Cortex Case. Binaries and sign-ins are kept
-        in Cortex Case&apos;s own agent folder, completely separate from any CLIs already installed on your computer.
-      </p>
-
+    <div className="set-gap">
       {registry.isPending && <Spin size="small" />}
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <ul className="settings-proc-list" aria-label="Command-line agents">
         {agents.map((a) => {
           const installing = a.install_state?.status === "installing";
           const installErr = a.install_state?.status === "error" ? a.install_state.message : null;
@@ -142,117 +221,78 @@ export function ManagedAgentsInstallBlock() {
           const loginPending = login?.status === "pending";
           const signedIn = Boolean(a.auth?.signed_in);
           const confinement = a.enforcement.case_tools_only;
-
+          const now = state(a);
+          const canSignIn = a.managed_installed && !signedIn && a.can_install_in_app && a.can_sign_in !== false;
           return (
-            <div
-              key={a.id}
-              style={{
-                border: "1px solid var(--border, #2e3440)",
-                borderRadius: 8,
-                padding: 14,
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-              }}
-            >
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <Space size={8} wrap>
+            <li key={a.id} className="settings-backup-row">
+              <div className="settings-backup-main">
+                <span className="set-name">
                   <strong>{a.display_name}</strong>
-                  {a.managed_installed ? (
-                    <Tag color="green">
-                      <CheckCircleFilled /> Installed in app{a.installed_version ? ` · v${a.installed_version}` : ""}
-                    </Tag>
-                  ) : a.available ? (
-                    <Tag color="blue">System binary only</Tag>
-                  ) : (
-                    <Tag>Not installed</Tag>
-                  )}
-                  <Tag color={confinement.enforced ? "cyan" : "red"}>
-                    {confinementBadgeLabel(confinement.enforced_by)}
-                  </Tag>
-                  {a.managed_installed && (
-                    <Tag color={signedIn ? "green" : "orange"}>
-                      {signedIn ? (a.auth?.detail || "Signed in") : "Not signed in"}
-                    </Tag>
-                  )}
-                </Space>
-
-                <Space size={6} wrap>
-                  {a.can_install_in_app && (
-                    <Button
-                      size="small"
-                      type={a.managed_installed ? "default" : "primary"}
-                      icon={<DownloadOutlined />}
-                      loading={installing || (installMut.isPending && installMut.variables === a.id)}
-                      onClick={() => installMut.mutate(a.id)}
-                    >
-                      {a.managed_installed ? "Update" : "Download & install"}
-                    </Button>
-                  )}
-                  {a.managed_installed && !signedIn && a.can_install_in_app && (
-                    <Button
-                      size="small"
-                      type="primary"
-                      icon={<LoginOutlined />}
-                      loading={loginPending || (loginMut.isPending && loginMut.variables?.agentId === a.id)}
-                      onClick={() => loginMut.mutate({ agentId: a.id })}
-                    >
-                      Sign in
-                    </Button>
-                  )}
-                  {a.managed_installed && a.id === "codex" && !signedIn && (
-                    <Button
-                      size="small"
-                      icon={<KeyOutlined />}
-                      onClick={() => setApiKeyOpen(apiKeyOpen === a.id ? null : a.id)}
-                    >
-                      API key
-                    </Button>
-                  )}
-                  {a.managed_installed && signedIn && (
-                    <Button
-                      size="small"
-                      icon={<LogoutOutlined />}
-                      loading={logoutMut.isPending && logoutMut.variables === a.id}
-                      onClick={() => logoutMut.mutate(a.id)}
-                    >
-                      Sign out
-                    </Button>
-                  )}
-                  {a.managed_installed && (
-                    <Button
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined />}
-                      disabled={installing}
-                      loading={uninstallMut.isPending && uninstallMut.variables === a.id}
-                      onClick={() => uninstallMut.mutate(a.id)}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </Space>
+                  <StatusChip tone={now.tone}>{now.word}</StatusChip>
+                </span>
+                <span className="settings-proc-meta">
+                  {now.line} · {confinementBadgeLabel(confinement.enforced_by)}
+                </span>
               </div>
-
+              <div className="settings-backup-actions">
+                {a.can_install_in_app && !a.managed_installed && (
+                  <Button
+                    icon={<DownloadOutlined />}
+                    loading={installing || (installMut.isPending && installMut.variables === a.id)}
+                    onClick={() => installMut.mutate(a.id)}
+                  >
+                    Install
+                  </Button>
+                )}
+                {canSignIn && (
+                  <Button
+                    icon={<LoginOutlined />}
+                    loading={loginPending || (loginMut.isPending && loginMut.variables?.agentId === a.id)}
+                    onClick={() => loginMut.mutate({ agentId: a.id })}
+                  >
+                    Sign in
+                  </Button>
+                )}
+                <MoreMenu label={`More actions for ${a.display_name}`} items={menu(a)} />
+              </div>
+              <div className="settings-row-below set-agent-more">
               {installing && (
                 <div className="settings-note">
-                  <Spin size="small" style={{ marginRight: 8 }} />
-                  {a.install_state?.message || "Downloading…"}
+                  <Spin size="small" /> {a.install_state?.message || "Downloading…"}
                 </div>
               )}
 
               {installErr && (
-                <Alert type="error" showIcon message="Install failed" description={installErr} />
+                <Alert type="error" showIcon title="Install failed" description={installErr} />
               )}
 
               {!confinement.enforced && (
-                <div className="settings-note" style={{ color: "var(--warn, #d97706)" }}>
-                  <WarningFilled /> {confinement.detail}
+                <div className="settings-note set-mark-line">
+                  <WarningFilled className="set-mark-warn" aria-hidden /> {confinement.detail}
                 </div>
               )}
 
-              {apiKeyOpen === a.id && (
-                <Space.Compact style={{ maxWidth: 480 }}>
+              {apiKeyOpen === a.id && a.key && (
+                <>
+                  <AiKeyField
+                    name={a.display_name}
+                    path={`ai/agents/${a.id}/key`}
+                    state={a.key}
+                    onChanged={refresh}
+                    onClose={() => setApiKeyOpen(null)}
+                  />
+                  {a.key.can_save && a.can_sign_in !== false && (
+                    <div className="settings-note">
+                      With a key, runs use it and are billed to it, even if you are also signed in.
+                    </div>
+                  )}
+                  {a.id === "gemini" && <GeminiKeyNote />}
+                </>
+              )}
+
+              {/* Where there is no password store to use, Codex can keep a key in its own folder. */}
+              {apiKeyOpen === a.id && a.id === "codex" && a.managed_installed && !signedIn && !a.key?.can_save && (
+                <Space.Compact className="set-key">
                   <Input.Password
                     size="small"
                     placeholder="Paste OpenAI API key (stored in Cortex Case's Codex home)"
@@ -275,16 +315,15 @@ export function ManagedAgentsInstallBlock() {
                 <Alert
                   type="info"
                   showIcon
-                  message={`Complete ${a.display_name} sign-in in your browser`}
+                  title={`Complete ${a.display_name} sign-in in your browser`}
                   description={
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
+                    <div className="set-agent-more">
                       {login.verification_url && (
                         <Space size={8} wrap>
                           <a href={login.verification_url} target="_blank" rel="noreferrer">
                             {login.verification_url}
                           </a>
                           <Button
-                            size="small"
                             icon={<CopyOutlined />}
                             onClick={() => copyText(login.verification_url!, "link")}
                           >
@@ -295,9 +334,8 @@ export function ManagedAgentsInstallBlock() {
                       {login.user_code && (
                         <Space size={8} align="center">
                           <span>One-time code:</span>
-                          <code style={{ fontSize: 16, fontWeight: 700, letterSpacing: 1 }}>{login.user_code}</code>
+                          <code className="set-code">{login.user_code}</code>
                           <Button
-                            size="small"
                             icon={<CopyOutlined />}
                             onClick={() => copyText(login.user_code!, "code")}
                           >
@@ -306,15 +344,13 @@ export function ManagedAgentsInstallBlock() {
                         </Space>
                       )}
                       {login.accepts_code && (
-                        <Space.Compact style={{ maxWidth: 420 }}>
+                        <Space.Compact>
                           <Input
-                            size="small"
                             placeholder="If the browser shows a code, paste it here"
                             value={codeDraft[a.id] ?? ""}
                             onChange={(e) => setCodeDraft((prev) => ({ ...prev, [a.id]: e.target.value }))}
                           />
                           <Button
-                            size="small"
                             type="primary"
                             disabled={!(codeDraft[a.id] ?? "").trim()}
                             loading={submitCodeMut.isPending}
@@ -335,12 +371,13 @@ export function ManagedAgentsInstallBlock() {
               )}
 
               {login?.status === "error" && login.message && (
-                <Alert type="error" showIcon message="Sign-in did not complete" description={login.message} />
+                <Alert type="error" showIcon title="Sign-in did not complete" description={login.message} />
               )}
-            </div>
+              </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

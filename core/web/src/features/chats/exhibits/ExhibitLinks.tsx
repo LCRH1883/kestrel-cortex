@@ -1,4 +1,4 @@
-import { WarningOutlined } from "@ant-design/icons";
+import { WarningOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
@@ -85,19 +85,23 @@ function Copies({ code, label, copies }: { code: string; label: string; copies: 
   );
 }
 
+/** What an exhibit copy was made from, and the copies made from a chat. */
+export function useExhibitAbout(code: string, label: string) {
+  return useQuery({
+    // Under "evidence", so making a copy (which refreshes evidence) refreshes this too.
+    queryKey: ["evidence", code, label, "chat-exhibits"],
+    queryFn: () => api<ExhibitAbout>(`proceedings/${code}/chat-exhibits/of/${encodeURIComponent(label)}`),
+    retry: false,
+  });
+}
+
 /**
  * In the evidence view of an item: what an exhibit copy of chat messages was made from, as links, and for a chat the
  * copies made from it. Both carry the warnings the server works out when a source was tagged or marked after the
  * copy was made. Shows nothing for other items, or where the product has no exhibit copies.
  */
 export function ExhibitLinks({ code, label }: { code: string; label: string }) {
-  const about = useQuery({
-    // Under "evidence", so making a copy (which refreshes evidence) refreshes this too.
-    queryKey: ["evidence", code, label, "chat-exhibits"],
-    queryFn: () => api<ExhibitAbout>(`proceedings/${code}/chat-exhibits/of/${encodeURIComponent(label)}`),
-    retry: false,
-  });
-  const d = about.data;
+  const d = useExhibitAbout(code, label).data;
   if (!d) return null;
   return (
     <>

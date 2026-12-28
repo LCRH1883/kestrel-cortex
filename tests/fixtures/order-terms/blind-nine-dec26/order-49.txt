@@ -1,0 +1,13 @@
+parties
+Saskia Moorholt | Moorholt | claimant
+Cal Derriton | Derriton | defendant
+page
+1. The cross-claim has been settled, leaving only the removal of the scaffolding.
+2. The defendant shall dismantle the scaffolding by 25 August 2027.
+3. On completion of that work the claimant must admit the building inspector to the yard.
+4. The inspector is free to bring an assistant.
+5. The defendant must make good any damage caused by dismantling within ten days of written notice of the damage.
+expect
+2 | 2027-08-25 | Cal Derriton
+3 | - | Saskia Moorholt
+5 | - | Cal Derriton

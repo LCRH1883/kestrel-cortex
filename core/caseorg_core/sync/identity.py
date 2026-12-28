@@ -132,12 +132,17 @@ def current_replica(using: str = "default"):
     """This installation's Replica row, created (as a hub) on first use."""
     from .models import Replica
 
-    replica = Replica.objects.using(using).filter(pk=1).first()
+    # Newer code runs on the older schema during an upgrade: read only the columns every schema has.
+    rows = Replica.objects.using(using).defer("instance_fingerprint")
+    replica = rows.filter(pk=1).first()
     if replica is None:
         with connections[using].cursor() as cur:
             cur.execute("SELECT caseorg_uuid_v7()")
             new_uuid = cur.fetchone()[0]
-        replica, _ = Replica.objects.using(using).get_or_create(pk=1, defaults={"uuid": new_uuid})
+            cur.execute("INSERT INTO sync_replica (id, uuid, name, role, created_at) "
+                        "VALUES (1, %s, %s, %s, now()) ON CONFLICT (id) DO NOTHING",
+                        [new_uuid, Replica._meta.get_field("name").default, Replica.Role.HUB])
+        replica = rows.get(pk=1)
     return replica
 
 
@@ -279,6 +284,20 @@ def suppress_change_capture(using: str = "default"):
 
 
 @contextmanager
+def insert_with_uuid(row_uuid, using: str = "default"):
+    """Give one local insert a shared identity, keeping normal outbox capture."""
+    conn = connections[using]
+    with transaction.atomic(using=using):
+        with conn.cursor() as cur:
+            cur.execute("SELECT current_setting('caseorg.sync_uuid', true)")
+            previous = cur.fetchone()[0] or ""
+            cur.execute("SELECT set_config('caseorg.sync_uuid', %s, true)", [str(uuid_mod.UUID(str(row_uuid)))])
+        yield
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('caseorg.sync_uuid', %s, true)", [previous])
+
+
+@contextmanager
 def tag_change_origin(replica_uuid, using: str = "default"):
     """Capture changes made in the block as coming from ``replica_uuid`` (a pushing desktop).
 
@@ -317,6 +336,13 @@ def pk_for_uuid(model, uuid):
     """The primary key of the live ``model`` row with this sync uuid, or None."""
     row_pk = _identities(model).filter(uuid=uuid).values_list("row_pk", flat=True).first()
     return None if row_pk is None else model._meta.pk.to_python(row_pk)
+
+
+def pks_for_uuids(model, uuids) -> dict:
+    """{uuid: pk} for the live ``model`` rows with these sync uuids, in one query."""
+    pk_field = model._meta.pk
+    rows = _identities(model).filter(uuid__in=list(uuids)).values_list("uuid", "row_pk")
+    return {u: pk_field.to_python(pk) for u, pk in rows}
 
 
 def uuids_for(queryset) -> dict:

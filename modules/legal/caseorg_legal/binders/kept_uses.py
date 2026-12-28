@@ -6,10 +6,26 @@ instead (``chat_exhibit_links``). When use of the item in the case is withdrawn 
 
 from __future__ import annotations
 
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from .chat_exhibit_state import records
-from .models import BinderEdition, CourtExhibit
+from .models import BinderEdition, BinderPlacement, CourtExhibit
+
+
+def frozen_binder_anchor_counts(proceeding, anchor_ids: set[int]) -> dict[int, int]:
+    """Count frozen binder placements referencing each anchor (read-only/immutable)."""
+    if not anchor_ids:
+        return {}
+    rows = (
+        BinderPlacement.objects.filter(
+            anchor_id__in=anchor_ids,
+            edition__binder__proceeding=proceeding,
+            edition__status=BinderEdition.Status.FROZEN,
+        )
+        .values("anchor_id")
+        .annotate(count=Count("id"))
+    )
+    return {row["anchor_id"]: row["count"] for row in rows}
 
 
 def kept_uses(proceeding, item) -> list[dict]:
@@ -22,7 +38,7 @@ def kept_uses(proceeding, item) -> list[dict]:
     )
     for e in editions:
         out.append({"kind": "frozen_binder_edition", "label": f"{e.binder.title}, edition {e.number}", "blocks_delete": True,
-                    "detail": f"Frozen binder edition {e.number} of {e.binder.title} already contains "
+                    "locked": True, "detail": f"Frozen binder edition {e.number} of {e.binder.title} already contains "
                     f"{item.label} and stays as it is."})
     exhibits = (CourtExhibit.objects.filter(proceeding=proceeding, evidence_item=item)
                 .exclude(status=CourtExhibit.Status.WITHDRAWN).order_by("hearing", "designation"))

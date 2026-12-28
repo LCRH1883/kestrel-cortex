@@ -1,0 +1,14 @@
+parties
+Alwen Corkmere | Corkmere | claimant
+Jory Pelliston | Pelliston | defendant
+page
+1. The dispute concerns the little printing shed on Gravel Lane. Title to the presses remains in issue.
+2. By 4 pm on 14 January 2027, Jory Pelliston shall give the claimant one complete set of keys to the shed.
+3. The claimant may attend with a locksmith at her own expense.
+4. Until trial the claimant must not take any of the presses off the premises.
+5. If a lock is changed, Alwen Corkmere must supply the defendant with a replacement key within twenty-four hours of the change.
+6. There is no order as to costs on this application.
+expect
+2 | 2027-01-14 | Jory Pelliston
+4 | - | Alwen Corkmere
+5 | - | Alwen Corkmere

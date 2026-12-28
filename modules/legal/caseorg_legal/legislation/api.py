@@ -49,6 +49,7 @@ class ProvincialImportIn(ProvinceIn):
 
 
 class UploadIn(ProvinceIn):
+    preview_key = serializers.CharField(min_length=64, max_length=64, required=False)
     kind = serializers.ChoiceField(Instrument.Kind.choices)
     title = serializers.CharField(max_length=500)
     citation = serializers.CharField(max_length=200, required=False, allow_blank=True)
@@ -233,7 +234,7 @@ def instrument_refresh(request: Request, instrument_id: int) -> Response:
 
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
-def province_upload(request: Request) -> Response:
+def province_upload(request: Request, preview: bool = False) -> Response:
     form = UploadIn(data=request.data)
     form.is_valid(raise_exception=True)
     d = form.validated_data
@@ -245,6 +246,7 @@ def province_upload(request: Request) -> Response:
         out, created = provincial.upload_law(
             jurisdiction=d["jurisdiction"], kind=d["kind"], title=d["title"], citation=d.get("citation") or "",
             official_url=d.get("official_url") or "", filename=upload.name or "", data=data, user=request.user,
+            preview=preview, preview_key=d.get("preview_key"),
         )
     except services.LegislationError as exc:
         return _error(exc)

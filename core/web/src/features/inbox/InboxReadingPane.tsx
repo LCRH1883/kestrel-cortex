@@ -1,8 +1,9 @@
-import { ArrowLeftOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, DownloadOutlined, PaperClipOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Segmented, Skeleton } from "antd";
+import { Alert, Button, Skeleton } from "antd";
 import { lazy, Suspense, useState } from "react";
 import { api, apiUrl } from "@caseorg/api-client/api";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 import { bytes } from "../evidence/kinds";
 import "./inboxReadingPane.css";
@@ -97,8 +98,8 @@ export function InboxReadingPane({ acquisitionId }: { acquisitionId: number }) {
         </section>
       )}
       {email.has_html && (
-        <Segmented size="small" aria-label="Email format" value={format} onChange={setFormat}
-          options={[{ label: "Plain text", value: "text" }, { label: "Formatted", value: "formatted" }]} />
+        <div><PickMenu label="Email format" value={format} onChange={setFormat}
+          options={[{ label: "Plain text", value: "text" }, { label: "Formatted", value: "formatted" }]} /></div>
       )}
       {format === "formatted" ? (
         <iframe title="Formatted email" className="inbox-read-frame" sandbox="" referrerPolicy="no-referrer" src={apiUrl(`${endpoint}/html`)} />

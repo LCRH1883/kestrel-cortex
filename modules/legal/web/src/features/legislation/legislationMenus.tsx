@@ -1,8 +1,9 @@
-import { CopyOutlined, ExportOutlined, FileTextOutlined, LinkOutlined, PushpinOutlined } from "@ant-design/icons";
+import { CopyOutlined, ExportOutlined, FileTextOutlined, LinkOutlined, PushpinOutlined } from "@caseorg/ui/icons";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { legislationUrl } from "@caseorg/ui/links/urls";
 import { absoluteUrl, openInNewTab, useCopy } from "../authorities/authorityMenus";
 import type { InstrumentRow } from "./api";
+import { OPEN_NEW } from "@caseorg/core-web/features/settings/newWindow";
 
 /** "Criminal Code, R.S.C. 1985, c. C-46" (title, then citation when known). */
 export function instrumentCitation(title: string, citation?: string) {
@@ -39,7 +40,7 @@ export function useLegislationMenus(
     const url = legislationUrl(code, { inst: r.id });
     return [
       { key: "open", label: "Open", onSelect: () => a.openInstrument(r.id) },
-      { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(url) },
+      { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => openInNewTab(url) },
       { type: "divider" },
       { key: "cite", label: "Copy citation", icon: <CopyOutlined />, onSelect: () => copy(instrumentCitation(title, r.citation), "Citation") },
       { key: "link", label: "Copy link", icon: <LinkOutlined />, onSelect: () => copy(absoluteUrl(url), "Link") },
@@ -50,7 +51,7 @@ export function useLegislationMenus(
     const url = legislationUrl(code, { section: s.id });
     return [
       { key: "open", label: "Open", onSelect: () => a.openSection(s.id) },
-      { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(url) },
+      { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => openInNewTab(url) },
       { type: "divider" },
       { key: "pin", label: "Pin to an argument or allegation…", icon: <PushpinOutlined />, onSelect: () => a.pinSection(s.id) },
       { key: "note", label: `Add note for ${code}…`, icon: <FileTextOutlined />, onSelect: () => a.noteSection(s.id) },

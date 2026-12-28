@@ -25,10 +25,13 @@ from django.views.decorators.csrf import csrf_exempt
 
 from caseorg_core.ai.mcp_server import McpAuthError, _rpc_error, authenticate_token, handle_jsonrpc_message
 from caseorg_core.platform.loopback import is_loopback_request
+from caseorg_core.platform.network_share import is_shared
 
 
 def is_remote_allowed() -> bool:
     """Return True when non-loopback clients may connect to /mcp."""
+    if is_shared():
+        return False
     override = getattr(settings, "MCP_HTTP_ALLOW_REMOTE", None)
     if override is not None:
         return bool(override)

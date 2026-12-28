@@ -1,0 +1,29 @@
+parties
+Redfern Tooling Pty Ltd | Redfern | plaintiff
+Sorley Banks | Banks | defendant
+page
+MAGISTRATES COURT OF QUEENSLAND
+REGISTRY: Mossvale
+NUMBER: M 1190/27
+
+Plaintiff: REDFERN TOOLING PTY LTD
+Defendant: SORLEY BANKS
+
+ORDER
+
+Before: Magistrate O'Rahilly
+Date: 30 July 2027
+Initiating document: Application filed 9 July 2027
+
+THE ORDER OF THE COURT IS THAT:
+
+1. The default judgment entered against the defendant on 28 May 2027 is set aside.
+
+2. The enforcement warrant issued on 18 June 2027 is stayed.
+
+3. The proceeding is transferred to the Magistrates Court at Coolabine.
+
+4. The costs thrown away by reason of the default judgment are reserved.
+
+Signed: Registrar
+expect

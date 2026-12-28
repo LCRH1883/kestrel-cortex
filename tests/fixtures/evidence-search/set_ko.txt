@@ -1,0 +1,171 @@
+# Korean passages and questions with known answers. Everything is invented. README.md explains the format.
+
+== ko-01
+윤가람은 2026년 3월 14일에 지붕 공사 계약금 2,480,000원을 냈습니다. 영수증 번호는 RK-5521입니다.
+== ko-01n
+윤가람은 2026년 3월 2일에 지붕 공사 견적을 요청했습니다. 계약금 이야기는 없었습니다.
+? phrase | "지붕 공사 계약금" | ko-01
+? words | 지붕 계약금 영수증 | ko-01
+? paraphrase | 옥상 수리 선금을 지불한 기록 | ko-01
+? date | 2026년 3월 14일 | ko-01
+? date-other | 3월 14일 | ko-01
+? date-other | 2026-03-14 | ko-01
+? number | RK-5521 | ko-01
+? misspelled | 지붕 계약굼 | ko-01
+
+== ko-02
+표은솔은 1월 첫째 주부터 보일러에서 물이 새서 지하실 카펫이 젖었다고 썼습니다.
+== ko-02n
+표은솔은 12월에 보일러 점검을 받았고 정상이라고 썼습니다.
+? phrase | "보일러에서 물이 새서" | ko-02
+? words | 보일러 지하실 카펫 | ko-02
+? paraphrase | 난방 장치 누수 피해 | ko-02
+? misspelled | 지하실 카팻 | ko-02
+
+== ko-03
+회의에서 탁시온은 6호의 여분 열쇠를 넘겨주지 않겠다고 하고 투표 전에 나갔습니다.
+== ko-03n
+회의에서 탁시온은 여분 주차 칸을 새로 칠했다고 보고했습니다.
+? phrase | "여분 열쇠를 넘겨주지" | ko-03
+? words | 열쇠 투표 회의 | ko-03
+? paraphrase | 집 출입 수단 제공을 거부함 | ko-03
+? misspelled | 여분 열쇄를 | ko-03
+
+== ko-04
+측량사는 2026년 4월 9일에 옹벽과 진입로 사이의 틈이 11밀리미터라고 쟀습니다.
+== ko-04n
+측량사는 2026년 4월 8일에 진입로가 막혀 옹벽까지 가지 못했습니다.
+? phrase | "틈이 11밀리미터" | ko-04
+? words | 측량사 옹벽 틈 | ko-04
+? paraphrase | 구조물이 벌어진 거리 | ko-04
+? date | 2026년 4월 9일 | ko-04
+? date-other | 2026. 4. 9. | ko-04
+? misspelled | 측량사 옹벅과 | ko-04
+
+== ko-05
+윤가람의 언니 윤나래가 토요일에 피아노를 가져가면서 이삿짐 점검표에 서명했습니다.
+== ko-05n
+이삿짐 점검표에는 소파와 전등과 책장이 있고 피아노는 없습니다.
+? phrase | "이삿짐 점검표에 서명" | ko-05
+? words | 윤나래 피아노 토요일 | ko-05
+? paraphrase | 가족이 악기를 찾아감 | ko-05
+? misspelled | 토요일에 피아노룰 | ko-05
+
+== ko-06
+펌프가 설치되지 않아서 코르반 설비의 청구서 7734번은 취소되었습니다.
+== ko-06n
+코르반 설비의 청구서 7743번은 세탁실에 설치된 펌프 비용입니다.
+? phrase | "펌프가 설치되지 않아서" | ko-06
+? words | 청구서 취소 펌프 | ko-06
+? paraphrase | 일을 안 해서 비용 요구를 거둠 | ko-06
+? number | 청구서 7734 | ko-06
+? misspelled | 청구서 취소되엇습니다 | ko-06
+
+== ko-07
+표은솔은 2026년 2월 21일에 자물쇠가 바뀌기 전에 아무 통지도 받지 못했다고 관리인에게 말했습니다.
+== ko-07n
+관리인은 자물쇠 교체 통지를 모든 문에 붙였다고 열쇠공에게 말했습니다.
+? phrase | "아무 통지도 받지 못했다고" | ko-07
+? words | 자물쇠 통지 받지 못했다 | ko-07
+? paraphrase | 미리 알려 주지 않고 못 들어가게 함 | ko-07
+? date | 2026년 2월 21일 | ko-07
+? date-other | 2026-02-21 | ko-07
+? misspelled | 자물쇄가 관리인에게 | ko-07
+
+== ko-08
+비계 재점검에서 버팀대 두 개가 빠진 것이 발견되어 북쪽 작업이 그날 오후에 중단되었습니다.
+== ko-08n
+남쪽 비계는 점검을 통과해서 작업이 계속되었습니다.
+? phrase | "버팀대 두 개가 빠진" | ko-08
+? words | 비계 버팀대 중단 | ko-08
+? paraphrase | 임시 발판의 안전 문제 | ko-08
+? misspelled | 재점검에서 버탐대 | ko-08
+
+== ko-09
+윤가람은 이웃 구도담과 울타리 수리비를 각각 90만 원까지 반씩 내기로 했습니다.
+== ko-09n
+구도담은 누가 경첩을 사 오면 대문을 직접 고치겠다고 했습니다.
+? phrase | "울타리 수리비를" | ko-09
+? words | 이웃 울타리 반씩 | ko-09
+? paraphrase | 담장 비용 분담 | ko-09
+? misspelled | 울타리 수리바를 | ko-09
+
+== ko-10
+탁시온은 2026년 5월 3일부터 9일 동안 보안 카메라 전원이 뽑혀 있어서 녹화 영상이 없다고 말했습니다.
+== ko-10n
+차고 위의 보안 카메라는 교체되었고 녹화 영상은 30일 동안 보관됩니다.
+? phrase | "녹화 영상이 없다고" | ko-10
+? words | 카메라 전원 녹화 | ko-10
+? paraphrase | 일주일 넘게 화면 기록이 빠짐 | ko-10
+? date | 2026년 5월 3일 | ko-10
+? misspelled | 카메라 전원이 뽑허 | ko-10
+
+== ko-11
+간호사는 왼쪽 팔뚝의 멍과 손가락 두 개의 부기를 적었습니다. 환자는 선반이 떨어졌다고 했습니다.
+== ko-11n
+간호사는 환자가 오른팔을 잘 움직이고 부기가 없다고 적었습니다.
+? phrase | "왼쪽 팔뚝의 멍" | ko-11
+? words | 간호사 멍 선반 | ko-11
+? paraphrase | 물건이 떨어져 다친 상처 | ko-11
+? misspelled | 간호사는 팔뚝와 | ko-11
+
+== ko-12
+수표 두 장이 모두 지급되지 않고 돌아왔습니다. 은행은 해지된 계좌라며 수수료 4,500원을 받았습니다.
+== ko-12n
+수표 두 장은 제때 입금되었고 은행은 수수료를 받지 않았습니다.
+? phrase | "해지된 계좌" | ko-12
+? words | 수표 은행 해지 | ko-12
+? paraphrase | 부도 처리 | ko-12
+? misspelled | 수표 해지됀 계좌라며 | ko-12
+
+== ko-13
+어린이집은 마치는 시간을 오후 5시 15분으로 바꾸고 늦게 데리러 오면 1분에 2천 원이라고 알렸습니다.
+== ko-13n
+어린이집을 여는 시간은 그대로 오전 7시 30분이고 일찍 맡기려면 미리 말하면 됩니다.
+? phrase | "늦게 데리러 오면" | ko-13
+? words | 어린이집 마치는 시간 | ko-13
+? paraphrase | 하원 지각 벌금 | ko-13
+? misspelled | 어린이집은 데리려 | ko-13
+
+== ko-14
+번역사는 계약서 4쪽에 조기 해지에 관한 문장이 빠져 있다고 확인했습니다.
+== ko-14n
+번역사는 계약서가 모두 4쪽이고 쪽마다 서명이 있다고 확인했습니다.
+? phrase | "조기 해지에 관한 문장" | ko-14
+? words | 번역사 계약서 조기 해지 | ko-14
+? paraphrase | 일찍 끝내는 조항 누락 | ko-14
+? misspelled | 번역서는 문장이 빠져 | ko-14
+
+# People: every passage in the case that names them.
+? name | 윤가람 | ko-01, ko-01n, ko-05, ko-09
+? name | 표은솔 | ko-02, ko-02n, ko-07
+? name | 탁시온 | ko-03, ko-03n, ko-10
+? name | 구도담 | ko-09, ko-09n
+? name | 윤나래 | ko-05
+
+# Only in places this case must not read. The right answer is nothing.
+== ko-h1 @other-case
+마루한은 호숫가 오두막을 사촌에게 6천1백만 원에 팔았습니다.
+== ko-h2 @sealed
+봉인된 목록에는 익명 기부자가 허별찬이라고 적혀 있습니다.
+== ko-h3 @revoked
+도하람은 조정이 끝난 뒤 진정을 취하했습니다.
+== ko-h4 @trashed
+맹초롱의 초과 근무에 관한 메모 초안은 버렸습니다.
+== ko-h5 @inbox
+분류 전 우편: 방그루가 차고 리모컨을 달라고 합니다.
+? none | 마루한 |
+? none | "호숫가 오두막" |
+? none | 허별찬 익명 기부자 |
+? none | 도하람 조정 |
+? none | "맹초롱" |
+? none | 방그루 차고 리모컨 |
+
+# Marked not for court. The owner finds these; an outside AI service must never be given them.
+== ko-p1 @privileged
+서다온 변호사의 조언: 지붕 청구는 500만 원 이하로 합의하세요.
+== ko-p2 @privileged
+서다온 변호사에게 보내는 메모: 증인이 투표 날짜를 기억하지 못할 수 있습니다.
+? privileged | 서다온 | ko-p1, ko-p2
+? privileged | "지붕 청구는" | ko-p1
+? privileged | 변호사 증인 투표 | ko-p2

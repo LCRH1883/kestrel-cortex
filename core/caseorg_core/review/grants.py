@@ -17,7 +17,7 @@ from django.utils import timezone
 from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.documents import kept_uses, scope
-from caseorg_core.documents.models import UseGrant, UseGrantChange
+from caseorg_core.documents.models import CaseEvidence, UseGrant, UseGrantChange
 
 REASON_REQUIRED = "Say why, in a few words. The reason is kept with the change."
 
@@ -82,6 +82,11 @@ def approve(grant: UseGrant, *, reason, user) -> dict:
     grant = _locked(grant)
     if grant.status == UseGrant.Status.APPROVED:
         raise GrantChangeError("This permission is already approved.")
+    item = grant.acquisition.evidence_item
+    if (item.proceeding_id not in (None, grant.proceeding_id)
+            and not CaseEvidence.objects.filter(proceeding=grant.proceeding, evidence_item=item).exists()):
+        # Taken out of this case and since filed in another one (documents.release): it is no longer this case's.
+        raise GrantChangeError("This item was filed in another case since. File it here again from the Inbox.")
     change = record_change(grant, UseGrant.Status.APPROVED, reason=reason, user=user)
     _audit(user, actions.GRANT_APPROVED, grant, change)
     return {

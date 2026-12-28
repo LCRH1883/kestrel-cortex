@@ -80,7 +80,10 @@ def link_evidence(request: Request, code: str, label: str) -> Response:
     if "labels" in data:
         # A batch comes from the current case list. Reject stale selections together.
         labels = list(dict.fromkeys(data["labels"]))
-        visible = scope.visible_items(proceeding).filter(area=numbering.EVIDENCE_AREA).in_bulk(labels, field_name="label")
+        visible = {
+            row.label: row
+            for row in scope.visible_items(proceeding).filter(area=numbering.EVIDENCE_AREA, label__in=labels)
+        }
         if len(visible) != len(labels):
             raise Http404("One or more selected items are no longer available in this case.")
         others = [visible[key] for key in labels]

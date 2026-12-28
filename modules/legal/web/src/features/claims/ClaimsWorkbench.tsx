@@ -1,8 +1,11 @@
+import "./worksheet.css";
 import { useQuery } from "@tanstack/react-query";
+import "./worksheet.css";
 import { Result } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type ClaimRow, type Proceeding } from "@caseorg/api-client/api";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
 import { lastKeys, writeLast } from "../lastOpened";
@@ -14,8 +17,7 @@ import { PanelFormContext, type PanelForm } from "./ui";
 
 type RightTab = "source" | "details" | "form";
 
-// Below 1280px the first-run widths leave the centre its 420px minimum with both panels open.
-const NARROW_LIMITS = { left: { def: 280, max: 480 }, right: { def: 360, min: 300, max: 900 } };
+const LIMITS = { left: { def: 300, max: 480 }, right: { def: 300, min: 300, max: 900 } };
 
 /** Home screen: allegations (left) · allegation and its linked passages (centre) · source, details, forms (right). */
 export function ClaimsWorkbench() {
@@ -25,7 +27,6 @@ export function ClaimsWorkbench() {
   const autoPicked = useRef<string | undefined>(undefined);
   const source = useSourceParams();
   const [form, setForm] = useState<PanelForm | null>(null);
-  const wide = typeof window === "undefined" || window.innerWidth >= 1280;
   const [rightTab, setRightTab] = useState<RightTab>(source.label ? "source" : "details");
 
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
@@ -78,12 +79,8 @@ export function ClaimsWorkbench() {
   }
 
   const tabs = [
-    {
-      key: "source",
-      label: "Source",
-      children: <SourcePane code={code} claim={localId} />,
-    },
     { key: "details", label: "Details", children: <ClaimDetails code={code} localId={localId} /> },
+    { key: "source", label: "Source", children: <SourcePane code={code} claim={localId} /> },
     ...(form ? [{ key: "form", label: form.title, children: form.node }] : []),
   ];
 
@@ -91,15 +88,14 @@ export function ClaimsWorkbench() {
     <PanelFormContext.Provider value={forms}>
       <Workspace
         id="claims"
-        // Rows carry ID, title, stance and counts: a little wider than the default.
-        // The source reader needs room: the right panel may grow wider here.
-        limits={wide ? { left: { def: 320, max: 480 }, right: { def: 520, min: 320, max: 900 } } : NARROW_LIMITS}
+        // The source reader may need room: the right panel can grow wider here.
+        limits={LIMITS}
         reveal={{
           right: [source.label, source.anchor, form?.key].filter(Boolean).join("|") || undefined,
         }}
         left={{
-          label: "Allegations",
-          title: `Allegations${claims.data ? ` · ${claims.data.length}` : ""}`,
+          label: "Claims",
+          title: <>Claims {claims.data && <span className="view-tab-count">{claims.data.length}</span>}</>,
           extra: <NewAllegationButton code={code} />,
           content: (
             <ClaimList
@@ -115,19 +111,19 @@ export function ClaimsWorkbench() {
           label: "Source and details",
           title: "Source and details",
           tabs,
+          popOut: localId && rightTab === "details" ? { kind: "claim", code, id: localId } : undefined,
           activeTab: rightTab,
           onTabChange: (k) => setRightTab(k as RightTab),
         }}
       >
-        <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+        <div className="cl-centre">
           {localId ? (
             <ClaimWorksheet code={code} localId={localId} claims={claims.data} />
           ) : claims.data?.length === 0 ? (
             // A new case: say how allegations start instead of showing an empty page.
-            <div className="pad" style={{ maxWidth: 560 }}>
-              <p>No allegations yet. Add one here, or select a passage in a piece of evidence and choose Link to claim.</p>
-              <NewAllegationButton code={code} primary />
-            </div>
+            <EmptyState title="No claims yet" actions={<NewAllegationButton code={code} primary />}>
+              Add one here, or select a passage in a piece of evidence and choose Link to claim.
+            </EmptyState>
           ) : null}
         </div>
       </Workspace>

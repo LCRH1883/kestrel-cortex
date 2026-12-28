@@ -1,8 +1,8 @@
-import { FileTextOutlined, PlusOutlined } from "@ant-design/icons";
+import { ClockCircleOutlined, FileTextOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Drawer } from "antd";
 import { useMemo, useState } from "react";
-import type { CorrespondenceExtension } from "@caseorg/core-web/features/correspondence/extension";
+import type { CorrespondenceExtension, CorrespondenceExtraRow } from "@caseorg/core-web/features/correspondence/extension";
 import { isDesktopApp, openInDefaultApp } from "@caseorg/core-web/features/settings/desktopBridge";
 import {
   correspondenceFileUrl,
@@ -15,45 +15,59 @@ import {
   type CorrespondenceVersion,
   type LetterTemplate,
 } from "./api";
-import { CorrespondenceDetailPanel } from "./CorrespondenceDetailPanel";
-import { LetterTemplatesPanel } from "./LetterTemplatesPanel";
+import { LetterScreen } from "./LetterScreen";
+import { LetterTemplates } from "./LetterTemplates";
 import { NewCorrespondenceDrawer } from "./NewCorrespondenceDrawer";
+import { OutstandingRequests } from "./OutstandingRequests";
+import { useEmailRequests } from "./useEmailRequests";
+import "./letters.css";
 
 const KEY = /^letter-(\d+)$/;
 
 /**
- * Letters written in the app, on the case's one Correspondence screen: New letter, Templates, the letters listed
- * beside the case's mail, and a letter's own panel (parties, drafts and signed copies, Word download).
+ * Letters written in the app, on the case's one Correspondence screen: New letter, Templates, Outstanding requests, the
+ * letters listed among the case's mail, and a letter's own screen (parties, requests, drafts and signed copies).
  * An email tracked with From/To and receipt dates opens here too (from the email's Track button); the email itself
  * stays in the mail list, so it is not listed twice.
  */
-export function useCaseLetters(code: string, open: (key?: string) => void): CorrespondenceExtension | null {
+export function useCaseLetters(code: string, open: (key?: string) => void, writtenQuery: string): CorrespondenceExtension | null {
   const { message } = AntApp.useApp();
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [templateForNew, setTemplateForNew] = useState<LetterTemplate | null>(null);
 
   const recipients = useQuery({ queryKey: ["correspondence-recipients", code], queryFn: () => getRecipients(code), enabled: !!code });
   const templates = useQuery({ queryKey: ["letter-templates", code], queryFn: () => listLetterTemplates(code), enabled: !!code });
-  const entries = useQuery({ queryKey: ["case-correspondence", code], queryFn: () => listCaseCorrespondence(code), enabled: !!code });
+  const entries = useQuery({
+    queryKey: ["case-correspondence", code, "written", writtenQuery],
+    queryFn: ({ signal }) => listCaseCorrespondence(code, { writtenQuery }, signal),
+    enabled: !!code,
+  });
 
-  const rows = useMemo(
+  const requests = useEmailRequests(code);
+  const rows = useMemo<CorrespondenceExtraRow[]>(
     () =>
       (entries.data?.items ?? [])
         .filter((e) => !e.source_email)
-        .map((e) => ({
-          key: `letter-${e.id}`,
-          title: e.subject,
-          date: e.correspondence_date,
-          secondary: [
-            e.channel_label,
-            e.status_label,
-            `${participantSummary(e.from_entries) || "—"} → ${participantSummary(e.to_entries) || "—"}`,
-          ].join(" · "),
-        }))
-        .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),
-    [entries.data],
+        .map((e) => {
+          const to = participantSummary(e.to_entries), from = participantSummary(e.from_entries);
+          const early = ["draft", "ready_for_signature", "signed"].includes(e.status);
+          return {
+            key: `letter-${e.id}`,
+            title: e.subject,
+            channel: e.channel,
+            date: e.correspondence_date,
+            way: early ? "draft" : e.direction === "outgoing" ? "outgoing" : e.direction === "incoming" ? "incoming" : "between",
+            stage: early || e.status === "superseded" ? e.status_label : undefined,
+            who: e.direction === "outgoing" ? `To ${to || "(no recipient)"}`
+              : e.direction === "incoming" ? from || "(no sender)" : `${from || "—"} to ${to || "—"}`,
+            secondary: e.first_line || `${e.channel_label} written here`,
+            marks: requests.marks[`letter-${e.id}`],
+          };
+        }),
+    [entries.data, requests.marks],
   );
 
   async function openExternal(entry: CaseCorrespondenceEntry, ver: CorrespondenceVersion, snapshot = false) {
@@ -101,27 +115,32 @@ export function useCaseLetters(code: string, open: (key?: string) => void): Corr
 
   if (!code) return null;
   return {
-    title: "Letters written here",
     rows,
+    pending: entries.isPending,
+    error: entries.error?.message,
+    messageMarks: requests.marks,
+    markFilter: requests.filter,
+    messageBand: requests.band,
+    messageActions: requests.actions,
     actions: (
       <>
-        <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => { setTemplateForNew(null); setNewOpen(true); }}>
-          New letter
+        <Button type="text" icon={<ClockCircleOutlined />} onClick={() => setRequestsOpen(true)}>
+          Outstanding requests{requests.count > 0 && <span className="ps-count num">{requests.count}</span>}
         </Button>
-        <Button size="small" icon={<FileTextOutlined />} onClick={() => setTemplatesOpen(true)}>
-          Templates
-        </Button>
+        <Button type="text" icon={<FileTextOutlined />} onClick={() => setTemplatesOpen(true)}>Templates</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { setTemplateForNew(null); setNewOpen(true); }}>New letter</Button>
       </>
     ),
-    detail: (key) => {
+    detail: (key, left) => {
       const m = KEY.exec(key);
       if (!m) return null;
       return (
-        <CorrespondenceDetailPanel
+        <LetterScreen
           key={key}
           code={code}
           entryId={Number(m[1])}
           directory={recipients.data}
+          left={left}
           onDeleted={() => open()}
           onOpenExternal={openExternal}
         />
@@ -129,6 +148,7 @@ export function useCaseLetters(code: string, open: (key?: string) => void): Corr
     },
     nodes: (
       <>
+        {requests.nodes}
         <NewCorrespondenceDrawer
           code={code}
           open={newOpen}
@@ -138,17 +158,20 @@ export function useCaseLetters(code: string, open: (key?: string) => void): Corr
           initialTemplate={templateForNew}
           onCreated={(created) => open(`letter-${created.id}`)}
         />
-        <Drawer open={templatesOpen} onClose={() => setTemplatesOpen(false)} title="Letter templates" size={720} destroyOnHidden>
-          <LetterTemplatesPanel
-            code={code}
-            directory={recipients.data}
-            onUseTemplate={(tpl) => {
-              setTemplateForNew(tpl);
-              setTemplatesOpen(false);
-              setNewOpen(true);
-            }}
-          />
+        <Drawer open={requestsOpen} onClose={() => setRequestsOpen(false)} title="Outstanding requests" destroyOnHidden>
+          <OutstandingRequests code={code} onOpen={() => setRequestsOpen(false)} />
         </Drawer>
+        <LetterTemplates
+          code={code}
+          open={templatesOpen}
+          onClose={() => setTemplatesOpen(false)}
+          directory={recipients.data}
+          onUseTemplate={(tpl) => {
+            setTemplateForNew(tpl);
+            setTemplatesOpen(false);
+            setNewOpen(true);
+          }}
+        />
       </>
     ),
   };

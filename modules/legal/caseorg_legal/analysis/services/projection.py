@@ -34,13 +34,16 @@ from django.db.models import Prefetch, Q
 
 from caseorg_legal.arguments.models import EvidenceUse
 from caseorg_legal.authorities.models import PinpointUse
-from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.cases.models import ClaimIssue, Proceeding, ProceedingParty
+from caseorg_core.cases.roles import show_kept
 from caseorg_core.chronology.models import ClaimEvent, Event, EventAccount, EventLink, EventRelation, EventRole, RelationSource
 from caseorg_core.chronology.services import View, _source_payload
 from caseorg_core.citations.models import Anchor
+from caseorg_core.transcripts import places
 
-from ..models import ElementProposition, FactualProposition, Incident, IncidentEvent, LegalElement
-from .common import AnalysisError
+from ..models import ElementProposition, Incident, IncidentEvent, LegalElement
+from .propositions import visible_propositions
+from .common import AnalysisError, text_place
 
 MAX_NODES = 200
 MAX_EDGES = 500
@@ -63,6 +66,7 @@ EDGE_LABELS = {
     "PARTICIPATED_IN": "Took part in",
     "MEMBER_OF": "Member of",
     "GOVERNED_BY": "Governed by",
+    "SAME_SOURCE": "Same source (reviewed)",
 }
 USE_KIND = {
     EvidenceUse.Direction.SUPPORTS: "SUPPORTS",
@@ -127,6 +131,7 @@ class Projection:
     mode: str
     nodes: dict[str, Node] = field(default_factory=dict)
     edges: dict[str, Edge] = field(default_factory=dict)
+    party_sides: dict[int, set[str]] = field(default_factory=dict)
     # node id -> [(edge id, neighbour id, reversed)], sorted for deterministic traversal.
     adj: dict[str, list[tuple[str, str, bool]]] = field(default_factory=dict)
 
@@ -209,8 +214,9 @@ def build(
         add_node(f"element:{el.id}", "element", el, [code_of[el.claim.proceeding_id]], el.review_status)
     props = {
         p.id: p
-        for p in FactualProposition.objects.filter(proceeding_id__in=ids).select_related("advanced_by__party")
+        for view in views for p in visible_propositions(view.proceeding).select_related("advanced_by__party")
     }
+    show_kept((props.values(), "advanced_by"))
     for p in props.values():
         add_node(f"prop:{p.id}", "prop", p, [code_of[p.proceeding_id]], p.review_status)
     incidents = {i.id: i for i in Incident.objects.filter(proceeding_id__in=ids)}
@@ -221,7 +227,7 @@ def build(
     uses = {
         u.id: u
         for u in EvidenceUse.objects.filter(proceeding_id__in=ids).select_related(
-            "claim", "proposition", "anchor__version__evidence_item"
+            "claim", "proposition", "anchor__version__evidence_item", "anchor__version__blob"
         )
     }
     use_cases = {}
@@ -232,8 +238,9 @@ def build(
 
     accounts = list(
         EventAccount.objects.filter(event_id__in=events.keys()).select_related(
-            "party", "anchor__version__evidence_item",
-            "evidence_use__anchor__version__evidence_item", "evidence_use__claim", "evidence_use__proposition",
+            "party", "anchor__version__evidence_item", "anchor__version__blob",
+            "evidence_use__anchor__version__evidence_item", "evidence_use__anchor__version__blob",
+            "evidence_use__claim", "evidence_use__proposition",
         )
     )
     # --- anchors: those cited by loaded uses and accounts (plus any anchor root)
@@ -247,8 +254,9 @@ def build(
     extra = [int(m.group(2)) for m in map(NODE_ID.match, roots)
              if m and m.group(1) == "anchor" and int(m.group(2)) not in anchors]
     if extra:
-        for a in Anchor.objects.filter(id__in=extra).select_related("version__evidence_item"):
+        for a in Anchor.objects.filter(id__in=extra).select_related("version__evidence_item", "version__blob"):
             anchors[a.id] = a
+    places.prime(anchors.values())
     anchor_cases = {aid: [v.code for v in views if v.sc.anchor_visible(a)] for aid, a in anchors.items()}
     for aid, a in anchors.items():
         add_node(f"anchor:{aid}", "anchor", a, anchor_cases[aid])
@@ -316,6 +324,11 @@ def build(
         parties[r.party_id] = r.party
         seen = party_cases.setdefault(r.party_id, [])
         seen += [c for c in ev_cases[r.event_id] if c not in seen]
+    for pid, proceeding_id, side in ProceedingParty.objects.filter(
+        party_id__in=parties, proceeding_id__in=ids,
+    ).values_list("party_id", "proceeding_id", "side"):
+        if code_of[proceeding_id] in party_cases[pid] and (not strict or proceeding_id == primary.id):
+            proj.party_sides.setdefault(pid, set()).add(side)
     for pid, party in parties.items():
         add_node(f"party:{pid}", "party", party, sorted(party_cases[pid], key=order.__getitem__))
     for r in roles:
@@ -348,6 +361,17 @@ def build(
         else:
             continue
         edge(f"gov:{pu.id}", src, f"pin:{pu.id}", "GOVERNED_BY", "issue", pu, [code_of[pu.proceeding_id]])
+
+    # Passages of items a person reviewed as one source. A suggestion never makes an edge.
+    from .origin_matches import passage_links
+
+    joined: set[int] = set()
+    for v in views:
+        for group, aid, hub in passage_links(v.proceeding, [a for a in anchors.values() if v.code in anchor_cases[a.id]]):
+            if aid not in joined:
+                joined.add(aid)
+                edge(f"same:{aid}", f"anchor:{aid}", f"anchor:{hub}", "SAME_SOURCE", "provenance", group, [v.code],
+                     "reviewed")
 
     # --- eligibility, mode and filters; then adjacency.
     for e in candidates:
@@ -452,8 +476,14 @@ def _reader_href(code: str, anchor) -> str:
 
 
 def _pages(anchor) -> str:
+    if not anchor.page_start and anchor.segments:
+        from caseorg_core.citations.services import anchor_locator, locator_label
+
+        return locator_label(anchor.version, anchor, anchor_locator(anchor))
     if not anchor.page_start:
         return ""
+    if place := text_place(anchor):
+        return place
     if anchor.page_end and anchor.page_end != anchor.page_start:
         return f"pp. {anchor.page_start}–{anchor.page_end}"
     return f"p. {anchor.page_start}"
@@ -479,7 +509,8 @@ def node_payload(proj: Projection, node_id: str, roots: set[str] | frozenset[str
                    href=f"/c/{code}/analysis/matrix?proposition={o.local_id}",
                    detail={"local_id": o.local_id, "text": _clip(o.text, 500), "advanced_by": party})
     elif n.kind == "event":
-        out.update(label=_clip(o.description), sublabel=o.date_label, href=f"/c/{code}/chronology?event={o.id}",
+        out.update(label=_clip(o.description), sublabel=o.date_label, date_start=o.date_start, date_end=o.date_end,
+                   date_precision=o.precision, date_qualifier=o.date_qualifier, href=f"/c/{code}/chronology?event={o.id}",
                    detail={"date_label": o.date_label, "precision": o.precision, "kind": o.kind})
     elif n.kind == "incident":
         out.update(label=_clip(f"{o.local_id} {o.label}"), sublabel="Incident",
@@ -499,12 +530,12 @@ def node_payload(proj: Projection, node_id: str, roots: set[str] | frozenset[str
     elif n.kind == "anchor":
         out.update(
             label=_clip(f"{o.version.evidence_item.label} v{o.version.number} {_pages(o)}".strip()),
-            sublabel=_clip(o.quote or o.description, 80) or None, href=_reader_href(code, o),
+            sublabel=_clip(places.shown(o), 80) or None, href=_reader_href(code, o),
             detail={"label": o.version.evidence_item.label, "version": o.version.number,
                     "page_start": o.page_start, "page_end": o.page_end, "quote": _clip(o.quote or o.description, 280)},
         )
     elif n.kind == "party":
-        out.update(label=_clip(o.display_name), sublabel=o.get_kind_display(),
+        out.update(label=_clip(o.display_name), sublabel=o.get_kind_display(), party_sides=sorted(proj.party_sides.get(o.id, ())),
                    href=f"/c/{code}/chronology?party={o.id}", detail={"name": o.name})
     elif n.kind == "pin":
         pin = o.pinpoint
@@ -512,6 +543,9 @@ def node_payload(proj: Projection, node_id: str, roots: set[str] | frozenset[str
                    href=f"/c/{code}/authorities?id={pin.authority_id}",
                    detail={"citation": pin.authority.citation, "pinpoint": pin.label,
                            "proposition": _clip(pin.proposition, 280), "role": o.role})
+    if n.kind in {"use", "anchor"}:
+        anchor = o.anchor if n.kind == "use" else o
+        out["evidence_type"] = anchor.version.blob.media_type
     return out
 
 
@@ -553,6 +587,9 @@ def edge_payload(proj: Projection, edge_id: str) -> dict:
     elif kind == "member":
         out.update(label=f"Member ({o.get_role_display()})", explanation=o.note,
                    record={"type": "incident_event", "id": o.id})
+    elif kind == "same":
+        own = o.proceeding_id == proj.primary.proceeding.id
+        out.update(explanation=o.basis if own else "", record={"type": "source_origin_group", "id": o.id})
     elif kind == "gov":
         out.update(label=f"Governed by ({o.get_role_display()})", record={"type": "pinpoint_use", "id": o.id})
     return out

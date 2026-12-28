@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 _BACKEND_DIR = Path(__file__).resolve().parent
-_REPO_ROOT = _BACKEND_DIR.parents[2]
+_REPO_ROOT = (_BACKEND_DIR / "../../..").resolve()  # exists even when the app is installed near the drive's root
 for _p in (_BACKEND_DIR, _REPO_ROOT / "core", _REPO_ROOT / "modules" / "legal"):
     _s = str(_p)
     if _s not in sys.path:

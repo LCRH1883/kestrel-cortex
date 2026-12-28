@@ -1,0 +1,58 @@
+/* Sign in, the code step and the first set-up (SignInFrame.tsx). */
+
+.sign-in {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 24px 16px;
+  background: var(--c-centre);
+  color: var(--c-text);
+}
+
+.sign-in-column {
+  width: 100%;
+  max-width: 400px;
+}
+
+.sign-in-logo {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 24px;
+}
+
+/* The logo is one dark ink; on a dark page it is drawn light. */
+[data-theme="dark"] .sign-in-logo {
+  filter: brightness(0) invert(0.92);
+}
+
+.sign-in h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+
+.sign-in-lead {
+  margin: 4px 0 20px;
+  color: var(--c-text-2);
+}
+
+.sign-in .ant-alert {
+  margin-bottom: 16px;
+}
+
+.sign-in .ant-form-item {
+  margin-bottom: 18px;
+}
+
+.sign-in-code.ant-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.sign-in-back.ant-btn {
+  margin-top: 8px;
+}

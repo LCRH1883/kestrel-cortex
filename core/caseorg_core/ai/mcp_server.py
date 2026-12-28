@@ -43,11 +43,11 @@ def authenticate_token(raw_token: str):
     # ai_mcptoken is RLS-protected; actor_id is unknown until the bearer token resolves.
     with rls_context(bypass=True):
         token = (
-            McpToken.objects.select_related("proceeding", "created_by", "privilege_override")
+            McpToken.objects.select_related("proceeding", "created_by")
             .filter(token_sha256=digest)
             .first()
         )
-    if token is None:
+    if token is None or not token.created_by.is_active:
         raise McpAuthError("Invalid MCP token.")
     if token.revoked_at is not None:
         raise McpAuthError("MCP token has been revoked.")
@@ -188,8 +188,9 @@ def _dispatch_authenticated_jsonrpc(
         return _rpc_result(req_id, {"tools": tools_out})
 
     if method == "tools/call":
-        from caseorg_core.ai.models import AgentRun
-        from caseorg_core.ai.services.tools import dispatch_tool
+        from caseorg_core.ai.models import AgentRun, AiProfile
+        from caseorg_core.ai.services.providers import ProviderError, hosted_content
+        from caseorg_core.ai.services import left_out, left_out_tools
 
         tool_name = params.get("name")
         tool_args = dict(params.get("arguments") or {})
@@ -199,24 +200,33 @@ def _dispatch_authenticated_jsonrpc(
         except McpAuthError as exc:
             return _rpc_error(req_id, -32002, str(exc))
 
-        override = token.privilege_override
-        if override is not None and override.proceeding_id != proceeding.id:
-            override = None
-
         agent_run = AgentRun.objects.filter(mcp_token=token).first()
 
-        result = dispatch_tool(
-            str(tool_name or ""),
-            tool_args,
-            user=token.created_by,
-            proceeding=proceeding,
-            destination=token.destination,
-            run_id=agent_run.run_id if agent_run is not None else f"mcp:{token.id}",
-            provider_name=agent_run.agent_id if agent_run is not None else f"mcp:{token.name}",
-            model_id=(agent_run.model_id if agent_run is not None and agent_run.model_id else token.destination),
-            privilege_override=override,
-            agent_run=agent_run,
-        )
+        # The app's own agents and outside ones alike get no text that gives orders to an AI, only a note in its place.
+        with left_out.collecting() as unread:
+            result = left_out_tools.call(
+                str(tool_name or ""),
+                tool_args,
+                user=token.created_by,
+                proceeding=proceeding,
+                destination=token.destination,
+                run_id=agent_run.run_id if agent_run is not None else f"mcp:{token.id}",
+                provider_name=agent_run.agent_id if agent_run is not None else f"mcp:{token.name}",
+                model_id=(agent_run.model_id if agent_run is not None and agent_run.model_id else token.destination),
+                agent_run=agent_run,
+            )
+        if agent_run is not None:
+            # Before the answer leaves: a run may only be continued while everything it read is still allowed.
+            from caseorg_core.ai.services import agent_reads
+
+            agent_reads.record(agent_run, str(tool_name or ""), result, user=token.created_by,
+                               destination=token.destination)
+            left_out_tools.record(agent_run, unread)
+        if token.destination == AiProfile.Destination.HOSTED_AI:
+            try:
+                result = hosted_content(proceeding, result)
+            except ProviderError as exc:
+                return _rpc_error(req_id, -32603, str(exc))
         return _rpc_result(
             req_id,
             {

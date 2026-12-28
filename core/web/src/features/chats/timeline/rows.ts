@@ -25,6 +25,25 @@ export interface RowOptions {
   gapMinutes: number;
   /** IANA zone for day dividers, hour/day grouping and labels. */
   tz: string;
+  /** Out-of-scope stretches of the case scope, each one row at its start (folded or opened). */
+  folds?: RowFold[];
+  /** Whether more messages load before / after these: a fold at an edge waits until it is reached. */
+  hasBefore?: boolean;
+  hasAfter?: boolean;
+}
+
+/** An out-of-scope stretch of time (case scope): Excluded, or outside every Included window. */
+export interface RowFold {
+  key: string;
+  status: "excluded" | "not_included";
+  name: string;
+  /** Inclusive; null = from the beginning. */
+  start: string | null;
+  /** Exclusive; null = to the end. */
+  end: string | null;
+  /** Messages in it per column. */
+  counts: number[];
+  open: boolean;
 }
 
 /**
@@ -76,7 +95,13 @@ export interface MessageRow<M> extends RowBase {
   same: "minute" | "hour" | "day" | null;
 }
 
-export type Row<M = RowMessage> = DayRow | SilenceRow | MessageRow<M>;
+export interface ScopeRow extends RowBase {
+  kind: "scope";
+  fold: RowFold;
+  label: string;
+}
+
+export type Row<M = RowMessage> = DayRow | SilenceRow | ScopeRow | MessageRow<M>;
 
 // ---------------------------------------------------------------- zone math (Intl only)
 
@@ -234,6 +259,17 @@ function untilLabel(next: number, from: number, tz: string) {
   return dayKey(next, tz) === dayKey(from, tz) ? t : `${dateLabel(next, tz)} ${t}`;
 }
 
+const FOLD_WORDS = { excluded: "Excluded", not_included: "Not included" } as const;
+
+/** "Excluded · Holiday · 13 Oct 2024 10:01 – 14 Oct 2024 00:00 · 4 messages" in the display zone. */
+export function foldLabel(f: RowFold, tz: string) {
+  const at = (iso: string) => `${dateLabel(Date.parse(iso), tz)} ${clock(Date.parse(iso), tz)}`;
+  const when = f.start && f.end ? `${at(f.start)} – ${at(f.end)}` : f.end ? `before ${at(f.end)}` : f.start ? `from ${at(f.start)}` : "";
+  const total = f.counts.reduce((a, b) => a + b, 0);
+  return [FOLD_WORDS[f.status], f.name, when, `${total} ${total === 1 ? "message" : "messages"} out of scope`]
+    .filter(Boolean).join(" · ");
+}
+
 const SAME: Record<Grouping, MessageRow<unknown>["same"]> = { strict: null, minute: "minute", hour: "hour", day: "day" };
 
 /**
@@ -316,8 +352,25 @@ export function buildRows<M extends RowMessage>(messages: M[], columns: RowColum
   const gapMs = opts.gapMinutes * 60000;
   let prevDay: string | null = null;
   let prevLast: number | null = null;
+  // Folds in time order, each placed once, before the first row at or after its start. One at the very start (or
+  // end) of what is loaded is placed only when nothing more loads on that side; otherwise it comes with that page.
+  const folds = [...(opts.folds ?? [])]
+    .map((f) => ({ f, at: f.start ? Date.parse(f.start) : -Infinity }))
+    .sort((a, b) => a.at - b.at);
+  let nextFold = 0;
+  const placeFolds = (until: number) => {
+    let placed = false;
+    while (nextFold < folds.length && folds[nextFold].at <= until) {
+      const { f } = folds[nextFold++];
+      if (prevLast == null && opts.hasBefore) continue;
+      rows.push({ kind: "scope", key: `f:${f.key}`, fold: f, label: foldLabel(f, opts.tz), bands: [] });
+      placed = true;
+    }
+    return placed;
+  };
   for (const g of groups) {
-    if (prevLast != null && g.first - prevLast > gapMs) {
+    const folded = placeFolds(g.first);
+    if (!folded && prevLast != null && g.first - prevLast > gapMs) {
       rows.push({
         kind: "silence",
         key: `g:${g.key}`,
@@ -354,6 +407,7 @@ export function buildRows<M extends RowMessage>(messages: M[], columns: RowColum
     });
     prevLast = g.last;
   }
+  if (!opts.hasAfter && (groups.length || !opts.hasBefore)) placeFolds(Infinity);
 
   // Divider rows sit inside whatever band surrounds them: the one before (it runs until its
   // column's next message), else the one after.

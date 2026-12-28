@@ -1,4 +1,4 @@
-import { CheckOutlined } from "@ant-design/icons";
+import { CheckOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { refreshCase } from "../refresh";
 import { Alert, App as AntApp, Button, Modal, Popconfirm, Select, Space, Spin } from "antd";
@@ -9,6 +9,7 @@ import { documentsUrl } from "@caseorg/ui/links/urls";
 import { peopleApi } from "@caseorg/ui/people/api";
 import { partiesApi, SIDE_OPTIONS } from "../parties/api";
 import { intakeApi, type PleadingRow, type Suggestions } from "./api";
+import { LocalSuggestions } from "./LocalSuggestions";
 import { addLawyer, lawyerNote } from "./lawyerSuggestion";
 
 const COURT_LABELS = { court: "Court", registry: "Registry", court_file_number: "Court file number" } as const;
@@ -64,12 +65,15 @@ export function SuggestionsModal({
   const data = s.data;
   return (
     <Modal open={open} title={`Suggestions from ${pleading?.label ?? ""}`} footer={<Button onClick={onClose}>Done</Button>} onCancel={onClose} width={720} destroyOnHidden>
-      <p className="case-sub" style={{ marginTop: 0 }}>
+      <p className="case-sub">
         Read from the pleading's heading and endorsement. Check each one against the document before adding it.
       </p>
+      {open && pleading && data?.version_id && (
+        <LocalSuggestions key={`${p.code}:${pleading.id}:${data.version_id}`} code={p.code} familyId={pleading.id} versionId={data.version_id} />
+      )}
       {s.isPending && <Spin />}
-      {s.isError && <Alert type="error" showIcon message="Couldn't read the suggestions." />}
-      {data?.message && <Alert type="info" showIcon message={data.message} style={{ marginBottom: 12 }} />}
+      {s.isError && <Alert type="error" showIcon title="Couldn't read the suggestions." />}
+      {data?.message && <Alert type="info" showIcon title={data.message} className="case-alert" />}
       {data && (
         <>
           {data.court.length > 0 && (
@@ -115,7 +119,7 @@ export function SuggestionsModal({
               {data.service.map((a, i) => (
                 <Row
                   key={i}
-                  main={<span style={{ whiteSpace: "pre-line" }}>{a.text}</span>}
+                  main={<span className="case-note">{a.text}</span>}
                   note={a.party ? `${a.label} address, for ${a.party.name} in this case${a.email ? ` · email ${a.email}` : ""}` : "Add the filing party first, then this address."}
                 >
                   {a.party && (
@@ -174,9 +178,9 @@ export function SuggestionsModal({
             <Section title="Numbered paragraphs">
               <Row
                 main={data.paragraphs.stored ? `${data.paragraphs.stored} paragraphs recorded` : "Paragraphs not found yet"}
-                note="Link paragraphs to claims, or find them, in the pleading's worksheet in Case documents."
+                note="Link paragraphs to claims, or find them, in the pleading's worksheet under Court case → Documents."
               >
-                <Link to={documentsUrl(p.code, pleading.id)}>Open in Case documents</Link>
+                <Link to={documentsUrl(p.code, pleading.id)}>Open in Court case → Documents</Link>
               </Row>
             </Section>
           )}
@@ -215,7 +219,7 @@ function PartySuggestion({
         <Done>In the case</Done>
       ) : (
         <Space size={6} wrap>
-          <Select size="small" value={side} onChange={setSide} options={SIDE_OPTIONS} style={{ width: 120 }} aria-label={`Side for ${row.name}`} />
+          <Select size="small" value={side} onChange={setSide} options={SIDE_OPTIONS} className="case-side" aria-label={`Side for ${row.name}`} />
           {row.party_id ? (
             <Button size="small" loading={busy} onClick={() => onAdd({ ...base, party_id: row.party_id! }, `${row.name} added as ${row.role_label.toLowerCase()}.`)}>
               {row.state === "other_role" ? "Add this role" : "Add"}
@@ -241,7 +245,7 @@ function PartySuggestion({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <h3 className="case-h" style={{ marginTop: 16 }}>{title}</h3>
+      <h3 className="case-h">{title}</h3>
       <div className="case-suggest-list">{children}</div>
     </>
   );

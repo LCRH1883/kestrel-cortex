@@ -1,0 +1,392 @@
+# Several passages together, English, for the final check only (holdout). Everything in them is made up.
+# Written without sight of the matching code. Do not tune on this file and do not print its misses.
+# T = the fact. P = a passage that is needed. D = a passage that is not needed. In reading order.
+# No single P shows the fact; all of them together do.
+# N:trap | which P it replaces | ... = the near miss. With that swap the fact is no longer shown.
+# Kind: adjacent (next to each other in one thread), thread (one thread, others in between), cross (different documents).
+
+= ve01 holdout adjacent
+T | Bettina Grau had the boundary fence moved.
+P | chat | Colm Dwyer | 2026-08-09 | is our boundary fence closer to my shed than it used to be or am i going mad
+P | chat | Bettina Grau | 2026-08-09 | not mad! i had it shifted half a metre in spring, thought id told you
+N:negated | 2 | chat | Bettina Grau | 2026-08-09 | going mad i'm afraid. it hasnt budged since 1998
+
+= ve02 holdout adjacent
+T | Ashby Dental agreed to replace Roy Tennant's crown free of charge.
+P | email | Roy Tennant | 2026-07-10 | The crown you put in last month has come off in a sandwich. What now?
+P | email | Ashby Dental | 2026-07-10 | Oh dear. Pop in on Monday and we'll make you another. You won't pay a cent.
+N:condition | 2 | email | Ashby Dental | 2026-07-10 | Oh dear. Pop in on Monday for an X-ray and we'll work out a price.
+
+= ve03 holdout adjacent
+T | Marlon Sykes accepted that his light was red.
+P | email | Zelda Kirwan | 2026-02-25 | Here is my dashcam clip, Marlon. Pause it at 0:14 and you'll see that your light was red.
+P | email | Marlon Sykes | 2026-02-26 | Watched it three times. You're right and I have no excuse.
+N:negated | 2 | email | Marlon Sykes | 2026-02-26 | Watched it three times. That's a grey hatchback. I drive a blue van.
+
+= ve04 holdout adjacent
+T | Trudy Vance dismissed Aidan Burke because he had called the safety office.
+P | chat | Trudy Vance | 2026-05-21 | Hand in your badge Aidan, you're finished here
+P | chat | Aidan Burke | 2026-05-21 | is that cos i called the safety office??
+P | chat | Trudy Vance | 2026-05-21 | Of course it is. I don't keep people who go behind my back
+N:othermatter | 3 | chat | Trudy Vance | 2026-05-21 | No, it's the order book. Six others are going today too
+
+= ve05 holdout adjacent
+T | Constance Weld promised to give the ring back to Ivor Plumb.
+P | chat | Ivor Plumb | 2026-01-30 | the ring was my grandmothers con. now its over i'd like it back
+P | chat | Constance Weld | 2026-01-30 | i know. you'll have it on sunday, promise
+N:refusal | 2 | chat | Constance Weld | 2026-01-30 | a gift is a gift. talk to my lawyer
+
+= ve06 holdout adjacent
+T | Nils Ekdahl told Dockside Kayaks that the life jacket was torn.
+P | email | Dockside Kayaks | 2026-08-17 | Thanks for renting with us, Nils! How did you find the life jacket?
+P | email | Nils Ekdahl | 2026-08-17 | Honestly, not great. There's a rip all the way down one side.
+N:negated | 2 | email | Nils Ekdahl | 2026-08-17 | Looked brand new and kept me warm. Five stars.
+
+= ve07 holdout adjacent
+T | Rosalind Pym agreed to sell Edgar Toll her shares in the brewery for $12,000.
+P | email | Edgar Toll | 2026-04-07 | Would you part with your shares in the brewery for $12,000, Rosalind?
+P | email | Rosalind Pym | 2026-04-08 | Consider them yours. Where do I sign?
+N:refusal | 2 | email | Rosalind Pym | 2026-04-08 | Come back when you can count to twenty.
+
+= ve08 holdout adjacent
+T | Dale Huxtable admitted that the loud music at 2 a.m. came from his flat.
+P | email | Fern Lodge Management | 2026-03-16 | Dale, we have three complaints about loud music at 2 a.m. Was that your flat?
+P | email | Dale Huxtable | 2026-03-16 | Guilty. New speakers, got carried away.
+N:missing | 2 | email | Dale Huxtable | 2026-03-16 | Who complained?
+
+= ve09 holdout adjacent
+T | Kimberley Rusk asked the school to take Ada's father off the pick-up list.
+P | email | Millbrook School | 2026-09-03 | We have Ada's father and her aunt on the pick-up list. Anything to change this term?
+P | email | Kimberley Rusk | 2026-09-03 | Yes. Leave her aunt on it and remove him, please.
+N:negated | 2 | email | Kimberley Rusk | 2026-09-03 | No, they can both stay on it. See you Monday.
+
+= ve10 holdout adjacent
+T | Nordling Tiles accepted that it had sent Jasper Quaye the wrong tiles.
+P | email | Jasper Quaye | 2026-06-08 | My order says slate grey tiles. I have just opened twelve boxes of beige.
+P | email | Nordling Tiles | 2026-06-09 | Entirely our mistake. Somebody here swapped two labels.
+N:negated | 2 | email | Nordling Tiles | 2026-06-09 | Our packing photo shows grey in all twelve. Could these be from another shop?
+
+= ve11 holdout adjacent
+T | Enid Farraday did not renew the insurance on her boat.
+P | email | Colgate Cover | 2026-07-06 | Mrs. Farraday, your boat insurance ran out on June 30. Did you renew it with someone else?
+P | email | Enid Farraday | 2026-07-07 | I'm afraid not. It went clean out of my head.
+N:negated | 2 | email | Enid Farraday | 2026-07-07 | I did, with my nephew's company. Thanks for asking though.
+
+= ve12 holdout adjacent
+T | Tobias Lunn told his foreman that he had read the safety sheet for the solvent.
+P | chat | Foreman Ray Kitt | 2026-02-11 | tobias, before you open that solvent. have you read the safety sheet for it
+P | chat | Tobias Lunn | 2026-02-11 | yep, both sides
+N:negated | 2 | chat | Tobias Lunn | 2026-02-11 | what sheet
+
+= ve13 holdout adjacent
+T | Winifred Ash dropped her complaint about the chicken coop.
+P | email | Dunmore Council | 2026-04-20 | Your complaint about the chicken coop is next on our list. Do you wish to go on with it?
+P | email | Winifred Ash | 2026-04-21 | No need, we talked it over with a pot of tea. You can close the file.
+N:negated | 2 | email | Winifred Ash | 2026-04-21 | Very much so. I have eleven more photographs.
+
+= ve14 holdout adjacent
+T | Hector Baird agreed to guard the depot at night for $28 an hour.
+P | chat | Lowe Security | 2026-10-12 | Night guard at the depot, $28 an hour. In or out, Hector?
+P | chat | Hector Baird | 2026-10-12 | in
+N:missing | 2 | chat | Hector Baird | 2026-10-12 | what happened to 32
+
+= ve15 holdout adjacent
+T | Paloma Reece gave the studio permission to publish the photo of her tattoo.
+P | chat | Black Heron Tattoo | 2026-05-30 | Can we publish the photo of your tattoo on our page? It came out so well
+P | chat | Paloma Reece | 2026-05-30 | omg sure go for it!!
+N:refusal | 2 | chat | Paloma Reece | 2026-05-30 | please dont, my boss follows you
+
+= ve16 holdout adjacent
+T | Mabel Strood consented to putting the hearing off for two weeks.
+P | email | Lysander Cope | 2026-03-02 | My client is having surgery on the 9th. Would you consent to putting the hearing off for two weeks?
+P | email | Mabel Strood | 2026-03-02 | We would. Please draft something for both of us to sign.
+N:refusal | 2 | email | Mabel Strood | 2026-03-02 | We would not. This date has been fixed since the autumn.
+
+= ve17 holdout adjacent
+T | Percy Gannon used the company card to pay for a family holiday.
+P | email | Accounts, Wexley Foods | 2026-08-24 | Percy, there is $1,130 from a beach resort on your company card.
+P | email | Percy Gannon | 2026-08-24 | Ah. That was the family holiday. I must have pulled out the wrong one at the desk.
+N:othermatter | 2 | email | Percy Gannon | 2026-08-24 | Ah. That was the sales retreat. The receipts are in the shared folder.
+
+= ve18 holdout adjacent
+T | Yvette Coyle saw a tall man take the bike from outside the library.
+P | email | Constable Drury | 2026-06-15 | Ms. Coyle, did you see who took the bike from outside the library?
+P | email | Yvette Coyle | 2026-06-16 | I did. A tall man in a green coat cut the lock and rode off on it.
+N:missing | 2 | email | Yvette Coyle | 2026-06-16 | I only know what the librarian told me. I was in Oslo that week.
+
+= ve19 holdout adjacent
+T | Ambrose Tull spent Gwen Starke's deposit on a new carpet.
+P | email | Gwen Starke | 2026-10-05 | It's been a month, Mr. Tull. Where is my deposit?
+P | email | Ambrose Tull | 2026-10-05 | On the bedroom floor. After what your cat did, it bought a new carpet.
+N:negated | 2 | email | Ambrose Tull | 2026-10-05 | In the post since this morning. Every cent of it.
+
+= ve20 holdout adjacent
+T | Sander Blok agreed to have both knees operated on.
+P | email | Westbrook Surgery | 2026-01-19 | Mr. Blok, the surgeon now advises operating on both knees, not only the left. Are you happy with that?
+P | email | Sander Blok | 2026-01-20 | Yes, let's get it over with in one go.
+N:refusal | 2 | email | Sander Blok | 2026-01-20 | Just the one, please. I can live with the other.
+
+= ve21 holdout thread
+T | Quarryside Stables had been told that the back gate would not latch before Copper escaped through it.
+P | email | Damaris Holt | 2026-01-05 | The back gate at your stables doesn't latch any more. A child could push it open.
+D | email | Quarryside Stables | 2026-01-06 | The farrier is here on Thursday if Copper needs shoes.
+P | email | Quarryside Stables | 2026-01-11 | Dreadful news. Copper went out through the back gate during the night and we can't find him.
+N:othermatter | 1 | email | Damaris Holt | 2026-01-05 | The tap in your tack room doesn't turn off any more. There is a puddle by the saddles.
+
+= ve22 holdout thread
+T | Bryony Slater paid her half of the shop rent.
+P | chat | Olu Sanni | 2026-02-01 | shop rent is 1,600 this month so 800 each
+D | chat | Bryony Slater | 2026-02-01 | did our sign arrive
+D | chat | Olu Sanni | 2026-02-01 | nope
+P | chat | Bryony Slater | 2026-02-02 | my 800 has gone to the landlord, screenshot below
+N:missing | 2 | chat | Bryony Slater | 2026-02-02 | any chance you could cover my 800 till friday
+
+= ve23 holdout thread
+T | The boiler was run after Perry Vane had said that it must stay off.
+P | email | Perry Vane | 2026-11-02 | Mr. Thiel, I've hung a red tag on your boiler. It leaks gas and must stay off.
+D | email | Magnus Thiel | 2026-11-02 | Thanks for coming out. Please send the bill to my office.
+P | email | Perry Vane | 2026-11-09 | I called round today and found the boiler running, with my tag in the bin.
+N:negated | 2 | email | Perry Vane | 2026-11-09 | I called round today. The boiler is cold and my tag is still on it.
+
+= ve24 holdout thread
+T | Isolde Marr decided not to keep the puppy.
+P | chat | Fergus Nairn | 2026-04-04 | try the puppy for a week, no pressure. if it doesnt work out i'll have him back
+D | chat | Isolde Marr | 2026-04-04 | what does he eat
+D | chat | Fergus Nairn | 2026-04-04 | everything
+P | chat | Isolde Marr | 2026-04-10 | so. the cat has moved into the wardrobe. i'm bringing him back to you, sorry
+N:negated | 2 | chat | Isolde Marr | 2026-04-10 | so. he sleeps on the cat now. you are never getting him back
+
+= ve25 holdout thread
+T | Philippa Dunmore told Ember Catering that 85 guests were coming.
+P | email | Ember Catering | 2026-05-06 | How many guests should we count on for the 14th?
+D | email | Philippa Dunmore | 2026-05-06 | Before I forget, can you do oat milk?
+D | email | Ember Catering | 2026-05-06 | Of course.
+P | email | Philippa Dunmore | 2026-05-07 | Eighty-five. They have all replied.
+N:missing | 2 | email | Philippa Dunmore | 2026-05-07 | I'm still waiting for my husband's side to reply.
+
+= ve26 holdout thread
+T | Cyrus Nolan gave two different reasons for being off work on February 16, 2026.
+P | email | Cyrus Nolan | 2026-02-16 | Can't make it in today. The car won't start.
+D | email | Rena Holt | 2026-02-16 | Noted. Who has the storeroom key?
+P | email | Cyrus Nolan | 2026-02-17 | About yesterday, I stayed home because I had a migraine.
+N:negated | 2 | email | Cyrus Nolan | 2026-02-17 | About yesterday, it turned out to be the starter motor. I'm on the bus this week.
+
+= ve27 holdout thread
+T | Drummond Roofing walked away from the unfinished roof after it had been paid in full.
+P | email | Sheila Orme | 2026-09-14 | The last $5,000 went to you this morning, so the roof is now paid in full.
+D | email | Drummond Roofing | 2026-09-14 | Rain tomorrow, we might start late.
+P | email | Drummond Roofing | 2026-09-21 | We have taken on too much and won't be back to finish. Sorry about the open ridge.
+N:plan | 2 | email | Drummond Roofing | 2026-09-21 | Dry spell from Monday, so that's when we'll be up there to finish the ridge.
+
+= ve28 holdout thread
+T | Estelle Rook sent Barnaby Frost her old firm's client list.
+P | chat | Barnaby Frost | 2026-06-22 | could you bring your old firm's client list with you when you join us?
+D | chat | Estelle Rook | 2026-06-22 | whats parking like at yours
+D | chat | Barnaby Frost | 2026-06-22 | free behind the building
+P | chat | Estelle Rook | 2026-06-23 | here you go, attached. 412 names with phone numbers
+N:plan | 2 | chat | Estelle Rook | 2026-06-23 | it's on my old laptop, i'll dig it out for you once i've started
+
+= ve29 holdout thread
+T | Hamish Orde was warned about lateness twice in February 2026.
+P | email | Nina Falk | 2026-02-04 | Hamish, forty minutes late today. Consider this a warning.
+D | email | Nina Falk | 2026-02-10 | The new aprons are in the cupboard.
+P | email | Nina Falk | 2026-02-18 | Late again this morning, Hamish. That is another warning from me.
+N:othermatter | 2 | email | Nina Falk | 2026-02-18 | Late delivery this morning, Hamish. Could you unpack it before lunch?
+
+= ve30 holdout thread
+T | Imelda Cross found somebody to take over her lease, as Reuben Sax had asked.
+P | email | Reuben Sax | 2026-03-09 | You may leave early if you find somebody to take over the lease.
+D | email | Imelda Cross | 2026-03-09 | Does the parking space go with it?
+D | email | Reuben Sax | 2026-03-10 | It does.
+P | email | Imelda Cross | 2026-03-25 | Success! A nurse called Zack Olander wants it and can start in April.
+N:missing | 2 | email | Imelda Cross | 2026-03-25 | Not a single reply so far. I'll put the advert up again.
+
+= ve32 holdout thread
+T | Carl Rowntree agreed to pay half the cost of taking down the ash tree.
+P | chat | Vera Lindgren | 2026-10-18 | tree surgeon says $1,800 to take down the ash. go halves?
+D | chat | Carl Rowntree | 2026-10-18 | the one by the garage?
+D | chat | Vera Lindgren | 2026-10-18 | thats it
+P | chat | Carl Rowntree | 2026-10-19 | ok go on then. never liked that thing
+N:refusal | 2 | chat | Carl Rowntree | 2026-10-19 | your tree, your bill
+
+= ve33 holdout thread
+T | Somebody else bought something with Sylvie Auger's card after she had reported it stolen.
+P | chat | Sylvie Auger | 2026-04-03 | my card was stolen on the bus, please block it NOW
+D | chat | Meridian Bank | 2026-04-03 | We're here to help. What is your mother's maiden name?
+P | chat | Meridian Bank | 2026-04-06 | We see a $700 purchase in Dayton made with your card on April 5. Was that you?
+P | chat | Sylvie Auger | 2026-04-06 | no!! ive never even been there
+N:negated | 3 | chat | Sylvie Auger | 2026-04-06 | yes thats mine, found the card in my other coat. sorry for the drama
+
+= ve34 holdout thread
+T | Tilda Gray was promised the job of manager, but Craig Boyle got it.
+P | email | Lionel Ashe | 2026-03-03 | The manager's job is yours from May, Tilda. You've earned it.
+D | email | Tilda Gray | 2026-03-03 | You've made my week!
+D | email | Lionel Ashe | 2026-04-14 | Fire drill at ten, everybody.
+P | email | Lionel Ashe | 2026-05-04 | Please join me in welcoming Craig Boyle, our manager as of today.
+N:othermatter | 2 | email | Lionel Ashe | 2026-05-04 | Please join me in welcoming Craig Boyle, our driver as of today.
+
+= ve35 holdout thread
+T | Moira Fane asked for a sign language interpreter but there was none at her interview.
+P | email | Moira Fane | 2026-01-12 | I am deaf and will need a sign language interpreter at the interview.
+D | email | Ridgeway Hospital HR | 2026-01-12 | Please bring two pieces of ID.
+P | email | Ridgeway Hospital HR | 2026-01-23 | Thank you for coming in, Moira, and for managing with pen and paper. Nobody had booked the interpreter.
+N:negated | 2 | email | Ridgeway Hospital HR | 2026-01-23 | Thank you for coming in, Moira. The interpreter enjoyed meeting you too.
+
+= ve36 holdout thread
+T | Cornelius Webb read that Lola Sands was going to turn the premises into a bar.
+P | email | Lola Sands | 2026-08-03 | So there are no surprises: we are going to turn the premises into a bar.
+D | email | Lola Sands | 2026-08-03 | The bank is asking for the floor plan as well.
+P | email | Cornelius Webb | 2026-08-04 | Read both your emails. Sounds like fun, and the floor plan is attached.
+N:missing | 2 | email | Cornelius Webb | 2026-08-04 | On a boat this week and can't open emails. Back on the 12th.
+
+= ve37 holdout thread
+T | Priscilla Dunn was charged for Garden Monthly after she had cancelled it.
+P | email | Priscilla Dunn | 2026-01-12 | Please cancel my subscription to Garden Monthly today.
+D | email | Garden Monthly | 2026-01-13 | We're sad to see you go! Tell us why in two minutes.
+P | email | Garden Monthly | 2026-03-12 | Payment received. We have charged your card $24 for the March issue.
+N:othermatter | 2 | email | Garden Monthly | 2026-03-12 | Refund sent. We have returned $24 for the January issue to your card.
+
+= ve38 holdout thread
+T | Barney Tuck did not lock the back door of the shop.
+P | chat | Colette Amis | 2026-03-20 | barney, you closed the shop last night. did you lock the back door
+D | chat | Barney Tuck | 2026-03-20 | why whats up
+D | chat | Colette Amis | 2026-03-20 | both tills are gone
+P | chat | Barney Tuck | 2026-03-20 | oh god. no i didnt. i thought you were still in there
+N:negated | 2 | chat | Barney Tuck | 2026-03-20 | oh god. yes i did, i even went back to check
+
+= ve39 holdout thread
+T | Jocasta Reid accepted the $20,000 offer while it was still open.
+P | email | Pell & Morrow LLP | 2026-06-01 | The offer of $20,000 is open until June 12, 2026.
+D | email | Jocasta Reid | 2026-06-02 | Does that include costs?
+D | email | Pell & Morrow LLP | 2026-06-02 | Yes, everything.
+P | email | Jocasta Reid | 2026-06-10 | I accept.
+N:otherdate | 2 | email | Jocasta Reid | 2026-06-15 | I accept.
+
+= ve40 holdout thread
+T | Lorcan Daly bent the axle of the trailer he had borrowed.
+P | chat | Lorcan Daly | 2026-05-08 | can i borrow the trailer saturday
+D | chat | Mick Fallon | 2026-05-08 | yeah its behind the barn
+D | chat | Lorcan Daly | 2026-05-08 | legend
+P | chat | Lorcan Daly | 2026-05-10 | its back behind the barn. bad news, i hit a kerb and the axles bent. will sort it
+N:negated | 2 | chat | Lorcan Daly | 2026-05-10 | its back behind the barn. hosed it down and pumped up the tyres for you
+
+= ve41 holdout cross
+T | Agnes Rell was given ten times the prescribed dose of Cardolin.
+P | letter | Dr. Hollins | 2026-04-01 | PRESCRIPTION. Agnes Rell. Cardolin, 5 mg, once a day.
+P | letter | Sunrise Care Home | 2026-04-09 | MEDICATION CHART. Agnes Rell, April 9, 2026, 8:00. Cardolin, 50 mg, given by night staff.
+N:otheramount | 2 | letter | Sunrise Care Home | 2026-04-09 | MEDICATION CHART. Agnes Rell, April 9, 2026, 8:00. Cardolin, 5 mg, given by night staff.
+
+= ve42 holdout cross
+T | The elm that fell on Ugo Ferrant's garage stood on city land.
+P | affidavit | Ugo Ferrant | 2026-10-14 | In the storm of January 28, 2026 an elm fell on my garage. A metal tag on the trunk says 2093.
+P | letter | Parks Department | 2026-02-19 | Tree register. No. 2093, elm, Birch Avenue. Stands on: city land.
+N:negated | 2 | letter | Parks Department | 2026-02-19 | Tree register. No. 2093, elm, Birch Avenue. Stands on: private land, owner of no. 12.
+
+= ve43 holdout cross
+T | The insurer paid less than it cost to repair Celeste Winger's car.
+P | letter | Topline Body Shop | 2026-03-18 | Repair of Celeste Winger's car after the hail: $5,310, tax included.
+P | letter | Beacon Mutual | 2026-04-02 | Ms. Winger, we have paid $3,900 for the hail repair to your car. This closes your claim.
+N:otheramount | 2 | letter | Beacon Mutual | 2026-04-02 | Ms. Winger, we have paid $5,310 for the hail repair to your car. This closes your claim.
+
+= ve44 holdout cross
+T | Lantern Grill offered Todd Birk a higher wage than Nadine Crewe for the same job.
+P | letter | Lantern Grill | 2026-05-11 | Dear Nadine Crewe, we are glad to offer you the job of line cook at $19 an hour.
+P | letter | Lantern Grill | 2026-05-12 | Dear Todd Birk, we are glad to offer you the job of line cook at $23 an hour.
+N:othermatter | 2 | letter | Lantern Grill | 2026-05-12 | Dear Todd Birk, we are glad to offer you the job of head chef at $23 an hour.
+
+= ve45 holdout cross
+T | The threats to Dinah Cobb were sent from Warren Speight's phone number.
+P | affidavit | Dinah Cobb | 2026-09-09 | All nine threats came to my phone from the number 555-0142.
+P | letter | Halo Mobile | 2026-10-01 | Number 555-0142. Customer since 2023: Warren Speight.
+N:otherperson | 2 | letter | Halo Mobile | 2026-10-01 | Number 555-0142. Customer since 2023: Leticia Monk.
+
+= ve46 holdout cross
+T | The leak under Ms. Orton's sink began before her home insurance did.
+P | letter | Pratt Plumbing | 2026-02-10 | From the rot, the leak under Ms. Orton's sink has been there for at least a year.
+P | letter | Beacon Mutual | 2025-11-01 | HOME INSURANCE. Ms. Orton. Cover begins on November 1, 2025. New customer.
+N:otherdate | 1 | letter | Pratt Plumbing | 2026-02-10 | The wood is sound and barely damp. The leak under Ms. Orton's sink is a week old at most.
+
+= ve47 holdout cross
+T | The expert called by Garnet Pumps used to work for Garnet Pumps.
+P | letter | Garnet Pumps Ltd | 2021-07-30 | Staff news. We say goodbye to Lionel Thrupp, who leaves our design team after eleven years.
+P | affidavit | Dr. Lionel Thrupp | 2026-06-18 | I make this statement as the expert witness for Garnet Pumps Ltd.
+N:otherperson | 1 | letter | Garnet Pumps Ltd | 2021-07-30 | Staff news. We say goodbye to Harriet Sloe, who leaves our design team after eleven years.
+
+= ve48 holdout cross
+T | R. Osei drove a longer shift on May 3, 2026 than Citylink Buses allows.
+P | letter | Citylink Buses | 2025-01-06 | Rules for drivers. 4. No shift may last more than thirteen hours, breaks included.
+P | letter | Citylink Buses | 2026-05-03 | DUTY SHEET May 3, 2026. Driver R. Osei. On 04:00. Off 20:30.
+N:othertime | 2 | letter | Citylink Buses | 2026-05-03 | DUTY SHEET May 3, 2026. Driver R. Osei. On 04:00. Off 14:30.
+
+= ve49 holdout cross
+T | The cheque that Gemma Arkwright sent for the fence was not honoured.
+P | letter | Gemma Arkwright | 2026-04-24 | Here is my cheque no. 318 for the fence. Thank you for a tidy job.
+P | letter | Lakeside Credit Union | 2026-05-04 | Cheque no. 318, G. Arkwright. RETURNED: not enough money in the account.
+N:otherreference | 2 | letter | Lakeside Credit Union | 2026-05-04 | Cheque no. 290, G. Arkwright. RETURNED: not enough money in the account.
+
+= ve50 holdout cross
+T | Basil Thorpe signed his will twelve days after a doctor found that he did not recognise his own children.
+P | letter | Dr. Una Pettifer | 2026-01-08 | I examined Basil Thorpe today. He could not tell me the year and did not recognise his own children.
+P | affidavit | Clive Render | 2026-08-19 | I am a notary. Basil Thorpe signed his will in front of me on January 20, 2026.
+N:otherdate | 2 | affidavit | Clive Render | 2026-08-19 | I am a notary. Basil Thorpe signed his will in front of me on January 20, 2016.
+
+= ve51 holdout cross
+T | Freya Holloway's lease of 3 Tanner Row was still running when the front window was smashed.
+P | letter | Town Police | 2026-03-24 | Report 26-771. Front window of 3 Tanner Row smashed on the evening of March 22, 2026.
+P | letter | Tanner Row Homes | 2025-04-01 | Lease, 3 Tanner Row. Tenant: Freya Holloway. April 1, 2025 to March 31, 2026.
+N:otherdate | 2 | letter | Tanner Row Homes | 2024-04-01 | Lease, 3 Tanner Row. Tenant: Freya Holloway. April 1, 2024 to March 31, 2025.
+
+= ve52 holdout cross
+T | The city had recorded that the chain of the middle swing at Larch Park was worn before Milo fell from it.
+D | email | Hollie Marsden | 2026-04-02 | The bench at Larch Park needs paint, and the bins are full again.
+P | letter | City Playgrounds | 2026-04-07 | Monthly check, Larch Park. Middle swing: chain worn. Slide: fine.
+P | affidavit | Hollie Marsden | 2026-11-23 | On April 15, 2026 the chain of the middle swing at Larch Park snapped and my son Milo fell to the ground.
+N:negated | 1 | letter | City Playgrounds | 2026-04-07 | Monthly check, Larch Park. Middle swing: chain fine. Slide: loose bolt.
+
+= ve53 holdout cross
+T | Percival Nye sold the same car to two people.
+P | letter | Percival Nye | 2026-03-03 | Sold to H. Lodge for $4,200 cash: one hatchback, chassis number ending 7782. P. Nye
+P | letter | Percival Nye | 2026-03-05 | Sold to K. Amory for $4,500 cash: one hatchback, chassis number ending 7782. P. Nye
+N:otherreference | 2 | letter | Percival Nye | 2026-03-05 | Sold to K. Amory for $4,500 cash: one hatchback, chassis number ending 4410. P. Nye
+
+= ve54 holdout cross
+T | Corin Blaise handed in the second essay late.
+P | letter | Easton College | 2025-09-08 | Course outline. The second essay must be in by noon on October 16, 2025.
+P | email | Easton College | 2025-10-16 | Automatic receipt for Corin Blaise. Second essay uploaded on October 16, 2025 at 3:47 p.m.
+N:othertime | 2 | email | Easton College | 2025-10-16 | Automatic receipt for Corin Blaise. Second essay uploaded on October 16, 2025 at 9:47 a.m.
+
+= ve55 holdout cross
+T | The suitcase in the airline's Lisbon store is Marguerite Sole's.
+P | affidavit | Marguerite Sole | 2026-07-30 | I checked in one suitcase. The tag they gave me was SK 660914.
+P | letter | Skyway Air | 2026-08-11 | Held in our Lisbon store: one suitcase, tag SK 660914, owner unknown.
+N:otherreference | 2 | letter | Skyway Air | 2026-08-11 | Held in our Lisbon store: one suitcase, tag SK 712305, owner unknown.
+
+= ve56 holdout cross
+T | The cable fitted at 61 Mill Road was not the kind the contract called for.
+P | letter | Hobbs Electrical | 2026-01-15 | Contract for 61 Mill Road. All cable to be copper.
+P | letter | Electrical Safety Board | 2026-06-29 | Visit to 61 Mill Road. We opened four sockets. The cable is aluminium throughout.
+N:negated | 2 | letter | Electrical Safety Board | 2026-06-29 | Visit to 61 Mill Road. We opened four sockets. The cable is copper throughout.
+
+= ve57 holdout cross
+T | Desmond Airey claimed eight hours at the main plant on a day when his badge did not open the gate.
+P | letter | Desmond Airey | 2026-06-19 | TIMESHEET. June 17, 2026: main plant, 8 hours. Signed, D. Airey
+P | letter | Gatehouse Security | 2026-07-02 | Gate records for June 17, 2026. Badge of Desmond Airey: not used at the main plant that day.
+N:otherperson | 2 | letter | Gatehouse Security | 2026-07-02 | Gate records for June 17, 2026. Badge of Denise Ayres: not used at the main plant that day.
+
+= ve58 holdout cross
+T | One nurse was looking after 38 patients on Ward C on the night of February 1, 2026.
+P | letter | Kingsmead Hospital | 2026-01-30 | Staff on Ward C, night of February 1, 2026. Nurses on duty: one (I. Quill).
+P | affidavit | Ingrid Quill | 2026-09-28 | On the night of February 1, 2026 I counted 38 patients on Ward C at midnight.
+N:negated | 1 | letter | Kingsmead Hospital | 2026-01-30 | Staff on Ward C, night of February 1, 2026. Nurses on duty: four (I. Quill, T. Bose, L. Fry, M. Amin).
+
+= ve59 holdout cross
+T | Jarvis Lunt stated that he knew of no defects although he had been sent a report about a cracked foundation.
+P | email | Hartnell Surveys | 2025-12-11 | Dear Mr. Lunt, my report on 18 Pell Street is attached. The foundation is cracked on the north side.
+P | letter | Jarvis Lunt | 2026-02-02 | SELLER'S STATEMENT, 18 Pell Street. Defects known to me: none. J. Lunt
+N:negated | 2 | letter | Jarvis Lunt | 2026-02-02 | SELLER'S STATEMENT, 18 Pell Street. Defects known to me: crack in the foundation, north side. J. Lunt
+
+= ve60 holdout cross
+T | Odette Bray met the children after the court had forbidden it.
+P | letter | Family Court | 2026-04-30 | ORDER. From May 1, 2026 Odette Bray must not meet or speak with the children.
+P | affidavit | Rupert Bray | 2026-06-04 | On May 9, 2026 Odette Bray met the children at the school gate and took them for ice cream.
+N:otherdate | 2 | affidavit | Rupert Bray | 2026-06-04 | On April 25, 2026 Odette Bray met the children at the school gate and took them for ice cream.

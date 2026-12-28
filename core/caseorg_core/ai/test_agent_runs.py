@@ -104,7 +104,7 @@ def test_agent_privilege_override_is_append_only_in_orm_and_postgres(ai_world): 
 # ------------------------------------------------------------------ 2. Policy + MCP override enforcement
 
 
-def test_privilege_override_allows_listed_privileged_item_but_never_sealed_ungranted_or_unlisted(
+def test_legacy_override_cannot_release_privileged_items_to_mcp(
     ai_world,  # noqa: F811
 ):
     raw_client = Client()
@@ -184,7 +184,7 @@ def test_privilege_override_allows_listed_privileged_item_but_never_sealed_ungra
         privilege_override=ov,
     )
 
-    # Listed privileged item EV-9502 is ALLOWED via /mcp open_passage AND policy.decide (with privilege flag kept!)
+    # Even a direct policy call with a historical waiver must deny access.
     dec = policy.decide(
         user,
         c1,
@@ -192,10 +192,10 @@ def test_privilege_override_allows_listed_privileged_item_but_never_sealed_ungra
         destination=policy.HOSTED_AI,
         override_item_ids={priv_listed.id},
     )
-    assert dec.allowed is True
+    assert not dec.allowed and dec.reason_code == policy.PRIVILEGE_ASSERTED
     assert policy.PRIVILEGE_ASSERTED in dec.flags
 
-    resp_allowed = _post_mcp(
+    resp_with_waiver = _post_mcp(
         raw_client,
         {
             "jsonrpc": "2.0",
@@ -205,9 +205,9 @@ def test_privilege_override_allows_listed_privileged_item_but_never_sealed_ungra
         },
         token=raw_override,
     )
-    assert resp_allowed.status_code == 200
-    assert resp_allowed.json()["result"]["isError"] is False
-    assert "CONFIDENTIAL ATTORNEY-CLIENT ADVICE" in resp_allowed.json()["result"]["content"][0]["text"]
+    assert resp_with_waiver.status_code == 200
+    assert resp_with_waiver.json()["result"]["isError"] is True
+    assert "CONFIDENTIAL ATTORNEY-CLIENT ADVICE" not in resp_with_waiver.json()["result"]["content"][0]["text"]
 
     # Unlisted privileged item EV-9503 is STILL REFUSED
     resp_unlisted = _post_mcp(
@@ -302,15 +302,17 @@ def test_privilege_override_allows_listed_privileged_item_but_never_sealed_ungra
     assert resp_api_sealed.status_code == 400
     assert "sealed" in resp_api_sealed.json()["detail"].lower() or "installed" in resp_api_sealed.json()["detail"].lower()
 
-    # Directly verify create_privilege_override refuses sealed and ungranted with 400
-    with pytest.raises(agent_runner.AgentRunError, match="sealed"):
-        agent_runner.create_privilege_override(
-            user, c1, agent_id="claude", reason="Sealed test", evidence_item_ids=[sealed_item.id]
-        )
-    with pytest.raises(agent_runner.AgentRunError, match="ungranted"):
-        agent_runner.create_privilege_override(
-            user, c1, agent_id="claude", reason="Ungranted test", evidence_item_ids=[ungranted_item.id]
-        )
+
+def test_disabled_account_cannot_start_queued_agent(ai_world, sandbox_places):
+    user = ai_world["user"]
+    run = AgentRun.objects.create(run_id="disabled-account", proceeding=ai_world["C1"],
+                                  user=user, agent_id="claude", prompt="Synthetic question")
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    agent_runner.run_agent_task(run.pk)
+    run.refresh_from_db()
+    assert "no longer active" in run.error_detail
+    assert run.mcp_token_id is None
 
 
 # ------------------------------------------------------------------ 3. Sandboxed runner, token lifecycle & cancellation
@@ -535,8 +537,9 @@ def test_agents_registry_endpoint_and_override_list(ai_world, sandbox_places, mo
 
     # Privilege override list endpoint
     priv_item = EvidenceItem.objects.get(label="EV-9502")
-    agent_runner.create_privilege_override(
-        user, c1, agent_id="claude", reason="Audit check", evidence_item_ids=[priv_item.id]
+    AgentPrivilegeOverride.objects.create(
+        user=user, proceeding=c1, agent_id="claude", provider_name="Anthropic",
+        reason="Audit check", evidence_item_ids=[priv_item.id]
     )
     ov_resp = client.get("/api/proceedings/C1/ai/privilege-overrides")
     assert ov_resp.status_code == 200
@@ -544,3 +547,14 @@ def test_agents_registry_endpoint_and_override_list(ai_world, sandbox_places, mo
     assert len(rows) == 1
     assert rows[0]["reason"] == "Audit check"
     assert rows[0]["evidence_labels"] == ["EV-9502"]
+
+
+def test_missing_agent_binary_uses_the_registered_name_once(ai_world, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(agent_runner.agent_launch, "enforcement", lambda *a, **kw: SimpleNamespace(enforced=True))
+    monkeypatch.setattr(agent_runner.agent_registry, "detect_agent_binary", lambda entry: None)
+    for agent in ("codex", "gemini"):
+        with pytest.raises(agent_runner.AgentRunError, match="not installed") as exc:
+            agent_runner.enqueue_agent_run(ai_world["user"], ai_world["C1"], agent_id=agent, prompt="Synthetic")
+        assert str(exc.value).count("CLI") == 1

@@ -53,12 +53,17 @@
   padding: 0;
 }
 .pfi-group-view {
-  border-left: 2px solid var(--c-line);
-  padding: 2px 0 4px 8px;
-  margin: 6px 0;
+  margin: 0 0 10px;
 }
 .pfi-group-title {
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pfi-group-acts {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
 }
 .pfi-premises {
   list-style: none;
@@ -82,6 +87,22 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* A record named in a sentence or a list: it reads as a link and selects its box on the map. */
+.pfi-ref {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-link);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.pfi-ref:disabled {
+  color: var(--c-text);
+  text-decoration: none;
+  cursor: default;
 }
 .pfi-left {
   text-align: left;
@@ -179,5 +200,20 @@
 }
 .pfi-challenge-row,
 .pfi-flag-text {
+  overflow-wrap: anywhere;
+}
+/* The court's own words, set apart from anything written in the app. */
+.pfi-quote {
+  margin: 4px 0 6px;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--c-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pfi-flag-refs .cl-act {
+  height: auto;
+  min-height: 22px;
+  white-space: normal;
+  text-align: left;
   overflow-wrap: anywhere;
 }

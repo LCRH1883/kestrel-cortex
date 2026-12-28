@@ -14,6 +14,8 @@ import {
   type RecipientDirectory,
 } from "./api";
 import { ParticipantPicker } from "./ParticipantPicker";
+import { today } from "./requestsApi";
+import "./letters.css";
 
 export function NewCorrespondenceDrawer({
   code,
@@ -43,7 +45,7 @@ export function NewCorrespondenceDrawer({
   const [classificationLabel, setClassificationLabel] = useState("");
   const [status, setStatus] = useState("draft");
   const [subject, setSubject] = useState("");
-  const [correspondenceDate, setCorrespondenceDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [correspondenceDate, setCorrespondenceDate] = useState(() => today());
   const [fromList, setFromList] = useState<ParticipantRef[]>([]);
   const [toList, setToList] = useState<ParticipantRef[]>([]);
   const [ccList, setCcList] = useState<ParticipantRef[]>([]);
@@ -76,7 +78,7 @@ export function NewCorrespondenceDrawer({
     setClassificationLabel("");
     setStatus("draft");
     setSubject("");
-    setCorrespondenceDate(new Date().toISOString().slice(0, 10));
+    setCorrespondenceDate(today());
     setFromList([]);
     setToList([]);
     setCcList([]);
@@ -119,7 +121,7 @@ export function NewCorrespondenceDrawer({
       title="New correspondence"
       open={open}
       onClose={onClose}
-      width={620}
+      size={620}
       extra={
         <Space>
           <Button onClick={onClose}>Cancel</Button>
@@ -134,13 +136,13 @@ export function NewCorrespondenceDrawer({
         </Space>
       }
     >
-      <div style={{ display: "grid", gap: 12 }}>
+      <div className="letter-form">
         {templates.length > 0 && (
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Start from letter template (optional)</div>
-            <Select
+          <div className="letter-field">
+            <span>Start from letter template (optional)</span>
+            <Select aria-label="Start from letter template (optional)"
               allowClear
-              style={{ width: "100%" }}
+
               placeholder="Choose a saved template…"
               value={templateId}
               options={templates.map((t) => ({ value: t.id, label: t.name }))}
@@ -153,32 +155,24 @@ export function NewCorrespondenceDrawer({
           </div>
         )}
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Channel</div>
-            <Select style={{ width: "100%" }} value={channel} onChange={setChannel} options={[...CHANNEL_OPTIONS]} />
+        <div className="letter-form-row">
+          <div className="letter-field">
+            <span>Channel</span>
+            <Select aria-label="Channel" value={channel} onChange={setChannel} options={[...CHANNEL_OPTIONS]} />
           </div>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Direction</div>
-            <Select style={{ width: "100%" }} value={direction} onChange={setDirection} options={[...DIRECTION_OPTIONS]} />
+          <div className="letter-field">
+            <span>Direction</span>
+            <Select aria-label="Direction" value={direction} onChange={setDirection} options={[...DIRECTION_OPTIONS]} />
           </div>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Initial stage</div>
-            <Select style={{ width: "100%" }} value={status} onChange={setStatus} options={[...STATUS_OPTIONS]} />
+          <div className="letter-field">
+            <span>Initial stage</span>
+            <Select aria-label="Initial stage" value={status} onChange={setStatus} options={[...STATUS_OPTIONS]} />
           </div>
         </div>
 
-        <div
-          style={{
-            padding: 10,
-            borderRadius: 6,
-            border: "1px solid var(--border, #e5e7eb)",
-            display: "grid",
-            gap: 10,
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>From</div>
+        <div className="letter-group">
+          <div className="letter-field">
+            <span>From</span>
             <ParticipantPicker
               directory={directory}
               value={fromList}
@@ -187,8 +181,8 @@ export function NewCorrespondenceDrawer({
               placeholder="Select sender (party group, party, counsel, or other)…"
             />
           </div>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>To</div>
+          <div className="letter-field">
+            <span>To</span>
             <ParticipantPicker
               directory={directory}
               value={toList}
@@ -197,8 +191,8 @@ export function NewCorrespondenceDrawer({
               placeholder="Choose recipients"
             />
           </div>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Cc (optional)</div>
+          <div className="letter-field">
+            <span>Cc (optional)</span>
             <ParticipantPicker
               directory={directory}
               value={ccList}
@@ -209,37 +203,37 @@ export function NewCorrespondenceDrawer({
           </div>
         </div>
 
-        <div>
-          <div style={{ fontSize: 12, marginBottom: 4 }}>Subject</div>
-          <Input
+        <div className="letter-field">
+          <span>Subject</span>
+          <Input aria-label="Subject"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject of correspondence"
           />
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Classification</div>
-            <Select
-              style={{ width: "100%" }}
+        <div className="letter-form-row">
+          <div className="letter-field">
+            <span>Classification</span>
+            <Select aria-label="Classification"
+
               value={classification}
               onChange={setClassification}
               options={CLASSIFICATION_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
             />
           </div>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Date</div>
-            <Input
+          <div className="letter-field">
+            <span>Date</span>
+            <Input aria-label="Date"
               type="date"
               value={correspondenceDate}
               onChange={(e) => setCorrespondenceDate(e.target.value)}
             />
           </div>
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Delivery method</div>
-            <Select
-              style={{ width: "100%" }}
+          <div className="letter-field">
+            <span>Delivery method</span>
+            <Select aria-label="Delivery method"
+
               value={deliveryMethod}
               onChange={setDeliveryMethod}
               options={[...DELIVERY_OPTIONS]}
@@ -248,9 +242,9 @@ export function NewCorrespondenceDrawer({
         </div>
 
         {classification === "other" && (
-          <div>
-            <div style={{ fontSize: 12, marginBottom: 4 }}>Custom classification label</div>
-            <Input
+          <div className="letter-field">
+            <span>Custom classification label</span>
+            <Input aria-label="Custom classification label"
               value={classificationLabel}
               onChange={(e) => setClassificationLabel(e.target.value)}
               placeholder="Classification label"
@@ -258,9 +252,9 @@ export function NewCorrespondenceDrawer({
           </div>
         )}
 
-        <div>
-          <div style={{ fontSize: 12, marginBottom: 4 }}>Letter / correspondence body</div>
-          <Input.TextArea
+        <div className="letter-field">
+          <span>Letter / correspondence body</span>
+          <Input.TextArea aria-label="Letter / correspondence body"
             rows={8}
             value={bodyText}
             onChange={(e) => setBodyText(e.target.value)}
@@ -268,9 +262,9 @@ export function NewCorrespondenceDrawer({
           />
         </div>
 
-        <div>
-          <div style={{ fontSize: 12, marginBottom: 4 }}>Internal notes (not printed in .docx)</div>
-          <Input.TextArea
+        <div className="letter-field">
+          <span>Internal notes (not printed in .docx)</span>
+          <Input.TextArea aria-label="Internal notes (not printed in .docx)"
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

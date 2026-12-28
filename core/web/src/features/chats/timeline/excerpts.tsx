@@ -1,14 +1,15 @@
-import { DeleteOutlined, FieldTimeOutlined, FilePdfOutlined, VerticalAlignBottomOutlined, VerticalAlignTopOutlined } from "@ant-design/icons";
+import { CloseOutlined, CopyOutlined, DeleteOutlined, FieldTimeOutlined, FilePdfOutlined, VerticalAlignBottomOutlined, VerticalAlignTopOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Input, Modal, Popconfirm, Spin } from "antd";
+import { Alert, App as AntApp, Button, Input, Modal, Spin } from "antd";
 import { useEffect, useState, type MutableRefObject } from "react";
 import { api } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatUrl } from "@caseorg/ui/links/urls";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { ExhibitPdfModal } from "../exhibits/ExhibitPdfModal";
-import { plural } from "../format";
+import { plural, utc } from "../format";
 import { messageLine } from "../notes/messageMenu";
 import { limitWords } from "./dragSlice";
 import { withTranslationLine, type LayerChoice } from "./layerChoice";
@@ -74,7 +75,7 @@ const ordered = (a: string, b: string): Slice => (Date.parse(a) <= Date.parse(b)
 
 /**
  * Choosing a time slice across all columns ("Start time slice here", "End time slice here"), keeping it as an
- * excerpt, and the excerpts section of the left panel.
+ * excerpt, and the Excerpts tab of the right panel.
  */
 export function useTimeSlice({
   code,
@@ -162,30 +163,17 @@ export function useTimeSlice({
   ];
 
   const bar = slice ? (
-    <div className="chat-rangebar" role="status">
-      <span className="chat-slicebar-mark" aria-hidden />
-      <span>
+    <div className="bulk-bar chat-rangebar" role="group" aria-label="Time slice">
+      <span role="status">
         <b>Time slice:</b> {sliceLabel(slice, tz)} ({tz}), all {plural(sources.length, "chat")}
       </span>
-      <span className="chat-rangebar-actions">
-        <Button size="small" type="primary" icon={<FieldTimeOutlined />} onClick={() => setKeeping(slice)}>
-          Keep as excerpt…
-        </Button>
-        <Button
-          size="small"
-          onClick={() =>
-            textOf(slice).then(text => navigator.clipboard.writeText(text)).then(
-              () => message.success("Text copied"),
-              (e) => message.error(e.message || "Could not copy the text"),
-            )
-          }
-        >
-          Copy text
-        </Button>
-        <Button size="small" type="text" onClick={() => setSlice(null)}>
-          Clear
-        </Button>
-      </span>
+      <Button size="small" type="text" icon={<FieldTimeOutlined />} onClick={() => setKeeping(slice)}>Keep as excerpt…</Button>
+      <Button size="small" type="text" icon={<CopyOutlined />} onClick={() =>
+        textOf(slice).then(text => navigator.clipboard.writeText(text)).then(
+          () => message.success("Text copied"),
+          (e) => message.error(e.message || "Could not copy the text"),
+        )}>Copy text</Button>
+      <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Clear" title="Clear" onClick={() => setSlice(null)} />
     </div>
   ) : null;
 
@@ -201,22 +189,16 @@ export function useTimeSlice({
     />
   ) : null;
 
-  /** Toolbar: type the times instead of choosing two messages. */
-  const keepButton = (
-    <Button
-      size="small"
-      icon={<FieldTimeOutlined />}
-      disabled={!ready}
-      onClick={() => {
-        const first = messagesRef.current[0]?.at ?? new Date().toISOString();
-        setKeeping(slice ?? { start: first, end: first });
-      }}
-    >
-      Time slice…
-    </Button>
-  );
+  /** Type the times instead of choosing two messages (a ⋯ menu item, so the toolbar keeps one main button). */
+  const keepItem: ContextMenuItem = {
+    key: "time-slice", label: "Time slice…", icon: <FieldTimeOutlined />, disabled: !ready,
+    onSelect: () => {
+      const first = messagesRef.current[0]?.at ?? new Date().toISOString();
+      setKeeping(slice ?? { start: first, end: first });
+    },
+  };
 
-  return { slice, setSlice, compareCurrent, sliced: inSlice, menu, bar, dialog, keepButton };
+  return { slice, setSlice, compareCurrent, sliced: inSlice, menu, bar, dialog, keepItem };
 }
 
 function KeepExcerptModal({
@@ -252,7 +234,7 @@ function KeepExcerptModal({
     choices.length === 0 ? <p role="alert">Enter a valid local time.</p> : choices.length > 1 && (
       <select aria-label="Choose the UTC instant" value={value ?? ""} onChange={e => choose(Number(e.target.value))}>
         <option value="" disabled>Repeated hour — choose an instant</option>
-        {choices.map(ms => <option key={ms} value={ms}>{new Date(ms).toISOString()}</option>)}
+        {choices.map(ms => <option key={ms} value={ms}>{utc(new Date(ms).toISOString())}</option>)}
       </select>
     );
   const ordered = startMs != null && endInclusive != null && endInclusive >= startMs;
@@ -306,7 +288,7 @@ function KeepExcerptModal({
             {over || "The end is before the start."}
           </p>
         )}
-        {valid && <p>Exact interval in UTC · {new Date(startMs!).toISOString()} – {new Date(endInclusive!).toISOString()}</p>}
+        {valid && <p>Exact interval · {utc(new Date(startMs!).toISOString())} – {utc(new Date(endInclusive!).toISOString())}</p>}
         <label htmlFor="excerpt-title">Title (optional)</label>
         <Input id="excerpt-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Excerpt title" />
         <label htmlFor="excerpt-note">Note (optional)</label>
@@ -317,7 +299,7 @@ function KeepExcerptModal({
   );
 }
 
-/** Left panel: excerpts kept in this case. Open one to go to its start with its slice shown. */
+/** Right panel: excerpts kept in this case. Open one to go to its start with its slice shown. */
 export function ExcerptsSection({
   code,
   tz,
@@ -330,6 +312,7 @@ export function ExcerptsSection({
   layers?: LayerChoice;
   onOpen: (e: Excerpt) => void;
 }) {
+  const { modal } = AntApp.useApp();
   const list = useExcerpts(code);
   const [saved, setSaved] = useState<Excerpt | null>(null);
   const [exhibit, setExhibit] = useState<Excerpt | null>(null);
@@ -370,18 +353,15 @@ export function ExcerptsSection({
               {e.hidden_parts > 0 && <li className="muted chat-small">{plural(e.hidden_parts, "chat")} not in this case any more</li>}
             </ul>
             {e.note && <div className="chat-text chat-small">{e.note}</div>}
-            <Button size="small" type="text" icon={<FilePdfOutlined />} disabled={!e.parts.length || e.hidden_parts > 0} onClick={() => setExhibit(e)}>
-              Make exhibit PDF…
-            </Button>
-            <Popconfirm
-              title="Delete this excerpt?"
-              description="Notes and evidence on its messages stay."
-              okText="Delete"
-              okButtonProps={{ danger: true }}
-              onConfirm={() => remove.mutate(e.id)}
-            >
-              <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label={`Delete excerpt ${e.title || e.id}`} />
-            </Popconfirm>
+            <MoreMenu label={`Actions for excerpt ${e.title || e.id}`} className="ctl-excerpt-more" items={[
+              { key: "pdf", label: "Make exhibit PDF…", icon: <FilePdfOutlined />, disabled: !e.parts.length || e.hidden_parts > 0,
+                reason: "Some of its chats are not in this case any more", onSelect: () => setExhibit(e) },
+              { type: "divider" },
+              { key: "delete", label: "Delete excerpt…", icon: <DeleteOutlined />, danger: true, onSelect: () => modal.confirm({
+                title: "Delete this excerpt?", content: "Notes and evidence on its messages stay.", okText: "Delete",
+                okButtonProps: { danger: true }, onOk: () => remove.mutateAsync(e.id),
+              }) },
+            ]} />
           </li>
         ))}
       </ul>

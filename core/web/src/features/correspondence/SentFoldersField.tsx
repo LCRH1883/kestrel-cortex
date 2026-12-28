@@ -34,10 +34,9 @@ export function SentFoldersField({ folders, options, graph }: {
       label="Sent mail"
       hidden={!allowed.length}
       tooltip="Mail in a ticked folder was sent by you. It is shown as Sent, and court documents made from it are dated the day you sent it."
-      style={{ marginBottom: 6 }}
     >
       <Checkbox.Group
-        style={{ display: "flex", flexDirection: "column", gap: 2 }}
+        className="mail-sent"
         options={allowed.map((ref) => ({ value: ref, label: labels.get(ref) ?? ref }))}
       />
     </Form.Item>

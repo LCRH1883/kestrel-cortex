@@ -69,7 +69,7 @@ try {
   await setRelevance("Potentially relevant");
   await bar.getByText(/marked potentially relevant\./).waitFor();
   for (const label of picked) {  // the list has refreshed
-    await page.locator(`.ev-table tr[data-row-key="${label}"] .ev-relevance.is-potentially_relevant`).waitFor();
+    await page.locator(`.ev-table tr[data-row-key="${label}"] .status-chip--ok`, { hasText: "Potentially relevant" }).waitFor();
   }
   await page.getByRole("menu").waitFor({ state: "hidden" });
   await capture("The outcome stays beside the buttons with Undo");
@@ -87,26 +87,32 @@ try {
   await button("Clear selection").click();
 
   // 3. The new facets filter the list; the row shows the call and the tag in words.
-  await page.getByRole("button", { name: new RegExp(`^${tag} 2$`) }).click();
+  await button("Add filter").click();  // "+ Filter": every facet, with how many rows each would show
+  // Click, not check(): the box follows the address, which changes a moment after the click.
+  await page.getByRole("checkbox", { name: new RegExp(`^${tag} 2$`) }).click();
+  await role("button", `Remove filter Tag: ${tag}`).waitFor();
+  await button("Add filter").click();
+  await page.locator(".filter-menu").waitFor({ state: "detached" });
   await page.waitForFunction(() => document.querySelectorAll(".ev-table tbody tr[data-row-key]").length === 2);
   assert.deepEqual((await rowsShown()).sort(), picked);
-  await role("button", `Remove Tag: ${tag} filter`).waitFor();
-  assert.ok(await page.locator(".ev-relevance.is-potentially_relevant").first().isVisible());
+  await role("button", `Remove filter Tag: ${tag}`).waitFor();
+  assert.ok(await page.locator(".ev-table .status-chip--ok", { hasText: "Potentially relevant" }).first().isVisible());
   await capture("Filter by tag and see relevance in the list");
 
   // 4. Order by title; the order is part of the URL and of a saved view.
-  await role("combobox", "Sort evidence by").click();
-  await page.getByRole("option", { name: "Title A–Z" }).click();
+  await role("button", "Sort: Label").click();
+  await page.getByRole("menuitem", { name: "Title A–Z" }).click();
   await page.waitForURL(/sort=title/);
   // The list re-orders on the next render after the address changes.
   await page.waitForFunction(() => {
-    const titles = [...document.querySelectorAll(".ev-table tbody tr[data-row-key] .ev-title span")].map((e) => e.textContent);
+    const titles = [...document.querySelectorAll(".ev-table tbody tr[data-row-key] .ev-title > .ev-name")].map((e) => e.textContent);
     return titles.length === 2 && titles.every((t, i) => !i || titles[i - 1].localeCompare(t, undefined, { sensitivity: "base" }) <= 0);
   }, null, { timeout: 5000 });
   await button("Save view").click();
   await role("textbox", "View name").fill(`Sample ${run}`);
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
-  await button(`Sample ${run}`).waitFor();
+  // Saved views are tabs named by the view and its count.
+  await page.getByRole("tab", { name: new RegExp(`^Sample ${run} \\d+$`) }).waitFor();
   const saved = (await (await ctx.request.get(viewsApi)).json()).find((v) => v.name === `Sample ${run}`);
   viewId = saved.id;
   assert.deepEqual(saved.definition, { side: "all", tag, sort: "title" });

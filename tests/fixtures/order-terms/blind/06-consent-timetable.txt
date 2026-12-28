@@ -1,0 +1,40 @@
+parties
+Ilse Marchbanks | Marchbanks | plaintiff
+Dr. Conrad Vell | Dr. Vell | defendant
+Saint Osric's Hospital Trust | the Hospital | defendant
+page
+SUPERIOR COURT OF MARROWFIELD
+Court File No. CV-26-02290
+
+CONSENT ORDER
+
+The parties, by their lawyers, having consented to the following timetable, and
+no party being under disability,
+
+THIS COURT ORDERS ON CONSENT that:
+
+1. The plaintiff shall serve her expert reports on or before February 4, 2028.
+
+2. Dr. Vell shall serve his responding reports on or before May 5, 2028.
+
+3. The Hospital shall serve its responding reports on or before May 26, 2028.
+
+4. Examinations for discovery shall be completed by June 30, 2028.
+
+5. The parties shall attend a mediation before the end of September 2028 with a
+mediator to be agreed.
+
+6. The plaintiff shall set the action down for trial by November 17, 2028,
+failing which the registrar shall dismiss the action.
+
+7. The parties have leave to vary this timetable by written agreement, except
+for paragraph 6.
+
+8. There shall be no costs of this motion.
+expect
+1 | 2028-02-04 | Ilse Marchbanks
+2 | 2028-05-05 | Dr. Conrad Vell
+3 | 2028-05-26 | Saint Osric's Hospital Trust
+4 | 2028-06-30 | -
+5 | - | -
+6 | 2028-11-17 | Ilse Marchbanks

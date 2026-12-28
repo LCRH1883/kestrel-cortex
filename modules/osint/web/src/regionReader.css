@@ -1,0 +1,17 @@
+.region-reader .compact-actions { margin-block: 12px; }
+.region-preview { display: block; width: fit-content; max-width: 100%; position: relative; margin-block: 10px; overflow: hidden; }
+.region-preview img, .saved-region { display: block; max-width: 100%; height: auto; }
+.saved-region { margin: 10px 0; outline: 1px solid var(--c-line); }
+.selectable-region img { cursor: crosshair; user-select: none; touch-action: none; }
+.region-box {
+  position: absolute; pointer-events: none; outline: 2px solid var(--c-accent);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--c-text) 34%, transparent);
+}
+.region-coordinates { align-items: end; }
+.region-coordinates label { width: 84px; }
+.region-coordinates input { width: 100%; }
+.page-ocr { margin-block: 12px; }
+.page-ocr > div { max-height: 300px; overflow: auto; border: 1px solid var(--c-line); }
+.page-ocr button.quiet { display: block; text-align: start; width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; }
+
+.redaction-mask { position: absolute; pointer-events: none; background: black; }

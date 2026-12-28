@@ -80,7 +80,7 @@ def test_draft_is_built_from_the_case_and_registered_as_draft(api, case):
     missing = body["missing"]
     assert [m["text"] for m in missing] == body["gaps"]
     to = {m["text"]: m["to"] for m in missing}
-    assert to["A1: no evidence linked yet."] == "claims/A1" and to["No registry chosen (Case page → Court details)."] == "case/details"
+    assert to["A1: no evidence linked yet."] == "claims/A1" and to["No registry chosen (Court case → Details)."] == "case/details"
     assert any(t.startswith("case/parties?party=") for x, t in to.items() if "address for service" in x)
     assert {p["name"] for p in body["proposed_parties"]} == {"Jane Smith", "Acme Holdings Ltd."}
 
@@ -106,17 +106,17 @@ def test_record_filing_fills_number_supersedes_draft_and_names_parties(api, user
     item, ver = _make_evidence(user, proc, "CD-9001", "Stamped notice of civil claim", area="court_documents")
     res = api.post(
         f"{URL}/{body['id']}/file",
-        {"court_file_number": "S-000002", "filed_on": "2026-12-01", "registry": "Vancouver",
+        {"court_file_number": "S-261234", "filed_on": "2026-12-01", "registry": "Vancouver",
          "evidence_label": "CD-9001", "named_party_ids": [smith.id]},
         format="json",
     )
     assert res.status_code == 200, res.json()
     out = res.json()
-    assert out["filed"]["file_number"] == "S-000002" and out["filed"]["has_copy"] is True
+    assert out["filed"]["file_number"] == "S-261234" and out["filed"]["has_copy"] is True
     assert out["register_status"] == "Current"
 
     proc.refresh_from_db()
-    assert proc.court_file_number == "S-000002" and proc.registry == "Vancouver"
+    assert proc.court_file_number == "S-261234" and proc.registry == "Vancouver"
     assert proc.court == "Supreme Court of British Columbia"
     versions = {v.role: v for v in DocumentFamilyVersion.objects.filter(family_id=body["family_id"])}
     stamped, draft = versions["stamped_copy"], versions["proposed"]
@@ -128,7 +128,7 @@ def test_record_filing_fills_number_supersedes_draft_and_names_parties(api, user
 
     # A filed draft is no longer rebuilt or filed again.
     assert api.post(f"{URL}/{body['id']}/rebuild", format="json").status_code == 409
-    again = api.post(f"{URL}/{body['id']}/file", {"court_file_number": "S-000002", "filed_on": "2026-12-01"}, format="json")
+    again = api.post(f"{URL}/{body['id']}/file", {"court_file_number": "S-261234", "filed_on": "2026-12-01"}, format="json")
     assert again.status_code == 400
 
 

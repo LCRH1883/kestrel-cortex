@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { apiDelete, ApiError, apiUrl, fileUrl, getApiBase, setApiBase } from "./api.ts";
+import { apiDelete, ApiError, apiUrl, fileUrl, getApiBase, setApiBase, setCsrfCookieName } from "./api.ts";
 
 const g = globalThis as { __CASEORG_API_BASE__?: string };
 
@@ -58,6 +58,15 @@ it("DELETE handles empty success, preserves refusal details and reports disconne
   const send = t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
     assert.equal(init.method, "DELETE");
     assert.equal(new Headers(init.headers).get("X-CSRFToken"), "demo");
+    return new Response(null, { status: 204 });
+  });
+  assert.equal(await apiDelete("example"), undefined);
+  const cookieJar = globalThis.document as { cookie: string };
+  cookieJar.cookie = "csrftoken=wrong-product; osint_csrftoken=other";
+  setCsrfCookieName("osint_csrftoken");
+  t.after(() => setCsrfCookieName("csrftoken"));
+  send.mock.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+    assert.equal(new Headers(init.headers).get("X-CSRFToken"), "other");
     return new Response(null, { status: 204 });
   });
   assert.equal(await apiDelete("example"), undefined);

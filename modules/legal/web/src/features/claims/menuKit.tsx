@@ -1,8 +1,9 @@
-import { CopyOutlined, ExportOutlined, LinkOutlined } from "@ant-design/icons";
+import { CopyOutlined, ExportOutlined, LinkOutlined } from "@caseorg/ui/icons";
 import { App as AntApp } from "antd";
 import { useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { copyText } from "@caseorg/ui/menus/copy";
+import { OPEN_NEW } from "@caseorg/core-web/features/settings/newWindow";
 
 /** What a context menu needs on the claims and analysis screens: copy, new tab, and the same confirmations. */
 export function useMenuKit() {
@@ -28,7 +29,7 @@ export const absolute = (path: string) => new URL(path, window.location.origin).
 /** "Open in new tab" for an in-app path. */
 export const newTabItem = (kit: MenuKit, path: string, key = "open-tab"): ContextMenuItem => ({
   key,
-  label: "Open in new tab",
+  label: OPEN_NEW,
   icon: <ExportOutlined />,
   onSelect: () => kit.newTab(path),
 });

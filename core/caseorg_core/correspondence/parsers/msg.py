@@ -18,13 +18,15 @@ Date with its original offset and References. Otherwise header values come
 from MAPI properties and the absence is recorded as a defect.
 """
 
-import email.utils
 import re
 from datetime import timezone
 from email import policy
 from email.parser import HeaderParser
 from pathlib import Path
 
+from caseorg_core.extraction.html_encoding import declared
+
+from .mail_encoding import readable
 from .eml import (
     MAX_PARTS,
     Parsed,
@@ -32,6 +34,8 @@ from .eml import (
     Part,
     Section,
     _body_parts,
+    _decode_words,
+    _header_participants,
     _parse_date,
     body_text_of,
     header_summary,
@@ -49,7 +53,7 @@ except ImportError:  # pragma: no cover
     extract_msg = None
     VERSION = "missing"
 
-PARSER_VERSION = f"msg-v1/extract-msg {VERSION}"
+PARSER_VERSION = f"msg-v3/extract-msg {VERSION}"
 MEDIA = "application/vnd.ms-outlook"
 ROLE_BY_RECIPIENT = {1: "to", 2: "cc", 3: "bcc"}
 
@@ -87,6 +91,9 @@ def _safe(getter, default=None):
 def _parse(msg) -> Parsed:
     defects: list[dict] = []
     header_text = _safe(lambda: msg.headerText, "") or ""
+    if readable(header_text) != header_text:
+        header_text = readable(header_text)
+        defects.append({"path": "", "defect": "HeaderEncoding", "detail": "Check the original transport headers"})
     headers: list[list[str]] = []
     if header_text.strip():
         parsed_headers = HeaderParser(policy=policy.default).parsestr(header_text)
@@ -109,7 +116,7 @@ def _parse(msg) -> Parsed:
     irt = ids_in(in_reply_to)
     out.in_reply_to = irt[0] if irt else ""
     out.references = ids_in(" ".join(raw.get("references", [])))[:200]
-    out.subject = (_safe(lambda: msg.subject, "") or "")[:500]
+    out.subject = readable(_safe(lambda: msg.subject, "") or _decode_words(raw.get("subject", [""])[0]))[:500]
 
     if raw.get("date"):
         out.date_raw = raw["date"][0][:300]
@@ -130,22 +137,16 @@ def _parse(msg) -> Parsed:
     _participants(msg, raw, out)
     _bodies(msg, out)
     _attachments(msg, out)
-    _classify(msg, out)
     out.sections = [Section("header", header_summary(out))]
     for part in _body_parts(out.parts, out.parts[1]):
-        text = body_text_of(part)
+        text = body_text_of(part, out.defects)
         for segment, start, end in segment_text(text):
             out.sections.append(Section(segment, text[start:end], part.path, start, end))
+    _classify(msg, out)
     return out
 
 
 def _participants(msg, raw: dict, out: Parsed) -> None:
-    sender = raw.get("from", [""])[0] or _safe(lambda: msg.sender, "") or ""
-    pos = 0
-    for name, address in email.utils.getaddresses([sender]):
-        if name or address:
-            out.participants.append(("from", pos, name[:300], address[:320]))
-            pos += 1
     counters: dict[str, int] = {}
     for recipient in _safe(lambda: msg.recipients, []) or []:
         rtype = _safe(lambda: int(recipient.type), 1)
@@ -154,8 +155,11 @@ def _participants(msg, raw: dict, out: Parsed) -> None:
         address = _safe(lambda: recipient.email, "") or ""
         if not (name or address):
             continue
-        out.participants.append((role, counters.get(role, 0), name[:300], address[:320]))
+        out.participants.append((role, counters.get(role, 0), readable(name)[:300], readable(address)[:320]))
         counters[role] = counters.get(role, 0) + 1
+    if not raw.get("from") and (sender := _safe(lambda: msg.sender, "")):
+        raw["from"] = [readable(sender)]
+    _header_participants(raw, out)
 
 
 def _bodies(msg, out: Parsed) -> None:
@@ -179,8 +183,9 @@ def _bodies(msg, out: Parsed) -> None:
         out.parts.append(part)
         order += 1
     if html:
-        payload = html if isinstance(html, bytes) else html.encode("utf-8")
-        part = _body("1.2", order, "text/html", "body_html", payload, _html_charset(payload))
+        payload = html if isinstance(html, bytes) else readable(html).encode("utf-8")
+        hint = declared(payload) if isinstance(html, bytes) else None
+        part = _body("1.2", order, "text/html", "body_html", payload, hint[0][:60] if hint else "utf-8")
         if not stored & 4:
             part.note = "HTML de-encapsulated from the RTF body by extract-msg"
         out.parts.append(part)
@@ -201,11 +206,6 @@ def _body(path, order, ctype, role, payload: bytes, charset: str) -> Part:
                 filename_raw="", content_id="", charset=charset, transfer_encoding="", role=role, payload=payload)
 
 
-def _html_charset(payload: bytes) -> str:
-    match = re.search(rb"charset=[\"']?([A-Za-z0-9_.:-]+)", payload[:4096])
-    return match.group(1).decode("ascii", "ignore") if match else "utf-8"
-
-
 def _attachments(msg, out: Parsed) -> None:
     attachments = _safe(lambda: msg.attachments, []) or []
     for index, att in enumerate(attachments[:MAX_PARTS], start=2):
@@ -217,8 +217,8 @@ def _attachments(msg, out: Parsed) -> None:
         mimetype = _safe(lambda: att.mimetype, "") or "application/octet-stream"
         hidden = bool(_safe(lambda: att.hidden, False))
         part = Part(path=path, parent_path="0", order=len(out.parts) + 1, depth=1, content_type=mimetype,
-                    disposition="inline" if hidden or cid else "attachment", filename_raw=filename[:500],
-                    content_id=f"<{cid.strip('<>')}>" if cid else "", charset="", transfer_encoding="",
+                    disposition="inline" if hidden or cid else "attachment", filename_raw=readable(filename)[:500],
+                    content_id=f"<{readable(cid).strip('<>')[:498]}>" if cid else "", charset="", transfer_encoding="",
                     role="inline" if (hidden and cid) else "attachment")
         if att_type == AttachmentType.MSG:
             part.role = "embedded_message"

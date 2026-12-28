@@ -140,3 +140,24 @@ def test_partial_readings_report_bounded_differences(client, user, monkeypatch):
     monkeypatch.setattr(document_comparison, "MAX_CHANGES", 1)
     result = _pair(client, left, right).json()
     assert result["limited"] and result["change_count"] == 2 and len(result["changes"]) == 1
+
+
+def test_short_passage_containment_is_directional_and_ignores_repetition(client, user):
+    clause = "The supplier must record every transfer with its original currency and local posting time"
+    left = ingest(user, _pdf([clause]), "clause.pdf")
+    right = ingest(user, _pdf([
+        "First agreement", "Cover letter", "Schedule 7",
+        f"Earlier terms. {clause}. Later terms.", "Another clause", "Final page",
+    ]), "appendix.pdf")
+    for version in (left, right):
+        process(version)
+    def results(version):
+        return client.get(f"{ENDPOINT}/matches", {
+            "label": version.evidence_item.label, "version": version.number,
+        }).json()["similar"]
+    match, = results(left)
+    assert match["label"] == right.evidence_item.label
+    assert match["containment"] == 1 and match["overlap"] == 0
+    assert not results(right)
+    assert not document_comparison.shingles(["a b c d", "e f g h"])
+    assert len(document_comparison.shingles([clause, clause])) == len(document_comparison.shingles([clause]))

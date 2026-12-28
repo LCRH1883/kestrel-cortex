@@ -1,18 +1,4 @@
-/* Binder desk (u4): left lookup + tree, centre leaf map / lookup results, right details and forms. */
-
-.u4-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.u4-pad {
-  margin: 0;
-  padding: 8px 12px;
-}
+/* Binder desk: binders, labels and exhibits (left), paper lookup and leaf map (centre), details and forms (right). */
 
 .u4-p {
   margin: 0 0 8px;
@@ -40,42 +26,7 @@
   line-height: 16px;
 }
 
-.u4-amber {
-  color: #8a5a00;
-}
-
-.dot.u4-dot-ok {
-  background: #2e7d4f;
-}
-
-.dot.u4-dot-draft {
-  background: #b7791f;
-}
-
-.dot.u4-dot-frozen {
-  background: var(--c-text-2);
-}
-
-.u4-status-dot {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--c-text-2);
-  white-space: nowrap;
-}
-
 /* ---------------------------------------------------------------- left */
-
-.u4-lookup {
-  padding: 12px 12px 8px;
-  border-bottom: 1px solid var(--c-line);
-}
-
-.u4-lookup .ant-input-affix-wrapper input {
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
 
 .u4-plain {
   list-style: none;
@@ -83,38 +34,18 @@
   padding: 0;
 }
 
-.u4-tree-binder {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 28px;
-  padding: 4px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--c-text);
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
 .u4-tree-binder:hover {
   background: var(--c-hover);
 }
 
 .u4-tree-binder .anticon {
-  font-size: 9px;
+  font-size: 12px;
   color: var(--c-text-3);
 }
 
 .u4-tree-binder:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: -2px;
-}
-
-.lr.u4-tree-edition {
-  padding-left: 30px;
 }
 
 /* ---------------------------------------------------------------- centre */
@@ -143,35 +74,17 @@
   cursor: pointer;
 }
 
-.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr > td {
-  height: 28px;
-}
-
 .u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr.u4-row-selected > td {
   background: var(--c-selected);
 }
 
 .u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr.u4-row-selected > td:first-child {
-  box-shadow: inset 2px 0 0 var(--c-accent);
+  box-shadow: inset 3px 0 0 var(--c-accent);
 }
 
 .u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: -2px;
-}
-
-.u4-table.ant-table-wrapper td.mono {
-  font-variant-numeric: tabular-nums;
-}
-
-.u4-result-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 36px;
-  padding: 4px 16px;
-  border-bottom: 1px solid var(--c-line);
 }
 
 .u4-result-line.u4-nowrap {
@@ -186,20 +99,7 @@
   flex: 1 1 auto;
 }
 
-.u4-result-msg {
-  margin: 0;
-  padding: 8px 16px;
-}
-
 /* ---------------------------------------------------------------- right */
-
-.u4-sec-title {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 4px;
-}
 
 .u4-actions {
   display: flex;
@@ -212,6 +112,11 @@
   word-break: break-all;
 }
 
+/* The edition hash is inline text: wrap it (the drafts rule keeps .u4-hash to one line). */
+.props span.u4-hash {
+  white-space: normal;
+}
+
 .u4-form {
   display: grid;
   gap: 8px;
@@ -219,10 +124,6 @@
 
 .u4-form + .u4-form {
   margin-top: 16px;
-}
-
-.u4-sub {
-  font-weight: 600;
 }
 
 .u4-grid {
@@ -240,12 +141,6 @@
 
 .u4-field.u4-wide {
   grid-column: 1 / -1;
-}
-
-.u4-field > label {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
 }
 
 /* ---------------------------------------------------------------- hearing pack: analysis exports */
@@ -334,58 +229,12 @@
 
 /* ---------------------------------------------------------------- rule profile checklist */
 
-.u4-profile-badge {
-  margin-inline-end: 0;
-  font-size: 11px;
-  line-height: 18px;
-}
-
-.u4-profile-card {
-  border-bottom: 1px solid var(--c-line);
-  background: var(--c-bg-subtle, rgba(0, 0, 0, 0.02));
-}
-
-.u4-profile-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--c-text);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
 .u4-profile-toggle:hover {
   background: var(--c-hover);
 }
 
-.u4-profile-toggle .anticon {
-  font-size: 9px;
-  color: var(--c-text-3);
-}
-
 .u4-profile-title {
   font-weight: 600;
-}
-
-.u4-profile-body {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 20px;
-  padding: 4px 16px 10px 32px;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.u4-profile-h {
-  font-weight: 600;
-  margin-bottom: 4px;
-  color: var(--c-text-2);
 }
 
 .u4-profile-list {
@@ -395,15 +244,6 @@
 
 .u4-profile-list > li {
   margin-bottom: 2px;
-}
-
-.u4-tree-none {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 12px 0 30px;
-  font-size: 12px;
 }
 
 /* ---------------------------------------------------------------- exhibit copies of chats */
@@ -424,19 +264,324 @@
   margin-top: 4px;
   padding: 4px 8px;
   border: 1px solid var(--c-line);
-  border-left: 3px solid var(--m-warn, #b26a00);
+  border-left: 3px solid var(--c-warn);
   border-radius: 4px;
 }
 
-/* The warning triangle and the words carry the meaning; the colour only backs them up. */
-.u4-copy-changed {
+.u4-copy-warnings .anticon {
+  color: var(--c-warn);
+}
+
+/* ---------------------------------------------------------------- shared marks */
+
+.bl-state {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
   white-space: nowrap;
 }
 
-.u4-copy-changed .anticon,
-.u4-copy-warnings .anticon {
-  color: var(--m-warn, #b26a00);
+.bl-frozen {
+  --status-mark: var(--m-lock);
+}
+
+.bl-warn {
+  color: var(--c-warn);
+}
+
+.bl-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+/* Whether it is frozen, and its links, always show; the words between give way. */
+.page-sub:has(.bl-sub) {
+  min-width: 128px;
+}
+
+.bl-sub > :not(.u4-ell) {
+  flex: none;
+}
+
+.bl-sub > .u4-ell {
+  min-width: 0;
+}
+
+.bl-print {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: #fff;
+}
+
+/* ---------------------------------------------------------------- left: binders and their editions */
+
+.u4-pad {
+  margin: 0;
+  padding: 10px 14px;
+}
+
+.u4-tree {
+  padding: 6px 0;
+}
+
+.u4-tree-binder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lr.u4-tree-edition {
+  padding-left: 30px;
+}
+
+.bl-private {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-text-3);
+}
+
+.u4-tree-none {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 14px 0 36px;
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- centre: lookup, checklist, leaves */
+
+.bl-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-lookup {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.bl-exact {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.bl-fields {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 32px;
+  max-height: 60%;
+  overflow: auto;
+  padding: 12px 20px 16px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-paper);
+}
+
+.bl-fields .u4-form {
+  align-content: start;
+  margin: 0;
+}
+
+.u4-sub {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.u4-field > label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.u4-grid .ant-input-number,
+.u4-grid .ant-select {
+  width: 100%;
+}
+
+.bl-lookup-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-result-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-result-msg {
+  margin: 0;
+  padding: 10px 20px;
+}
+
+.u4-profile-card {
+  margin: 10px 20px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-paper);
+}
+
+.u4-profile-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.u4-profile-toggle > * {
+  flex: none;
+}
+
+.u4-profile-toggle > .u4-ell {
+  flex: 0 1 auto;
+}
+
+.u4-profile-title {
+  color: var(--c-text);
+}
+
+.bl-show {
+  font-weight: 500;
+  color: var(--c-link);
+}
+
+.u4-profile-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 20px;
+  padding: 4px 12px 12px 36px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.u4-profile-h {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr > td {
+  height: 48px;
+  padding-block: 4px;
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr.bl-sheet > td {
+  height: 40px;
+  background: var(--c-paper);
+  color: var(--c-text-3);
+}
+
+.u4-table.ant-table-wrapper .ant-table .ant-table-tbody > tr.bl-sheet.u4-row-selected > td {
+  background: var(--c-selected);
+}
+
+.u4-table .ant-table-tbody > tr:not(.bl-sheet) > td.bl-leaf {
+  font-weight: 600;
+}
+
+.bl-alias {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+/* ---------------------------------------------------------------- right and the hearing pack */
+
+.bl-frozen-note {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-paper);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+
+.bl-frozen-note > svg,
+.bl-frozen-note > .anticon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.bl-pack-lead {
+  margin: 0 0 4px;
+}
+
+.bl-more {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.bl-more summary {
+  cursor: pointer;
+}
+
+.bl-pack-audience.ant-radio-group {
+  display: block;
+  margin-bottom: 12px;
+}
+
+/* Beside two open panels on a small window the search box needs the room more than the words do. */
+@media (max-width: 1199px) {
+  .bl-exact {
+    display: none;
+  }
+
+  .bl-bar,
+  .bl-lookup-line,
+  .u4-result-line,
+  .u4-result-msg {
+    padding-inline: 14px;
+  }
+
+  .u4-profile-card {
+    margin-inline: 14px;
+  }
 }

@@ -28,13 +28,14 @@ class AiProfile(models.Model):
         HERMES_LOCAL = "hermes_local", "Nous Hermes (local)"
         OPENAI = "openai", "OpenAI"
         ANTHROPIC = "anthropic", "Anthropic Claude"
+        GEMINI = "gemini", "Google Gemini"
 
     class Destination(models.TextChoices):
         LOCAL_AI = "local_ai", "Local AI (on-machine)"
         HOSTED_AI = "hosted_ai", "Hosted AI (external)"
 
     LOCAL_ONLY_KINDS = frozenset({Kind.LOCAL_OLLAMA, Kind.HERMES_LOCAL})
-    HOSTED_ONLY_KINDS = frozenset({Kind.OPENAI, Kind.ANTHROPIC})
+    HOSTED_ONLY_KINDS = frozenset({Kind.OPENAI, Kind.ANTHROPIC, Kind.GEMINI})
 
     name = models.CharField(max_length=120, unique=True)
     kind = models.CharField(max_length=24, choices=Kind.choices)
@@ -205,6 +206,13 @@ class AiQuestion(models.Model):
     question = models.TextField()
     answer = models.TextField(blank=True)
     citations = models.JSONField(default=list, blank=True)
+    # A queued question must not follow a changed profile to a different destination.
+    requested_destination = models.CharField(max_length=15, null=True, blank=True)
+    # Evidence labels the question is about (the selection in the ✦ AI view); empty = the whole case. Retrieval
+    # only narrows to these: the scope and policy checks still decide what may be read.
+    scope_labels = models.JSONField(default=list, blank=True)
+    # Places whose text gives orders to an AI and was kept from it (services/left_out.py): label, version and page.
+    left_out = models.JSONField(default=list, db_default=[], blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OK)
     error_detail = models.TextField(blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
@@ -216,9 +224,7 @@ class AiQuestion(models.Model):
 
 
 class AgentPrivilegeOverride(models.Model):
-    """Append-only record of an explicit, one-run privilege override for a cloud agent run.
-
-    Never covers sealed or ungranted items (enforced at creation and at policy evaluation).
+    """Historical audit record. It no longer authorizes access to evidence.
     Append-only in Django (save/delete guards) and PostgreSQL (BEFORE UPDATE OR DELETE trigger).
     """
 
@@ -347,6 +353,13 @@ class AgentRun(models.Model):
     privilege_override = models.ForeignKey(
         AgentPrivilegeOverride, null=True, blank=True, on_delete=models.PROTECT, related_name="agent_runs"
     )
+    # The finished run this one follows up. Its context is rebuilt and checked against today's policy at launch.
+    # CASCADE: without the earlier run's reads, what this one's context rests on could no longer be checked.
+    continues = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="follow_ups"
+    )
+    # False for runs made before AgentRunRead existed: what they read is unknown, so they cannot be continued.
+    reads_tracked = models.BooleanField(default=False, db_default=False)
     cli_session_id = models.CharField(max_length=200, blank=True)
     final_answer = models.TextField(blank=True)
     error_detail = models.TextField(blank=True)
@@ -392,6 +405,30 @@ class AgentEvent(models.Model):
         return f"AgentEvent {self.run_id}#{self.seq} ({self.kind})"
 
 
+class AgentRunRead(models.Model):
+    """Which sources one case-tool answer gave an agent run (ids only, never text).
+
+    Written by the app when it answers the tool call, not taken from the agent's own output.
+    """
+
+    run = models.ForeignKey(AgentRun, on_delete=models.CASCADE, related_name="reads")
+    tool = models.CharField(max_length=80)
+    version_ids = models.JSONField(default=list)
+    block_ids = models.JSONField(default=list)
+    anchor_ids = models.JSONField(default=list)
+    snippet_ids = models.JSONField(default=list)
+    # Tools whose answers combine many records: version_ids is everything they could draw on, and this holds a digest
+    # of the withheld messages of each chat among them.
+    broad = models.BooleanField(default=False)
+    chat_states = models.JSONField(default=dict)
+    # False when a source in the answer could not be identified.
+    complete = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+
 class Proposal(models.Model):
     """Structured case-record proposal created by an AI agent for explicit human review.
 
@@ -409,6 +446,16 @@ class Proposal(models.Model):
         TAG = "tag", "Evidence tag"
         DRAFT = "draft", "Working draft"
         SNIPPET = "snippet", "AI snippet"
+        DEADLINE = "deadline", "Deadline or court date"
+        PROOF_CONCERN = "proof_concern", "Weak proof to look at"
+        DRAFT_EDITS = "draft_edits", "Suggested edits to a draft"
+        TASK = "task", "Task"
+        EVENT = "event", "Chronology event"
+        BINDER_ORDER = "binder_order", "New order for a binder"
+        TRANSLATION = "translation", "Translation of a document"
+        LIST_ORDER = "list_order", "Order for a list"
+        REQUIREMENT = "requirement", "Something a document requires"
+        PERSON_NOTE = "person_note", "Why a person matters"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -433,6 +480,9 @@ class Proposal(models.Model):
     review_notes = models.TextField(blank=True)
     created_object_type = models.CharField(max_length=80, blank=True)
     created_object_id = models.CharField(max_length=80, blank=True)
+    # What accepting made, as its handler described it (e.g. a claim's local id, an item's label), so the Inbox can
+    # link to it. Empty for proposals accepted before this was kept.
+    created_summary = models.JSONField(default=dict, blank=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -484,3 +534,32 @@ class AgentRuntimeConfig(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
+
+
+class DocumentSummary(models.Model):
+    """A short AI-written summary of one document version (CF7), shown in the reader's right panel.
+
+    Always marked as AI-written. Never evidence and never a court record. A new version of the document needs a new
+    summary; older ones are kept (append-only). Items marked not for court are summarised by a local model only.
+    """
+
+    proceeding = models.ForeignKey(Proceeding, on_delete=models.PROTECT, related_name="document_summaries")
+    version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, related_name="ai_summaries")
+    text = models.TextField()
+    provider_name = models.CharField(max_length=120, blank=True)
+    model_id = models.CharField(max_length=200, blank=True)
+    destination = models.CharField(max_length=15, blank=True)
+    partial = models.BooleanField(default=False, help_text="Only part of the text fitted in the request")
+    left_out = models.JSONField(default=list, db_default=[], blank=True, help_text="Places kept from the AI (services/left_out.py)")
+    made_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    made_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-made_at", "-id"]
+        indexes = [models.Index(fields=["proceeding", "version", "-made_at"], name="ai_docsummary_ver_idx")]
+
+    def __str__(self) -> str:
+        return f"DocumentSummary {self.id} ({self.version_id})"
+
+
+from .translation_models import DocumentTranslation  # noqa: E402,F401  (its text follows its document)

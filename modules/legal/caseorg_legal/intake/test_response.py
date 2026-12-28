@@ -6,8 +6,9 @@ from rest_framework.test import APIClient
 
 from caseorg_core.cases.models import ClaimIssue, Party, PartyAddress, Position, Proceeding, ProceedingParty
 from caseorg_core.drafts.models import WorkingDocument
+from caseorg_core.extraction import pdf_marks
+from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 from caseorg_core.sync.registry import unclassified
-from caseorg_legal.register import paragraph_detect
 from caseorg_legal.register.models import (
     DocumentFamily,
     DocumentFamilyVersion,
@@ -22,7 +23,7 @@ from . import pleading_text
 
 BASE = "/api/proceedings/acme"
 
-HEADING = """No. S-000002
+HEADING = """No. S-261234
 Vancouver Registry
 IN THE SUPREME COURT OF BRITISH COLUMBIA
 BETWEEN
@@ -74,13 +75,24 @@ def served(db, api, user):
 
 def test_parser_reads_heading_style_and_service():
     h = pleading_text.parse([(1, HEADING), (6, ENDORSEMENT)])
-    assert (h.file_number, h.registry, h.court) == ("S-000002", "Vancouver", "Supreme Court of British Columbia")
+    assert (h.file_number, h.registry, h.court) == ("S-261234", "Vancouver", "Supreme Court of British Columbia")
     assert [(p.name, p.role) for p in h.parties] == [
         ("Jane Smith", "plaintiff"), ("Acme Holdings Ltd.", "defendant"), ("Robert McDonald", "defendant"),
     ]
     assert h.service[0].email == "service@smithlaw.example"
     assert pleading_text.split_address(h.service[0].lines)["postal_code"] == "V6B 4N6"
     assert [(x.name, x.firm) for x in h.lawyers] == [("Priya Counsel", "Smith Law LLP")]
+
+
+@pytest.mark.parametrize(("role_label", "title", "role"), [
+    ("Defendants by way of counterclaim", "Counterclaim", "defendant_cc"),
+    ("Third Party", "Third Party Notice", "third_party"),
+])
+def test_additional_claim_caption_round_trip(role_label, title, role):
+    caption = HEADING.split("NOTICE OF CIVIL CLAIM")[0]
+    body = f"{caption}AND\nSYNTHETIC SUPPLIER\n{role_label}\n{title}\nFiled by the defendant\nDefendant"
+    parties = pleading_text.parse([(1, body)]).parties
+    assert [(p.name, p.role) for p in parties[3:]] == [("Synthetic Supplier", role)]
 
 
 def test_parser_names_a_lawyer_only_when_the_box_is_ticked_or_a_name_is_given():
@@ -91,9 +103,28 @@ def test_parser_names_a_lawyer_only_when_the_box_is_ticked_or_a_name_is_given():
     assert [(x.name, x.firm) for x in h.lawyers] == [("Sam O'Neil", "")], "an address that isn't a firm gives no firm"
 
 
-def test_lawyer_suggestion_compares_with_the_case(api, served, monkeypatch):
+def _stored_pages(family, heading=HEADING, struck=None):
+    version = family.versions.get().document_version
+    run = ExtractionRun.objects.create(version=version, generation=1, profile="synthetic", status="ready")
+    for number, text in [(1, heading), (6, ENDORSEMENT)]:
+        marks = {"struck": (struck or []) if number == 1 else [], "underlined": []}
+        SourceBlock.objects.create(run=run, order=number, page=number, block_type="page", origin="embedded",
+                                   text=text, geometry={"marks": marks, "marks_version": pdf_marks.MARKS_VERSION})
+
+
+def test_removed_name_is_not_offered_in_the_party_workflow(api, served):
+    _, family = served
+    old = "FORMER COMPANY LTD. and "
+    start = HEADING.index("ACME HOLDINGS")
+    _stored_pages(family, HEADING[:start] + old + HEADING[start:], [[start, start + len(old)]])
+    body = api.get(f"{BASE}/pleadings/{family.id}/suggestions").json()
+    assert "FORMER COMPANY" not in str(body["parties"]).upper()
+    assert "ACME HOLDINGS" in str(body["parties"]).upper()
+
+
+def test_lawyer_suggestion_compares_with_the_case(api, served):
     proc, family = served
-    monkeypatch.setattr(paragraph_detect, "version_pages", lambda *a: (None, [(1, HEADING), (6, ENDORSEMENT)]))
+    _stored_pages(family)
     smith = ProceedingParty.objects.create(proceeding=proc, party=Party.objects.create(name="Jane Smith"), role="plaintiff", side="opposing")
     url = f"{BASE}/pleadings/{family.id}/suggestions"
 
@@ -120,11 +151,9 @@ def test_filed_by_is_stored_and_editable(api, served):
     assert res.status_code == 200 and res.json()["party"]["id"] == ours.id
 
 
-def test_suggestions_compare_with_the_case(api, served, monkeypatch):
+def test_suggestions_compare_with_the_case(api, served):
     proc, family = served
-    monkeypatch.setattr(
-        paragraph_detect, "version_pages", lambda *a: (None, [(1, HEADING), (6, ENDORSEMENT)])
-    )
+    _stored_pages(family)
     acme = Party.objects.create(name="Acme Holdings Ltd.", kind="organization")
     ProceedingParty.objects.create(proceeding=proc, party=acme, role="defendant", side="ours")
     proc.registry = "Victoria"
@@ -144,9 +173,9 @@ def test_suggestions_compare_with_the_case(api, served, monkeypatch):
     assert not PartyAddress.objects.exists()
 
 
-def test_suggestions_do_not_auto_link_party_from_another_case(api, served, monkeypatch):
+def test_suggestions_do_not_auto_link_party_from_another_case(api, served):
     proc, family = served
-    monkeypatch.setattr(paragraph_detect, "version_pages", lambda *a: (None, [(1, HEADING), (6, ENDORSEMENT)]))
+    _stored_pages(family)
     other = Proceeding.objects.create(label="Other case", code="other-case")
     other_party = Party.objects.create(name="Jane Smith", kind="person")
     ProceedingParty.objects.create(proceeding=other, party=other_party, role="plaintiff", side="opposing")
@@ -260,7 +289,7 @@ def test_relief_from_the_claim_is_answered_once_per_party_and_builds_form_2(api,
 def test_filed_response_keeps_its_answers(api, user, response_case):
     proc, family, acme, paras, claim, draft = response_case
     base = f"{BASE}/pleading-drafts/{draft['id']}"
-    res = api.post(f"{base}/file", {"court_file_number": "S-000002", "filed_on": "2026-12-01"}, format="json")
+    res = api.post(f"{base}/file", {"court_file_number": "S-261234", "filed_on": "2026-12-01"}, format="json")
     assert res.status_code == 200, res.json()
     acme.refresh_from_db()
     assert acme.status == "named"  # unchanged: a response names nobody
@@ -269,3 +298,20 @@ def test_filed_response_keeps_its_answers(api, user, response_case):
 
 def test_responding_parties_are_classified_for_sync(db):
     assert "intake.PleadingDraftParty" not in unclassified()
+
+
+def test_draft_relief_uses_kept_words_and_deduplicates_the_review_request(api, response_case):
+    proc, _, _, paras, _, draft = response_case
+    one, two = paras[3:]
+    one.marks = {"manual": True, "struck": [[0, len("General ")]]}
+    one.save(update_fields=["marks"])
+    two.marks = {"manual": True, "struck": [[0, len(two.text)]]}
+    two.save(update_fields=["marks"])
+    url = f"{BASE}/pleading-drafts/{draft['id']}/answers/relief-from-paragraphs"
+    for invalid in ([two.pk], [one.pk, {}], [False], [str(one.pk)]):
+        assert api.post(url, {"paragraph_ids": invalid}, format="json").status_code == 400
+    saved = api.post(url, {"paragraph_ids": [one.pk, one.pk]}, format="json")
+    assert saved.status_code == 200, saved.content
+    assert ReliefSought.objects.get(proceeding=proc).wording == "damages."
+    one.refresh_from_db()
+    assert one.text == "General damages."

@@ -12,7 +12,7 @@ from caseorg_core.cases.models import Proceeding
 from . import services
 from .models import ReliefSought
 
-TEXT_LIMITS = {"wording": 5000, "notes": 5000}
+TEXT_LIMITS = {"wording": 5000, "notes": 5000, "calculation": 10000}
 
 
 def _read(data: dict, *, creating: bool) -> tuple[dict, list[str] | None, str | None]:
@@ -63,7 +63,7 @@ def _read(data: dict, *, creating: bool) -> tuple[dict, list[str] | None, str | 
 @api_view(["GET", "POST"])
 def relief_list(request: Request, code: str) -> Response:
     """GET: relief in pleading order (?claim=A1 for one claim's relief; ?scope=general|linked).
-    POST {wording, kind?, amount?, currency?, status?, notes?, claims?}: a new item with the next R-number."""
+    POST {wording, kind?, amount?, currency?, status?, notes?, calculation?, claims?}: a new item with the next R-number."""
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "POST":
         data = request.data if isinstance(request.data, dict) else {}

@@ -1,0 +1,84 @@
+.place-map {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line-pane);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-centre);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+}
+.place-map-tools, .place-map-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.place-map-tools { border-bottom: 1px solid var(--c-line-pane); }
+.place-map-tools button {
+  padding: 2px 9px;
+  min-height: 28px;
+  background: var(--c-raised);
+  color: var(--c-text);
+  border: 1px solid var(--c-line-ctl);
+  border-radius: var(--c-radius-ctl);
+  cursor: pointer;
+  font: inherit;
+}
+.place-map-tools button:hover { background: var(--c-hover); }
+.place-map-tools button:disabled { opacity: 0.5; cursor: default; }
+.place-map-tools button:focus-visible, .place-map-surface:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+.place-map-tools span { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
+.place-map-surface {
+  height: clamp(240px, 42vh, 480px);
+  background: var(--c-ground);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.place-map-surface:active { cursor: grabbing; }
+.place-map-surface svg { display: block; }
+.place-map-detail { fill: var(--c-paper); }
+.place-map-ocean { fill: var(--c-accent-soft); }
+.place-map-land { fill: var(--c-paper); fill-rule: evenodd; stroke: var(--c-line-ctl); stroke-width: 0.7px; }
+.place-map-area { stroke: var(--c-link); stroke-width: 1.5px; stroke-dasharray: 3 3; fill: var(--c-accent); fill-opacity: 0.13; }
+.place-map-grid line { stroke: var(--c-text-3); stroke-width: 0.6px; opacity: 0.31; }
+.place-map-grid text {
+  fill: var(--c-text-2);
+  font: 12px var(--font-sans);
+  paint-order: stroke;
+  stroke: var(--c-paper);
+  stroke-width: 2px;
+}
+.place-map-leader { stroke: var(--c-text); stroke-width: 1.2px; pointer-events: none; }
+.place-map-pin { cursor: pointer; }
+.place-map-hit { fill: transparent; }
+.place-map-ring { fill: var(--c-raised); stroke: var(--c-text); stroke-width: 1.5px; }
+.place-map-dot { fill: var(--c-link); }
+.place-map-pin[aria-current] .place-map-ring { fill: var(--c-accent); stroke-width: 2.5px; }
+.place-map-pin[aria-current] .place-map-dot { fill: var(--c-on-accent); r: 3px; }
+.place-map-pin:focus-visible { outline: none; }
+.place-map-pin:focus-visible .place-map-hit, .place-map-pin:hover .place-map-hit {
+  stroke: var(--c-focus); stroke-width: 2px; fill: var(--c-raised);
+}
+.place-map-label { text-align: center; pointer-events: none; }
+.place-map-label span {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  background: var(--c-raised);
+  color: var(--c-text);
+  font-size: 12px;
+  border: 1px solid var(--c-line-ctl);
+  border-radius: var(--c-radius-tag);
+}
+.place-map-footer { justify-content: space-between; border-top: 1px solid var(--c-line-pane); }

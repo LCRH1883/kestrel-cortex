@@ -5,6 +5,7 @@ from caseorg_core.correspondence.tests.test_numbers import ingest
 from caseorg_core.documents.models import UseGrant
 from caseorg_core.drafts.models import WorkingDocument
 from caseorg_core.tasks.models import Task
+from caseorg_legal.analysis.models import FactualProposition
 
 from .models import RecordLink
 from .records import KINDS
@@ -66,6 +67,33 @@ def test_automatic_links_picker_and_mail(client, user, procs, source):
     destinations(client, f"draft:{doc.pk}")
     for kind in KINDS:
         assert client.get(URL + CLAIM + "&kind=" + kind).status_code == 200
+
+
+def test_proposition_points_back_to_argument_only_while_its_citation_is_visible(client, user, procs, source):
+    prop = FactualProposition.objects.create(
+        proceeding=procs["C1"], local_id="P9001", text="The fictional approval was pending.", created_by=user,
+    )
+    prop_key = f"proposition:{prop.local_id}"
+    response = link(client, proposition=prop.local_id, anchor_id=anchor(client), direction="supports")
+    assert response.status_code == 201, response.content
+    use_id = response.json()["id"]
+    response = client.post("/api/proceedings/C1/claims/A2/arguments", {"title": "Fictional argument"}, format="json")
+    assert response.status_code == 201, response.content
+    argument_id = response.json()["id"]
+    argument_key = f"argument:{argument_id}"
+
+    assert argument_key not in destinations(client, prop_key)
+    path = f"/api/proceedings/C1/arguments/{argument_id}/evidence"
+    response = client.post(path, {"use_id": use_id, "role": "supports"}, format="json")
+    assert response.status_code == 201, response.content
+    assert destinations(client, prop_key)[argument_key]["url"] == (
+        f"/c/C1/authorities?tab=arguments&arg={argument_id}"
+    )
+    assert prop_key in destinations(client, argument_key)
+
+    UseGrant.objects.filter(acquisition=source[2]).update(status=UseGrant.Status.REVOKED)
+    assert argument_key not in destinations(client, prop_key)
+    assert prop_key not in destinations(client, argument_key)
 
 
 def test_private_import_and_its_links_stay_local_to_owner(client, user, procs, source):

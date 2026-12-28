@@ -17,7 +17,7 @@ from caseorg_core.documents.intake import import_file
 from caseorg_core.documents.models import DocumentVersion, UseGrant
 from caseorg_core.platform.fonts import font_path
 
-from . import fixtures, jobs
+from . import docx, fixtures, jobs
 from .models import ExtractionRun, Rendition, SourceBlock
 
 PASSWORD = "a-long-test-password"
@@ -104,7 +104,7 @@ def docx_version(user):
 
 def test_docx_renders_two_page_fixed_pdf_and_semantic_blocks(docx_version, client):
     run = docx_version.extraction_runs.get(status=ExtractionRun.Status.READY)
-    assert run.profile == "docx-v1"
+    assert run.profile == docx.PIPELINE
     assert run.page_count == 2
     assert run.rendition.kind == Rendition.Kind.FIXED_PDF
     assert run.rendition.produced_by_id == run.id
@@ -152,8 +152,6 @@ def test_docx_page_anchor_round_trip(docx_version, client):
 
 
 def test_docx_render_failure_is_recorded(user, monkeypatch):
-    from . import docx
-
     def boom(*a, **k):
         raise docx.StepFailed("render", "LibreOffice could not render the Word file (exit 1: test)")
 
@@ -581,3 +579,27 @@ def test_mixed_digital_scanned_korean_english_rotated_cropped_pdf(user, client, 
         hits = resp.json()["results"]
         assert any(h.get("label") == label for h in hits), f"missing hit for {q!r}: {hits}"
 
+
+def test_new_word_reading_searches_only_visible_phrases(user, client):
+    from docx import Document
+    from docx.enum.style import WD_STYLE_TYPE
+
+    document = Document()
+    style = document.styles.add_style("Excluded from reading", WD_STYLE_TYPE.CHARACTER)
+    style.font.hidden = True
+    p = document.add_paragraph("Delivery receipt. ")
+    p.add_run("Invisibleparcel", style=style)
+    p.add_run("Visiblecrate", style=style).font.hidden = False
+    out = io.BytesIO()
+    document.save(out)
+    original = out.getvalue()
+    version = ingest(user, original, "receipt.docx")
+    run = process(version)
+    assert run.status == "ready" and run.profile == docx.PIPELINE
+    assert run.details["tracked_changes"]["hidden_runs"] == 1
+    assert run.blocks.get(block_key="p1").text == "Delivery receipt. Visiblecrate"
+    for term, visible in (("Invisibleparcel", False), ("Visiblecrate", True)):
+        response = client.get("/api/proceedings/C1/search", {"q": term, "mode": "literal"})
+        assert response.status_code == 200
+        assert any(row["kind"] == "evidence_passage" for row in response.json()["results"]) == visible
+    assert version.blob.path.read_bytes() == original

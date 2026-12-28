@@ -2,6 +2,7 @@
 // Endpoints: server/analysis/api_suggestions.py, api_search_terms.py, api_suggestion_runs.py. Shapes: ./types.ts.
 
 import { api, apiDelete, ApiError } from "@caseorg/api-client/api";
+import { evidencePlace } from "../proof/mutations";
 import type {
   ReviewRequest,
   RuleRunResult,
@@ -119,11 +120,11 @@ export const pickerApi = {
     })),
   /** This proceeding's visible evidence uses; value is the numeric id. */
   uses: async (code: string): Promise<PickOption[]> =>
-    rows<{ id: number; label: string; page_start: number | null; direction_label: string; target: string }>(
+    rows<{ id: number; label: string; locator_label?: string; page_start: number | null; direction_label: string; target: string }>(
       await api<unknown>(`proceedings/${enc(code)}/evidence-uses`),
     ).map((u) => ({
       value: String(u.id),
-      label: `Use ${u.id} · ${u.label}${u.page_start ? ` p. ${u.page_start}` : ""} · ${u.direction_label.toLowerCase()} ${u.target}`,
+      label: `Use ${u.id} · ${evidencePlace(u)} · ${u.direction_label.toLowerCase()} ${u.target}`,
     })),
   /** The legal elements of one allegation; value is the numeric id. */
   elements: async (code: string, claim: string): Promise<PickOption[]> =>
@@ -147,11 +148,15 @@ export const STATUS_OPTIONS: { value: SuggestionStatus; label: string; hint: str
   { value: "rejected", label: "Rejected", hint: "Not added; kept with the reviewer's note" },
 ];
 
+/** The mark beside a status word (StatusChip). */
+export const STATUS_TONE = { proposed: "neutral", needs_sources: "warn", unresolved: "neutral", accepted: "ok", rejected: "bad" } as const satisfies Record<SuggestionStatus, string>;
+
 export const KIND_LABELS: Record<SuggestionKind, string> = {
   event: "Event",
   date_assertion: "Date wording",
   event_relation: "Event relation",
   proposition: "Proposition",
+  claim_event: "Allegation event",
   incident_link: "Incident member",
   inference: "Reasoning step",
   common_origin: "Possible common origin",
@@ -213,7 +218,7 @@ export function errorText(e: unknown, what: string): string {
 }
 
 export function citationsText(s: { citations_ok: boolean; problem_count: number }) {
-  if (s.citations_ok && s.problem_count === 0) return "All citations resolved";
+  if (s.citations_ok && s.problem_count === 0) return "All citations found";
   const n = s.problem_count || 1;
   // Citations fine but the payload refers to something unresolved (e.g. an imported Argdown step naming a new
   // statement): say so, rather than calling it a citation problem.

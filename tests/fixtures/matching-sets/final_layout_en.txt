@@ -1,0 +1,553 @@
+# Made-up English documents. All people, firms, places and events are invented.
+
+= en01 docx repair-log
+@ 2025-02-20
+Flat 6, Marlow Rise: repairs and what came of them
+| Date | Reported to | What happened |
+| 14 January 2025 | Office, by phone | Told them the bathroom ceiling was dripping. |
+| 17 January 2025 | Dean (caretaker) | Put a bucket under the leak and took photos. |
+| 29 January 2025 | Plumber | Plumber did not turn up. |
+| 6 February 2025 | Plumber | Replaced the waste pipe in flat 9 above. |
+| 27 February 2025 | Decorator | Booked to repaint ceiling |
+Tenancy runs to 31 August 2025.
+> 2025-01-14 | Told them the bathroom ceiling was dripping
+> 2025-01-17 | Put a bucket under the leak and took photos
+> 2025-01-29 | Plumber did not turn up
+> 2025-02-06 | Replaced the waste pipe in flat 9 above
+
+= en02 pdf letter
+@ 2025-03-11
+Tarnbrook Lettings Ltd
+11 March 2025
+Dear Ms Adeyo,
+Re: 22 Cutler Street, rent review
+Your rent will go up from £845 to £880 a month from 1 May 2025.
+If you do not agree with the new figure, please write to us by 11 April 2025.
+The next gas safety check is due before 19 June 2025 and we will contact you to arrange a time.
+Yours sincerely,
+P. Hallam, Property Manager
+
+= en03 docx diary
+@ 2024-11-15
+Notebook: upstairs noise, 2024
+Monday 4 November
+Loud music from about 11 at night until nearly 2.
+Went up and knocked but nobody opened the door.
+Thursday 7 November
+Quiet all evening.
+Saturday 9 November
+Party upstairs, bottles thrown into the yard.
+Rang the council noise line and got a reference number, NL-4471.
+Friday 15 November
+Letter came from the council with a diary sheet to fill in.
+Must send the sheet back by 6 December.
+> 2024-11-04 | Loud music from about 11 at night
+> 2024-11-04 | Went up and knocked but nobody opened the door
+> 2024-11-07 | Quiet all evening
+> 2024-11-09 | Party upstairs, bottles thrown into the yard
+> 2024-11-09 | Rang the council noise line
+> 2024-11-15 | Letter came from the council
+
+= en04 pdf incident-report
+@ 2025-05-22
+BRACKENFOLD PACKAGING - ACCIDENT / INCIDENT FORM
+Form HS-07, version 3, issued January 2022
+Name of person: Luca Ferreday
+Date of birth: 12/09/1988
+Date of incident: 21 May 2025
+Time: 14:35
+Place: Loading bay 2
+What happened: Pallet slid off the truck and caught his left foot
+First aid given: Yes, by S. Oyelin
+Review of this report due: 21 June 2025
+> 2025-05-21 | Pallet slid off the truck and caught his left foot
+
+= en05 docx order-record
+@ 2025-07-03
+Penhale Joinery - materials for the Wickett job
+| Item | Supplier | Ordered | Delivered |
+| Oak worktop, 3 m | Garrow Timber | 02/06/2025 | 16/06/2025 |
+| Hinges, box of 50 | Fixwell | 05/06/2025 | 09/06/2025 |
+| Glass splashback | Clearline | 20/06/2025 | |
+Balance of the job price to be settled by 31/07/2025.
+> 2025-06-02 | Oak worktop, 3 m
+> 2025-06-16 | Oak worktop, 3 m
+> 2025-06-05 | Hinges, box of 50
+> 2025-06-09 | Hinges, box of 50
+> 2025-06-20 | Glass splashback
+
+= en06 pdf care-log
+@ 2025-04-08
+Ashdene House
+Daily record: Mrs. Edith Corrin, Room 14
+Monday 7 April 2025
+07:50 Helped to wash and dress.
+09:15 Refused breakfast, drank half a cup of tea.
+13:40 Found on the floor beside her chair, no visible injury.
+14:05 GP surgery phoned for advice.
+Tuesday 8 April 2025
+08:10 Bruise seen on right hip.
+11:30 Dr. Pask visited and examined her.
+Physio booked for 15 April 2025.
+> 2025-04-07 | Helped to wash and dress
+> 2025-04-07 | Refused breakfast, drank half a cup of tea
+> 2025-04-07 | Found on the floor beside her chair
+> 2025-04-07 | GP surgery phoned for advice
+> 2025-04-08 | Bruise seen on right hip
+> 2025-04-08 | visited and examined her
+
+= en07 docx rota
+@ 2025-08-25
+Millrace Cafe
+Staff rota, week starting 1 September 2025
+| Day | Early | Late |
+| Mon 1 Sep | Jodie | Karim |
+| Tue 2 Sep | Karim | Bea |
+| Wed 3 Sep | Bea | Jodie |
+| Thu 4 Sep | Jodie | Bea |
+| Fri 5 Sep | Karim | Jodie |
+Swaps must be agreed with Nell before Friday 29 August 2025.
+
+= en08 pdf invoice
+@ 2025-06-14
+HOLLIN & DRAY PLUMBING
+Invoice no. 2231
+Invoice date: 12 June 2025
+Customer: B. Stallard, 5 Fennel Close
+Date of work: 10 June 2025
+Description: Replaced ball valve and refitted cistern lid
+Labour and parts: £132.00
+Payment due by 26 June 2025
+Payment received 14 June 2025, by card, with thanks
+> 2025-06-10 | Replaced ball valve and refitted cistern lid
+> 2025-06-14 | Payment received
+
+= en09 docx list
+@ 2025-10-02
+What has gone on with the shared drive (T. Mabbott, no. 31)
+3 August 2025 – New neighbours moved in at no. 33
+19 August 2025 – Their van parked across my gate all day
+20 August 2025 – Spoke to Mr. Renn, he said it would not happen again
+11 September 2025 – Van back, could not get out for work
+26 September 2025 – Posted a letter through their door
+10 October 2025 – Mediation meeting at the library, 6 pm
+> 2025-08-03 | New neighbours moved in at no. 33
+> 2025-08-19 | Their van parked across my gate all day
+> 2025-08-20 | Spoke to Mr. Renn
+> 2025-09-11 | Van back, could not get out for work
+> 2025-09-26 | Posted a letter through their door
+
+= en10 pdf attendance
+@ 2025-02-14
+Corrie Bank Primary School
+Attendance notes - Pupil: Maisie Trewin, Class 4B - February 2025
+| Date | Mark | Comment |
+| Mon 3 | L | Arrived 9:25, bus was late |
+| Tue 4 | / | |
+| Wed 5 | N | No reason given, office rang home |
+| Thu 6 | I | Mother phoned, child has a temperature |
+| Fri 7 | / | |
+Half term starts Monday 17 February.
+> 2025-02-03 | Arrived 9:25, bus was late
+> 2025-02-05 | No reason given, office rang home
+> 2025-02-06 | Mother phoned, child has a temperature
+
+= en11 docx case-notes
+@ 2025-03-28
+Wendle Valley Advice Centre
+Client: Osric Pellew    File ref: WV/2025/118    DOB 4 July 1961
+12/03/2025 Client attended drop-in with benefit letter. Took copies.
+14/03/2025 Rang the benefits office, on hold 40 minutes, line cut off.
+18/03/2025 Request for review sent by recorded post.
+28/03/2025 Client called to say payment has been restarted.
+Deadline for any appeal: 11/04/2025
+> 2025-03-12 | Client attended drop-in with benefit letter
+> 2025-03-14 | Rang the benefits office
+> 2025-03-18 | Request for review sent by recorded post
+> 2025-03-28 | Client called to say payment has been restarted
+
+= en12 pdf delivery-table
+@ 2025-01-31
+Quillon Freight - proof of delivery summary
+Account: Sable & Moss Interiors
+| Consignment | Delivered on | Left with | Cartons |
+| QF-80113 | 08.01.2025 | Reception | 4 |
+| QF-80127 | 15.01.2025 | Neighbour, no. 8 | 1 |
+| QF-80140 | 29.01.2025 | Reception | 6 |
+| QF-80152 | | | 2 |
+Total cartons: 13
+Printed 31.01.2025
+> 2025-01-08 | QF-80113
+> 2025-01-15 | QF-80127
+> 2025-01-29 | QF-80140
+
+= en13 docx notice
+@ 2025-09-15
+OTTERBURY DISTRICT COUNCIL
+Notice of proposed road closure: Tanner's Lane
+Closure period: 6 October 2025 to 17 October 2025
+Reason: gas main renewal
+Access for residents on foot will be kept at all times.
+Comments may be sent to the Highways Office until 29 September 2025.
+Made under the Local Streets Order 1994, as amended 1 April 2016.
+Notice dated 15 September 2025
+
+= en14 pdf telephone-list
+@ 2025-05-12
+Calls to Brightmere Energy about the wrong meter
+| When | Time | Who I spoke to | Result |
+| Thu 1 May 2025 | 10:20 | Shona | Said meter number did not match, would look into it |
+| Tue 6 May 2025 | 16:45 | nobody | Cut off after 25 minutes |
+| Fri 9 May 2025 | 09:05 | Imran | Opened complaint BM-60982 |
+| Mon 12 May 2025 | 12:10 | Imran | Asked me to email photos of both meters |
+Imran will ring back on 19 May 2025.
+> 2025-05-01 | Said meter number did not match
+> 2025-05-06 | Cut off after 25 minutes
+> 2025-05-09 | Opened complaint BM-60982
+> 2025-05-12 | Asked me to email photos of both meters
+
+= en15 docx receipt
+@ 2025-04-26
+Saddler's Yard Motors
+RECEIPT
+Received from: Gwen Arkell
+Date: 26 April 2025
+Amount: £1,150.00 cash
+For: Deposit paid on blue hatchback, reg. ending KVT
+Balance of £2,300.00 to be paid on collection, 3 May 2025
+MOT valid until 14 November 2025
+> 2025-04-26 | Deposit paid on blue hatchback
+
+= en16 pdf grouped-table
+@ 2025-07-18
+Harrow Lea Allotments: site book, July 2025
+| Date | Plot | Entry |
+| 11 July | 12 | Shed lock found broken |
+| | 14 | Two spades and a strimmer missing |
+| | – | Police informed online |
+| 13 July | 3 | Water tank refilled by volunteers |
+| 18 July | 12 | New padlock fitted |
+| | 20 | Plot holder complained about bonfire smoke |
+Site meeting 2 August, all welcome.
+> 2025-07-11 | Shed lock found broken
+> 2025-07-11 | Two spades and a strimmer missing
+> 2025-07-11 | Police informed online
+> 2025-07-13 | Water tank refilled by volunteers
+> 2025-07-18 | New padlock fitted
+> 2025-07-18 | Plot holder complained about bonfire smoke
+
+= en17 docx appointment-list
+@ 2025-10-20
+Larkfield Clinic: your coming appointments
+Patient: Mr. Yusuf Calder   Born: 17 February 1974
+| Date | Time | Clinic | With |
+| 28 October 2025 | 09:40 | Blood test | Nurse team |
+| 4 November 2025 | 11:15 | X-ray, left knee | Radiology |
+| 18 November 2025 | 14:00 | Knee clinic | Miss Farrant |
+Please give at least 24 hours' notice if you cannot come.
+Printed: 20 October 2025
+
+= en18 pdf inspection-form
+@ 2025-03-19
+HOUSEHOLD INSPECTION RECORD
+Property: 9 Pinder Court, top floor
+Inspected on: 19 March 2025
+Inspector: J. Vautrey
+Living room: Good
+Kitchen: Extractor fan not working
+Bathroom: Black mould around window
+Tenant present: Yes
+Next inspection: September 2025
+> 2025-03-19 | Inspected on
+
+= en19 docx us-table
+@ 2025-04-01
+Pine Hollow Storage - Unit 118 activity
+| Date | Activity | Clerk |
+| 2/7/2025 | Customer reported water on the floor of the unit | RT |
+| 2/18/2025 | Moved boxes to unit 121 | RT |
+| 3/3/2025 | Customer picked up damaged rug | DL |
+| 3/25/2025 | Claim form handed in at front desk | DL |
+| 4/15/2025 | Lease renewal due | |
+> 2025-02-07 | Customer reported water on the floor of the unit
+> 2025-02-18 | Moved boxes to unit 121
+> 2025-03-03 | Customer picked up damaged rug
+> 2025-03-25 | Claim form handed in at front desk
+
+= en20 pdf club-minutes
+@ 2025-06-05
+Stoke Averill Bowls Club
+Committee meeting
+Date: Thursday 5 June 2025
+Present: M. Tolley (chair), R. Quince, A. Beddoes
+1. Minutes of the last meeting were agreed.
+2. Treasurer reported £412 missing from the bar float.
+3. Committee voted to suspend the bar steward.
+4. Summer fete to be held on 12 July 2025.
+Next meeting: 3 July 2025
+> 2025-06-05 | Minutes of the last meeting were agreed
+> 2025-06-05 | Treasurer reported £412 missing from the bar float
+> 2025-06-05 | Committee voted to suspend the bar steward
+
+= en21 docx payment-table
+@ 2025-05-30
+Rent account - 3 Lockyer Mews - tenant D. Amsel
+| Rent for | Rent due | Due date | Paid on |
+| February rent | £690 | 1 Feb 2025 | 3 Feb 2025 |
+| March rent | £690 | 1 Mar 2025 | 1 Mar 2025 |
+| April rent | £690 | 1 Apr 2025 | 22 Apr 2025 |
+| May rent | £690 | 1 May 2025 | |
+Arrears at 30 May 2025: £690
+> 2025-02-03 | February rent
+> 2025-03-01 | March rent
+> 2025-04-22 | April rent
+
+= en22 pdf letter
+@ 2025-01-08
+Fairholt Academy
+8 January 2025
+Dear parent or carer,
+Year 9 trip to Crannock Point
+The coach will leave school at 8.15 am on Thursday 13 March 2025 and we expect to be back by 5 pm.
+The cost is £24. Please pay through the school office no later than 14 February 2025.
+Consent forms are needed by the same day.
+Mrs. L. Winstone, Head of Year
+
+= en23 docx work-diary
+@ 2025-02-14
+Things at work - kept by Rhona Iddles
+10 Feb 2025
+Shift changed without telling me, found out from the board.
+Asked Colm about it and he walked off.
+12 Feb 2025
+Called into the office and given a written warning for lateness.
+Not fair at all, the clock cards will show it.
+14 Feb 2025
+Emailed HR to say I want to appeal.
+HR have until 28 Feb 2025 to answer.
+> 2025-02-10 | Shift changed without telling me
+> 2025-02-10 | Asked Colm about it and he walked off
+> 2025-02-12 | given a written warning for lateness
+> 2025-02-14 | Emailed HR to say I want to appeal
+
+= en24 pdf certificate
+@ 2024-12-03
+ELECTRICAL CONDITION CERTIFICATE
+Certificate no. EC-55190
+Installation address: 41 Sorrel Walk
+Date of test: 3 December 2024
+Work carried out: Full test of all circuits and fuse board
+Result: Satisfactory
+Tester: Neville Oake, registration 20877
+Next test recommended by: 3 December 2029
+> 2024-12-03 | Full test of all circuits and fuse board
+
+= en25 docx ambiguous-table
+@ 2025-06-12
+Parcel notes, back office
+| Date | Note |
+| 03/04/2025 | Box arrived crushed |
+| 05/06/2025 | Courier collected the return |
+| 07/05/2025 | Refund came through |
+| 02/06/2025 | Second box left in the rain |
+Ask Petra which way round she writes her dates.
+
+= en26 pdf iso-list
+@ 2025-09-09
+Website order trouble, shop: Tindle & Rowe Lamps
+2025-08-12: Ordered two brass lamps, order 70418
+2025-08-19: One lamp arrived, other box empty
+2025-08-20: Sent photos to the shop by email
+2025-08-28: Shop refused a refund
+2025-09-09: Bank opened a disputed payment case
+2025-10-07: Bank should have decided by now
+> 2025-08-12 | Ordered two brass lamps
+> 2025-08-19 | One lamp arrived, other box empty
+> 2025-08-20 | Sent photos to the shop by email
+> 2025-08-28 | Shop refused a refund
+> 2025-09-09 | Bank opened a disputed payment case
+
+= en27 docx incident-register
+@ 2025-11-04
+Register of incidents - Beckside Leisure Pool
+| No. | What | Where | Date | Reported by |
+| 61 | Child slipped on the steps, cut chin | Small pool | 04.10.2025 | Lifeguard |
+| 62 | Locker 40 forced open | Changing room | 17.10.2025 | Member |
+| 63 | Fire alarm set off by steam | Showers | 23.10.2025 | Duty manager |
+| 64 | | | | |
+Register to be checked by head office on 01.12.2025
+> 2025-10-04 | Child slipped on the steps, cut chin
+> 2025-10-17 | Locker 40 forced open
+> 2025-10-23 | Fire alarm set off by steam
+
+= en28 pdf medical-notes
+@ 2025-08-21
+WESTERCOMBE SURGERY - patient record extract
+Patient: Hattie Lomond, born 30 May 1990
+2 Jul 2025 - Seen by Dr. Achebe-Rowe. Back pain since lifting at work, tablets prescribed.
+16 Jul 2025 - Telephone review. No better, referred to physiotherapy.
+30 Jul 2025 - Did not attend.
+21 Aug 2025 - Fit note issued for two weeks.
+Extract requested by patient. Page 1 of 1
+> 2025-07-02 | Back pain since lifting at work, tablets prescribed
+> 2025-07-16 | No better, referred to physiotherapy
+> 2025-07-30 | Did not attend
+> 2025-08-21 | Fit note issued for two weeks
+
+= en29 docx contract-schedule
+@ 2025-02-03
+Schedule 2: Stages of work and payment
+Kitchen extension, 17 Amblecote Road
+Builder: Ruddock Brothers
+| Stage | Target date | Payment |
+| Foundations | 3 March 2025 | £4,000 |
+| Walls and roof | 14 April 2025 | £9,500 |
+| Windows and doors | 5 May 2025 | £3,200 |
+| Plaster and finish | 30 May 2025 | £2,800 |
+Total: £19,500
+Guarantee ends 30 May 2030.
+
+= en30 pdf two-date-table
+@ 2025-06-30
+Cobblewick Shoe Repairs - job book, page 9
+| Ticket | Job | Taken in | Collected | Price |
+| 904 | Resole brown boots | 2 June 2025 | 11 June 2025 | £48 |
+| 905 | Stretch wedding shoes | 4 June 2025 | 6 June 2025 | £15 |
+| 906 | New zip, riding boots | 13 June 2025 | | £32 |
+Items not collected within 90 days may be sold.
+> 2025-06-02 | Resole brown boots
+> 2025-06-11 | Resole brown boots
+> 2025-06-04 | Stretch wedding shoes
+> 2025-06-06 | Stretch wedding shoes
+> 2025-06-13 | New zip, riding boots
+
+= en31 docx visit-log
+@ 2025-03-24
+Greywell Home Support
+Record of visits to Mr. A. Santry
+| Carer | Visit date | Arrived | Left | Remarks |
+| Tilda | Mon 17 Mar 2025 | 08:02 | 08:31 | Breakfast and medication given |
+| Tilda | Wed 19 Mar 2025 | 08:55 | 09:05 | Came late, no time for wash |
+| Joss | Fri 21 Mar 2025 | | | Visit cancelled by office |
+| Joss | Mon 24 Mar 2025 | 08:00 | 08:30 | Pressure sore noticed on heel, nurse told |
+Care plan review: 14 April 2025
+> 2025-03-17 | Breakfast and medication given
+> 2025-03-19 | Came late, no time for wash
+> 2025-03-24 | Pressure sore noticed on heel
+
+= en32 pdf delivery-note
+@ 2025-05-16
+DELIVERY NOTE No. 7719
+Norcott Beds & Furniture
+Order no.: 5512
+Delivery date: 16 May 2025
+Deliver to: Flat 2, 80 Quarry Hill
+Goods: 1 double bed frame, 1 mattress
+Driver's remarks: Bed frame handed over, mattress torn and taken back
+Replacement mattress expected w/c 26 May 2025
+> 2025-05-16 | Bed frame handed over, mattress torn and taken back
+
+= en33 docx form-blank
+@ 2025-07-01
+Application for a trade waste permit
+Dunmarsh Town Council - form TW2 (revised 1 July 2025)
+Name of business: Kettle & Crumb
+Contact: Ivo Santander-Leigh
+Date of birth of applicant: 8 August 1983
+Permit wanted from: 1 September 2025
+Permit wanted until: 31 August 2026
+Date of site visit: to be confirmed
+For office use - received on:
+
+= en34 pdf log
+@ 2025-01-25
+SECURITY DESK - NIGHT LOG
+Saturday 25 January 2025 - Kiln Street Studios
+00:10 Shift handed over from B. Orme.
+01:35 Side door found open, closed and locked it.
+02:20 Man seen on camera 3 trying car doors.
+02:26 Police called.
+02:50 Two officers arrived and took a statement.
+06:00 Report left for site manager.
+Alarm service due 3 February 2025.
+> 2025-01-25 | Shift handed over from B. Orme
+> 2025-01-25 | Side door found open, closed and locked it
+> 2025-01-25 | Man seen on camera 3 trying car doors
+> 2025-01-25 | Police called
+> 2025-01-25 | Two officers arrived and took a statement
+> 2025-01-25 | Report left for site manager
+
+= en35 docx money-list
+@ 2025-08-30
+Money lent to my cousin Barnaby, 2025
+| Day | Amount | How |
+| 9 May | £200 | Gave him cash at the kitchen table |
+| 23 May | £350 | Bank transfer to his account |
+| 14 June | £50 | He paid me back in notes |
+| 2 August | £100 | Bought his train ticket on my card |
+| 30 September | £600 | he says he will pay the rest |
+Still owed: £600
+> 2025-05-09 | Gave him cash at the kitchen table
+> 2025-05-23 | Bank transfer to his account
+> 2025-06-14 | He paid me back in notes
+> 2025-08-02 | Bought his train ticket on my card
+
+= en36 pdf warranty-letter
+@ 2025-04-17
+Osmund Appliances, Customer Care
+17 April 2025
+Dear Mr. Finch-Oduya,
+Your washing machine, model OW-620
+Your guarantee ends on 2 June 2025. You can extend it for three more years for £89.
+To keep your cover without a gap, please reply by 26 May 2025.
+Prices are held until 30 June 2025. Terms and conditions, edition of March 2024, apply.
+Customer Care Team
+
+= en37 docx month-list
+@ 2025-03-05
+Damp in the back bedroom - short history for the housing officer
+October 2024: Black spots first seen behind the wardrobe
+November 2024: Housing association sent a surveyor
+December 2024: Dehumidifier supplied by the landlord
+17 January 2025: Wallpaper came away from the wall
+3 March 2025: Son taken to hospital with asthma
+April 2025: Building work planned
+> 2024-10 | Black spots first seen behind the wardrobe
+> 2024-11 | Housing association sent a surveyor
+> 2024-12 | Dehumidifier supplied by the landlord
+> 2025-01-17 | Wallpaper came away from the wall
+> 2025-03-03 | Son taken to hospital with asthma
+
+= en38 pdf office-letter
+@ 2025-10-06
+Rushmere County Licensing Office
+Date: 6 October 2025
+Our ref: LIC/4406/TS
+Hearing of your application for a taxi licence
+Your application will be heard on Tuesday 11 November 2025 at 10.30 am in Committee Room 1.
+Send any papers you want the panel to read by 28 October 2025.
+If you cannot come, tell us before 4 November 2025.
+Office closed 24 December 2025 to 2 January 2026.
+
+= en39 docx job-sheet
+@ 2025-09-25
+Fernyhough Heating - job sheet
+Job no: 3380
+Customer: Mrs. C. Dunnock, The Old Forge, Lapwing Lane
+Call received: 22 September 2025
+Fault: No hot water, boiler shows code E4
+Attended: 25 September 2025
+Work done: Fitted new pump and bled the radiators
+Parts guarantee to: 25 September 2026
+> 2025-09-22 | No hot water, boiler shows code E4
+> 2025-09-25 | Fitted new pump and bled the radiators
+
+= en40 pdf training-dates
+@ 2025-01-20
+Hexley Community Kitchen
+Volunteer dates for your diary, spring 2025
+12 February 2025 – Food hygiene course, 10 am to 3 pm
+5 March 2025 – Knife skills with Anneke
+26 March 2025 – Fire safety talk
+9 April 2025 – Open day, helpers needed from 9
+Places are limited, so sign up with Moira by 31 January 2025.

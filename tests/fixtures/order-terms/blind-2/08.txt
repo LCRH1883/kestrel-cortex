@@ -1,0 +1,39 @@
+parties
+Orsolya Bettencourt | Bettencourt | plaintiff
+Lachlan Dray Pty Ltd | Lachlan Dray | defendant
+Sefton Underwriting Limited | Sefton | third_party
+page
+IN THE SUPREME COURT OF NEW SOUTH WALES
+EQUITY DIVISION
+COMMERCIAL LIST
+
+2026/00338107
+Orsolya Bettencourt v Lachlan Dray Pty Ltd
+
+SHORT MINUTES OF ORDER
+Made on 12 March 2027
+
+By consent, the Court:
+
+1. Orders the plaintiff to file and serve any further lay evidence by 9 April 2027.
+
+2. Orders the defendant and the cross-defendant, Sefton Underwriting Limited, to file and serve their lay evidence by 7 May 2027.
+
+3. Directs the plaintiff to serve any expert report on quantum by 28 May 2027 and any evidence in reply by 11 June 2027.
+
+4. Directs the solicitors for the parties to confer, in person or by telephone, about a list of common questions for the experts.
+
+5. Grants leave to the defendant to issue a subpoena to Kurrajong Haulage Pty Ltd, returnable before the Registrar on 23 April 2027.
+
+6. Notes the agreement of the parties that the plaintiff will not press paragraph 31 of the Commercial List Statement.
+
+7. Stands the proceedings over to the Commercial List on 18 June 2027 for directions.
+
+8. Orders that costs be costs in the cause.
+
+9. Grants liberty to apply on two days' notice.
+expect
+1 | 2027-04-09 | Orsolya Bettencourt
+2 | 2027-05-07 | -
+3 | ? | Orsolya Bettencourt
+4 | - | -

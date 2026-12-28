@@ -2,8 +2,10 @@ import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntApp, Input, Modal } from "antd";
 import { useMemo, useState } from "react";
 import { api } from "@caseorg/api-client/api";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { chatKeys } from "../api";
 import { refreshChatEvidence } from "../cache";
+import { chatIndexKey } from "../ChatIndex";
 import type { NoteChat, SeqRange } from "../notes/api";
 import { marksIn, runsLabel, type ChatCourtMarks } from "./marks";
 
@@ -49,18 +51,19 @@ export function CourtMarkDialogs({ dialog, onClose }: { dialog: CourtDialog; onC
 
 function useRefresh(c: NoteChat) {
   const qc = useQueryClient();
-  return () => refreshChatEvidence(qc, c.label);
+  return () => Promise.all([refreshChatEvidence(qc, c.label), qc.invalidateQueries({ queryKey: chatIndexKey(c.code) })]);
 }
 
 function MarkModal({ chat, range, onClose }: { chat: NoteChat; range: SeqRange; onClose: () => void }) {
   const { message } = AntApp.useApp();
   const refresh = useRefresh(chat);
   const [reason, setReason] = useState("");
+  const [name, setName] = useState("");
   const save = useMutation({
     mutationFn: () =>
       api<ChatCourtMarks>(url(chat), {
         method: "POST",
-        body: JSON.stringify({ from_seq: range.from, to_seq: range.to, reason: reason.trim(), ...(chat.generation != null ? { gen: chat.generation } : {}) }),
+        body: JSON.stringify({ from_seq: range.from, to_seq: range.to, reason: reason.trim(), name: name.trim(), ...(chat.generation != null ? { gen: chat.generation } : {}) }),
       }),
     onSuccess: () => (refresh(), message.success(`Marked not for court: ${rangeWords(range)}`), onClose()),
   });
@@ -72,6 +75,9 @@ function MarkModal({ chat, range, onClose }: { chat: NoteChat; range: SeqRange; 
           item, for these messages only. Nothing is hidden from you. Exhibit copies, shareable binders and exports for others refuse these messages (and the
           files they sent), and a hosted AI is not sent them. A local AI still is.
         </p>
+        <label htmlFor="chat-court-name">Name (optional, shown in Marked sections)</label>
+        <Input id="chat-court-name" autoFocus maxLength={200} value={name} placeholder="Named by its messages when left empty"
+          onChange={(e) => setName(e.target.value)} />
         <label htmlFor="chat-court-reason">Reason (optional, for your own record)</label>
         <Input.TextArea id="chat-court-reason" autoSize={{ minRows: 2, maxRows: 5 }} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
         {save.isError && <Alert type="error" showIcon title={save.error.message} />}
@@ -108,7 +114,7 @@ function UnmarkModal({ chat, range, data, onClose }: { chat: NoteChat; range: Se
           <ul className="chat-court-list" aria-label="Marks that will be removed">
             {marks.map((m) => (
               <li key={m.id} className="chat-small">
-                <b>{runsLabel(m.runs)}</b> · set by {m.created_by ?? "unknown"} on {new Date(m.created_at).toLocaleDateString()}
+                {m.name && <><b>{m.name}</b> · </>}<b>{runsLabel(m.runs)}</b> · set by {m.created_by ?? "unknown"} on {formatDate(m.created_at)}
                 {m.reason && <div className="muted">“{m.reason}”</div>}
               </li>
             ))}

@@ -1,0 +1,97 @@
+/* Restore a backup: the steps, the problems with their marks, and the counts. */
+.set-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-steps > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.set-steps > [aria-current] {
+  font-weight: 600;
+}
+
+.set-step-state {
+  color: var(--c-text-2);
+}
+
+.set-problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-problems > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.set-problems > li > :first-child {
+  flex: none;
+  margin-top: 3px;
+}
+
+.set-problems > li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.set-problems strong {
+  font-weight: 600;
+}
+
+.set-problems summary {
+  color: var(--c-link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.set-dialog-head {
+  margin: 16px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.set-table .set-count {
+  text-align: right;
+}
+
+.set-facts {
+  margin: 12px 0 16px;
+  padding-left: 18px;
+  color: var(--c-text-2);
+}
+
+.set-word {
+  max-width: 220px;
+}
+
+.set-lost {
+  max-height: 260px;
+  margin: 8px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.set-lost > li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.set-last-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}

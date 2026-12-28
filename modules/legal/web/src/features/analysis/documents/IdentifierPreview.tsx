@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Empty, Select, Space, Spin } from "antd";
+import { Alert, Button, Select, Space, Spin } from "antd";
 import { useState } from "react";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { readerUrl } from "@caseorg/ui/links/urls";
 import { mentionsApi } from "./mentionsApi";
@@ -85,7 +86,7 @@ export function IdentifierPreview({ code, jobId, sources }: { code: string; jobI
             </div>
           )}
           {data.refused && <Alert type="warning" title={reasons[data.refused]} />}
-          {!data.refused && !data.candidates.length && <Empty description="No candidates in this block." />}
+          {!data.refused && !data.candidates.length && <EmptyState title="No candidates in this block" />}
           {data.candidates.map((candidate) => (
             <div className="di-snippet" key={`${candidate.kind}:${candidate.start}:${candidate.end}`}>
               <strong>{labels[candidate.kind]}</strong>

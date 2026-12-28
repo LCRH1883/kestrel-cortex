@@ -1,0 +1,228 @@
+/* Agent runs (AgentRunsPage.tsx): recent runs at the left; the task form, then the open run. */
+.runs {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+.runs-list {
+  padding: 4px 0;
+}
+.runs-second {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.runs-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.runs-list .runs-note {
+  padding: 8px 16px;
+}
+.runs-quiet {
+  color: var(--c-text-3);
+}
+.runs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--c-line);
+}
+.runs-agents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.runs-ready {
+  margin-left: 4px;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+.runs-ready::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  background: currentColor;
+  -webkit-mask: var(--m-ring) center / contain no-repeat;
+  mask: var(--m-ring) center / contain no-repeat;
+}
+.runs-ready--ok {
+  color: var(--c-ok);
+}
+.runs-ready--ok::before {
+  -webkit-mask-image: var(--m-ok);
+  mask-image: var(--m-ok);
+}
+.runs-ready--warn {
+  color: var(--c-warn);
+}
+.runs-ready--warn::before {
+  -webkit-mask-image: var(--m-warn);
+  mask-image: var(--m-warn);
+}
+.runs-box {
+  border: 1px solid var(--c-line-ctl);
+  border-radius: 10px;
+  background: var(--c-centre);
+}
+.runs-box:focus-within {
+  border-color: var(--c-focus);
+  box-shadow: 0 0 0 1px var(--c-focus);
+}
+.runs-box textarea.ant-input {
+  padding: 12px 14px 4px;
+}
+.runs-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+.runs-start {
+  margin-left: auto;
+}
+.runs-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+.runs-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.runs-held {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1000px;
+  padding: 16px 24px 32px;
+}
+.run p,
+.run h2,
+.run h3 {
+  margin: 0;
+}
+.run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.run-head h2 {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.run-facts {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.run-asked {
+  font-size: 13px;
+  color: var(--c-text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-links .ant-btn {
+  height: auto;
+  padding: 0;
+  margin-right: 16px;
+}
+.run-suggests {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--c-ai-line);
+  border-radius: 10px;
+  background: var(--c-ai-bg);
+}
+.run-suggests > :first-child {
+  color: var(--c-ai);
+}
+.run-suggests .ant-btn {
+  margin-left: auto;
+  padding: 0;
+}
+.run-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.run-sub h3 {
+  font-size: 14px;
+}
+.run-sub .ant-btn {
+  margin-left: auto;
+}
+.run-answer {
+  max-width: 760px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.run-step {
+  display: grid;
+  grid-template-columns: 24px 18px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.run-n,
+.run-icon,
+.run-when {
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+.run-n {
+  text-align: right;
+}
+.run-what {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-step--proposal .run-icon {
+  color: var(--c-ai);
+}
+.run-step--error :is(.run-icon, .run-what) {
+  color: var(--c-error);
+}
+.run-follow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.run-follow-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.runs-agents .ant-radio-group {
+  gap: 4px 20px;
+}

@@ -1,28 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input, Segmented, Select } from "antd";
+import { Button, Input, Radio, Select } from "antd";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import { AiIcon } from "@caseorg/ui/icons";
+import { LeftOutAll } from "@caseorg/core-web/features/ai/LeftOutAll";
+import { PanelSection, StatusChip } from "@caseorg/ui/shell/parts";
 import { AiModelSelector } from "@caseorg/core-web/features/ai/AiModelSelector";
 import type { AiProfile, ReasoningEffort } from "@caseorg/core-web/features/ai/types";
 import { destinationWords, errorText, pickerApi, RUN_STATUS_LABEL, sgApi, sgKeys, type RunScopeKind } from "./api";
-import type { RuleRunResult, SuggestionRun } from "./types";
+import type { RuleRunResult } from "./types";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 
-const RUN_DOT: Record<SuggestionRun["status"], string> = {
-  queued: "m-pending",
-  running: "m-running",
-  done: "m-ok",
-  failed: "m-err",
-};
+const RUN_TONE = { queued: "neutral", running: "info", done: "ok", failed: "bad" } as const;
 
-/** Left panel "Find suggestions": deterministic rules, Ask AI (an enabled AI profile) and recent AI runs. */
+/** The right panel's "Find": deterministic rules, Ask AI (an enabled AI profile) and recent AI runs. */
 export function FindPanel({ code, ready }: { code: string; ready: boolean }) {
   return (
     <>
-      <PanelSection title="Find suggestions">
+      <PanelSection title="Rules">
         <RulesBlock code={code} />
+      </PanelSection>
+      <PanelSection title="Ask AI">
         <AskAiBlock code={code} ready={ready} />
       </PanelSection>
       <RunsSection code={code} ready={ready} />
@@ -41,13 +40,12 @@ function RulesBlock({ code }: { code: string }) {
     },
   });
   return (
-    <div className="an-pad sg-block">
-      <div className="sg-sub">Rules</div>
-      <p className="an-note">
+    <div className="sg-ask">
+      <p className="sg-quiet">
         Checks the recorded analysis for patterns (a passage shared by two events, possible common origins, undated
         events with date wording). Running again does not repeat suggestions.
       </p>
-      <Button size="small" loading={run.isPending} onClick={() => run.mutate()}>
+      <Button loading={run.isPending} onClick={() => run.mutate()}>
         Run rules
       </Button>
       {run.isError && (
@@ -61,7 +59,7 @@ function RulesBlock({ code }: { code: string }) {
             {result.rules.map((r) => (
               <li key={r.name}>
                 <span>{r.label}</span>
-                <span className="cl-meta">
+                <span className="sg-quiet">
                   <span className="num">{r.created}</span> new · <span className="num">{r.existing}</span> already listed
                 </span>
               </li>
@@ -112,20 +110,19 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
   });
 
   return (
-    <div className="an-pad sg-block" aria-labelledby={ids.scope}>
-      <div className="sg-sub">Ask AI</div>
+    <div className="sg-ask" aria-labelledby={ids.scope}>
       {profiles.isPending ? (
-        <p className="an-none">Checking AI profiles…</p>
+        <p className="sg-quiet">Checking AI profiles…</p>
       ) : noAi || profiles.isError ? (
         <div className="sg-disabled" role="note">
-          <p className="an-note">
-            <span className="dot m-pending" aria-hidden /> Ask AI is off: no AI profile is enabled. Everything else on this
+          <p className="sg-quiet">
+            Ask AI is off: no AI profile is enabled. Everything else on this
             page — rules, review and search terms — works without AI.
           </p>
-          <p className="an-note">
-            An administrator can add and enable a profile under <Link to={`/c/${encodeURIComponent(code)}/ai`}>AI</Link>.
+          <p className="sg-quiet">
+            An administrator can add and enable a profile under <Link to="/settings?section=ai-providers">Settings → AI models</Link>.
           </p>
-          <Button size="small" disabled>
+          <Button disabled>
             Ask AI
           </Button>
         </div>
@@ -135,7 +132,6 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
             <span>AI &amp; model</span>
             <AiModelSelector
               mode="profile"
-              size="small"
               profiles={profiles.data}
               value={{
                 profileId: profile?.id ?? null,
@@ -152,18 +148,17 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
             />
           </div>
           {profile && (
-            <p className="an-note">
+            <p className="sg-quiet">
               Sends excerpts to a <strong>{destinationWords(profile.destination)}</strong> model. Only material your
               sharing rules allow for that destination is sent; privileged or sealed material is left out.
             </p>
           )}
           <div className="sg-field">
             <span id={ids.scope}>Look at</span>
-            <Segmented
-              size="small"
+            <Radio.Group
               aria-labelledby={ids.scope}
               value={scopeKind}
-              onChange={(v) => {
+              onChange={({ target: { value: v } }) => {
                 setScopeKind(v as RunScopeKind);
                 setScopeId(undefined);
               }}
@@ -174,7 +169,6 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
               ]}
             />
             <Select
-              size="small"
               showSearch
               optionFilterProp="label"
               aria-label={`Choose ${scopeKind === "claim" ? "an allegation" : scopeKind === "incident" ? "an incident" : "an event"}`}
@@ -184,7 +178,6 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
               onChange={(v: string) => setScopeId(v)}
               options={options.data ?? []}
               popupMatchSelectWidth
-              style={{ width: "100%" }}
             />
           </div>
           <label className="sg-field">
@@ -198,12 +191,12 @@ function AskAiBlock({ code, ready }: { code: string; ready: boolean }) {
               placeholder="Describe what to look for"
             />
           </label>
-          <div className="an-actions">
-            <Button size="small" type="primary" disabled={!scopeId} loading={start.isPending} onClick={() => start.mutate()}>
+          <div className="sg-find-row">
+            <Button type="primary" icon={<AiIcon aria-hidden />} disabled={!scopeId} loading={start.isPending} onClick={() => start.mutate()}>
               Ask AI
             </Button>
           </div>
-          <p className="an-note">The AI only proposes. Each suggestion waits here for your review.</p>
+          <p className="sg-quiet">The AI only proposes. Each suggestion waits here for your review.</p>
           {start.isError && (
             <p className="sg-error" role="alert">
               {start.error instanceof ApiError && start.error.status === 400 ? start.error.message : errorText(start.error, "AI run")}
@@ -238,26 +231,27 @@ function RunsSection({ code, ready }: { code: string; ready: boolean }) {
   return (
     <PanelSection title="Recent AI runs" count={list.length} defaultOpen={list.length > 0}>
       {runs.isError ? (
-        <p className="an-pad sg-error">{errorText(runs.error, "AI runs")}</p>
+        <p className="sg-error">{errorText(runs.error, "AI runs")}</p>
       ) : list.length === 0 ? (
-        <p className="an-pad an-none">No AI runs yet.</p>
+        <p className="sg-quiet">No AI runs yet.</p>
       ) : (
         <ul className="sg-runs">
           {list.slice(0, 20).map((r) => (
             <li key={r.run_id}>
               <div>
-                <span className={`dot ${RUN_DOT[r.status]}`} aria-hidden /> <strong>{RUN_STATUS_LABEL[r.status]}</strong>
-                <span className="cl-meta">
+                <StatusChip tone={RUN_TONE[r.status]}>{RUN_STATUS_LABEL[r.status]}</StatusChip>
+                <span className="sg-quiet">
                   {" "}
                   · {r.scope.kind} {String(r.scope.id)} · <span className="num">{r.created_count}</span>{" "}
                   {r.created_count === 1 ? "suggestion" : "suggestions"}
                 </span>
               </div>
-              <div className="cl-meta">
+              <div className="sg-quiet">
                 {r.profile ? `${r.profile.name} (${destinationWords(r.profile.destination).split(" ")[0]})` : "No profile"} ·{" "}
                 {formatDateTime(r.created_at)}
               </div>
               {r.error && <div className="sg-error">{r.error}</div>}
+              <LeftOutAll code={code} places={r.scope.left_out} records={r.scope.left_out_text} some={r.scope.some_left_out} />
             </li>
           ))}
         </ul>

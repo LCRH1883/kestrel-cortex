@@ -1,8 +1,9 @@
-import { PlusOutlined } from "@ant-design/icons";
-import { Button, Input, Select, Space, Tag } from "antd";
+import { PlusOutlined } from "@caseorg/ui/icons";
+import { Button, Input, Select, Space } from "antd";
 import { useMemo, useState } from "react";
 import { partyGroupLabel } from "@caseorg/ui/parties/selection";
 import type { ParticipantRef, RecipientDirectory } from "./api";
+import "./letters.css";
 
 const CUSTOM_PREFIX = "custom:";
 
@@ -131,13 +132,12 @@ export function ParticipantPicker({
   }
 
   return (
-    <div style={{ display: "grid", gap: 6 }}>
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+    <div className="letter-picker">
+      <div className="letter-picker-row">
         <Select
           mode="multiple"
           showSearch
           allowClear
-          style={{ flex: 1 }}
           aria-label={label}
           placeholder={placeholder}
           value={selectedKeys}
@@ -146,14 +146,6 @@ export function ParticipantPicker({
           onChange={handleSelectChange}
           tagRender={({ value: tagVal, closable, onClose }) => {
             const p = byKey.get(String(tagVal));
-            const color =
-              p?.kind === "group"
-                ? "geekblue"
-                : p?.kind === "person"
-                  ? "purple"
-                  : p?.kind === "custom"
-                    ? "gold"
-                    : "default";
             const group = p?.kind === "group" ? directory?.groups.find((item) => item.id === p.id) : undefined;
             const text = group ? partyGroupLabel(group) : p
               ? p.role_label && p.kind !== "group"
@@ -161,9 +153,13 @@ export function ParticipantPicker({
                 : p.name || String(tagVal)
               : String(tagVal);
             return (
-              <Tag color={color} closable={closable} onClose={onClose} style={{ marginInlineEnd: 4 }}>
+              <span className={`chip chip--${p?.kind === "custom" ? "thing" : "person"}`}>
                 {text}
-              </Tag>
+                {closable && (
+                  <button type="button" className="letter-chip-x" aria-label={`Remove ${text}`}
+                    onMouseDown={(e) => e.stopPropagation()} onClick={onClose}>×</button>
+                )}
+              </span>
             );
           }}
         />
@@ -177,7 +173,7 @@ export function ParticipantPicker({
         </Button>
       </div>
       {customOpen && (
-        <Space.Compact size="small" style={{ width: "100%" }}>
+        <Space.Compact size="small" block>
           <Input
             placeholder="Participant name"
             value={customName}
@@ -187,13 +183,11 @@ export function ParticipantPicker({
             placeholder="Role (optional)"
             value={customRole}
             onChange={(e) => setCustomRole(e.target.value)}
-            style={{ maxWidth: 130 }}
           />
           <Input
             placeholder="Email (optional)"
             value={customEmail}
             onChange={(e) => setCustomEmail(e.target.value)}
-            style={{ maxWidth: 180 }}
           />
           <Button type="primary" onClick={addCustom} disabled={!customName.trim()}>
             Add

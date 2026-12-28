@@ -11,7 +11,7 @@ from caseorg_core.correspondence.connectors import imap
 from caseorg_core.correspondence.models import Correspondence, MailAccount
 from caseorg_core.correspondence.services.sent_folders import looks_sent
 
-from .test_mail_accounts import FakeHTTPResponse, FakeIMAPClient
+from .mail_fakes import FakeHTTPResponse, FakeIMAPClient
 
 pytestmark = pytest.mark.django_db
 
@@ -143,3 +143,28 @@ def test_imap_sent_flag_and_common_names_suggest_the_sent_folder(client, user, m
     }
     assert all(looks_sent(name) for name in ("Sent", "Sent Items", "INBOX.Sent", "[Gmail]/Sent Mail", "sentitems"))
     assert not any(looks_sent(name) for name in ("Inbox", "Sent to court", "Consent"))
+
+
+def test_a_sent_folder_never_marks_another_message_with_the_same_number(client, account, user, monkeypatch):
+    """Numbers repeat between cases: only the message that came from the folder is sent mail."""
+    from caseorg_core.cases.models import Proceeding
+    from caseorg_core.correspondence.models import MailArchivedMessage
+    from caseorg_core.correspondence.services import ledger, sent_folders
+    from caseorg_core.documents.models import Acquisition, Blob, EvidenceItem
+
+    made = []
+    for n in (1, 2):
+        case = Proceeding.objects.create(code=f"SENT{n}", title=f"Synthetic {n}")
+        blob = Blob.objects.create(proceeding=case, sha256=str(n) * 64, size=1, media_type="message/rfc822",
+                                   relative_path=f"t/{n}")
+        item = EvidenceItem.objects.create(proceeding=case, label="COR-0001", title="Mail", area="correspondence",
+                                           created_by=user)
+        Acquisition.objects.create(evidence_item=item, blob=blob, original_filename="m.eml", request_id=f"sent-{n}",
+                                   created_by=user)
+        made.append(Correspondence.objects.create(evidence_item=item, subject=f"m{n}", direction=INCOMING))
+    # The second case's message came from the sent folder, and was numbered differently when it arrived.
+    MailArchivedMessage.objects.create(account=account, folder="Sent1", remote_id="r2", request_id="sent-2",
+                                       evidence_label="COR-0009")
+    assert list(ledger.item_ids(MailArchivedMessage.objects.all())) == [made[1].evidence_item_id]
+    assert sent_folders.mark_sent(account, "Sent1", ["r2"]) == 1
+    assert [Correspondence.objects.get(pk=c.pk).direction for c in made] == [INCOMING, OUTGOING]

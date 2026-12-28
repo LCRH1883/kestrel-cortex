@@ -18,6 +18,7 @@ Synthetic world built here (no seed data):
 import hashlib
 import json
 from datetime import date
+from io import BytesIO
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -28,8 +29,12 @@ from caseorg_legal.authorities.models import Authority, AuthorityPinpoint, Pinpo
 from caseorg_legal.binders import services as binder_services
 from caseorg_legal.binders.models import Binder, CaseAlias
 from caseorg_core.cases.models import ClaimIssue, Party, Proceeding, ProceedingParty
+from caseorg_core.chats.services import imports as chat_imports, marks
+from caseorg_core.chats.services.anchors import message_anchor
+from caseorg_core.chats.tests.test_api import process
 from caseorg_core.chronology.models import ClaimEvent, Event, EventAccount, EventLink, EventRelation, RelationSource
 from caseorg_core.citations.models import Anchor
+from caseorg_core.documents.intake import ImportMeta
 from caseorg_core.documents.models import Acquisition, Blob, DocumentVersion, EvidenceItem, UseGrant
 from caseorg_core.review.models import PrivilegeAssessment, Restriction
 
@@ -254,6 +259,55 @@ def test_editions_of_other_cases_and_drafts_are_refused(w):
 # ------------------------------------------------------------------ audience clearance
 
 
+@pytest.mark.parametrize("kind", ["chronology", "matrix"])
+def test_chat_sources_freeze_distinct_locations_for_the_same_quote(w, kind):
+    user, proceeding = w["user"], w["c1"]
+    claim = ClaimIssue.objects.create(proceeding=proceeding, local_id="A13", title="Repeated confirmation")
+    messages = ["Meet at noon?", "Yes.", "Checking again.", "Meet at noon?", "Yes."]
+    chat = chat_imports.import_stream(
+        user=user, stream=BytesIO("\n".join(
+            f"2026-11-11, 09:0{i} - QA: {message}" for i, message in enumerate(messages)
+        ).encode()), filename="WhatsApp Chat with QA.txt", proceeding=proceeding,
+        request_id="repeated-confirmation", meta=ImportMeta(title="Synthetic chat"),
+        chat=chat_imports.ChatSettings(timezone_confirmed=True, profile_key="whatsapp-android"),
+    )
+    acq, source = chat.result.acquisition, chat.source
+    version = source.version
+    UseGrant.objects.filter(acquisition=acq, proceeding=proceeding).update(audience=UseGrant.Audience.SHAREABLE)
+    run = process(source)
+    for index, start in enumerate((1, 4), 1):
+        anchor, _ = message_anchor(source=source, run=run, from_seq=start, to_seq=start + 1, user=user)
+        if kind == "chronology":
+            event = _event(user, f"Confirmation {index}", [proceeding], index)
+            ClaimEvent.objects.create(claim=claim, event=event)
+            EventAccount.objects.create(event=event, anchor=anchor, precision="day", date_start=event.date_start,
+                                        created_by=user)
+        else:
+            prop = FactualProposition.objects.create(proceeding=proceeding, local_id=f"P{index + 2}",
+                                                     text=f"Confirmation {index}", created_by=user)
+            ElementProposition.objects.create(claim=claim, proposition=prop, created_by=user)
+            EvidenceUse.objects.create(proceeding=proceeding, proposition=prop, evidence_item=version.evidence_item,
+                                       acquisition=acq, anchor=anchor, direction="supports", author=user)
+    marks.set_mark(source=source, run=run, from_seq=4, to_seq=5, user=user)
+    scope = {"kind": "claim", "id": claim.local_id}
+    private, omitted = build(w, kind=kind, scope=scope)
+    assert omitted == 0
+    assert [(s["ref"], s["locator_label"], s["quote"]) for s in private["sources"]] == [
+        ("S1", "messages 1–2", "Meet at noon?\nYes."),
+        ("S2", "messages 4–5", "Meet at noon?\nYes."),
+    ]
+    if kind == "chronology":
+        assert [r["sources"] for r in private["chronology"]["rows"]] == [["S1"], ["S2"]]
+    else:
+        section, = private["matrix"]["claims"][0]["elements"]
+        assert [p["supporting"] for p in section["propositions"]] == [["S1"], ["S2"]]
+
+    shared, omitted = build(w, kind=kind, scope=scope, audience="shareable")
+    assert omitted == 1
+    assert shared["sources"] == private["sources"][:1]
+    assert "Confirmation 2" not in raw(shared) and "messages 4–5" not in raw(shared)
+
+
 @pytest.mark.parametrize("kind,scope", [
     ("chronology", {"kind": "claim", "id": "A12"}),
     ("chronology", {"kind": "case"}),
@@ -439,3 +493,77 @@ def test_snapshot_shape(w):
     assert set(s) == {"ref", "evidence_label", "case_labels", "title", "version", "page_start", "page_end", "quote",
                       "paper", "paper_missing"}
     assert len(s["quote"]) <= snapshots.QUOTE_LIMIT
+
+
+@pytest.mark.parametrize(("kind", "marker"), [
+    ("chronology", "Stop-work instruction given on site"),
+    ("relationship", "Stop-work instruction given on site"),
+    ("matrix", "The site manager ordered a stop."),
+    ("proof", M_STEP),
+    ("worksheet", M_STEP),
+])
+def test_withdrawn_source_hides_derived_text(w, kind, marker):
+    assert marker in raw(build(w, kind=kind)[0])
+    UseGrant.objects.filter(proceeding=w["c1"], acquisition__evidence_item=w["a42"].version.evidence_item).update(
+        status=UseGrant.Status.REVOKED,
+    )
+    for _ in range(2):
+        assert marker not in raw(build(w, kind=kind)[0])
+
+
+def test_worksheet_hides_unknown_date_prompt_on_withdrawn_account(w):
+    event = w["e1"]
+    event.precision = "unknown"
+    event.date_start = None
+    event.save()
+    assert event.description in raw(build(w, kind="worksheet")[0])
+
+    UseGrant.objects.filter(proceeding=w["c1"], acquisition__evidence_item=w["v42"].evidence_item).update(
+        status=UseGrant.Status.REVOKED,
+    )
+    assert event.description not in raw(build(w, kind="worksheet")[0])
+
+
+def _paragraph_source(w):
+    from caseorg_core.cases.models import PleadingParagraph, PleadingVersion
+    from caseorg_legal.register.models import DocumentFamilyVersion
+
+    from .test_link_targets import _family
+
+    pleading = PleadingVersion.objects.create(
+        proceeding=w["c1"], author=w["a12"].advanced_by, doc_type="nocc", title="Synthetic pleading",
+    )
+    paragraph = PleadingParagraph.objects.create(version=pleading, label="7", order=1, text="Synthetic ¶ 7")
+    family = _family(w["c1"], w["user"], pleading.title)
+    DocumentFamilyVersion.objects.create(
+        family=family, version_number=1, pleading_version=pleading, document_version=w["a43"].version,
+        created_by=w["user"],
+    )
+    return paragraph
+
+
+def test_shareable_matrix_omits_pleading_text_and_position_on_privileged_source(w):
+    from .models import PropositionPosition
+
+    paragraph = _paragraph_source(w)
+    marker = "Synthetic proposition from paragraph seven"
+    prop = FactualProposition.objects.create(
+        proceeding=w["c1"], local_id="P3", paragraph=paragraph, text=marker, created_by=w["user"],
+    )
+    ElementProposition.objects.create(claim=w["a12"], proposition=prop, created_by=w["user"])
+    other = FactualProposition.objects.create(
+        proceeding=w["c1"], local_id="P4", text="Independent fact", created_by=w["user"],
+    )
+    ElementProposition.objects.create(claim=w["a12"], proposition=other, created_by=w["user"])
+    PropositionPosition.objects.create(
+        proposition=other, party=w["a12"].advanced_by, paragraph=paragraph, stance="admit", created_by=w["user"],
+    )
+    before, _ = build(w, kind="matrix", audience="shareable")
+    assert marker in raw(before) and "Pat Lee" in raw(before)
+    PrivilegeAssessment.objects.create(
+        item=w["a43"].version.evidence_item, state="asserted", reviewer=w["user"], reviewed_at=timezone.now(),
+    )
+    shared, _ = build(w, kind="matrix", audience="shareable")
+    assert marker not in raw(shared) and "Pat Lee" not in raw(shared)
+    private, _ = build(w, kind="matrix")
+    assert marker in raw(private) and "Pat Lee" in raw(private)

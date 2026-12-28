@@ -1,7 +1,9 @@
 // Client for server/drafts/api.py. Saves use a raw fetch so a 409 body (head/saved revision) is readable.
 import { api, ApiError, apiUrl, csrfHeader } from "@caseorg/api-client/api";
+import type { CitationCheck, CitationFix } from "./cite/citationWords";
+import type { NoteLink } from "../notes/notesApi";
 
-export type LinkStatus = "source-linked" | "source-linked, edited" | "source unavailable";
+export type LinkStatus = "source-linked" | "source-linked, edited" | "source-linked, not used" | "source unavailable";
 
 export interface SourceLink {
   id: number;
@@ -11,6 +13,8 @@ export interface SourceLink {
   label?: string;
   title?: string;
   version?: number;
+  /** A later version of the file opens in this case; the link stays on the one cited. */
+  newer_version?: number | null;
   page_start?: number | null;
   page_end?: number | null;
   page_label?: string;
@@ -28,6 +32,10 @@ export interface FrozenPdf {
   converter: string;
   source_sha256: string;
 }
+
+/** A PDF is made without fetching anything the Word file only links to. */
+export const linkedPictureWords = (n: number) =>
+  n === 1 ? "1 linked picture does not show in a PDF made here." : `${n} linked pictures do not show in a PDF made here.`;
 
 export interface RevisionSummary {
   number: number;
@@ -94,7 +102,16 @@ export interface DraftDetail {
   derivation: Record<string, string | number>;
   /** Word drafts only (absent while restricted). */
   file_url?: string;
-  review?: { tracked_insertions: number; tracked_deletions: number; comments: number; tables: number; sections: number } | null;
+  review?: {
+    tracked_insertions: number; tracked_deletions: number; tracked_moves: number; tracked_formatting: number;
+    comments: number; tables: number; sections: number;
+    /** What the file holds that the browser editor keeps but cannot show, in plain words ("2 form fields"). */
+    not_shown: string[];
+    /** What editing its line in the browser editor would alter ("1 footnote with its own mark"). */
+    may_change: string[];
+    /** Pictures the file only links to; a PDF made here does not show them. */
+    linked_pictures: number;
+  } | null;
   replayed?: boolean;
 }
 
@@ -145,6 +162,17 @@ export interface FromSourceBody {
   format: "markdown" | "docx";
   title?: string;
   include_headings?: boolean;
+}
+
+/** A file of the case at a page, or a passage of it. */
+export type ChosenSource = { label: string; version: number; page?: number } | { anchor_id: number };
+
+export interface CitationFixBody {
+  revision: number;
+  key: string;
+  action: CitationFix;
+  source?: ChosenSource;
+  idempotency_key: string;
 }
 
 export interface ConflictBody {
@@ -231,13 +259,18 @@ export const draftsApi = {
       body: JSON.stringify({ comments, accept_all_changes: true }),
     }),
   freezePdf: (code: string, id: number, n: number) =>
-    api<RevisionSummary & { created: boolean }>(`${base(code)}/${id}/revisions/${n}/pdf`, { method: "POST" }),
+    api<RevisionSummary & { created: boolean; linked_pictures: number }>(`${base(code)}/${id}/revisions/${n}/pdf`, { method: "POST" }),
   approve: (code: string, id: number, destination: Destination, reason: string) =>
     api<UseDecision>(`${base(code)}/${id}/approvals`, {
       method: "POST",
       body: JSON.stringify({ destination, reason, action: "approve" }),
     }),
   authorities: (code: string, id: number) => api<DraftAuthorities>(`${base(code)}/${id}/authorities`),
+  /** Every place in the saved draft that names a source, and what the app found there. */
+  citations: (code: string, id: number) => api<CitationCheck>(`${base(code)}/${id}/citations`),
+  /** Saves one fix as a new revision (a tracked change in Word); 409 when the draft moved on since it was checked. */
+  fixCitation: (code: string, id: number, body: CitationFixBody) =>
+    api<DraftDetail>(`${base(code)}/${id}/citations/fix`, { method: "POST", body: JSON.stringify(body) }),
   /** Markdown drafts only: saves a new revision with the table added; 409 when the draft moved on. */
   insertAuthorities: (
     code: string,
@@ -389,6 +422,8 @@ export interface LocalCopy {
   title: string;
   base: number; // revision the text was edited from
   at: number; // ms timestamp
+  /** A note not on the server yet: what it is linked to, its date, and the key that stops it being made twice. */
+  note?: { key: string; links: NoteLink[]; noted_at: string | null };
 }
 
 const localKey = (code: string, id: number) => `caseorg:draft:${code}:${id}`;

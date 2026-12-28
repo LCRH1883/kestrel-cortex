@@ -1,19 +1,25 @@
 import { Tooltip } from "antd";
 import { Link } from "react-router-dom";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { evidenceUrl, readerUrl } from "@caseorg/ui/links/urls";
 import type { LinkStatus, SourceLink } from "./draftsApi";
 
-const STATUS: Record<LinkStatus, { text: string; dot: string; hint: string }> = {
-  "source-linked": { text: "Verbatim", dot: "u4-dot-ok", hint: "The quotation is still word-for-word in the note." },
+const STATUS: Record<LinkStatus, { text: string; tone: "ok" | "warn" | "neutral"; hint: string }> = {
+  "source-linked": { text: "Verbatim", tone: "ok", hint: "The quotation is still word-for-word in the note." },
   "source-linked, edited": {
     text: "Edited",
-    dot: "u4-dot-warn",
+    tone: "warn",
     hint: "The note's text no longer matches the original quotation shown below.",
+  },
+  "source-linked, not used": {
+    text: "Not used now",
+    tone: "neutral",
+    hint: "The quotation is not in the note now. The source stays linked, and so do its limits on sharing.",
   },
   "source unavailable": {
     text: "Unavailable",
-    dot: "",
+    tone: "neutral",
     hint: "This source is not available in this proceeding (for example, its permission was revoked).",
   },
 };
@@ -59,7 +65,7 @@ export function SourcesPanel({ code, links }: { code: string; links: SourceLink[
               )}
               <Tooltip title={s.hint}>
                 <span className="u4-status" tabIndex={0} aria-label={`${s.text}: ${s.hint}`}>
-                  <span className={`dot ${s.dot}`} aria-hidden /> {s.text}
+                  <StatusChip tone={s.tone}>{s.text}</StatusChip>
                 </span>
               </Tooltip>
             </div>

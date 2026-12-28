@@ -1,5 +1,6 @@
 """REST API for Case Correspondence, Draft/Signed versions, and downloadable Letter Templates."""
 
+from django.db.models import ProtectedError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, parser_classes
@@ -8,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.correspondence.services.search import list_filters, list_query
 
 from . import correspondence_services as svc
 
@@ -93,6 +95,7 @@ def case_correspondence_list(request: Request, code: str) -> Response:
         raw = request.query_params.get(name, "").strip()
         return int(raw) if raw.isdigit() else None
 
+    written = request.query_params.get("written") == "1"
     return Response(
         svc.list_correspondence_entries(
             proceeding,
@@ -101,6 +104,7 @@ def case_correspondence_list(request: Request, code: str) -> Response:
             party_id=_int_param("party"),
             party_group_id=_int_param("party_group"),
             person_id=_int_param("person"),
+            written=list_query(proceeding, **list_filters(request.query_params)) if written else None,
             q=request.query_params.get("q", ""),
         )
     )
@@ -110,7 +114,10 @@ def case_correspondence_list(request: Request, code: str) -> Response:
 def case_correspondence_detail(request: Request, code: str, entry_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "DELETE":
-        svc.delete_correspondence_entry(proceeding, entry_id)
+        try:
+            svc.delete_correspondence_entry(proceeding, entry_id)
+        except ProtectedError:
+            return Response({"detail": "This entry is retained by request tracking."}, status=409)
         return Response(status=204)
     if request.method == "PATCH":
         try:

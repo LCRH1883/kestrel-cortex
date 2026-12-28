@@ -54,7 +54,7 @@ try {
   await comparisonTask.click();
   await page.waitForURL(`**/tasks?id=${fixture.task}`);
   for (const statement of [first, second]) {
-    const ref = page.locator(`a.task-source-link-row[href*="anchor=${statement.anchor}"]`);
+    const ref = page.locator(`a[href^="${body}/read/${statement.label}?"][href$="anchor=${statement.anchor}"]`);
     await ref.waitFor();
     assert.match(await ref.innerText(), new RegExp(statement.label));
     await ref.click();
@@ -76,8 +76,8 @@ try {
   await page.locator("mark.src-hl--focus").filter({ hasText: /^50$/ }).waitFor();
   await page.goBack();
 
-  await button("Select for reconciliation", row).click();
-  await button("Reconcile invoices (1 selected)").click();
+  await check("Select for reconciliation", row).check();
+  await button("Match to invoices (1 selected)").click();
   const reconciliation = page.getByRole("dialog", { name: "Reconcile reviewed transactions" });
   await button("Add reviewed invoice", reconciliation).click();
   await reconciliation.getByLabel("Invoice passage link").fill(String(fixture.invoice_anchor));
@@ -123,16 +123,17 @@ try {
   try {
     await intake.goto(`${BASE}${body}/evidence`);
     await button("Add files", intake).click();
-    await intake.locator('input[type="file"][multiple]').setInputFiles({
+    const addFiles = intake.getByRole("dialog", { name: /^Add to / });
+    await addFiles.locator('.import-drop input[type="file"]').setInputFiles({
       name: "m7-delivery-packet.csv", mimeType: "text/csv", buffer: Buffer.from("date,note\n2026-05-06,reviewable fixture\n"),
     });
     const importResponse = intake.waitForResponse((response) =>
       new URL(response.url()).pathname === "/api/imports" && response.request().method() === "POST");
-    await button("Import 1 file", intake).click();
+    await button("Add 1 file", addFiles).click();
     const uploaded = await importResponse;
     assert(uploaded.ok(), "The late synthetic attachment was imported.");
     importedLabel = (await uploaded.json()).label;
-    await intake.getByText(/Imported as/).waitFor();
+    await addFiles.getByText(/Added as/).waitFor();
   } finally {
     await intake.close();
   }
@@ -145,8 +146,9 @@ try {
   assert.equal(await openTask.getAttribute("href"), taskUrl);
   await openTask.click();
   await page.waitForURL((url) => url.pathname + url.search === taskUrl);
-  await page.locator(`a.task-source-link-row[href^="${body}/read/"][href$="anchor=${fixture.reference_anchor}"]`).waitFor();
-  await page.getByRole("link", { name: "Recheck reviewed material", exact: true }).waitFor();
+  await page.locator(`a[href^="${body}/read/"][href$="anchor=${fixture.reference_anchor}"]`).waitFor();
+  await page.getByRole("region", { name: /^Task #/ })
+    .getByRole("link", { name: "Recheck reviewed material", exact: true }).waitFor();
   const taskId = query().get("id");
   const task = await page.request.get(`${BASE}/api/proceedings/C1/tasks/${taskId}`);
   assert(task.ok());
@@ -154,7 +156,8 @@ try {
   console.log("PASS scoped missing reference, import, recheck and retained linked task");
 
   await page.goto(`${BASE}${body}/read/${fixture.original}?v=1`);
-  await button("Compare versions").click();
+  await button(`More actions for ${fixture.original}`).click();
+  await page.getByRole("menuitem", { name: "Compare versions", exact: true }).click();
   const compare = page.getByRole("dialog", { name: "Compare evidence versions" });
   await compare.getByRole("combobox", { name: "Other evidence version" }).click();
   await page.locator(".ant-select-item-option").filter({ hasText: "m7-amended.pdf" }).click();

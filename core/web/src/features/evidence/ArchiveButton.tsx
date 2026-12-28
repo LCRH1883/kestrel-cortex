@@ -8,8 +8,8 @@ export function ArchiveButton() {
   const href = archiveBookmark(window.location.origin);
   useEffect(() => { link.current?.setAttribute("href", href); }, [href]);
   return (
-    <details style={{ margin: "12px 0" }}>
-      <summary style={{ cursor: "pointer" }}>Archive a webpage</summary>
+    <details className="ev-hash">
+      <summary>Archive a webpage</summary>
       {/^https?:$/.test(location.protocol) && location.hostname !== "tauri.localhost" ? (
         <>
           <a className="cap-bookmarklet" ref={link} draggable onClick={e => e.preventDefault()}>

@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, EyeOutlined, CloseOutlined, ExportOutlined, LinkOutlined, SearchOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, EyeOutlined, CloseOutlined, ExportOutlined, LinkOutlined, SearchOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Checkbox, Input, Modal, Popconfirm, Skeleton, theme } from "antd";
 import { useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { Relationship } from "./Relationship";
 import { FlagBadges } from "./FlagBadges";
 import { linkChoices, linkPatch, matchesText, pickedEvidence } from "./evidenceList";
 import { kindLabel } from "./kinds";
+import { OPENS_NEW } from "../settings/newWindow";
 import "./evidence.css";
 
 export function useEvidenceList(code: string, enabled = true) {
@@ -144,8 +145,8 @@ export function LinkEvidenceModal({ code, label, onClose, onLinked }: {
   // Inspecting a candidate must leave the current search and the draft intact.
   function candidate(row: EvidenceRow) {
     return <>
-      <RefLink to={evidenceUrl(code, row.label)} newTab className="mono" title="Open in a new tab">
-        {row.label} <ExportOutlined aria-label="Open in a new tab" />
+      <RefLink to={evidenceUrl(code, row.label)} newTab className="mono" title={OPENS_NEW}>
+        {row.label} <ExportOutlined aria-label={OPENS_NEW} />
       </RefLink> {row.title || row.version?.original_name}
     </>;
   }

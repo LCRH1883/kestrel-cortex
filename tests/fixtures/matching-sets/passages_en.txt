@@ -1,0 +1,208 @@
+# Several passages together, English. All people, companies, amounts and references are made up.
+# T = the fact. P = a passage that is needed. D = a passage that is not needed. In reading order.
+# No single P shows the fact; all of them together do.
+# N:trap | which P it replaces | ... = the near miss. With that swap the fact is no longer shown.
+# Kind: adjacent (next to each other in one thread), thread (one thread, others in between), cross (different documents).
+
+= mp01 dev adjacent
+T | Dana Whitlock agreed to buy the boat for $9,000.
+P | chat | Joel Tran | 2026-04-02 | last price on the boat dana, 9,000 and i throw in the trailer
+P | chat | Dana Whitlock | 2026-04-02 | deal. i'll take it
+N:negated | 2 | chat | Dana Whitlock | 2026-04-02 | too much for me sorry
+
+= mp02 dev adjacent
+T | Marcus Oyelaran confirmed that the smoke detector was missing.
+P | email | Helen Strand | 2026-02-10 | Marcus, is the smoke detector in the hallway still missing?
+P | email | Marcus Oyelaran | 2026-02-10 | Yes, it is. There are just two wires hanging there.
+N:negated | 2 | email | Marcus Oyelaran | 2026-02-10 | No, someone came and put a new one in.
+
+= mp03 holdout adjacent
+T | Carol Adeyemi told Northgate Roofing to stop work.
+P | chat | Northgate Roofing | 2026-04-21 | do you want us to stop work until the engineer has been?
+P | chat | Carol Adeyemi | 2026-04-21 | yes please, as of now
+N:otherperson | 2 | chat | Ben Adeyemi | 2026-04-21 | yes please, as of now
+
+= mp04 dev adjacent
+T | Priya Nair sent the lease to Tom Ellery on May 3, 2026.
+P | email | Tom Ellery | 2026-05-03 | Priya, could you send me the lease today?
+P | email | Priya Nair | 2026-05-03 | Here you go, attached.
+N:missing | 2 | email | Priya Nair | 2026-05-03 | I am out until Tuesday. Let me see what I can do.
+
+= mp05 dev adjacent
+T | Lena Fischer refused to work the night shift.
+P | chat | Glen Porter | 2026-01-18 | need you on nights this week lena
+P | chat | Lena Fischer | 2026-01-18 | no. i've told you before
+P | chat | Lena Fischer | 2026-01-18 | i can't leave the baby alone, i'm not doing it
+N:otherperson | 1 | chat | Glen Porter | 2026-01-18 | need you to train beth this week lena
+
+= mp06 holdout adjacent
+T | Grant Liu paid the diver $600 in cash.
+P | chat | Ella Moss | 2026-03-22 | did you square up with the diver? he wanted 600
+P | chat | Grant Liu | 2026-03-22 | yep
+P | chat | Grant Liu | 2026-03-22 | gave him cash
+N:missing | 2 | chat | Grant Liu | 2026-03-22 | not yet, he left early
+
+= mp07 dev adjacent
+T | Noor Rahimi reported the exposed wiring to the site manager.
+P | email | Noor Rahimi | 2026-05-04 | Hi Leo, you are the site manager so I want you to have this in writing.
+P | email | Noor Rahimi | 2026-05-04 | There is exposed wiring behind the drywall on the second floor.
+N:othermatter | 2 | email | Noor Rahimi | 2026-05-04 | I will be on leave for the last two weeks of May.
+
+= mp08 dev adjacent
+T | Peter Kowalski accepted that the goods were delivered late.
+P | chat | Aster Supply | 2026-02-12 | the pallets came to you on the 11th instead of the 4th, that is on our side
+P | chat | Peter Kowalski | 2026-02-12 | agreed, a week late, but all there
+N:otherdate | 1 | chat | Aster Supply | 2026-02-12 | the pallets came to you on the 4th as planned
+
+= mp09 holdout thread
+T | Amira Haddad approved the change order for the stairs.
+P | email | Leo Dunmore | 2026-06-15 | Change order for the stairs is attached. Amira, please reply with your decision.
+D | email | Rob Voss | 2026-06-15 | Copying in the drawings for reference.
+D | email | Leo Dunmore | 2026-06-16 | Thanks Rob.
+P | email | Amira Haddad | 2026-06-17 | Approved. Go ahead.
+N:otherperson | 2 | email | Rob Voss | 2026-06-17 | Looks fine to me. Go ahead.
+
+= mp10 dev thread
+T | Sofia Marchetti told Glen Porter that she was pregnant before she was dismissed.
+P | chat | Sofia Marchetti | 2026-01-08 | glen i wanted you to hear it from me, i'm pregnant
+D | chat | Glen Porter | 2026-01-08 | oh wow ok
+D | chat | Sofia Marchetti | 2026-01-12 | can i swap friday with beth
+P | chat | Glen Porter | 2026-01-20 | sofia we are letting you go. today is your last day
+N:otherdate | 1 | chat | Sofia Marchetti | 2026-01-25 | glen you should know i'm pregnant
+
+= mp11 dev thread
+T | Bluewater Marine agreed to replace the engine free of charge.
+P | email | Grant Liu | 2026-05-02 | The engine has seized twice. We want it replaced.
+D | email | Bluewater Marine | 2026-05-03 | Thank you, we are looking into it.
+P | email | Bluewater Marine | 2026-05-06 | We will do as you ask.
+P | email | Bluewater Marine | 2026-05-06 | There will be nothing to pay.
+N:condition | 3 | email | Bluewater Marine | 2026-05-06 | We will send a quote for the cost.
+
+= mp12 holdout thread
+T | Ines Duarte moved out of Unit 5 on August 31, 2026.
+P | chat | Ines Duarte | 2026-08-30 | moving truck is booked for tomorrow
+D | chat | Rita Duarte | 2026-08-30 | do you need boxes
+P | chat | Ines Duarte | 2026-08-31 | that's the last of it. unit 5 is empty and im out
+N:negated | 2 | chat | Ines Duarte | 2026-08-31 | truck never came. still in unit 5
+
+= mp13 dev thread
+T | Kelso Trucking was paid the storage fee before it released the goods.
+P | email | Farrah Quinn | 2026-07-08 | The storage fee has been sent to Kelso this morning, receipt attached.
+D | email | Farrah Quinn | 2026-07-08 | Also, who is our contact there now?
+P | email | Kelso Trucking | 2026-07-10 | Received with thanks. The goods left our yard for you this afternoon.
+N:otherdate | 1 | email | Farrah Quinn | 2026-07-14 | The storage fee has been sent to Kelso this morning, receipt attached.
+
+= mp14 dev thread
+T | Yusuf Demir knew that his contract would not be renewed by April 1, 2026.
+P | email | Reg Lambert | 2026-03-27 | Yusuf, I am sorry to say your contract will not be renewed.
+D | email | Reg Lambert | 2026-03-27 | I will send the paperwork next week.
+P | email | Yusuf Demir | 2026-03-29 | I have read your email. I am disappointed, but thank you for telling me.
+N:otherperson | 2 | email | Vera Stone | 2026-03-29 | I have read your email to Yusuf. Has he replied?
+
+= mp15 holdout thread
+T | Hugo Bernard agreed to share the cost of the fence with Claire Bernard equally.
+P | chat | Claire Bernard | 2026-03-10 | fence guy says 4,200. split it down the middle?
+D | chat | Hugo Bernard | 2026-03-10 | hang on im driving
+D | chat | Claire Bernard | 2026-03-10 | ok
+P | chat | Hugo Bernard | 2026-03-10 | ok yes fine by me, the fence was falling down anyway
+N:negated | 2 | chat | Hugo Bernard | 2026-03-10 | why would i pay half, its your side
+
+= mp16 dev thread
+T | Megan Tully asked the landlord twice to repair the heater.
+P | email | Megan Tully | 2025-12-01 | Hi Mr. Croft, you are my landlord and my heater is dead. Please get it repaired.
+D | email | Megan Tully | 2025-12-04 | Rent for December is sent.
+P | email | Megan Tully | 2025-12-09 | Hi Mr. Croft, asking again. Please have the heater repaired. It is freezing in here.
+N:othermatter | 2 | email | Megan Tully | 2025-12-09 | Hi Mr. Croft, please have the kitchen tap repaired.
+
+= mp17 dev thread
+T | Colin Reyes and Andre Baptiste settled on a price of $715,000.
+P | email | Colin Reyes | 2026-06-20 | My clients would come down to 715,000. That is the bottom.
+D | email | Andre Baptiste | 2026-06-20 | Let me sleep on it.
+P | email | Andre Baptiste | 2026-06-21 | We will take it at that price. Please draw up the papers.
+P | email | Colin Reyes | 2026-06-21 | Wonderful, then we have a deal. Papers to follow.
+N:missing | 2 | email | Andre Baptiste | 2026-06-21 | We need to talk to the bank first.
+
+= mp18 holdout thread
+T | Evelyn Marsh demanded repayment of the loan on October 2, 2026 and Paul Marsh did not pay by October 31, 2026.
+P | email | Evelyn Marsh | 2026-10-02 | Paul, I need the loan paid back now, please.
+D | email | Paul Marsh | 2026-10-03 | How is mum?
+D | email | Evelyn Marsh | 2026-10-05 | She is better, thanks.
+P | email | Paul Marsh | 2026-11-01 | I know the loan is still unpaid. I cannot do it yet.
+N:negated | 2 | email | Paul Marsh | 2026-10-20 | The loan is repaid. I sent it this morning.
+
+= mp19 dev cross
+T | Aster Supply was paid $4,180 for order AS-552.
+P | letter | Aster Supply | 2026-03-02 | Invoice for order AS-552. Total due: $4,180.00.
+P | email | Peter Kowalski | 2026-03-09 | The invoice for AS-552 is paid in full as of today.
+N:otherreference | 2 | email | Peter Kowalski | 2026-03-09 | The invoice for AS-525 is paid in full as of today.
+
+= mp20 dev cross
+T | The van that hit Kay Burnett's fence was rented by Joel Tran.
+P | affidavit | Kay Burnett | 2026-10-08 | A white van with plate KX4 881 hit my fence on February 13, 2026.
+P | letter | Castle Rentals | 2026-02-11 | Rental agreement. Vehicle: white van, plate KX4 881. Renter: Joel Tran. February 11 to February 16, 2026.
+N:otherreference | 1 | affidavit | Kay Burnett | 2026-10-08 | A white van with plate KX4 818 hit my fence on February 13, 2026.
+
+= mp21 holdout cross
+T | Walter Dunn was in hospital on the day he is said to have signed the guarantee.
+P | letter | Ashcroft Bank | 2026-05-19 | The guarantee was signed by Walter Dunn at our Main Street branch on April 7, 2026.
+P | letter | St. Brigid Hospital | 2026-06-01 | Walter Dunn was an inpatient here from April 5 to April 9, 2026 and did not leave the ward.
+N:otherdate | 2 | letter | St. Brigid Hospital | 2026-06-01 | Walter Dunn was an inpatient here from April 15 to April 19, 2026 and did not leave the ward.
+
+= mp22 dev cross
+T | The parcel Nadia Osman never received was signed for by a neighbour.
+P | email | Nadia Osman | 2026-03-20 | Parcel TR-90114 never reached me.
+P | letter | Swift Parcel | 2026-03-24 | Delivery record. Parcel TR-90114 was handed to the resident of the next house, who signed as B. Cole.
+N:otherreference | 2 | letter | Swift Parcel | 2026-03-24 | Delivery record. Parcel TR-90141 was handed to the resident of the next house, who signed as B. Cole.
+
+= mp23 dev cross
+T | Orchard Farms knew that the apples failed the residue test before it shipped them.
+P | letter | Agri Lab | 2025-10-09 | To Orchard Farms. Result for apple lot L-77: residue above the limit. Fail.
+P | email | Orchard Farms | 2025-10-10 | We have the lab result for L-77. Not what we hoped for.
+P | letter | Orchard Farms | 2025-10-14 | Bill of lading. Apple lot L-77 shipped today to Lowell Grocers.
+N:otherreference | 3 | letter | Orchard Farms | 2025-10-14 | Bill of lading. Apple lot L-71 shipped today to Lowell Grocers.
+
+= mp24 holdout cross
+T | Janelle Brooks was dismissed within one week of reporting the harassment.
+P | email | Janelle Brooks | 2025-11-19 | Dear HR, I am reporting harassment by my supervisor.
+P | letter | Tarn Analytics | 2025-11-24 | Dear Ms. Brooks, your employment ends today.
+N:otherdate | 2 | letter | Tarn Analytics | 2026-02-24 | Dear Ms. Brooks, your employment ends today.
+
+= mp25 dev cross
+T | The signature on the cheque was made after the account holder had died.
+P | letter | Registry Office | 2025-08-04 | Certificate. Arthur Penhale died on August 1, 2025.
+P | letter | Ashcroft Bank | 2025-08-20 | Cheque 0043, drawn on the account held by Arthur Penhale, bears a signature made at the counter on August 12, 2025.
+N:otherdate | 2 | letter | Ashcroft Bank | 2025-08-20 | Cheque 0043, drawn on the account held by Arthur Penhale, bears a signature made at the counter on July 12, 2025.
+
+= mp26 dev cross
+T | Silverline Movers' driver had no licence on the day of the move.
+P | letter | Silverline Movers | 2026-06-25 | Your move on June 18, 2026 was driven by our employee Curtis Bell.
+P | letter | Licensing Office | 2026-07-30 | The driver's licence of Curtis Bell was suspended from May 1, 2026 to July 1, 2026.
+N:otherperson | 2 | letter | Licensing Office | 2026-07-30 | The driver's licence of Curtis Hall was suspended from May 1, 2026 to July 1, 2026.
+
+= mp27 holdout cross
+T | The money Irene Volkov sent on May 30, 2025 was used to buy the car.
+P | letter | Ashcroft Bank | 2025-06-02 | Transfer from Irene Volkov to Misha Volkov on May 30, 2025. Amount: $18,400. Reference: MV-CAR.
+P | letter | Lyle Motors | 2025-06-04 | Received from Misha Volkov: $18,400, reference MV-CAR, for one used car.
+N:othermatter | 2 | letter | Lyle Motors | 2025-06-04 | Received from Misha Volkov: $6,200, reference MV-TYRES, for a set of tyres.
+
+= mp28 dev cross
+T | Franklin Ode sold the workshop's drill online.
+P | email | Neil Garrity | 2025-07-22 | The missing drill from the workshop has serial number DR-33071.
+P | chat | Franklin Ode | 2025-07-28 | selling a drill, serial DR-33071, good condition, 120 or best offer
+P | chat | Franklin Ode | 2025-07-29 | drill is sold, thanks all
+N:otherreference | 2 | chat | Franklin Ode | 2025-07-28 | selling a drill, serial DR-30371, good condition, 120 or best offer
+
+= mp29 dev cross
+T | Maple Ridge School had the allergy form before the trip.
+P | email | Tess Whelan | 2025-09-22 | Allergy form for Finn is attached.
+P | email | Maple Ridge School | 2025-09-22 | Thank you, Ms. Whelan, Finn's form is safely in the file.
+P | letter | Maple Ridge School | 2025-09-26 | Dear parents, the class trip will be on October 3, 2025.
+P | email | Maple Ridge School | 2025-10-03 | We are back from the trip. Tired but happy.
+N:otherdate | 2 | email | Maple Ridge School | 2025-10-06 | Sorry, Ms. Whelan, we have only just received Finn's form.
+
+= mp30 holdout cross
+T | Beacon Software was told about the security hole at least a month before the breach.
+P | email | Ridley Health | 2025-07-01 | We found a hole in your login page, ticket SEC-18. Please fix it.
+P | email | Beacon Software | 2025-07-02 | We have your report under SEC-18 and will look at it.
+P | letter | Beacon Software | 2025-09-15 | On September 10, 2025 an intruder entered through the hole in the login page listed as SEC-18.
+N:otherreference | 3 | letter | Beacon Software | 2025-09-15 | On September 10, 2025 an intruder entered with a stolen password. This is unrelated to SEC-18.

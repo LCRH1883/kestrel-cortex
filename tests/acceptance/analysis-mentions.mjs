@@ -33,6 +33,15 @@ try {
   });
 
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const group = async (name) => {
+    await button("Add filter").click();
+    await page.getByRole("checkbox", { name }).click();
+    await page.keyboard.press("Escape");
+  };
+  const status = async (name) => {
+    await page.getByRole("button", { name: /^Review status: / }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
   const get = async (path) => {
     const response = await page.request.get(BASE + "/api/proceedings/C1" + path);
     assert(response.ok(), `GET ${path} failed (${response.status()})`);
@@ -52,19 +61,22 @@ try {
   const notes = evidence.find((e) => e.version?.kind === "markdown");
   assert(notes, "Seed a synthetic markdown notes file first");
   await page.getByRole("checkbox", { name: "Select " + notes.label, exact: true }).check();
-  assert(await button("Analyze selected").isDisabled(), "Statements button must be disabled for markdown");
+  // The jobs for the ticked items are in the ✦ AI view.
+  await button("More actions for the selected files").click();
+  await page.getByRole("menuitem", { name: "Ask AI…" }).click();
+  assert(await button("Read statements").isDisabled(), "Statements button must be disabled for markdown");
   assert(!(await button("Find names and dates").isDisabled()), "Mentions button must be enabled for markdown");
   await button("Find names and dates").click();
   await page.waitForURL(/analysis\/documents\?view=names&job=/);
-  await page.getByText("Limited name matching", { exact: true }).waitFor();
-  await page.getByText(/does not identify unknown people or establish who sent or received an email/).waitFor();
+  await page.getByText(/Finds only names already approved in this case, not unknown people or who sent or received an email/).waitFor();
   for (const secret of ["Kim", "Alex", "Jordan", "박서연"]) {
     assert(!page.url().includes(secret), "Written names must never appear in the URL");
   }
-  await page.getByText("completed", { exact: true }).waitFor();
+  await page.getByRole("status").filter({ hasText: /^Completed$/ }).waitFor();
 
   // Preview other candidates without changing the saved name/date review.
-  await button("Preview other candidates").click();
+  await button("More actions for found items").click();
+  await page.getByRole("menuitem", { name: "Preview other candidates" }).click();
   await page.getByText("Unverified candidates", { exact: true }).waitFor();
   await page.getByRole("combobox", { name: "Identifier source" }).click();
   await page.locator(".ant-select-item-option-content").filter({ hasText: `${notes.label} · v1` }).click();
@@ -80,7 +92,7 @@ try {
   await button("Back to names and dates").click();
 
   // 2. Shared-surname group: never bulk-eligible, supports link + rule-out of the other person.
-  await page.getByRole("button", { name: /Shared name \(Alex Kim \/ Jordan Kim\)/ }).click();
+  await group(/Shared name \(Alex Kim \/ Jordan Kim\)/);
   await page.waitForURL(/group=s[0-9a-f]{8}/);
   assert(!page.url().includes("Kim"), "Shared group key must be an opaque hash");
   assert.equal(await page.getByRole("region", { name: "Bulk review for single person" }).count(), 0);
@@ -93,8 +105,7 @@ try {
   await button("Show all groups").click();
 
   // Inspect the decided row, open its cited passage in Reader, come back, and withdraw the rule-out.
-  await page.getByRole("combobox", { name: "Review status" }).click();
-  await page.locator(".ant-select-item-option-content").filter({ hasText: /^Decided$/ }).first().click();
+  await status("Decided");
   await page.getByText("This is the person", { exact: true }).waitFor();
   await page.getByText(DEMO_USERNAME, { exact: true }).and(page.locator("bdi")).waitFor();
   await page.getByRole("link", { name: new RegExp(`${notes.label} · v1`) }).last().click();
@@ -103,28 +114,28 @@ try {
   await page.getByText("This is the person", { exact: true }).waitFor();
   await button("Allow again").click();
   await page.getByText("This name can be offered for this person again.").waitFor();
-  await page.getByRole("button", { name: /Shared name \(Alex Kim \/ Jordan Kim\)/ }).waitFor();
+  await button("Add filter").click();
+  await page.getByRole("checkbox", { name: /Shared name \(Alex Kim \/ Jordan Kim\)/ }).waitFor();
+  await page.keyboard.press("Escape");
 
   // 3. Single-person group: bulk review links both occurrences of Jordan Kim in one step.
-  await page.getByRole("combobox", { name: "Review status" }).click();
-  await page.locator(".ant-select-item-option-content").filter({ hasText: /^To review$/ }).first().click();
-  await page.getByRole("button", { name: /^Jordan Kim/ }).click();
+  await status("To review");
+  await group(/^Jordan Kim/);
   const bulkRegion = page.getByRole("region", { name: "Bulk review for single person" });
   await bulkRegion.waitFor();
   await bulkRegion.getByRole("checkbox").check();
   await button("This is Jordan Kim (2)").click();
-  await page.getByText("No matching rows for this filter.").waitFor();
+  await page.getByText("No matching rows for this filter").waitFor();
 
   // 4. Ambiguous date: keep wording to decide later, then finalize the reading from Decide later.
-  await page.getByRole("button", { name: /^Ambiguous dates/ }).click();
+  await group(/^Ambiguous dates/);
   await page.getByText(/Ambiguous date wording/).waitFor();
   await button("Keep wording, decide later").click();
-  await page.getByText("No matching rows for this filter.").waitFor();
-  await page.getByRole("combobox", { name: "Review status" }).click();
-  await page.locator(".ant-select-item-option-content").filter({ hasText: /^Decide later$/ }).first().click();
+  await page.getByText("No matching rows for this filter").waitFor();
+  await status("Decide later");
   await page.getByText("Wording kept to decide later", { exact: true }).waitFor();
-  await button("Use 2025-04-03").click();
-  await page.getByText("No matching rows for this filter.").waitFor();
+  await button("Use 3 Apr 2025").click();
+  await page.getByText("No matching rows for this filter").waitFor();
 
   // 5. Next to review jumps across groups to a remaining undecided item.
   await button("Next to review").click();
@@ -132,24 +143,25 @@ try {
   await page.getByLabel("Source passage").waitFor();
 
   // 6. Unread text group explains why the unnormalized block was skipped with no write buttons.
-  await page.getByRole("button", { name: /^Not read/ }).click();
+  await group(/^Not read/);
   await page.getByText("This block was not scanned", { exact: true }).waitFor();
   await page.getByText(/unnormalized characters/i).waitFor();
   assert.equal(await button("Not a person's name").count(), 0);
 
   // 7. Mobile viewport (390x844): drill into a remaining date and decide it cleanly.
   await page.setViewportSize({ width: 390, height: 844 });
-  await button("Preview other candidates").click();
+  await button("More actions for found items").click();
+  await page.getByRole("menuitem", { name: "Preview other candidates" }).click();
   await page.getByRole("combobox", { name: "Identifier source" }).click();
   await page.locator(".ant-select-item-option-content").filter({ hasText: `${notes.label} · v1` }).click();
   await page.locator("mark").getByText("alex@example.test", { exact: true }).waitFor();
   await button("Next block").click();
   await page.locator("mark").getByText("604-555-0123", { exact: true }).waitFor();
   await button("Back to names and dates").click();
-  await page.getByRole("button", { name: /^Dates/ }).click();
+  await group(/^Dates/);
   await page.getByRole("button", { name: /^4 March 2025/ }).click();
   await button("Back to list").waitFor();
-  await button("Use 2025-03-04").click();
+  await button("Use 4 Mar 2025").click();
   await page.getByRole("button", { name: "2025년 3월 4일", exact: true }).waitFor();
 
   // 8. Cross-case isolation: the same scan id is denied in another proceeding.

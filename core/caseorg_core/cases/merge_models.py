@@ -49,3 +49,29 @@ def merged_ids():
 
 def merged_into(party_id: int) -> int | None:
     return active_merges().filter(merged_id=party_id).values_list("kept_id", flat=True).first()
+
+
+def merges() -> dict[int, int]:
+    """{id of a merged record: id of the one it was merged into}."""
+    return dict(active_merges().values_list("merged_id", "kept_id"))
+
+
+def resolve(party_id: int, merges: dict[int, int]) -> int:
+    """The record a person now lives on, following merges (merge chains end; a cycle stops at the start)."""
+    seen = {party_id}
+    while party_id in merges and merges[party_id] not in seen:
+        party_id = merges[party_id]
+        seen.add(party_id)
+    return party_id
+
+
+def kept_id(party_id: int) -> int:
+    return resolve(party_id, merges())
+
+
+def with_merged(party_ids) -> set[int]:
+    """The ids to look for to find everything recorded for these people: their kept records and all merged into those.
+    Only ids: whoever looks them up keeps to the case and to what the reader may see."""
+    into = merges()
+    kept = {resolve(pk, into) for pk in party_ids}
+    return kept | {pk for pk in into if resolve(pk, into) in kept}

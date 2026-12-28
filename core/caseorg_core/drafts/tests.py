@@ -63,7 +63,7 @@ def test_note_from_anchor_has_heading_quote_citation_and_backlink(client, anchor
 
 
 def test_from_source_rejects_sources_not_visible_here(client, user):
-    minutes = block("EV-0901", 1)  # C3 only
+    minutes = block("EV-0901", 1, proceeding="C3")  # C3 only
     restricted = services.ensure_block_anchor(block=minutes, quote=minutes.text.splitlines()[0], user=user)
     assert from_source(client, "C1", anchor_ids=[restricted.id]).status_code == 404
     assert from_source(client, "C1", label="EV-0901", version=1, whole=True).status_code == 404
@@ -202,8 +202,9 @@ def test_draft_ids_do_not_cross_proceedings(client, anchor):
     assert WorkingRevision.objects.filter(document_id=doc["id"]).count() == 1
 
 
-def test_revoked_source_hides_link_details(client, anchor):
-    doc = from_source(client, "C2", anchor_ids=[anchor.id]).json()
+def test_revoked_source_hides_link_details(client, user, anchor):
+    c2_anchor = services.ensure_block_anchor(block=block("EV-0042", 5, proceeding="C2"), quote=SENTENCE, user=user)
+    doc = from_source(client, "C2", anchor_ids=[c2_anchor.id]).json()
     assert doc["links"][0]["label"] == "EV-0042"
     revoke("EV-0042", "C2")
     link = client.get(f"/api/proceedings/C2/drafts/{doc['id']}").json()["links"][0]
@@ -235,7 +236,7 @@ def test_whole_source_extraction_skips_docx_section_blocks(user, client):
     from caseorg_core.documents.models import DocumentVersion
     from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 
-    v = DocumentVersion.objects.get(evidence_item__label="EV-0042", number=1)
+    v = DocumentVersion.objects.get(evidence_item__proceeding__code="C1", evidence_item__label="EV-0042", number=1)
     DocumentVersion.objects.filter(pk=v.pk).update(kind=DocumentVersion.Kind.DOCX)
     run = ExtractionRun.objects.filter(version=v, status=ExtractionRun.Status.READY).order_by("-generation").first()
     SourceBlock.objects.create(

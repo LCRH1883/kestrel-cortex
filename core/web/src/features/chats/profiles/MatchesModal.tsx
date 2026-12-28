@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Input, Modal, Select, Spin } from "antd";
 import { useState } from "react";
 import { useApplyMatch, useLocalMatches, usePeople, type ChatRef } from "../api";
@@ -69,7 +69,7 @@ export function MatchesModal({ chat, onClose }: { chat: ChatRef; onClose: () => 
           {flow.runId && !r && <Spin />}
           {r && (
             <>
-              <RunHead run={r} working={flow.working} onAgain={flow.reset} />
+              <RunHead chat={chat} run={r} working={flow.working} onAgain={flow.reset} />
               {!!r.checks.skipped_chats && (
                 <p className="muted chat-small">{plural(r.checks.skipped_chats, "chat")} left out by the sharing check.</p>
               )}

@@ -1,0 +1,656 @@
+# Final check set, English. Everything in it is made up.
+
+= fd01 docx diary
+@ 2025-05-06
+Allotment notebook 2025, plot 14
+Saturday 12 April
+Put in two rows of early potatoes.
+The water butt split along the seam and lost everything in it.
+Sunday 27 April
+Gave Moira the spare rhubarb crowns.
+Want to get the netting up before the pigeons arrive, maybe 10 May.
+Plot rent is due 1 June.
+> 2025-04-12 | Put in two rows of early potatoes
+> 2025-04-12 | The water butt split along the seam
+> 2025-04-27 | Gave Moira the spare rhubarb crowns
+
+= fd02 pdf timed-log
+@ 2025-01-15
+Harrow Quay Warehouse: evening desk log
+Tuesday 14 January 2025
+18:02 Took over the desk from P. Lund.
+19:25 Side gate found unlocked, chain put back on.
+20:50 Grey van turned away, driver had no pass.
+22:00 Handed keys to the night guard.
+Fire panel engineer booked for 16 January 2025.
+Form SD-4, version of 1 October 2023
+> 2025-01-14 | Took over the desk from P. Lund
+> 2025-01-14 | Side gate found unlocked
+> 2025-01-14 | Grey van turned away
+> 2025-01-14 | Handed keys to the night guard
+
+= fd03 docx dated-list
+@ 2024-11-20
+Washing machine in the shared laundry, Tolland Court
+4 September 2024 – Drum stopped turning mid-cycle
+9 September 2024 – Reported to the managing agent by phone
+23 September 2024 – Fitter came without the right belt
+11 October 2024 – New belt fitted, machine running again
+2 December 2024 – annual service booked
+The guarantee on the belt runs out on 11 October 2025.
+> 2024-09-04 | Drum stopped turning mid-cycle
+> 2024-09-09 | Reported to the managing agent by phone
+> 2024-09-23 | Fitter came without the right belt
+> 2024-10-11 | New belt fitted, machine running again
+
+= fd04 pdf rota
+@ 2025-06-20
+Wicklow Lane Pool: lifeguard rota, July 2025
+| Date | Early | Late |
+| Tue 1 July | Sunil | Greta |
+| Wed 2 July | Greta | Marlon |
+| Thu 3 July | Marlon | Sunil |
+| Fri 4 July | Sunil | to be confirmed |
+Swaps must be agreed with the duty manager by 27 June 2025.
+
+= fd05 docx order-record
+@ 2025-03-31
+Bramley Street Theatre, props bought in for the spring show
+| Item | Supplier | Ordered | Delivered |
+| Brass telephone | Ottery Props | 6 February 2025 | 14 February 2025 |
+| Folding screen | Ottery Props | 6 February 2025 | 3 March 2025 |
+| Stuffed heron | Gull & Daughter | 19 February 2025 | |
+| Oil lamps, pair | Vantry Lighting | 24 February 2025 | 5 March 2025 |
+Hired pieces go back by 30 April 2025.
+> 2025-02-06 | Brass telephone
+> 2025-02-14 | Brass telephone
+> 2025-02-06 | Folding screen
+> 2025-03-03 | Folding screen
+> 2025-02-19 | Stuffed heron
+> 2025-02-24 | Oil lamps, pair
+> 2025-03-05 | Oil lamps, pair
+
+= fd06 pdf incident-form
+@ 2025-05-22
+INCIDENT REPORT
+Site: Penhallow Climbing Centre
+Date of incident: 21 May 2025
+Time: 17:40
+Person affected: Tobias Wren, born 8 August 2009
+What happened: Landed awkwardly off the low wall and twisted his left ankle.
+Reported by: Carla Oduya
+Review by: 4 June 2025
+> 2025-05-21 | Landed awkwardly off the low wall and twisted his left ankle
+
+= fd07 docx visit-log
+@ 2025-10-30
+Calloway Home Help: visits to Mrs E. Strand
+| When | Helper | What was done |
+| 02.10.2025 | Bea | Changed the bed and did a wash. |
+| 09.10.2025 | Bea | Nobody came to the door, left a card. |
+| 16.10.2025 | Joss | Cooked lunch. She ate about half of it. |
+| 23.10.2025 | | |
+| 30.10.2025 | Bea | Cleaned out the fridge. |
+| 06.11.2025 | Joss | |
+> 2025-10-02 | Changed the bed and did a wash
+> 2025-10-09 | Nobody came to the door
+> 2025-10-16 | Cooked lunch
+> 2025-10-30 | Cleaned out the fridge
+
+= fd08 pdf grouped-table
+@ 2025-08-18
+Kennel book, Larkrise Boarding Kennels
+| Day | Dog | Note |
+| 11 August 2025 | Biscuit | Arrived with own bedding |
+| | Major | Refused breakfast |
+| | Pip | Bitten on the ear by Major |
+| 12 August 2025 | Pip | Seen by the vet, two stitches |
+| | Biscuit | Collected by owner |
+Pip's stitches are due out on 22 August 2025.
+> 2025-08-11 | Arrived with own bedding
+> 2025-08-11 | Refused breakfast
+> 2025-08-11 | Bitten on the ear by Major
+> 2025-08-12 | Seen by the vet, two stitches
+> 2025-08-12 | Collected by owner
+
+= fd09 docx letter
+@ 2025-02-03
+Dunmore Parish Rooms
+3 February 2025
+Dear hall users,
+The rooms will be shut from 17 February 2025 to 28 February 2025 while the floor is sanded.
+Regular groups should tell us by 10 February 2025 whether they need another venue.
+We expect to open again on 3 March 2025.
+Yours sincerely,
+H. Pell, bookings
+
+= fd10 pdf invoice-paid
+@ 2025-07-15
+Fenwick & Shaw Chimney Sweeps
+Invoice no. 2281
+Invoice date: 3 July 2025
+Date of work: 1 July 2025
+Description: Swept two flues and removed a bird's nest
+Amount: £145.00
+Payment due: 17 July 2025
+Payment received on 14 July 2025, bank transfer
+> 2025-07-01 | Swept two flues and removed a bird's nest
+> 2025-07-14 | Payment received on 14 July 2025
+
+= fd11 docx case-notes
+@ 2025-04-11
+Housing advice notes, client ref HA-093
+12/03/2025 Client rang about damp in the back bedroom. Sounded upset.
+25/03/2025 Home visit. Mould on two walls, photographs taken.
+02/04/2025 Letter sent to the landlord asking for repairs.
+11/04/2025 Landlord's agent phoned and denied there was any leak.
+Reply from the landlord wanted by 16/04/2025.
+> 2025-03-12 | Client rang about damp in the back bedroom
+> 2025-03-25 | Mould on two walls, photographs taken
+> 2025-04-02 | Letter sent to the landlord asking for repairs
+> 2025-04-11 | Landlord's agent phoned and denied there was any leak
+
+= fd12 pdf titled-table
+@ 2024-12-20
+Table 2. Breakdowns of the Ashby ferry, 2024
+| Date | Fault | Crossings lost |
+| 8 February | Ramp motor burnt out | 6 |
+| 19 May | Rope fouled the propeller | 2 |
+| 20 May | Steering failed in mid-river | 11 |
+| 7 November | Engine would not start | 4 |
+| Total | | 23 |
+Dry dock is planned for February 2025.
+> 2024-02-08 | Ramp motor burnt out
+> 2024-05-19 | Rope fouled the propeller
+> 2024-05-20 | Steering failed in mid-river
+> 2024-11-07 | Engine would not start
+
+= fd13 docx unclear-dates
+@ 2025-09-12
+Key book, Merrow Studios
+| Date | Name | Remarks |
+| 03/04/2025 | A. Finch | Borrowed the loft key |
+| 05/06/2025 | A. Finch | Returned the loft key |
+| 07/08/2025 | D. Rusk | Lost the yard key |
+| 09/08/2025 | D. Rusk | Paid for a new one |
+Please write clearly.
+
+= fd14 pdf inspection-form
+@ 2025-06-12
+PLAYGROUND CHECK SHEET
+Location: Sorrel Green
+Inspected on: 11 June 2025
+Inspector: N. Abara
+Next inspection: 11 September 2025
+Sheet revised January 2022
+> 2025-06-11 | Inspected on: 11 June 2025
+
+= fd15 docx notebook
+@ 2025-06-02
+Bees, second notebook
+Thurs 15 May 2025
+Opened the west hive and found the queen. No swarm cells anywhere.
+Sat 31 May 2025
+West hive swarmed into the neighbour's plum tree.
+Pat came over with a skep and got most of them down.
+To do: order frames, treat for mites in August.
+> 2025-05-15 | Opened the west hive and found the queen
+> 2025-05-31 | West hive swarmed into the neighbour's plum tree
+> 2025-05-31 | Pat came over with a skep
+
+= fd16 pdf call-log
+@ 2025-02-28
+Calls about the missing parcel, kept by L. Amory
+| Dt | Time | Spoke to | Outcome |
+| 2025-02-10 | 10:15 | Depot | Told it was still on the van |
+| 2025-02-12 | 09:30 | nobody | Cut off after forty minutes on hold |
+| 2025-02-17 | 14:05 | Shona | Shona opened a claim, ref 7714 |
+| 2025-02-27 | 11:20 | Shona | Claim turned down |
+| 2025-03-06 | | Manager | call back booked |
+> 2025-02-10 | Told it was still on the van
+> 2025-02-12 | Cut off after forty minutes on hold
+> 2025-02-17 | Shona opened a claim, ref 7714
+> 2025-02-27 | Claim turned down
+
+= fd17 docx blank-form
+@ 2025-01-08
+ACCIDENT BOOK PAGE
+Form version: 2 January 2025
+Date of accident:
+Name of injured person:
+What happened:
+First aid given by:
+Return this page to the office within 7 days.
+Kept under the Workplace Records Rules of 14 May 2018
+
+= fd18 pdf payments-ledger
+@ 2025-09-05
+Loan from Aunt Rosalind, what I have paid back
+| Instalment | Amount | Due | Paid on |
+| First instalment | 200.00 | 1 June 2025 | 30 May 2025 |
+| Second instalment | 200.00 | 1 July 2025 | 8 July 2025 |
+| Third instalment | 200.00 | 1 August 2025 | 1 August 2025 |
+| Fourth instalment | 200.00 | 1 October 2025 | |
+| Total paid | 600.00 | | |
+> 2025-05-30 | First instalment
+> 2025-07-08 | Second instalment
+> 2025-08-01 | Third instalment
+
+= fd19 docx timed-log
+@ 2025-03-23
+Regatta safety boat, radio log
+Saturday 22 March 2025
+09:12 Launched from the club slip.
+10:47 Dinghy 31 capsized off the red buoy.
+10:55 Two crew lifted out, both cold but fine.
+13:30 Radio check with shore, no reply.
+15:05 Back on the trailer.
+Sunday 23 March 2025
+09:00 Safety boat engine would not start.
+Next club race: Saturday 5 April 2025
+> 2025-03-22 | Launched from the club slip
+> 2025-03-22 | Dinghy 31 capsized off the red buoy
+> 2025-03-22 | Two crew lifted out
+> 2025-03-22 | Radio check with shore, no reply
+> 2025-03-22 | Back on the trailer
+> 2025-03-23 | Safety boat engine would not start
+
+= fd20 pdf invoice-unpaid
+@ 2025-11-04
+Tamsin Rook, Bookbinder
+INVOICE 118
+Invoice date: 4 November 2025
+| Description | Qty | Price |
+| Rebinding of parish register | 1 | 210.00 |
+| New slipcase | 1 | 45.00 |
+| Total | | 255.00 |
+Payment due by 4 December 2025.
+Price list valid until 31 December 2025
+
+= fd21 docx dated-list
+@ 2025-08-01
+Timeline for the choir committee
+2025-01-18: Annual meeting voted to change the rehearsal night
+2025-02-04: Church hall refused the new booking
+2025-03: Moved to the school canteen
+2025-05-10: Spring concert held, 140 tickets sold
+2025-06-30: Treasurer resigned
+2025-10-04: autumn concert, soloist to be confirmed
+> 2025-01-18 | Annual meeting voted to change the rehearsal night
+> 2025-02-04 | Church hall refused the new booking
+> 2025-03 | Moved to the school canteen
+> 2025-05-10 | Spring concert held, 140 tickets sold
+> 2025-06-30 | Treasurer resigned
+
+= fd22 pdf repair-log
+@ 2025-05-02
+DELIVERY VAN 3: WORKSHOP CARD
+| Date in | Date out | Job |
+| 3/11/2025 | 3/13/2025 | Replaced front brake pads |
+| 4/2/2025 | 4/2/2025 | Patched rear tire |
+| 4/28/2025 | | Gearbox stripped down, waiting on parts |
+Oil change due 6/15/2025
+Registration expires 9/30/2025
+> 2025-03-11 | Replaced front brake pads
+> 2025-03-13 | Replaced front brake pads
+> 2025-04-02 | Patched rear tire
+> 2025-04-28 | Gearbox stripped down
+
+= fd23 docx delivery-note
+@ 2025-09-18
+DELIVERY NOTE 60417
+Ellacott Timber Yard
+Customer: Joan Petrie
+Order no: EP-552
+Delivered on: 18 September 2025
+Goods: 24 larch boards left under the carport
+Claims for damage must reach us by 25 September 2025.
+> 2025-09-18 | 24 larch boards left under the carport
+
+= fd24 pdf membership-card
+@ 2025-01-02
+Oakhanger Tool Library
+Member: Desmond Vail
+Date of birth: 19 June 1971
+Membership no. 0452
+Valid from 1 January 2025 to 31 December 2025
+Borrowing limit: four tools
+Renewal forms will be available from 1 December 2025.
+
+= fd25 docx clinic-notes
+@ 2025-07-30
+Physiotherapy record: Imogen Tarrant, DOB 02/11/1985
+8 July 2025
+Assessed right shoulder. Cannot lift the arm above ninety degrees.
+15 July 2025
+Did not attend.
+22 July 2025
+Exercises gone through, band work started.
+Review in six weeks, 2 September 2025.
+> 2025-07-08 | Assessed right shoulder
+> 2025-07-15 | Did not attend
+> 2025-07-22 | Exercises gone through, band work started
+
+= fd26 pdf attendance
+@ 2025-03-28
+Evening pottery class: attendance of Ralph Quill
+| Session | Date | Attendance |
+| 1 | Mon 3 Mar 2025 | Attended, late by ten minutes |
+| 2 | Mon 10 Mar 2025 | Absent, no message |
+| 3 | Mon 17 Mar 2025 | Attended and glazed two bowls |
+| 4 | Mon 24 Mar 2025 | Class cancelled |
+| 5 | Mon 31 Mar 2025 | |
+> 2025-03-03 | Attended, late by ten minutes
+> 2025-03-10 | Absent, no message
+> 2025-03-17 | Attended and glazed two bowls
+
+= fd27 docx grouped-table
+@ 2025-06-27
+Food bank, Cressing Road: gifts in
+| Date | From | What came in |
+| 23 June 2025 | Tarn Bakery | Forty loaves dropped off |
+| | Mr Osei | Six crates of tinned fish received |
+| 25 June 2025 | School run | Two boxes collected from the school |
+| | Tarn Bakery | Nothing sent, oven broken down |
+| 30 June 2025 | Tarn Bakery | expected |
+Stock count takes place on 1 July 2025.
+> 2025-06-23 | Forty loaves dropped off
+> 2025-06-23 | Six crates of tinned fish received
+> 2025-06-25 | Two boxes collected from the school
+> 2025-06-25 | Nothing sent, oven broken down
+
+= fd28 pdf timetable
+@ 2025-08-25
+Autumn term first aid course
+| Week | Date | Topic | Room |
+| 1 | 9 September 2025 | Bandages | B2 |
+| 2 | 16 September 2025 | Burns and scalds | B2 |
+| 3 | 23 September 2025 | Choking | Hall |
+| 4 | 30 September 2025 | Practical test | Hall |
+Enrolment closes on 5 September 2025.
+Certificates will last three years.
+
+= fd29 docx incident-register
+@ 2026-02-02
+Register of incidents 2026, Quillon Museum
+| No. | Date | Gallery | Details |
+| 1 | 7 January | East | Visitor fainted near the clocks |
+| 2 | 16 January | Stairs | Glass case found cracked |
+| 3 | 16 January | Shop | Till drawer short by 40 |
+| 4 | 29 January | East | Alarm set off by a balloon |
+Register to be reviewed at the end of June.
+> 2026-01-07 | Visitor fainted near the clocks
+> 2026-01-16 | Glass case found cracked
+> 2026-01-16 | Till drawer short by 40
+> 2026-01-29 | Alarm set off by a balloon
+
+= fd30 pdf receipt
+@ 2025-04-26
+RECEIPT
+Marisco Cycle Repairs
+Received from: Yusuf Lindqvist
+For: new rear wheel and labour
+Amount: 96.50
+Paid 26 April 2025, cash
+Repair guaranteed until 26 July 2025
+> 2025-04-26 | Paid 26 April 2025, cash
+
+= fd31 docx maintenance-plan
+@ 2025-01-20
+Planned maintenance, Holm House, 2025
+| Month | Job | Contractor | Done? |
+| March 2025 | Clear gutters | Leaf & Co | not yet |
+| May 2025 | Repaint railings | to be confirmed | not yet |
+| July 2025 | Service lift | Upton Lifts | not yet |
+| October 2025 | Test emergency lights | in house | not yet |
+Budget to be agreed by 14 February 2025.
+
+= fd32 pdf work-log
+@ 2025-10-10
+Dry stone wall at Upper Garth: job diary
+Monday 6 October 2025
+Stripped out the fallen section, about five metres.
+Tuesday 7 October 2025
+Footings laid.
+Farmer asked for a gate gap and we agreed on one.
+Wednesday 8 October 2025
+Cement mixer broke down.
+Aim to finish the coping by Friday 17 October 2025.
+> 2025-10-06 | Stripped out the fallen section
+> 2025-10-07 | Footings laid
+> 2025-10-07 | Farmer asked for a gate gap and we agreed on one
+> 2025-10-08 | Cement mixer broke down
+
+= fd33 docx complaint-log
+@ 2025-07-21
+Noise from the bar downstairs
+| Reported | Resolved | Problem | Status |
+| 2 July 2025 | 3 July 2025 | Bottles tipped out at 2 am | Settled |
+| 9 July 2025 | | Bass through the floor | Still open |
+| 18 July 2025 | 21 July 2025 | Extractor fan humming | Settled |
+Licence hearing is set for 12 August 2025
+> 2025-07-02 | Bottles tipped out at 2 am
+> 2025-07-03 | Bottles tipped out at 2 am
+> 2025-07-09 | Bass through the floor
+> 2025-07-18 | Extractor fan humming
+> 2025-07-21 | Extractor fan humming
+
+= fd34 pdf test-certificate
+@ 2025-03-14
+CERTIFICATE OF PRESSURE TEST
+Vessel: hot water cylinder, serial HC-2290
+Date of test: 13 March 2025
+Result: Held six bar for thirty minutes
+Tested by: Orla Meacham
+Retest before: 13 March 2027
+Certificate form version: 5 May 2020
+> 2025-03-13 | Held six bar for thirty minutes
+
+= fd35 docx notice
+@ 2025-05-19
+NOTICE TO RESIDENTS OF BECK TERRACE
+Water will be turned off on Thursday 29 May 2025 between 9 am and 3 pm.
+Please fill a kettle and a bucket the evening before.
+If the work overruns it will continue on Friday 30 May 2025.
+Questions: ring the depot before 27 May 2025.
+Posted by Lowmoor Water Company
+
+= fd36 pdf dated-list
+@ 2025-12-03
+Things Mr Garrick's lodger did and did not pay
+Oct 1, 2025 - Paid October rent in full
+Nov 1, 2025 - Paid half, promised the rest
+Nov 9, 2025 - Handed over another $150
+Nov 20-22, 2025 - Away, did not answer texts
+Dec 1, 2025 - No rent paid
+Jan 1, 2026 - rent due again, $600
+> 2025-10-01 | Paid October rent in full
+> 2025-11-01 | Paid half, promised the rest
+> 2025-11-09 | Handed over another $150
+> 2025-11-20..2025-11-22 | Away, did not answer texts
+> 2025-12-01 | No rent paid
+
+= fd37 docx sample-log
+@ 2025-04-30
+Brookside Stream Watch, water samples
+| Sampler | Observation | Date |
+| Ines | Took sample, water clear | 05/04/2025 |
+| Ines | Took sample, foam on the surface | 12/04/2025 |
+| Walt | Bottle broke on the bank | 19/04/2025 |
+| Walt | Took sample, two dead trout seen | 26/04/2025 |
+| Ines | | 03/05/2025 |
+> 2025-04-05 | Took sample, water clear
+> 2025-04-12 | Took sample, foam on the surface
+> 2025-04-19 | Bottle broke on the bank
+> 2025-04-26 | Took sample, two dead trout seen
+
+= fd38 pdf social-work-notes
+@ 2025-11-28
+Contact sheet: supervised family time, file 77-K
+Date: 14 November 2025
+Father arrived on time and brought a jigsaw. They played until five.
+Date: 21 November 2025
+Father sent a message to say his bus had broken down.
+Date: 28 November 2025
+Session ended early at the child's request.
+Date: 5 December 2025
+Next session planned, room 3.
+> 2025-11-14 | Father arrived on time and brought a jigsaw
+> 2025-11-21 | Father sent a message to say his bus had broken down
+> 2025-11-28 | Session ended early at the child's request
+
+= fd39 docx undated-diary
+@ 2025-08-14
+Loose page found in the caravan
+Monday 4 August
+Walked to the lighthouse and back.
+Tuesday 5 August
+Lost my watch on the beach.
+Thursday
+Phoned home from the shop.
+
+= fd40 pdf shift-handover
+@ 2025-12-19
+GLASSHOUSE HANDOVER BOOK
+18 Dec 2025, day shift
+07:10 Heating in bay 4 found off.
+07:45 Electrician reset the breaker.
+12:20 Lost about sixty trays of seedlings to cold.
+Night shift to check bay 4 every hour.
+19 Dec 2025, day shift
+08:00 All bays at temperature on arrival.
+11:35 Insurer rung, message left.
+New breaker due 22 Dec 2025
+> 2025-12-18 | Heating in bay 4 found off
+> 2025-12-18 | Electrician reset the breaker
+> 2025-12-18 | Lost about sixty trays of seedlings to cold
+> 2025-12-19 | All bays at temperature on arrival
+> 2025-12-19 | Insurer rung, message left
+
+= fd41 docx loan-register
+@ 2025-06-16
+Costume loans, Pinfold Amateur Players
+| Costume | Borrower | Taken out | Brought back | Due back |
+| Admiral's coat | S. Boyle | 10 May 2025 | 24 May 2025 | 24 May 2025 |
+| Bear suit | K. Ngata | 17 May 2025 | 9 June 2025 | 31 May 2025 |
+| Two bonnets | S. Boyle | 14 June 2025 | | 28 June 2025 |
+Late fee: 2.00 a week
+> 2025-05-10 | Admiral's coat
+> 2025-05-24 | Admiral's coat
+> 2025-05-17 | Bear suit
+> 2025-06-09 | Bear suit
+> 2025-06-14 | Two bonnets
+
+= fd42 pdf cancelled-bookings
+@ 2025-10-20
+Minibus bookings for November 2025
+| Date | Group | Status |
+| 4 November 2025 | Walking club | Cancelled |
+| 11 November 2025 | Lunch club | Booked |
+| 18 November 2025 | Scouts | Provisional |
+| 25 November 2025 | | |
+Will the MOT be done in time? It runs out on 30 November 2025.
+
+= fd43 docx service-invoice
+@ 2025-02-21
+Quayle Pest Control, tax invoice 3307
+Issued: 21 February 2025
+| Date of work | Work carried out | Charge |
+| 5 February 2025 | Laid bait boxes in the cellar | 80.00 |
+| 12 February 2025 | Sealed gap behind the cooker | 65.00 |
+| 19 February 2025 | Removed bait boxes, no activity | 40.00 |
+| | Total | 185.00 |
+Deposit paid 5 February 2025: 50.00
+Balance due: 7 March 2025
+> 2025-02-05 | Laid bait boxes in the cellar
+> 2025-02-12 | Sealed gap behind the cooker
+> 2025-02-19 | Removed bait boxes, no activity
+> 2025-02-05 | Deposit paid 5 February 2025
+
+= fd44 pdf phone-list
+@ 2024-08-09
+TELEPHONE LIST, week of 5 August 2024
+| Day | Caller | Message |
+| Mon 5 Aug | Mrs Nairn | Asked for her deposit back |
+| | Unknown | Hung up |
+| Tue 6 Aug | Mrs Nairn | Shouted at reception |
+| Thu 8 Aug | Bank | Confirmed the refund had gone out |
+| Mon 12 Aug | Mrs Nairn | to be rung back |
+> 2024-08-05 | Asked for her deposit back
+> 2024-08-05 | Hung up
+> 2024-08-06 | Shouted at reception
+> 2024-08-08 | Confirmed the refund had gone out
+
+= fd45 docx damage-form
+@ 2025-01-31
+Damage claim, hired piano
+Hirer: Lucan Brandt
+Hire charge: 90.00 a week
+Date noticed: around 24 January 2025
+Damage: Deep scratch along the lid and one pedal bent
+Date reported: 27 January 2025
+Reported how: Email with three photos sent to the hire desk
+Claim must be decided by 28 February 2025
+> about 2025-01-24 | Deep scratch along the lid and one pedal bent
+> 2025-01-27 | Email with three photos sent to the hire desk
+
+= fd46 pdf policy
+@ 2025-04-01
+Lone working policy
+Version 3, dated 1 April 2025
+Next review: April 2027
+This policy follows the Safe Work Act of 6 July 2015.
+Figures in the annex cover 1 January 2024 to 31 December 2024.
+Staff must finish the online module by 30 June 2025.
+Page 1 of 9, printed 2 April 2025
+
+= fd47 docx roadworks-log
+@ 2025-09-29
+Site record, Chandler Street resurfacing
+22–24 September 2025: Old surface planed off
+25 September 2025: Gas pipe struck by the digger, street cleared
+26 September 2025: Pipe mended, site handed back to us
+29 September 2025: First layer of tarmac laid
+1 October 2025: Line painting still to do
+Road to reopen 3 October 2025
+> 2025-09-22..2025-09-24 | Old surface planed off
+> 2025-09-25 | Gas pipe struck by the digger
+> 2025-09-26 | Pipe mended, site handed back to us
+> 2025-09-29 | First layer of tarmac laid
+
+= fd48 pdf farm-book
+@ 2025-04-22
+Lambing book 2025
+| Ewe | Date | Notes |
+| 114 | 2 April | Twins, both up and feeding |
+| 087 | 2 April | Single, born dead |
+| 131 | 9 April | Vet called out, triplets delivered |
+| 052 | 20 April | |
+| 140 | | not lambed yet |
+Ear tags to be in by 31 May.
+> 2025-04-02 | Twins, both up and feeding
+> 2025-04-02 | Single, born dead
+> 2025-04-09 | Vet called out, triplets delivered
+
+= fd49 docx renewals-list
+@ 2025-07-07
+Renewals and expiry dates, Tidewell Surgery
+| Item | Expires | Renew by |
+| Fire extinguishers | 31 August 2025 | 15 August 2025 |
+| Clinical waste contract | 30 September 2025 | 1 September 2025 |
+| Defibrillator pads | 12 January 2026 | 12 December 2025 |
+| Building insurance | 28 February 2026 | 31 January 2026 |
+Ask Priya to keep this list up to date.
+
+= fd50 pdf meeting-record
+@ 2025-05-29
+Residents' garden group: record of meetings
+| Date | Present | Decision |
+| 24 April 2025 | 9 | Agreed to buy a shed |
+| 8 May 2025 | 4 | Too few people, nothing decided |
+| 22 May 2025 | 11 | Shed colour put to a vote, green won |
+| 5 June 2025 | | |
+Shed money is to be collected by 20 June 2025.
+> 2025-04-24 | Agreed to buy a shed
+> 2025-05-08 | Too few people, nothing decided
+> 2025-05-22 | Shed colour put to a vote, green won

@@ -1,0 +1,101 @@
+/* Choosing the files of a person's binder. The list scrolls; its head and the buttons stay. */
+.mb-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding-bottom: 12px;
+}
+.mb-top > .ant-input {
+  width: 250px;
+}
+.mb-top > :last-child {
+  margin-inline-start: auto;
+}
+.mb-alert {
+  margin-bottom: 12px;
+}
+.mb-wait {
+  min-height: 160px;
+}
+.mb-scroll {
+  max-height: calc(100vh - 300px);
+  overflow-y: auto;
+  border-block: 1px solid var(--c-line);
+}
+.mb-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.mb-table :is(th, td) {
+  padding: 6px 8px;
+  text-align: start;
+  vertical-align: middle;
+}
+.mb-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-surface);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+.mb-table tbody tr {
+  border-top: 1px solid var(--c-line-soft);
+}
+.mb-table thead th:nth-child(1) { width: 32px; }
+.mb-table thead th:nth-child(2) { width: 84px; }
+.mb-table thead th:nth-child(4) { width: 104px; }
+.mb-table thead th:nth-child(5) { width: 56px; }
+.mb-table thead th:nth-child(6) { width: 92px; }
+.mb-table .mb-group th {
+  background: var(--c-hover);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mb-table :is(th, td).mb-num,
+.mb-table .mb-end {
+  text-align: end;
+}
+.mb-end {
+  white-space: nowrap;
+}
+.mb-title,
+.mb-why {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mb-title {
+  font-weight: 500;
+}
+.mb-why {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+/* What keeps a file out is said in full. */
+.mb-why.is-kept {
+  white-space: normal;
+}
+.mb-stop {
+  color: var(--c-text-3);
+}
+.mb-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+.mb-foot > p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.mb-foot > p.mb-over {
+  color: var(--c-warn);
+}

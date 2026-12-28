@@ -11,6 +11,7 @@ returned; a pairing code is shown once, when it is created.
 
 from __future__ import annotations
 
+import logging
 import uuid
 
 from django.conf import settings
@@ -18,6 +19,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django_q.tasks import async_task
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
@@ -29,11 +31,12 @@ from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.platform import version
 
-from . import client, conflicts as conflict_service
+from . import client, conflicts as conflict_service, pause
 from .identity import current_replica, object_for, uuids_for
 from .models import SyncCasePolicy, SyncConflict, SyncDevice, SyncPairingCode, SyncPeer
 from .transport import SyncError
 
+log = logging.getLogger(__name__)
 MAX_TTL_MINUTES = 60
 POLICY_FIELDS = ("keep_local_only", "allow_privileged_sync")
 
@@ -167,30 +170,45 @@ RECENT_RESOLVED = 20
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def conflicts(request: Request) -> Response:
-    """Pending conflicts, and the most recently resolved ones with ``?resolved=1``."""
+    """Pending conflicts, and the most recently resolved ones with ``?resolved=1``.
+
+    Products first record (or close) their own local conflicts, such as two separately created links to one
+    passage that a person must compare. A failure there never hides the conflicts already recorded.
+    """
+    try:
+        conflict_service.refresh()
+    except Exception:  # noqa: BLE001
+        log.exception("could not refresh product sync conflicts")
     qs = SyncConflict.objects.select_related("device", "resolved_by")
-    out = {"conflicts": [conflict_service.describe(c) for c in qs.filter(status=SyncConflict.Status.PENDING)]}
+    out = {"conflicts": [conflict_service.describe(c, request.user) for c in qs.filter(status=SyncConflict.Status.PENDING)]}
     if request.query_params.get("resolved") in ("1", "true"):
         done = qs.exclude(status=SyncConflict.Status.PENDING).order_by("-resolved_at", "-id")[:RECENT_RESOLVED]
-        out["resolved"] = [conflict_service.describe(c) for c in done]
+        out["resolved"] = [conflict_service.describe(c, request.user) for c in done]
     return Response(out)
 
 
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
+@transaction.atomic
 def resolve_conflict(request: Request, conflict_id: int) -> Response:
     choice = request.data.get("choice")
     try:
-        c = conflict_service.resolve(conflict_id, choice, request.user)
+        c = conflict_service.resolve(conflict_id, choice, request.user, review_token=request.data.get("review_token"),
+                                     shown_token=request.data.get("shown_token"), picks=request.data.get("picks"))
     except SyncConflict.DoesNotExist:
         return Response({"detail": "No such conflict."}, status=404)
+    except conflict_service.Changed as exc:
+        return Response({"detail": str(exc)}, status=409)
     except conflict_service.CannotResolve as exc:
         return Response({"detail": str(exc)}, status=400)
+    described = conflict_service.describe(c, request.user)
     audit.record(request.user, actions.SYNC_CONFLICT_RESOLVED, request=request,
                  target=("sync_conflict", c.pk, c.model_label),
-                 detail={"choice": c.status, "model": c.model_label, "row_uuid": str(c.row_uuid), "op": c.op,
+                 detail={"choice": c.status, "kind": described["kind"],
+                         "linked_ids": getattr(c, "resolved_conflict_ids", []),
+                         "model": c.model_label, "row_uuid": str(c.row_uuid), "op": c.op,
                          "device": c.device.name if c.device else None, "fields": c.changed_fields})
-    return Response(conflict_service.describe(c))
+    return Response(described)
 
 
 # --------------------------------------------------------------------------- this desktop's server (S3)
@@ -198,7 +216,7 @@ def resolve_conflict(request: Request, conflict_id: int) -> Response:
 PEER_FIELDS = ("file_mode", "sync_all_cases", "selected_proceeding_uuids")
 
 
-def _peer(p: SyncPeer | None) -> dict | None:
+def _peer(p: SyncPeer | None, user=None) -> dict | None:
     if p is None:
         return None
     return {
@@ -213,6 +231,7 @@ def _peer(p: SyncPeer | None) -> dict | None:
         "last_pushed_cursor": p.last_pushed_cursor,
         "last_synced_at": p.last_synced_at,
         "paired_at": p.paired_at,
+        "pause": pause.state(p, user),
         "file_mode": p.file_mode,
         "sync_all_cases": p.sync_all_cases,
         "selected_proceeding_uuids": [str(u) for u in p.selected_proceeding_uuids or []],
@@ -227,10 +246,14 @@ def _replica() -> dict:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def status(request: Request) -> Response:
+    p = SyncPeer.objects.select_related("paused_by").filter(pk=1).first()
+    paused = p is not None and pause.state(p) is not None
     return Response({
         "edition": getattr(settings, "CASEORG_MODE", version.EDITION),
         "replica": _replica(),
-        "peer": _peer(SyncPeer.objects.filter(pk=1).first()),
+        "peer": _peer(p, request.user),
+        # Counted only while paused: otherwise the next run, two minutes away at most, sends them.
+        "waiting": pause.waiting(p, request.user) if paused and request.user.is_staff else None,
     })
 
 
@@ -281,10 +304,11 @@ def peer(request: Request) -> Response:
         for key, value in changes.items():
             setattr(p, key, value)
         if widened:
+            p.hub_position = max(p.hub_position, p.last_cursor)
             p.last_cursor = 0  # pull again from the start so newly chosen cases arrive (applying is idempotent)
             p.last_pushed_cursor = 0  # and resend earlier local rows for newly chosen cases
         p.save()
-    return Response(_peer(p))
+    return Response(_peer(p, request.user))
 
 
 @api_view(["POST"])
@@ -293,7 +317,51 @@ def pull(request: Request) -> Response:
     if not SyncPeer.objects.filter(pk=1).exists():
         return Response({"detail": "This computer is not paired with a server."}, status=404)
     result = client.sync_once(user=request.user)
-    return Response({"peer": _peer(SyncPeer.objects.filter(pk=1).first()), "result": result})
+    return Response({"peer": _peer(SyncPeer.objects.filter(pk=1).first(), request.user), "result": result})
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def rejoin(request: Request) -> Response:
+    """"Compare and continue" after the server was restored from an older backup (restored.py)."""
+    if not SyncPeer.objects.filter(pk=1).exists():
+        return Response({"detail": "This computer is not paired with a server."}, status=404)
+    try:
+        client.rejoin_hub(request.user)
+    except SyncError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    transaction.on_commit(lambda: async_task("caseorg_core.sync.tasks.run_background_sync"))
+    return Response(_peer(SyncPeer.objects.get(pk=1)))
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def pause_sync(request: Request) -> Response:
+    """``{"until": "<date and time with its time zone>"}``, or null to pause until someone resumes."""
+    raw = request.data.get("until", "")
+    until = None
+    if raw is not None:
+        try:
+            until = parse_datetime(raw) if isinstance(raw, str) else None
+        except ValueError:
+            until = None
+        if until is None or timezone.is_naive(until):
+            return Response({"detail": "until must be a date and time with its time zone, or null."}, status=400)
+        if until <= timezone.now():
+            return Response({"detail": "Choose a time that has not passed."}, status=400)
+    if not pause.start(request.user, until):
+        return Response({"detail": "This computer is not paired with a server."}, status=404)
+    return Response(_peer(SyncPeer.objects.get(pk=1), request.user))
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def resume_sync(request: Request) -> Response:
+    if not SyncPeer.objects.filter(pk=1).exists():
+        return Response({"detail": "This computer is not paired with a server."}, status=404)
+    if pause.resume(request.user):
+        transaction.on_commit(lambda: async_task("caseorg_core.sync.tasks.run_background_sync"))
+    return Response(_peer(SyncPeer.objects.get(pk=1), request.user))
 
 
 @api_view(["POST"])

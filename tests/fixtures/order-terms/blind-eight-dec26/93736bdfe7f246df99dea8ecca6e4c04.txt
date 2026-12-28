@@ -1,0 +1,23 @@
+parties
+Mossvale Fixtures Ltd. | Mossvale | plaintiff
+Elle Kest | Kest | defendant
+page
+No. S-923425
+Kelowna Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: MOSSVALE FIXTURES LTD., PLAINTIFF
+AND: ELLE KEST, DEFENDANT
+ORDER
+Upon hearing the parties on July 9, 2025,
+THIS COURT ORDERS THAT:
+1. The plaintiff shall remove the display frame from the defendant's shop no later than July 23, 2025.
+2. Kest must provide the plaintiff with a loading bay pass at least two days before removal.
+3. The plaintiff is to restore the mounting holes by July 31, 2025.
+4. The request for compensation for lost sales is dismissed.
+5. Costs remain for the trial judge.
+BY THE COURT
+Registrar
+expect
+1 | 2025-07-23 | Mossvale Fixtures Ltd.
+2 | - | Elle Kest
+3 | 2025-07-31 | Mossvale Fixtures Ltd.

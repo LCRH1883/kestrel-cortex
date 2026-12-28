@@ -34,7 +34,7 @@ log("rows:", await page.locator(".an-matrix tbody tr").count());
 
 await page.getByText("Northgate's approval request was still pending").first().click();
 await page.waitForURL(/proposition=P1/);
-await page.getByText("Proposition P1").waitFor();
+await page.locator(".item-top", { hasText: "Proposition" }).getByRole("link", { name: "P1", exact: true }).waitFor();
 await page.screenshot({ path: `${out}/2-p1-details.png` });
 
 await page.locator(".an-matrix button.an-use", { hasText: "EV-0042" }).first().click();

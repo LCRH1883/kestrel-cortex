@@ -17,8 +17,8 @@
 # shellcheck disable=SC2016 # db() commands are single-quoted on purpose: $POSTGRES_* expand inside the db container
 set -eu
 
-# Fixed base when there is no release tag yet: the first public commit (identical trees in both repositories).
-FIXED_BASES="186cef4ce459ab2646e99c45ec784cf1f3a389383806bbc4de97ab4ce0d7e9bf 78608bba34430653750b66285911f551e887088c"
+# Fixed base when there is no release tag yet: use the previous public snapshot when available.
+FIXED_BASES="090cc80641e99d92247ffcbe019d81ec4aedcb905b2574c40c39d6e23cebe9f6 186cef4ce459ab2646e99c45ec784cf1f3a389383806bbc4de97ab4ce0d7e9bf 78608bba34430653750b66285911f551e887088c"
 PROJECT=${UPGRADE_TEST_PROJECT:-caseorg-upgrade-test}
 
 cd "$(dirname "$0")/../.."

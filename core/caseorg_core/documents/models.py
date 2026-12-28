@@ -15,9 +15,13 @@ from caseorg_core.cases.models import Proceeding
 
 
 class Blob(models.Model):
-    """Immutable bytes in the vault, addressed by SHA-256."""
+    """Immutable bytes in a case's vault (or the Evidence Inbox staging vault), addressed by SHA-256."""
 
-    sha256 = models.CharField(max_length=64, unique=True)
+    proceeding = models.ForeignKey(
+        Proceeding, null=True, blank=True, on_delete=models.PROTECT, related_name="blobs",
+        help_text="Case whose vault stores these bytes; empty = Evidence Inbox staging",
+    )
+    sha256 = models.CharField(max_length=64, db_index=True)
     size = models.BigIntegerField()
     media_type = models.CharField(max_length=120)
     relative_path = models.CharField(max_length=200, unique=True)
@@ -26,6 +30,20 @@ class Blob(models.Model):
         "documents.StorageVolume", null=True, blank=True, on_delete=models.PROTECT, related_name="blobs",
         help_text="Evidence drive holding the bytes; empty = the main vault. Local to this machine.",
     )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proceeding", "sha256"],
+                condition=models.Q(proceeding__isnull=False),
+                name="uniq_case_blob_sha256",
+            ),
+            models.UniqueConstraint(
+                fields=["sha256"],
+                condition=models.Q(proceeding__isnull=True),
+                name="uniq_inbox_blob_sha256",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.sha256[:12]} ({self.size} bytes)"
@@ -41,14 +59,18 @@ class Blob(models.Model):
 
 
 class EvidenceItem(models.Model):
-    """One logical source (a letter, an email, a photo), however many copies were received."""
+    """One logical source owned by a single case (or staged in the Evidence Inbox until assigned)."""
 
-    label = models.CharField(max_length=30, unique=True, help_text="Global working label, e.g. EV-0042")
+    proceeding = models.ForeignKey(
+        Proceeding, null=True, blank=True, on_delete=models.PROTECT, related_name="evidence_items",
+        help_text="Case owning this item; empty = unassigned in the Evidence Inbox",
+    )
+    label = models.CharField(max_length=30, db_index=True, help_text="Per-case working label, e.g. EV-0042")
     title = models.CharField(max_length=300)
     is_synthetic = models.BooleanField(default=False, help_text="Invented demo/test data")
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
-    # In the Trash: hidden in every case until restored or erased (documents.trash).
+    # In the Trash: hidden in this case until restored or erased (documents.trash).
     trashed_at = models.DateTimeField(null=True, blank=True)
     trashed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -62,9 +84,34 @@ class EvidenceItem(models.Model):
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="evidence_copies"
     )
     copied_from_version = models.PositiveIntegerField(null=True, blank=True)
+    # Non-blocking provenance snapshot when this item was sent/copied from another case.
+    # Uses SET_NULL so erasing the source case is never blocked by independent copies in other cases.
+    origin_proceeding = models.ForeignKey(
+        Proceeding, null=True, blank=True, on_delete=models.SET_NULL, related_name="outbound_evidence_copies",
+        help_text="Case this copy was sent from, if any",
+    )
+    origin_case_code = models.CharField(max_length=20, blank=True, default="", db_default="")
+    origin_case_label = models.CharField(max_length=200, blank=True, default="", db_default="")
+    origin_item_label = models.CharField(max_length=30, blank=True, default="", db_default="")
+    origin_version = models.PositiveIntegerField(null=True, blank=True)
+    origin_sha256 = models.CharField(max_length=64, blank=True, default="", db_default="")
+    # The date the document itself bears (a letter's date), set by the user; used by privilege schedules and lists.
+    document_date = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proceeding", "label"],
+                condition=models.Q(proceeding__isnull=False),
+                name="uniq_case_item_label",
+            ),
+            models.UniqueConstraint(
+                fields=["label"],
+                condition=models.Q(proceeding__isnull=True),
+                name="uniq_inbox_item_label",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.label} {self.title}"
@@ -73,12 +120,27 @@ class EvidenceItem(models.Model):
 class LabelAlias(models.Model):
     """A label an item used to have (e.g. EV-0003 before it became CD-0001): it still finds the item."""
 
-    label = models.CharField(max_length=30, unique=True)
+    proceeding = models.ForeignKey(
+        Proceeding, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    label = models.CharField(max_length=30, db_index=True)
     evidence_item = models.ForeignKey(EvidenceItem, on_delete=models.CASCADE, related_name="label_aliases")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proceeding", "label"],
+                condition=models.Q(proceeding__isnull=False),
+                name="uniq_case_label_alias",
+            ),
+            models.UniqueConstraint(
+                fields=["label"],
+                condition=models.Q(proceeding__isnull=True),
+                name="uniq_inbox_label_alias",
+            ),
+        ]
 
 
 class NumberPrefix(models.Model):
@@ -104,7 +166,8 @@ class Acquisition(models.Model):
         OTHER = "other", "Other"
 
     evidence_item = models.ForeignKey(EvidenceItem, on_delete=models.PROTECT, related_name="acquisitions")
-    blob = models.ForeignKey(Blob, on_delete=models.PROTECT, related_name="acquisitions")
+    # Empty for a physical item held with no file (a placeholder): nothing to read, hash or download.
+    blob = models.ForeignKey(Blob, null=True, blank=True, on_delete=models.PROTECT, related_name="acquisitions")
     original_filename = models.CharField(max_length=255)
     method = models.CharField(max_length=15, choices=Method.choices, default=Method.OTHER)
     received_from = models.CharField(max_length=200, blank=True)
@@ -200,12 +263,15 @@ class DocumentVersion(models.Model):
         EMAIL = "email", "Email message (EML/MSG)"
         MAILBOX = "mailbox", "Mailbox archive (MBOX/Maildir)"
         CHAT = "chat", "Chat export (WhatsApp, SMS, ...)"
+        AUDIO = "audio", "Audio recording"
+        VIDEO = "video", "Video recording"
         OTHER = "other", "Other"
 
     evidence_item = models.ForeignKey(EvidenceItem, on_delete=models.PROTECT, related_name="versions")
     number = models.PositiveIntegerField()
     blob = models.ForeignKey(Blob, on_delete=models.PROTECT, related_name="versions")
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    requires_parent_access = models.BooleanField(default=False)
     original_name = models.CharField(max_length=255)
     kind = models.CharField(max_length=10, choices=Kind.choices)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -213,6 +279,10 @@ class DocumentVersion(models.Model):
 
     class Meta:
         ordering = ["evidence_item", "number"]
+        indexes = [
+            models.Index(fields=["evidence_item", "blob"], condition=models.Q(requires_parent_access=True),
+                         name="doc_version_source_access_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["evidence_item", "number"], name="uniq_version_number")
         ]
@@ -320,4 +390,42 @@ class FamilyLink(models.Model):
 
 
 from .volume_models import BlobMove, StorageVolume, VolumeMoveJob  # noqa: E402,F401
+class EvidenceFlag(models.Model):
+    """An importance annotation on an item or a pinned passage in one proceeding."""
+
+    class Importance(models.TextChoices):
+        CRITICAL = "critical", "Critical"
+        IMPORTANT = "important", "Important"
+        POTENTIAL = "potential", "Potential"
+        BACKGROUND = "background", "Background"
+
+    proceeding = models.ForeignKey(Proceeding, on_delete=models.CASCADE, related_name="+")
+    evidence_item = models.ForeignKey(EvidenceItem, on_delete=models.CASCADE, related_name="+")
+    anchor = models.ForeignKey("citations.Anchor", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    # Clearing retains the sync identity so a flag set again on the desktop edits the same row.
+    importance = models.CharField(max_length=10, choices=Importance.choices, null=True, blank=True)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proceeding", "evidence_item"],
+                condition=models.Q(anchor__isnull=True),
+                name="evidence_flag_file_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["proceeding", "evidence_item", "anchor"],
+                condition=models.Q(anchor__isnull=False),
+                name="evidence_flag_passage_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(importance__isnull=True, note="")
+                | models.Q(importance__isnull=False, importance__in=["critical", "important", "potential", "background"]),
+                name="evidence_flag_valid_importance",
+            ),
+        ]
+
+
 from .view_models import SavedEvidenceView  # noqa: E402,F401
+from .media_models import MediaTranscript, MediaTranscriptJob  # noqa: E402,F401
+from .details_models import EvidenceDetails  # noqa: E402,F401

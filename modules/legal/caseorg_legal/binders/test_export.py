@@ -125,7 +125,7 @@ def export_env(db, settings, tmp_path):
         code="EXP1",
         title="Alpha v. Beta",
         court="Supreme Court of British Columbia",
-        court_file_number="S-000004",
+        court_file_number="S-260101",
         is_synthetic=True,
     )
 
@@ -391,6 +391,11 @@ def test_shareable_pack_zero_private_leaks(export_env, tmp_path):
     proc = export_env["proc"]
     user = export_env["user"]
 
+    stale_text = "STALE_EXTRACTION_SECRET"
+    SourceBlock.objects.filter(run__version=export_env["v_clean"], page=1).update(
+        text=stale_text, search_text=stale_text.lower()
+    )
+
     binder = Binder.objects.create(
         proceeding=proc,
         title="Court Hearing Binder",
@@ -458,6 +463,7 @@ def test_shareable_pack_zero_private_leaks(export_env, tmp_path):
         "WITHHELD_PRIVILEGED_BODY_TOKEN",
         "PRIVILEGED_RATIONALE_TOKEN",
         "UNPLACED_PAGE_TWO_SECRET_TERM",
+        stale_text,
     ]
 
     inspected_texts = {
@@ -468,14 +474,20 @@ def test_shareable_pack_zero_private_leaks(export_env, tmp_path):
         "reader/index.html": (pack_dir / "reader/index.html").read_text(encoding="utf-8"),
     }
     sqlite_raw = (pack_dir / "search.sqlite").read_bytes()
+    assert b"ALPHA_CONTRACT_CLAUSE_ONE" in sqlite_raw
 
     for token in forbidden_tokens:
         for fname, content in inspected_texts.items():
             assert token not in content, f"Leaked {token!r} in {fname}"
         assert token.encode("utf-8") not in sqlite_raw, f"Leaked {token!r} in search.sqlite raw bytes"
 
-    # Also verify no withheld PDF was bundled
-    assert list((pack_dir / "documents").iterdir()) == [pack_dir / "documents" / "EV-9001-v1.pdf"]
+    # The shared copy preserves source-page numbering and leaves excluded pages blank.
+    shared_pdf = pack_dir / "documents" / "EV-9001-v1.pdf"
+    assert list((pack_dir / "documents").iterdir()) == [shared_pdf]
+    with pdfplumber.open(shared_pdf) as pdf:
+        assert len(pdf.pages) == 2
+        assert "ALPHA_CONTRACT_CLAUSE_ONE" in pdf.pages[0].extract_text()
+        assert not pdf.pages[1].extract_text()
 
 
 # ------------------------------------------------------------------ offline reader test
@@ -686,8 +698,13 @@ def test_shareable_pack_refuses_private_analysis_and_has_no_leaks(export_env, tm
             raw = path.read_bytes()
             for marker in (fx.EXCLUDED_MARKER, fx.PRIVATE_ONLY_MARKER, "WITHHELD_PRIVILEGED_BODY_TOKEN"):
                 assert marker.encode() not in raw, (marker, path)
-    with pdfplumber.open(pack_dir / f"analysis/{ex_share.local_id}/proof.pdf") as pdf:
+    frozen_pdf = bytes(ex_share.files.get(name="proof.pdf").content)
+    with pdfplumber.open(io.BytesIO(frozen_pdf)) as pdf:
         assert all("SHAREABLE COURT EDITION" in (p.extract_text() or "") for p in pdf.pages)
+        page_count = len(pdf.pages)
+    with pdfplumber.open(pack_dir / f"analysis/{ex_share.local_id}/proof.pdf") as pdf:
+        assert len(pdf.pages) == page_count
+        assert all(len(p.images) == 1 and not p.extract_text() for p in pdf.pages)
 
 
 def test_pack_refuses_unknown_foreign_unready_and_other_edition_exports(export_env):
@@ -725,3 +742,26 @@ def test_pack_without_analysis_lists_none(export_env, tmp_path):
         manifest = json.loads(zf.read("manifest.json"))
         assert not any(n.startswith("analysis/") for n in zf.namelist())
     assert idx["analysis"] == [] and "analysis_exports" not in manifest
+
+
+def test_frozen_shareable_pack_refuses_pdf_with_hidden_text(export_env, monkeypatch):
+    from caseorg_legal.binders import export
+
+    proc, user = export_env["proc"], export_env["user"]
+    binder = Binder.objects.create(proceeding=proc, title="Synthetic binder", created_by=user,
+                                   audience=Audience.SHAREABLE)
+    edition = services.new_edition(binder)
+    services.add_leaves(edition, volume=1, tab="2", leaf_start=1, version=export_env["v_clean"],
+                        page_start=1, proceeding=proc)
+    edition = services.freeze(edition, user)
+    doc = FPDF()
+    doc.add_page()
+    doc.set_font("Helvetica", size=12)
+    doc.text_mode = 3
+    doc.cell(0, 8, "Synthetic hidden text")
+    monkeypatch.setattr(export, "_display_pdf_bytes", lambda *args, **kwargs: (bytes(doc.output()), True, False))
+
+    private = export.build_hearing_pack(edition, user, audience=Audience.PRIVATE)
+    assert private.content
+    with pytest.raises(export.ExportValidationError, match="invisible text"):
+        export.build_hearing_pack(edition, user, audience=Audience.SHAREABLE)

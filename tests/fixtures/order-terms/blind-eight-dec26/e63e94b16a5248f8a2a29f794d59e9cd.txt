@@ -1,0 +1,24 @@
+parties
+Kit Larch | Larch | plaintiff
+Summerfin Marine Ltd. | Summerfin | defendant
+page
+No. S-191072
+Victoria Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: KIT LARCH, PLAINTIFF
+AND: SUMMERFIN MARINE LTD., DEFENDANT
+ORDER
+Following oral submissions on October 15, 2025,
+THIS COURT ORDERS THAT:
+1. The plaintiff shall identify the disputed fittings by reference to the diagram attached to this order.
+2. The defendant is to deliver to Larch the full repair ledger for the year ending December 31, 2024.
+3. The request for earlier ledgers is refused.
+page
+4. Summerfin must make its service manager available for examination by November 21, 2025.
+5. The examination may be conducted remotely.
+BY THE COURT
+Registrar
+expect
+1 | - | Kit Larch
+2 | - | Summerfin Marine Ltd.
+4 | 2025-11-21 | Summerfin Marine Ltd.

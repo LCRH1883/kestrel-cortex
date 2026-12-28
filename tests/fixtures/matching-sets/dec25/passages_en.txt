@@ -1,0 +1,153 @@
+# Synthetic paired exchanges.
+
+= hhen00 holdout adjacent
+T | Cora Moss returned the locker key.
+P | chat | Elle Hill | 2025-02-10 | Did you give the locker key back?
+P | chat | Cora Moss | 2025-02-10 | Yes, I did.
+N:denial | 2 | chat | Cora Moss | 2025-02-10 | No, I did not.
+
+= hhen01 holdout thread
+T | Toby Lake repaired the photocopier.
+P | email | Elle Hill | 2025-02-19 | Did you fix the copier?
+D | email | Elle Hill | 2025-02-19 | I am on the train, so I cannot take calls.
+P | email | Toby Lake | 2025-02-19 | Yes. All done.
+N:denial | 2 | email | Toby Lake | 2025-02-19 | Not yet.
+
+= hhen02 holdout cross
+T | Dana Kline cancelled the bus reservation.
+P | letter | Elle Hill | 2025-02-28 | The code for Dana Kline is PK-843.
+P | report | Mark Day | 2025-02-28 | PK-843 cancelled the bus booking.
+N:other | 2 | report | Mark Day | 2025-02-28 | PK-844 cancelled the bus booking.
+
+= hhen03 holdout adjacent
+T | Pia Kent received the deposit.
+P | email | Elle Hill | 2025-03-09 | Has the deposit reached you yet?
+P | email | Pia Kent | 2025-03-09 | Yes, that was me.
+N:denial | 2 | email | Pia Kent | 2025-03-09 | No, I still need to do that.
+
+= hhen04 holdout thread
+T | Basil Lowe signed the equipment lease.
+P | chat | Elle Hill | 2025-03-18 | Did you sign the equipment lease?
+D | chat | Elle Hill | 2025-03-18 | I am on the train, so I cannot take calls.
+P | chat | Basil Lowe | 2025-03-18 | Yes, I did.
+N:denial | 2 | chat | Basil Lowe | 2025-03-18 | No, I did not.
+
+= hhen05 holdout cross
+T | Sasha Gale collected the test results.
+P | letter | Elle Hill | 2025-03-27 | The code for Sasha Gale is PK-882.
+P | report | Tess Clay | 2025-03-27 | PK-882 picked up the test results.
+N:other | 2 | report | Tess Clay | 2025-03-27 | PK-883 picked up the test results.
+
+= hhen06 holdout adjacent
+T | Mina Bay sent the inventory list.
+P | chat | Elle Hill | 2025-04-05 | Have you sent out the inventory list?
+P | chat | Mina Bay | 2025-04-05 | I did, yesterday.
+N:denial | 2 | chat | Mina Bay | 2025-04-05 | No, I never did.
+
+= hhen07 holdout thread
+T | Neil Knox replaced the windshield.
+P | email | Elle Hill | 2025-04-14 | Have you replaced the windshield?
+D | email | Elle Hill | 2025-04-14 | I am on the train, so I cannot take calls.
+P | email | Neil Knox | 2025-04-14 | Yes, that was me.
+N:denial | 2 | email | Neil Knox | 2025-04-14 | No, I still need to do that.
+
+= hhen08 holdout cross
+T | Bea Bell closed the joint account.
+P | letter | Elle Hill | 2025-04-23 | The code for Bea Bell is PK-921.
+P | report | Ben Slate | 2025-04-23 | PK-921 closed the joint account.
+N:other | 2 | report | Ben Slate | 2025-04-23 | PK-922 closed the joint account.
+
+= hhen09 holdout adjacent
+T | Mark Day paid the cleaning fee.
+P | email | Elle Hill | 2025-05-02 | Did you pay the cleaning fee?
+P | email | Mark Day | 2025-05-02 | Yes. All done.
+N:denial | 2 | email | Mark Day | 2025-05-02 | Not yet.
+
+= hhen10 holdout thread
+T | Ada Pope submitted the permit application.
+P | chat | Elle Hill | 2025-05-11 | Did you file the application for a permit?
+D | chat | Elle Hill | 2025-05-11 | I am on the train, so I cannot take calls.
+P | chat | Ada Pope | 2025-05-11 | I did, yesterday.
+N:denial | 2 | chat | Ada Pope | 2025-05-11 | No, I never did.
+
+= hhen11 holdout cross
+T | Rory Fine inspected the roof.
+P | letter | Elle Hill | 2025-05-20 | The code for Rory Fine is PK-960.
+P | report | Cy Birch | 2025-05-20 | PK-960 examined the roof.
+N:other | 2 | report | Cy Birch | 2025-05-20 | PK-961 examined the roof.
+
+= hhen12 holdout adjacent
+T | Tess Clay emailed the floor plan.
+P | chat | Elle Hill | 2025-05-29 | Did you email the floor plan?
+P | chat | Tess Clay | 2025-05-29 | Yes, I did.
+N:denial | 2 | chat | Tess Clay | 2025-05-29 | No, I did not.
+
+= hhen13 holdout thread
+T | Lyle Marsh refunded the fare.
+P | email | Elle Hill | 2025-06-07 | Have you refunded the fare?
+D | email | Elle Hill | 2025-06-07 | I am on the train, so I cannot take calls.
+P | email | Lyle Marsh | 2025-06-07 | Yes. All done.
+N:denial | 2 | email | Lyle Marsh | 2025-06-07 | Not yet.
+
+= hhen14 holdout cross
+T | Joni Pond ordered a replacement battery.
+P | letter | Elle Hill | 2025-06-16 | The code for Joni Pond is PK-999.
+P | report | Lia Swift | 2025-06-16 | PK-999 placed an order for a replacement battery.
+N:other | 2 | report | Lia Swift | 2025-06-16 | PK-1000 placed an order for a replacement battery.
+
+= hhen15 holdout adjacent
+T | Ben Slate approved the travel budget.
+P | email | Elle Hill | 2025-06-25 | Did you approve the travel budget?
+P | email | Ben Slate | 2025-06-25 | Yes, that was me.
+N:denial | 2 | email | Ben Slate | 2025-06-25 | No, I still need to do that.
+
+= hhen16 holdout thread
+T | Arlo Rush filed the insurance claim.
+P | chat | Elle Hill | 2025-07-04 | Did you file the insurance claim?
+D | chat | Elle Hill | 2025-07-04 | I am on the train, so I cannot take calls.
+P | chat | Arlo Rush | 2025-07-04 | Yes, I did.
+N:denial | 2 | chat | Arlo Rush | 2025-07-04 | No, I did not.
+
+= hhen17 holdout cross
+T | Joy Reed attended the safety briefing.
+P | letter | Elle Hill | 2025-07-13 | The code for Joy Reed is PK-1038.
+P | report | Cora Moss | 2025-07-13 | PK-1038 attended the safety briefing.
+N:other | 2 | report | Cora Moss | 2025-07-13 | PK-1039 attended the safety briefing.
+
+= hhen18 holdout adjacent
+T | Cy Birch uploaded the recordings.
+P | chat | Elle Hill | 2025-07-22 | Have you uploaded the recordings?
+P | chat | Cy Birch | 2025-07-22 | I did, yesterday.
+N:denial | 2 | chat | Cy Birch | 2025-07-22 | No, I never did.
+
+= hhen19 holdout thread
+T | Willa Dean rejected the settlement offer.
+P | email | Elle Hill | 2025-07-31 | Did you turn down the settlement offer?
+D | email | Elle Hill | 2025-07-31 | I am on the train, so I cannot take calls.
+P | email | Willa Dean | 2025-07-31 | Yes, that was me.
+N:denial | 2 | email | Willa Dean | 2025-07-31 | No, I still need to do that.
+
+= hhen20 holdout cross
+T | Ian Moor delivered the chairs.
+P | letter | Elle Hill | 2025-08-09 | The code for Ian Moor is PK-1077.
+P | report | Pia Kent | 2025-08-09 | PK-1077 delivered the chairs.
+N:other | 2 | report | Pia Kent | 2025-08-09 | PK-1078 delivered the chairs.
+
+= hhen21 holdout adjacent
+T | Lia Swift reviewed the invoices.
+P | email | Elle Hill | 2025-08-18 | Did you check the invoices?
+P | email | Lia Swift | 2025-08-18 | Yes. All done.
+N:denial | 2 | email | Lia Swift | 2025-08-18 | Not yet.
+
+= hhen22 holdout thread
+T | Kurt Elm removed the old sign.
+P | chat | Elle Hill | 2025-08-27 | Have you taken down the old sign?
+D | chat | Elle Hill | 2025-08-27 | I am on the train, so I cannot take calls.
+P | chat | Kurt Elm | 2025-08-27 | I did, yesterday.
+N:denial | 2 | chat | Kurt Elm | 2025-08-27 | No, I never did.
+
+= hhen23 holdout cross
+T | Fern Lane returned the rental van.
+P | letter | Elle Hill | 2025-09-05 | The code for Fern Lane is PK-1116.
+P | report | Mina Bay | 2025-09-05 | PK-1116 returned the rented van.
+N:other | 2 | report | Mina Bay | 2025-09-05 | PK-1117 returned the rented van.

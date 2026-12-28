@@ -1,0 +1,22 @@
+parties
+Orchard Dial Ltd. | Orchard Dial | plaintiff
+Dana Malt | Malt | defendant
+page
+No. S-320121
+Victoria Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: ORCHARD DIAL LTD., PLAINTIFF
+AND: DANA MALT, DEFENDANT
+ORDER
+On consent, following the telephone conference of September 9, 2025,
+THIS COURT ORDERS THAT:
+1. The plaintiff is directed to deliver its valuation report to Malt by September 26, 2025.
+2. This direction extends only to the inventory in the back room.
+3. The defendant shall return the brass key to the plaintiff's solicitor forthwith.
+4. Malt is to file an inventory of the remaining keys on or before October 2, 2025.
+BY THE COURT
+Registrar
+expect
+1 | 2025-09-26 | Orchard Dial Ltd.
+3 | - | Dana Malt
+4 | 2025-10-02 | Dana Malt

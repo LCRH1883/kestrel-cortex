@@ -8,21 +8,32 @@ from caseorg_core.cases import api_people as cases_people_api
 from caseorg_core.cases import api_groups as cases_groups_api
 from caseorg_core.cases import api_links as cases_links_api
 from caseorg_core.cases import api_trash as cases_trash_api
-from caseorg_core.platform import resilience, server_updates, setup_views, spa, views as core_views
-from caseorg_core.platform.time_zone import time_zone
+from caseorg_core.cases import api_claim_order as cases_claim_order_api
+from caseorg_core.cases import api_people_csv as cases_people_csv_api
+from caseorg_core.cases import api_stages as cases_stages_api
+from caseorg_core.platform import api_protection, resilience, restore_api, server_updates, setup_views, spa, views as core_views
+from caseorg_core.platform.list_preferences import list_preferences
+from caseorg_core.platform.time_zone import date_format, time_zone
 from caseorg_core.documents import api as documents_api
 from caseorg_core.documents import api_trash as documents_api_trash
 
 api = [
     path("setup", setup_views.setup_view),
     path("auth/session", core_views.session),
+    path("settings/list-preferences", list_preferences),
     path("auth/login", core_views.login_view),
     path("auth/logout", core_views.logout_view),
+    path("auth/activity", api_protection.activity),
+    path("settings/sign-in-protection", api_protection.overview),
+    path("settings/sign-in-protection/times", api_protection.times),
+    path("settings/sign-in-protection/two-step/<slug:step>", api_protection.two_step_change),
     path("health/live", core_views.live),
     path("health/ready", resilience.ready),
     path("settings/diagnostics", core_views.diagnostics_view),
+    path("settings/diagnostics/report", core_views.diagnostics_report_view),
     path("meta", core_views.meta),
     path("time-zone", time_zone),
+    path("settings/date-format", date_format),
     path("health", core_views.health),
     path("settings/demo-data", core_views.demo_data_status_view),
     path("settings/demo-data/remove", core_views.demo_data_remove_view),
@@ -33,7 +44,15 @@ api = [
     path("settings/backups/schedule", core_views.backups_schedule_view),
     path("settings/backups/run", core_views.backups_run_view),
     path("settings/backups/<int:backup_id>/download", core_views.backups_download_view),
+    path("settings/backups/<int:backup_id>/check", core_views.backups_check_view),
     path("settings/backups/<int:backup_id>", core_views.backups_delete_view),
+    path("settings/backups/<int:backup_id>/restore/compare", restore_api.compare_view),
+    path("settings/restore", restore_api.status_view),
+    path("settings/restore/marks", restore_api.marks_view),
+    path("settings/restore/cancel", restore_api.cancel_view),
+    path("settings/restore/confirm", restore_api.confirm_view),
+    path("settings/restore/seen", restore_api.seen_view),
+    path("settings/diagnostics/damaged", restore_api.damaged_view),
     path("settings/updates", core_views.updates_status_view),
     path("settings/updates/server", server_updates.server_update),
     path("proceedings", cases_api.proceedings),
@@ -63,6 +82,13 @@ api = [
     path("people/<int:party_id>/links", cases_people_api.links),
     path("people/<int:party_id>/links/<int:link_id>", cases_people_api.link_detail),
     path("proceedings/<slug:code>/claims", cases_api.proceeding_claims),
+    path("proceedings/<slug:code>/claims/order", cases_claim_order_api.claims_order),
+    path("case-stages", cases_stages_api.case_stages),
+    path("case-stages/order", cases_stages_api.case_stages_order),
+    path("case-stages/<int:stage_id>", cases_stages_api.case_stage_detail),
+    path("proceedings/<slug:code>/stage", cases_stages_api.proceeding_stage),
+    path("proceedings/<slug:code>/people.csv", cases_people_csv_api.export),
+    path("proceedings/<slug:code>/people/import", cases_people_csv_api.import_people),
     path("proceedings/<slug:code>/claims/<str:local_id>/brief", cases_api.claim_brief),
     path("proceedings/<slug:code>/claims/<str:local_id>/parties", cases_groups_api.claim_parties),
     path("imports", documents_api.imports),
@@ -90,13 +116,17 @@ FEATURE_APPS = [
     "caseorg_core.extraction",
     "caseorg_core.citations",
     "caseorg_legal.arguments",
+    "caseorg_legal.notes",  # notes linked to any record (no models of its own)
     "caseorg_legal.binders",
+    "caseorg_legal.production",
     "caseorg_core.drafts",
     "caseorg_core.search",
     "caseorg_core.review",
     "caseorg_core.correspondence",
     "caseorg_core.chats",
+    "caseorg_core.transcripts",
     "caseorg_core.chronology",
+    "caseorg_core.cases",  # places and things
     "caseorg_legal.authorities",
     "caseorg_legal.register",
     "caseorg_legal.applications",
@@ -110,6 +140,7 @@ FEATURE_APPS = [
     "caseorg_legal.research",
     "caseorg_legal.legislation",
     "caseorg_legal.lawcite",
+    "caseorg_legal.testimony",
     "caseorg_core.audit",
     "caseorg_core.sync",
 ]

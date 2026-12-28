@@ -8,12 +8,13 @@ from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
 
+from caseorg_core.cases import extensions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations.api import anchor_in_scope
 from caseorg_core.citations.models import Anchor
-from caseorg_core.citations.services import spreadsheet_label
+from caseorg_core.citations.services import passage_place, spreadsheet_label
 from caseorg_core.documents import scope
-from caseorg_core.documents.models import DocumentVersion
+from caseorg_core.documents.reading import spreadsheet_filter
 from caseorg_core.extraction.models import SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
 from caseorg_core.review import policy
@@ -22,8 +23,9 @@ from .models import Task
 
 
 def scoped_tasks(proceeding):
+    """Tasks this case may show. One whose source it may not read now is left out, and returns with the source."""
     versions = scope.all_visible_versions(proceeding)
-    return Task.objects.filter(proceeding=proceeding).filter(
+    return Task.objects.filter(proceeding=proceeding).exclude(pk__in=extensions.hidden_task_ids(proceeding)).filter(
         Q(review_anchor__isnull=True) | Q(review_anchor__version__in=versions),
         Q(comparison_anchor__isnull=True) | Q(comparison_anchor__version__in=versions),
     )
@@ -84,7 +86,11 @@ def infer_source_fields(proceeding: Proceeding, data: dict, *, user) -> dict:
                 params.append(f"anchor={anchor_id}")
             source_url = f"{base}?{'&'.join(params)}" if params else base
         if not source_label:
-            source_label = f"{evidence_label} p.{page}" if page is not None else evidence_label
+            # Cells are named when the task is shown (source_labels), while the file may still be read.
+            named = anchor and not spreadsheet_label(anchor)
+            place = passage_place(anchor.version, anchor, page, anchor.page_end) if named else ""
+            place = place or (f"p.{page}" if page is not None else "")
+            source_label = f"{evidence_label} {place}".strip()
         if not source_kind:
             source_kind = "evidence"
     elif claim_local_id:
@@ -119,9 +125,8 @@ def source_labels(proceeding, user, tasks):
     if not ids:
         return {}
     anchors = Anchor.objects.filter(
-        pk__in=ids, version__in=scope.all_visible_versions(proceeding),
-        version__kind__in=(DocumentVersion.Kind.CSV, DocumentVersion.Kind.XLSX),
-    ).select_related("version__evidence_item")
+        spreadsheet_filter("version__"), pk__in=ids, version__in=scope.all_visible_versions(proceeding),
+    ).select_related("version__evidence_item", "version__blob")
     allowed, visible = {}, []
     for anchor in anchors:
         if anchor.version_id not in allowed:

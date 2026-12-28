@@ -395,3 +395,34 @@ def test_same_width_banner_without_aligned_columns_does_not_hide_statement(tmp_p
     assert values(tables.pdf_rows(run, blocks))[-3:] == [
         ["Date", "Amount"], ["2026-08-01", "110.12"], ["2026-08-05", "93.18"],
     ]
+
+
+def test_statement_grid_restarts_after_checks_and_keeps_spaced_rows(tmp_path):
+    doc = FPDF()
+    doc.add_page()
+    doc.set_font("Helvetica", size=10)
+    for y, row in [(20, ("Check", "Date", "Amount")), (25, ("101", "7/10", "18.55")),
+                   (30, ("102", "7/18", "9.45"))]:
+        for x, value in zip((20, 35, 62), row, strict=True):
+            doc.text(x, y, value)
+    for y, row in [(35, ("Date", "Description", "Debits", "Credits")),
+                   (44, ("7/20", "Purchase", "62.00", "")), (49, ("", "Work supplies", "", "")),
+                   (64, ("7/25", "Deposit", "", "104.25")),
+                   (80, ("7/27", "Fee", "1.50", ""))]:
+        for x, value in zip((20, 52, 110, 151), row, strict=True):
+            if value:
+                doc.text(x, y, value)
+    doc.text(20, 97, "Balance summary")
+    doc.text(20, 102, "Ending balance")
+    doc.text(151, 102, "410.78")
+
+    run, blocks = reading(tmp_path, bytes(doc.output()))
+    rows = list(tables.timed_pdf_rows(run, blocks))
+    assert values(rows) == [
+        ["Check", "Date", "Amount"], ["101", "7/10", "18.55"], ["102", "7/18", "9.45"],
+        ["Date", "Description", "Debits", "Credits"], ["7/20", "Purchase", "62.00", ""],
+        ["", "Work supplies", "", ""], ["7/25", "Deposit", "", "104.25"], ["7/27", "Fee", "1.50", ""],
+    ]
+    assert len({key for _, key, _, _ in rows}) == 2
+    for block, _, _, cells in rows:
+        assert all(block.text[c["start"]:c["end"]] == c["value"] for c in cells if c["value"])

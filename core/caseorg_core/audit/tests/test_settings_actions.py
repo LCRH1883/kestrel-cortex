@@ -49,7 +49,10 @@ def fake_pg_dump(monkeypatch, settings, tmp_path):
         Path(cmd[cmd.index("-f") + 1]).write_bytes(b"synthetic dump")
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
-    monkeypatch.setattr(backups.subprocess, "run", run)
+    monkeypatch.setattr(backups.processes.subprocess, "run", run)
+    # Nothing real to read back; reading a dump is covered by platform/test_backup_check.py.
+    monkeypatch.setattr("caseorg_core.platform.backup_check.dump_facts",
+                        lambda *a, **k: {"counts": {"auth_user": 1}, "django_migrations": [], "documents_blob": []})
     return calls
 
 

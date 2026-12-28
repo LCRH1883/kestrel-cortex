@@ -1,8 +1,15 @@
+import { DeleteOutlined } from "@caseorg/ui/icons";
+import type { ItemColumn } from "@caseorg/core-web/features/things/ItemTable";
+import "@caseorg/core-web/features/things/itemTable.css";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Input, Modal, Space } from "antd";
+import { Alert, App, Button, Input, Modal } from "antd";
 import { useEffect, useId, useState } from "react";
 import { api, ApiError } from "@caseorg/api-client/api";
-import { ListRow } from "@caseorg/ui/shell/parts";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState } from "@caseorg/ui/shell/parts";
+import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import "./case.css";
 
 interface DeletedCase {
   code: string;
@@ -18,6 +25,8 @@ interface ErasePreview {
   counts: Record<string, number>;
   files: number;
   shared_items: number;
+  /** Items taken out of the case that wait in the Inbox. Until they are filed or deleted, the erase is refused. */
+  waiting_in_inbox: number;
   filed_pleadings: number;
   frozen_binder_editions: number;
 }
@@ -25,8 +34,7 @@ interface ErasePreview {
 const enc = encodeURIComponent;
 export const caseTrashKey = ["case-trash"];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const when = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+const when = (iso: string) => formatDate(iso);
 
 /** Every list of cases (header switcher, All cases, home) reloads after a case leaves or comes back. */
 async function refreshCases(qc: QueryClient, code: string) {
@@ -66,7 +74,7 @@ export function DeleteCaseModal({
     try {
       await api(`proceedings/${enc(code)}/move-to-trash`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
       await refreshCases(qc, code);
-      message.success(`${label} moved to Deleted cases. Restore it from Case › Deleted cases.`);
+      message.success(`${label} moved to Deleted cases. Restore it from All cases › Deleted cases.`);
       onClose();
       onDeleted();
     } catch (err) {
@@ -87,11 +95,11 @@ export function DeleteCaseModal({
       onCancel={onClose}
       destroyOnHidden
     >
-      <p style={{ marginTop: 0 }}>
+      <p>
         The case and everything in it is hidden until you restore it from Deleted cases. Nothing is erased yet.
       </p>
-      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 12 }} />}
-      <label htmlFor={`${fid}-reason`} style={{ display: "block", marginBottom: 4 }}>
+      {error && <Alert type="error" showIcon title={error} className="case-alert" />}
+      <label htmlFor={`${fid}-reason`} className="case-label">
         Reason (optional)
       </label>
       <Input id={`${fid}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
@@ -118,41 +126,46 @@ export function DeletedCases({ hideWhenEmpty = false }: { hideWhenEmpty?: boolea
     }
   }
 
+  const columns: ItemColumn<DeletedCase>[] = [
+    { key: "file", title: "Court file", width: 160, from: 600, render: (r) => r.court_file_number ? <span className="mono">{r.court_file_number}</span> : <span className="muted">Not filed</span> },
+    { key: "when", title: "Deleted", width: 130, from: 480, render: (r) => when(r.trashed_at) },
+    {
+      key: "do", title: <span className="sr-only">Actions</span>, width: 180, render: (r) => (
+        <span className="case-trash-do">
+          <Button size="small" onClick={() => void restore(r)}>Restore</Button>
+          <Button size="small" type="text" danger onClick={() => setErasing(r)}>Erase…</Button>
+        </span>
+      ),
+    },
+  ];
+  const list = trash.isPending ? null : trash.isError ? (
+    <p className="panel-hint">The deleted cases could not be loaded.</p>
+  ) : rows.length === 0 ? (
+    <EmptyState icon={<DeleteOutlined />} title="No deleted cases">A case you delete waits here until you restore it or erase it for good.</EmptyState>
+  ) : (
+    <table className="it case-trash" aria-label="Deleted cases">
+      <thead><tr><th scope="col">Case</th>{columns.map((c) => <th key={c.key} scope="col" style={{ width: c.width }}>{c.title}</th>)}</tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.code}>
+            <td>
+              <span className="it-name-text"><strong>{r.label}</strong>{r.reason && <span className="it-sub">{r.reason}</span>}</span>
+            </td>
+            {columns.map((c) => <td key={c.key}>{c.render(r)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const erase = <EraseCaseModal row={erasing} onClose={() => setErasing(null)} />;
+  // On the first screen, where there is no case yet, it is a part of the page and not a page of its own.
+  if (hideWhenEmpty) return <section aria-label="Deleted cases"><h2 className="case-h">Deleted cases</h2>{list}{erase}</section>;
   return (
-    <>
-      <h1 className="case-title">Deleted cases</h1>
-      <p className="case-sub">
-        A deleted case stays here until you restore it or erase it for good. Erasing makes a backup first.
-      </p>
-      {trash.isPending ? null : trash.isError ? (
-        <p className="case-missing">The deleted cases could not be loaded.</p>
-      ) : rows.length === 0 ? (
-        <p className="case-missing">No deleted cases.</p>
-      ) : (
-        <div className="case-all-list">
-          {rows.map((r) => (
-            <ListRow
-              key={r.code}
-              title={r.label}
-              secondary={[r.court_file_number || "Not filed", `deleted ${when(r.trashed_at)}`, r.reason]
-                .filter(Boolean)
-                .join(" · ")}
-              trailing={
-                <Space size={8} onClick={(e) => e.stopPropagation()}>
-                  <Button size="small" type="link" style={{ padding: 0 }} onClick={() => void restore(r)}>
-                    Restore
-                  </Button>
-                  <Button size="small" type="link" danger style={{ padding: 0 }} onClick={() => setErasing(r)}>
-                    Erase…
-                  </Button>
-                </Space>
-              }
-            />
-          ))}
-        </div>
-      )}
-      <EraseCaseModal row={erasing} onClose={() => setErasing(null)} />
-    </>
+    <Workspace id="deleted-cases">
+      <PageHeader title="Deleted cases" sub="Erasing a case makes a backup first" />
+      <div className="it-scroll">{list}</div>
+      {erase}
+    </Workspace>
   );
 }
 
@@ -200,17 +213,22 @@ function EraseCaseModal({ row, onClose }: { row: DeletedCase | null; onClose: ()
       open={!!row}
       title={row ? `Erase ${row.label} for good?` : ""}
       okText="Erase for good"
-      okButtonProps={{ danger: true, disabled: !matches || !p }}
+      okButtonProps={{ danger: true, disabled: !matches || !p || p.waiting_in_inbox > 0 }}
       confirmLoading={busy}
       onOk={submit}
       onCancel={onClose}
       destroyOnHidden
     >
       {preview.isError && <Alert type="error" showIcon title={(preview.error as Error).message} />}
-      {preview.isPending && <p style={{ marginTop: 0 }}>Working out what this removes…</p>}
+      {preview.isPending && <p>Working out what this removes…</p>}
+      {p && p.waiting_in_inbox > 0 && (
+        <Alert type="warning" showIcon className="case-alert"
+          title={`${plural(p.waiting_in_inbox, "item", "items")} taken out of this case ${p.waiting_in_inbox === 1 ? "is" : "are"} waiting in the Inbox`}
+          description="Erasing the case would erase them too, so it can't be erased yet. File them in another case, or restore this case and file them back in it; you can then keep or delete them there." />
+      )}
       {p && (
         <>
-          <p style={{ marginTop: 0 }}>
+          <p>
             This can't be undone. A backup of everything is made first; if it can't be made, nothing is erased.
           </p>
           <ul>
@@ -236,9 +254,9 @@ function EraseCaseModal({ row, onClose }: { row: DeletedCase | null; onClose: ()
             )}
           </ul>
           {counts.length > 0 && (
-            <details style={{ marginBottom: 12 }}>
+            <details className="case-alert">
               <summary>Show every kind of record</summary>
-              <ul style={{ maxHeight: 200, overflow: "auto", margin: "4px 0 0" }}>
+              <ul className="case-kinds">
                 {counts.map(([kind, n]) => (
                   <li key={kind}>
                     <span className="num">{n}</span> {kind}
@@ -249,8 +267,8 @@ function EraseCaseModal({ row, onClose }: { row: DeletedCase | null; onClose: ()
           )}
         </>
       )}
-      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 12 }} />}
-      <label htmlFor={`${fid}-confirm`} style={{ display: "block", marginBottom: 4 }}>
+      {error && <Alert type="error" showIcon title={error} className="case-alert" />}
+      <label htmlFor={`${fid}-confirm`} className="case-label">
         Type <strong>{row?.label}</strong> to confirm
       </label>
       <Input id={`${fid}-confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />

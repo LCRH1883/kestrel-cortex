@@ -1,8 +1,9 @@
-import { Alert, Button, Modal, Segmented, Select, Spin } from "antd";
+import { Alert, Button, Modal, Select, Spin } from "antd";
 import { useState } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatUrl } from "@caseorg/ui/links/urls";
-import { plural } from "../format";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { localFull, plural } from "../format";
 import {
   useDecideMentions,
   useMentions,
@@ -56,12 +57,7 @@ export function MentionsModal({ code, onClose }: { code: string; onClose: () => 
               {plural(scan.data.names, "recorded name")} looked for).
             </span>
           )}
-          <Segmented<MentionStatus | "">
-            aria-label="Show"
-            options={SHOWN}
-            value={status}
-            onChange={setStatus}
-          />
+          <PickMenu<MentionStatus | ""> label="Show" options={SHOWN} value={status} onChange={setStatus} />
         </div>
         {scan.isError && <Alert type="error" showIcon title={scan.error.message} />}
         {list.isPending && <Spin />}
@@ -162,7 +158,7 @@ function MentionRow(props: {
         ) : (
           <span>{where} (not in the current reading)</span>
         )}
-        {m.sent_local && <span className="muted">{m.sent_local.replace("T", " ")}</span>}
+        {m.sent_local && <span className="muted">{localFull(m.sent_local) ?? m.sent_local}</span>}
         {m.sender && <span className="muted">from {m.sender}</span>}
       </div>
       <p className="chat-mentions-text">

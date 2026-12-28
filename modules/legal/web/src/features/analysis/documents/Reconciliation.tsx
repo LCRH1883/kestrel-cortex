@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Input, Modal, Select, Space, Spin } from "antd
 import { useState } from "react";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { formatDate, formatDateTime } from "@caseorg/ui/time/zoneTime";
 import { readerUrl } from "@caseorg/ui/links/urls";
 import { getAnchor } from "@caseorg/viewers/pdf/types";
 import type { Entry } from "./AcceptedTransactions";
@@ -148,7 +149,7 @@ function AllocationReview({ code, detail, path, saved }: {
         return <li key={row.id}>
           <Checkbox checked={!!entry} disabled={(!entry && selected.length >= 20) || busy}
             onChange={(event) => change(row, event.target.checked ? { payment: row.id, amount: "" } : undefined)}>
-            {row.date} · {row.description || "No description"} · {row.currency} {row.amount} {row.direction}
+            {formatDate(row.date)} · {row.description || "No description"} · {row.currency} {row.amount} {row.direction}
           </Checkbox>{" "}<SourceLink code={code} row={row} />
           <small> · {row.unallocated} unallocated
             {candidate?.reference_match && " · Same reference"}{candidate?.exact_amount && " · Same amount"}
@@ -159,7 +160,7 @@ function AllocationReview({ code, detail, path, saved }: {
               onChange={(event) => change(row, { ...entry, amount: event.target.value })} /></label>{" "}
             <Select aria-label="Refund of" placeholder="Ordinary payment" allowClear size="small" style={{ width: 230 }}
               disabled={busy} value={entry.refund_of} options={originals.map((allocation) => ({
-                value: allocation.id, label: `Refund of ${allocation.payment.date} · ${allocation.amount} (#${allocation.id})`,
+                value: allocation.id, label: `Refund of ${formatDate(allocation.payment.date)} · ${allocation.amount} (#${allocation.id})`,
               }))} onChange={(refund_of) => change(row, { ...entry, refund_of })} />
           </div>}
         </li>;
@@ -173,7 +174,7 @@ function AllocationReview({ code, detail, path, saved }: {
       <p><SourceLink code={code} row={reviewed.invoice} />: {reviewed.invoice.quote}</p>
       <p>Invoice unallocated: {reviewed.invoice.currency} {reviewed.before} before, {reviewed.after} after.</p>
       <ul>{reviewed.entries.map((row) => <li key={row.payment.id}>
-        {row.payment.date} · {row.payment.description || "No description"} · <SourceLink code={code} row={row.payment} />{" "}
+        {formatDate(row.payment.date)} · {row.payment.description || "No description"} · <SourceLink code={code} row={row.payment} />{" "}
         — {row.payment.currency} {row.amount} {row.refund_of == null ? "applied" : `refunded against #${row.refund_of}`}.
         Transaction unallocated: {row.before} before, {row.after} after.
         {row.original_payment && <> Original payment: <SourceLink code={code} row={row.original_payment} />.</>}
@@ -190,16 +191,16 @@ function AllocationReview({ code, detail, path, saved }: {
     {detail.history_limited && <p>Showing active allocations and the latest 50 visible undo entries.</p>}
     {!detail.history.length && <p>No allocations recorded for this invoice.</p>}
     <ul>{detail.history.map((row) => <li key={row.id}>
-      #{row.id} · {row.payment.date} · {detail.currency} {row.amount}
+      #{row.id} · {formatDate(row.payment.date)} · {detail.currency} {row.amount}
       {row.refund_of == null ? " applied" : ` refunded against #${row.refund_of}`} · <SourceLink code={code} row={row.payment} />
-      {row.undone_at ? ` · Undone ${new Date(row.undone_at).toLocaleString()}` :
+      {row.undone_at ? ` · Undone ${formatDateTime(row.undone_at)}` :
         <Button size="small" type="link" disabled={busy}
           onClick={() => { reverse.reset(); setUndo(row); }}>Undo</Button>}
     </li>)}</ul>
     <Modal open={!!undo} title="Undo this allocation?" okText="Confirm undo"
       confirmLoading={reverse.isPending} onCancel={() => { if (!reverse.isPending) setUndo(undefined); }}
       onOk={() => { if (undo) reverse.mutate(undo.id); }}>
-      <p>{undo && `${detail.currency} ${undo.amount} · ${undo.payment.date} · ${undo.payment.description}`}</p>
+      <p>{undo && `${detail.currency} ${undo.amount} · ${formatDate(undo.payment.date)} · ${undo.payment.description}`}</p>
       <p>The original decision and its undo remain in the history.</p>
       {reverse.error && <Alert type="error" title={reverse.error.message} />}
     </Modal>
@@ -238,7 +239,7 @@ export function Reconciliation({ code, picked, close, onAllocate }: {
         <Select aria-label="Reviewed invoice" placeholder="Choose an invoice" value={selected}
           style={{ minWidth: 290 }} loading={listing.isFetching}
           options={(listing.isError ? [] : listing.data?.invoices ?? []).map((row) => ({
-            value: row.id, label: `${row.reference} · ${row.date} · ${row.currency} ${row.amount}`,
+            value: row.id, label: `${row.reference} · ${formatDate(row.date)} · ${row.currency} ${row.amount}`,
           }))} onChange={setSelected} />
         <Button onClick={() => setNewInvoice(true)}>Add reviewed invoice</Button>
         {before && <Button onClick={() => setBefore(undefined)}>Latest invoices</Button>}

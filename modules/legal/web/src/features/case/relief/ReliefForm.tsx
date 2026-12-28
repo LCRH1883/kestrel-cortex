@@ -2,30 +2,28 @@ import { useQuery } from "@tanstack/react-query";
 import { Col, Form, Input, Row, Select } from "antd";
 import type { FormInstance } from "antd";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
-import { RELIEF_KINDS, RELIEF_STATUSES, type ReliefBody } from "./api";
+import { RELIEF_KINDS, type ReliefBody } from "./api";
 
 export interface ReliefValues {
   kind: string;
   wording: string;
   amount: string;
   currency: string;
-  status: string;
   claims: string[];
+  calculation: string;
   notes: string;
 }
 
-/** Kind, wording as pleaded, optional amount, status, the claims it rests on, and notes. */
+/** Kind, wording as pleaded, optional amount, the claims it rests on, and notes. */
 export function ReliefForm({
   code,
   form,
   formName,
-  withStatus,
   onFinish,
 }: {
   code: string;
   form: FormInstance<ReliefValues>;
   formName: string;
-  withStatus: boolean;
   onFinish: (v: ReliefValues) => void;
 }) {
   const claims = useQuery({
@@ -34,20 +32,9 @@ export function ReliefForm({
   });
   return (
     <Form<ReliefValues> form={form} name={formName} layout="vertical" size="small" onFinish={onFinish}>
-      <Row gutter={8}>
-        <Col span={withStatus ? 12 : 24}>
-          <Form.Item name="kind" label="Kind">
-            <Select options={RELIEF_KINDS} />
-          </Form.Item>
-        </Col>
-        {withStatus && (
-          <Col span={12}>
-            <Form.Item name="status" label="Status">
-              <Select options={RELIEF_STATUSES} />
-            </Form.Item>
-          </Col>
-        )}
-      </Row>
+      <Form.Item name="kind" label="Kind">
+        <Select options={RELIEF_KINDS} />
+      </Form.Item>
       <Form.Item
         name="wording"
         label="Wording"
@@ -72,6 +59,9 @@ export function ReliefForm({
           </Form.Item>
         </Col>
       </Row>
+      <Form.Item name="calculation" label="How the amount is worked out (optional)" extra="Kept apart from the wording and the facts." rules={[{ max: 10000 }]}>
+        <Input.TextArea autoSize={{ minRows: 1, maxRows: 10 }} />
+      </Form.Item>
       <Form.Item name="claims" label="Rests on claims" extra="Leave empty for general relief, such as costs or interest.">
         <Select
           mode="multiple"
@@ -88,14 +78,14 @@ export function ReliefForm({
   );
 }
 
-export function reliefBody(v: ReliefValues, withStatus: boolean): ReliefBody {
+export function reliefBody(v: ReliefValues): ReliefBody {
   return {
     kind: v.kind,
     wording: v.wording.trim(),
     amount: v.amount ? v.amount.trim() : null,
     currency: (v.currency ?? "").trim().toUpperCase(),
-    ...(withStatus ? { status: v.status } : {}),
     claims: v.claims ?? [],
+    calculation: v.calculation ?? "",
     notes: v.notes ?? "",
   };
 }

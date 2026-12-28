@@ -1,0 +1,22 @@
+parties
+Tara Cay | Cay | plaintiff
+Seabriar Charter Co. | Seabriar | defendant
+page
+No. S-748028
+Vancouver Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: TARA CAY, PLAINTIFF
+AND: SEABRIAR CHARTER CO., DEFENDANT
+ORDER MADE AFTER APPLICATION
+Upon the hearing on September 2, 2025 of the plaintiff's application,
+THIS COURT ORDERS THAT:
+1. Seabriar must tender the vessel's log for the voyage of June 28, 2024 by September 10, 2025.
+2. The plaintiff is required to provide the names of her two passengers forthwith.
+3. Further particulars of the weather are unnecessary.
+4. The defendant shall furnish its chart of the inlet no later than 10:00 a.m. on September 15, 2025.
+BY THE COURT
+Registrar
+expect
+1 | 2025-09-10 | Seabriar Charter Co.
+2 | - | Tara Cay
+4 | 2025-09-15 | Seabriar Charter Co.

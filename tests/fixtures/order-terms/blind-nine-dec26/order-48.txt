@@ -1,0 +1,17 @@
+parties
+Orrin Wychford | Wychford | applicant
+Dana Tidcombe | Tidcombe | applicant
+Sela Grovewick | Grovewick | respondent
+page
+1. This order deals solely with the inventory of stock at the former bookshop.
+2. The applicants shall prepare a joint inventory by 18  January  2027.
+3. Dana Tidcombe must send one signed copy to the respondent within two days of completion.
+4. The suggestion that every volume be photographed was declined.
+5. By 1 February 2027 the respondent is required to mark any disputed items on the copy.
+6. Orrin Wychford is not to sell any disputed item until the dispute over it is resolved.
+7. Sale of undisputed stock is permitted.
+expect
+2 | 2027-01-18 | -
+3 | - | Dana Tidcombe
+5 | 2027-02-01 | Sela Grovewick
+6 | - | Orrin Wychford

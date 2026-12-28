@@ -1,7 +1,8 @@
 import { Empty, Typography } from "antd";
 import { useEffect, useMemo, useRef } from "react";
 import { groupMods, groupUses, PassageLegend, PassageMarker, type PassageGroup } from "../pdf/passageMarks";
-import type { Anchor, EvidenceUse } from "../pdf/types";
+import type { EvidenceUse } from "../pdf/types";
+import type { TextFocus } from "./readerPins";
 import { cpSegments, utf16OffsetIn, utf16ToCp } from "./offsets";
 import type { SectionPending } from "./types";
 import "../pdf/pdf.css";
@@ -28,7 +29,7 @@ interface Props {
   version: number;
   blocks: PaneBlock[];
   uses?: EvidenceUse[];
-  focus?: Anchor;
+  focus?: TextFocus;
   /** Local ID of the claim being read for (?claim=); its passages are drawn stronger. */
   currentClaim?: string;
   /** How a block is addressed in an anchor request; default {block: key}. */
@@ -105,13 +106,13 @@ export function BlockTextPane({
   }, [groups, focus, focusUnresolved]);
 
   // Scroll the linked passage into view once.
-  const scrolled = useRef<number | null>(null);
+  const scrolled = useRef<number | string | null>(null);
   useEffect(() => {
     if (!focus || scrolled.current === focus.id) return;
     const first = focus.segments[0]?.block_id;
     const el = first != null ? root.current?.querySelector(`[data-block-id="${first}"]`) : null;
     if (el) {
-      el.scrollIntoView({ block: "center" });
+      (el.querySelector(".src-hl--focus") ?? el).scrollIntoView({ block: "center" });
       scrolled.current = focus.id;
     }
   }, [focus, blocks]);

@@ -1,6 +1,6 @@
-import { CloseOutlined, DownOutlined, EyeOutlined, SwapOutlined } from "@ant-design/icons";
+import { CloseOutlined, DownOutlined, EyeOutlined, SwapOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Popover, Segmented, Select, Tooltip } from "antd";
+import { Popover, Radio, Select, Tooltip } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, type Proceeding } from "@caseorg/api-client/api";
@@ -17,20 +17,33 @@ const MODE_HELP = {
 /** Views whose read-outs change with compared cases; the others show only this case. */
 export const COMPARE_VIEWS = "Overview, Map, Incidents, Timeline, Key events and Prepare presentation";
 
-/**
- * "Compare: Only this case ▾" in the analysis tab bar: the one place to choose compared cases and the visibility
- * mode. Both live in the URL (compare=C2, repeatable; mode=strict), which every tab link carries (see
- * ./selection.ts), so the choice survives switching tabs. On views that show only this case the control is
- * shown but inactive, with a tooltip saying where comparison applies.
- */
-export function CompareControl({ code, enabled }: { code: string; enabled: boolean }) {
+/** The compared cases and visibility mode in the URL, and the way to change them. */
+function useCompare() {
   const [params, setParams] = useSearchParams();
-  const [open, setOpen] = useState(false);
   const compare = params
     .getAll("compare")
     .flatMap((c) => c.split(","))
     .filter(Boolean);
   const mode: "union" | "strict" = params.get("mode") === "strict" ? "strict" : "union";
+  function change(next: { compare?: string[]; mode?: "union" | "strict" }) {
+    setParams((prev) => {
+      const q = new URLSearchParams(prev);
+      if (next.compare) {
+        q.delete("compare");
+        for (const c of next.compare) q.append("compare", c);
+      }
+      const m = next.mode ?? mode;
+      if (m === "strict") q.set("mode", "strict");
+      else q.delete("mode");
+      return q;
+    });
+  }
+  return { compare, mode, change };
+}
+
+/** Which cases to compare with, and what counts: in the Compare popover and in a screen's Display menu. */
+export function CompareFields({ code }: { code: string }) {
+  const { compare, mode, change } = useCompare();
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const links = useQuery({ queryKey: linkedCasesKey(code), queryFn: () => linkedCasesApi.list(code) });
   const linkedCodes = new Set((links.data ?? []).map((l) => l.case.code));
@@ -38,6 +51,48 @@ export function CompareControl({ code, enabled }: { code: string; enabled: boole
   const otherCases = (proceedings.data ?? [])
     .filter((p) => p.code !== code)
     .sort((a, b) => Number(linkedCodes.has(b.code)) - Number(linkedCodes.has(a.code)));
+  return (
+    <div className="an-compare-fields">
+      <Select
+        mode="multiple"
+        aria-label="Compare with"
+        placeholder="Only this case"
+        value={compare}
+        loading={proceedings.isPending}
+        notFoundContent="No other cases"
+        options={otherCases.map((c) => ({
+          value: c.code,
+          label: `${c.code} · ${proceedingName(c)}${linkedCodes.has(c.code) ? " (linked)" : ""}`,
+        }))}
+        onChange={(v: string[]) => change({ compare: v })}
+      />
+      {(compare.length > 0 || mode === "strict") && (
+        <>
+          <Radio.Group
+            aria-label="Visibility"
+            value={mode}
+            onChange={(e) => change({ mode: e.target.value as "union" | "strict" })}
+            options={[
+              { value: "union", label: "Union" },
+              { value: "strict", label: "Strict" },
+            ]}
+          />
+          <p className="an-note">{MODE_HELP[mode]}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Compare: Only this case ▾" in the analysis tab bar: the one place to choose compared cases and the visibility
+ * mode. Both live in the URL (compare=C2, repeatable; mode=strict), which every tab link carries (see
+ * ./selection.ts), so the choice survives switching tabs. On views that show only this case the control is
+ * shown but inactive, with a tooltip saying where comparison applies.
+ */
+export function CompareControl({ code, enabled }: { code: string; enabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const { compare, mode, change } = useCompare();
   const kit = useMenuKit();
   const { bind, menu } = useContextMenuAt();
   // Right-click: the popover's choices without opening it (only where comparison applies).
@@ -66,20 +121,6 @@ export function CompareControl({ code, enabled }: { code: string; enabled: boole
         ]
       : [],
   );
-
-  function change(next: { compare?: string[]; mode?: "union" | "strict" }) {
-    setParams((prev) => {
-      const q = new URLSearchParams(prev);
-      if (next.compare) {
-        q.delete("compare");
-        for (const c of next.compare) q.append("compare", c);
-      }
-      const m = next.mode ?? mode;
-      if (m === "strict") q.set("mode", "strict");
-      else q.delete("mode");
-      return q;
-    });
-  }
 
   const value = compare.length === 0 ? "Only this case" : `${compare.join(", ")}${mode === "strict" ? " · strict" : ""}`;
   const button = (
@@ -111,43 +152,12 @@ export function CompareControl({ code, enabled }: { code: string; enabled: boole
       {menu}
       <Popover
         trigger="click"
-        placement="bottomRight"
+        placement="bottomLeft"
         open={open}
         onOpenChange={setOpen}
         content={
-          <div className="an-compare-pop mp-field" role="group" aria-label="Compare cases">
-            <label className="cl-meta" htmlFor="an-compare-select">
-              Compare with
-            </label>
-            <Select
-              id="an-compare-select"
-              size="small"
-              mode="multiple"
-              placeholder="Only this case"
-              style={{ width: "100%" }}
-              value={compare}
-              loading={proceedings.isPending}
-              notFoundContent="No other cases"
-              options={otherCases.map((c) => ({
-                value: c.code,
-                label: `${c.code} · ${proceedingName(c)}${linkedCodes.has(c.code) ? " (linked)" : ""}`,
-              }))}
-              onChange={(v: string[]) => change({ compare: v })}
-            />
-            <span className="cl-meta" id="an-compare-mode-label">
-              Visibility
-            </span>
-            <Segmented
-              size="small"
-              aria-labelledby="an-compare-mode-label"
-              value={mode}
-              onChange={(v) => change({ mode: v as "union" | "strict" })}
-              options={[
-                { value: "union", label: "Union" },
-                { value: "strict", label: "Strict" },
-              ]}
-            />
-            <p className="an-note">{MODE_HELP[mode]}</p>
+          <div className="an-compare-pop" role="group" aria-label="Compare cases">
+            <CompareFields code={code} />
             <p className="an-note">Kept when you switch tabs. Applies on {COMPARE_VIEWS}.</p>
           </div>
         }

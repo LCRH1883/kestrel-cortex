@@ -1,3 +1,4 @@
+import { WarningOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Select } from "antd";
 import { useState } from "react";
@@ -63,7 +64,7 @@ export function InferenceRefsEditor({
   return (
     <fieldset className="sg-cite-edit sg-refs-edit">
       <legend>References</legend>
-      <p className="an-note">
+      <p className="sg-quiet">
         Point a reference at another record of this proceeding, or at an open suggestion that would create one. A suggestion
         reference is replaced by the new record when that suggestion is accepted.
       </p>
@@ -191,7 +192,7 @@ function RefRow({
       {changed ? (
         <p className="sg-ref-now">
           {pickedLabel || refText(current)}
-          <span className="cl-meta">
+          <span className="sg-quiet">
             {" "}
             · changed from <code className="sg-ref">{original ? refText(original) : "nothing"}</code>; checked again when you save
           </span>
@@ -201,17 +202,13 @@ function RefRow({
           <p className="sg-ref-now">{resolved.href ? <RefLink to={resolved.href}>{resolved.label}</RefLink> : resolved.label}</p>
           {resolved.problem && (
             <p className="sg-ref-problem">
-              <span className="warn-line">
-                <span className="dot m-warn" aria-hidden />
-                <span>{resolved.problem}</span>
-              </span>
+              <WarningOutlined aria-hidden /> {resolved.problem}
             </p>
           )}
         </>
       ) : null}
       <div className="sg-cite-edit-row sg-ref-pick">
         <Select
-          size="small"
           aria-label={`${label}: kind of record`}
           value={choice}
           onChange={(v: Choice) => {
@@ -219,11 +216,10 @@ function RefRow({
             setClaim(undefined);
           }}
           options={choices.map((c) => ({ value: c, label: CHOICE_LABEL[c] }))}
-          style={{ width: 140 }}
+          className="sg-ref-kind"
         />
         {choice === "element" && (
           <Select
-            size="small"
             showSearch
             optionFilterProp="label"
             aria-label={`${label}: allegation`}
@@ -232,12 +228,11 @@ function RefRow({
             loading={claims.isFetching}
             onChange={(v: string) => setClaim(v)}
             options={claims.data ?? []}
-            style={{ width: 120 }}
+            className="sg-ref-claim"
             popupMatchSelectWidth={320}
           />
         )}
         <Select
-          size="small"
           showSearch
             optionFilterProp="label"
           aria-label={`${label}: record`}
@@ -253,7 +248,7 @@ function RefRow({
           popupMatchSelectWidth={360}
         />
       </div>
-      <span id={`${ids}-hint`} className="sg-sr">
+      <span id={`${ids}-hint`} className="sr-only">
         Replaces the {label.toLowerCase()} reference. The server checks it again when you save.
       </span>
     </li>

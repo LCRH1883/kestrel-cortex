@@ -3,7 +3,7 @@
 Visibility in proceeding P:
 - an event: it has an EventLink to P;
 - an account: its event is visible, it is not tied to another proceeding, and
-  its evidence (evidence use or anchor) is permitted in P (arguments.sources,
+  its evidence (evidence use or anchor) is permitted in P (cases.extensions.source_scope,
   which wraps documents.scope);
 - a role: its event is visible;
 - a relationship: both events are visible, it is not tied to another
@@ -20,24 +20,29 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 
-from caseorg_legal.arguments.services import visible_uses
-from caseorg_legal.arguments.sources import SourceScope
-from caseorg_core.cases import case_people
+from caseorg_core.cases import case_people, extensions
+from caseorg_core.cases.merge_models import with_merged
 from caseorg_core.cases.models import ClaimIssue, Party, PartyGroup, Proceeding
 from caseorg_core.cases.parties import NOT_A_PARTY_ROLES, group_members
+from caseorg_core.cases.roles import counted
 from caseorg_core.extraction.pdf import normalize_for_search
 
+from . import account_marks, date_compare
 from .models import (
+    QUALIFIER_RANK,
     ClaimEvent,
+    DateQualifier,
     Event,
     EventAccount,
     EventLink,
     EventRelation,
+    EventTag,
     RelationSource,
     EventRole,
     Precision,
@@ -63,10 +68,10 @@ class View:
     """What one proceeding may see of the chronology."""
 
     proceeding: Proceeding
-    sc: SourceScope = field(init=False)
+    sc: Any = field(init=False)  # the product's source check (cases.extensions.source_scope)
 
     def __post_init__(self):
-        self.sc = SourceScope(self.proceeding)
+        self.sc = extensions.source_scope(self.proceeding)
 
     @property
     def code(self) -> str:
@@ -125,7 +130,16 @@ def _events_qs():
             )),
         ),
         Prefetch("claim_links", queryset=ClaimEvent.objects.select_related("claim__proceeding")),
+        Prefetch("event_tags", queryset=EventTag.objects.select_related("tag")),
     )
+
+
+def _source_anchors(events: list[Event]):
+    """Every passage these events, their accounts and their relations cite (some may not be shown)."""
+    for event in events:
+        relations = [*event.relations_out.all(), *event.relations_in.all()]
+        for source in [*event.accounts.all(), *(s for rel in relations for s in rel.sources.all())]:
+            yield source.evidence_use.anchor if source.evidence_use is not None else source.anchor
 
 
 def visible_events(proceeding: Proceeding):
@@ -149,12 +163,15 @@ def _where(anchor) -> str:
 
 
 def _source_payload(account_or_rel, primary: View) -> dict | None:
+    from caseorg_core.transcripts import places
+
     use = getattr(account_or_rel, "evidence_use", None)
     anchor = use.anchor if use is not None else account_or_rel.anchor
     if anchor is None:
         return None
     out = {
         "anchor_id": anchor.id,
+        "item_id": anchor.version.evidence_item_id,
         "label": anchor.version.evidence_item.label,
         "version": anchor.version.number,
         "page_start": anchor.page_start,
@@ -162,6 +179,7 @@ def _source_payload(account_or_rel, primary: View) -> dict | None:
         # Where the passage is, for people: "PDF p. 5", "messages 3–5", "lines 3–4 (§ Notes)".
         "where": _where(anchor),
         "quote": anchor.quote or anchor.description,
+        **places.words_field(anchor),  # a transcript's lines, as a screen shows them
     }
     # The use's interpretation belongs to its own proceeding.
     if use is not None and use.proceeding_id == primary.proceeding.id:
@@ -170,12 +188,8 @@ def _source_payload(account_or_rel, primary: View) -> dict | None:
     return out
 
 
-def _same_date(a, b) -> bool:
-    keys = ("precision", "date_start", "date_end", "range_meaning", "time", "timezone")
-    return all(getattr(a, k) == getattr(b, k) for k in keys)
-
-
 def _account_payload(acc: EventAccount, event: Event, visible_in: list[str], primary: View) -> dict:
+    mark = date_compare.compare(event, acc)
     return {
         "id": acc.id,
         "relation": acc.relation,
@@ -183,7 +197,8 @@ def _account_payload(acc: EventAccount, event: Event, visible_in: list[str], pri
         "party": {"id": acc.party.id, "name": acc.party.name} if acc.party else None,
         "source_text": acc.source_text,
         **_date_fields(acc),
-        "differs_from_event": not _same_date(acc, event),
+        "differs_from_event": mark["mark"] in (date_compare.DIFFERENT, date_compare.DIFFERENT_TIME),
+        "date_mark": mark,
         "wording": acc.wording,
         "recorded_on": acc.recorded_on,
         "this_case_only": acc.proceeding_id is not None,
@@ -199,9 +214,11 @@ def _date_fields(obj) -> dict:
         "date_start": obj.date_start,
         "date_end": obj.date_end,
         "range_meaning": obj.range_meaning,
-        "time": obj.time.strftime("%H:%M") if obj.time else None,
+        "time": obj.time_label,
         "timezone": obj.timezone,
         "date_text": obj.date_text,
+        "date_qualifier": obj.date_qualifier,
+        "manual_order": obj.manual_order,
         "date_label": obj.date_label,
     }
 
@@ -256,7 +273,6 @@ def event_payload(event: Event, views: list[View], primary: View | None = None, 
         for cl in event.claim_links.all() if cl.claim.proceeding_id in codes
     ]
     competing = [a for a in accounts if a.get("relation") == EventAccount.Relation.COMPETING]
-    differing = [a for a in accounts if a["differs_from_event"]]
     return {
         "id": event.id,
         "description": event.description,
@@ -274,25 +290,44 @@ def event_payload(event: Event, views: list[View], primary: View | None = None, 
             for r in event.roles.all()
         ],
         "relations": relations,
-        "disputed": bool(competing or differing),
+        "disputed": bool(competing or date_compare.conflicting(event, accounts)),
         "competing_count": len(competing),
         "later_account_count": sum(1 for a in accounts if a["relation"] == EventAccount.Relation.LATER_ACCOUNT),
+        "tags": sorted((et.tag.name for et in event.event_tags.all()), key=str.lower),
+        "notes": event.notes,
+        "archived": event.archived_at is not None,
+        "archived_at": event.archived_at,
+        "merged_into": event.merged_into_id,
+        "created_at": event.created_at,
     }
 
 
 def sort_key(e: dict):
+    """Dated rows by date; "before" just ahead of its date and "after" just behind it; then coarser precision.
+    Undated rows last, in their manual order (rows without one after those with one), then as added."""
     if not e["dated"]:
-        return (1, date.max, 9, e["id"])
-    return (0, e["date_start"], PRECISION_RANK[e["precision"]], e["id"])
+        order = e.get("manual_order")
+        return (1, date.max, order is None, order or 0, 9, e["id"])
+    rank = QUALIFIER_RANK.get(e.get("date_qualifier") or DateQualifier.ON, 1) if not e.get("date_end") else 1
+    clock = e.get("time")
+    return (0, e["date_start"], rank, PRECISION_RANK[e["precision"]], clock is None, clock or "", e["id"])
 
 
 def timeline(
     proceeding: Proceeding, *, compare: list[Proceeding] | None = None, claim: ClaimIssue | None = None,
     party_id: int | None = None, kind: str | None = None, mode: str = "all",
     party_ids: list[int] | None = None, group_ids: list[int] | None = None,
+    filters: list[dict] | None = None, archived: str = "hide", sort: str = "date",
+    date_from: date | None = None, date_to: date | None = None, own_order=(),
+    marks: list[int] | None = None,
 ) -> dict:
     """mode "all": everything each compared case may see, badged by case.
-    mode "strict": only what this proceeding may see; other cases only add badges."""
+    mode "strict": only what this proceeding may see; other cases only add badges.
+
+    The grid's own choices apply to rows already visible: ``filters`` (filter rows, see ``grid.FIELDS``),
+    ``archived`` (hide, include or only), ``sort`` (``grid.SORTS``, or "custom" with ``own_order``) and a date window. ``total`` counts the rows
+    before those choices (archived rows left out unless asked for), so the list can say "18 of 212 events". ``marks``
+    (party ids, the first is the base) adds ``account_marks``: what those people's accounts of each event differ in."""
     strict = mode == "strict"
     primary = View(proceeding)
     views = [primary] + [View(p) for p in (compare or []) if p.id != proceeding.id]
@@ -308,9 +343,24 @@ def timeline(
     if group_ids:
         groups = PartyGroup.objects.filter(proceeding=proceeding, id__in=group_ids)
         people.update(member.party_id for group in groups for member in group_members(group))
+    people = with_merged(people) if people else people
     filter_by_person = bool(people or group_ids)
+    if archived == "hide":
+        # An archived event a filed pleading or frozen binder edition cites stays in every list (it is shown as
+        # archived), so no court-facing view loses it. Archiving refuses those events, but a citation can come later.
+        from .guards import cited
+
+        archived_ids = list(qs.filter(archived_at__isnull=False).values_list("id", flat=True))
+        keep = list(cited(archived_ids)) if archived_ids else []
+        qs = qs.filter(Q(archived_at__isnull=True) | Q(id__in=keep))
+    elif archived == "only":
+        qs = qs.filter(archived_at__isnull=False)
+    from caseorg_core.transcripts import places
+
+    found = list(qs)
+    places.prime(_source_anchors(found))  # transcript page and line, looked up together
     events = []
-    for event in qs:
+    for event in found:
         payload = event_payload(event, views, primary, strict=strict)
         if payload is None:
             continue
@@ -321,10 +371,18 @@ def timeline(
             payload["claim_role"] = link.role if link else None
             payload["claim_role_label"] = link.get_role_display() if link else None
         events.append(payload)
-    events.sort(key=sort_key)
+    from . import grid
+
+    total = len(events)
+    events = grid.narrow(events, proceeding.code, filters or [], date_from=date_from, date_to=date_to)
+    grid.order(events, sort, own_order)
     if claim is not None:
         events.sort(key=lambda e: CLAIM_ROLE_ORDER.get(e.get("claim_role"), 9))
     return {
+        **({"account_marks": account_marks.people_marks(events, marks)} if marks else {}),
+        "total": total,
+        "sort": sort,
+        "filters": filters or [],
         "proceeding": proceeding.code,
         "cases": [v.code for v in views],
         "mode": "strict" if strict else "all",
@@ -341,7 +399,7 @@ def _party_options(proceeding: Proceeding) -> list[dict]:
     listed once, under the role that comes first in the title; "role" stays the readable label."""
     rows: dict[int, dict] = {}
     # "removed" sorts last, so a person's current role is seen first.
-    parties = proceeding.parties.select_related("party").exclude(role__in=NOT_A_PARTY_ROLES)
+    parties = counted(proceeding.parties.select_related("party").exclude(role__in=NOT_A_PARTY_ROLES))
     for pp in parties.order_by("status", "role", "order", "party__name"):
         if pp.party_id in rows:
             continue
@@ -382,7 +440,8 @@ def claim_events(proceeding: Proceeding, claim: ClaimIssue) -> list[dict]:
 # ------------------------------------------------------------------ writes
 
 
-DATE_KEYS = ("precision", "date_start", "date_end", "range_meaning", "time", "timezone", "date_text")
+DATE_KEYS = ("precision", "date_start", "date_end", "range_meaning", "time", "timezone", "date_text",
+             "date_qualifier", "manual_order")
 
 
 def _dates(data: dict, prefix: str = "") -> dict:
@@ -393,7 +452,11 @@ def _dates(data: dict, prefix: str = "") -> dict:
         "time": data.get("time"),
         "timezone": (data.get("timezone") or "").strip(),
         "date_text": (data.get("date_text") or "").strip(),
+        "date_qualifier": data.get("date_qualifier") or DateQualifier.ON,
+        "manual_order": data.get("manual_order"),
     }
+    if extra["date_qualifier"] not in DateQualifier.values:
+        raise ChronologyError("A date is on, about, before or after the day given.")
     if extra["timezone"]:
         try:
             ZoneInfo(extra["timezone"])
@@ -407,7 +470,7 @@ def _dates(data: dict, prefix: str = "") -> dict:
         if start or end:
             raise ChronologyError("An unknown date cannot have a start or end date.")
         return {**extra, "precision": precision, "date_start": None, "date_end": None,
-                "range_meaning": RangeMeaning.LASTED}
+                "range_meaning": RangeMeaning.LASTED, "date_qualifier": DateQualifier.ON}
     if start is None:
         raise ChronologyError("Enter a date, or choose Unknown precision.")
     start = normalize_date(start, precision)
@@ -418,6 +481,8 @@ def _dates(data: dict, prefix: str = "") -> dict:
         end = None
     if end is None:
         extra["range_meaning"] = RangeMeaning.LASTED
+    else:
+        extra["date_qualifier"] = DateQualifier.ON  # a range says its own meaning (lasted or between)
     return {**extra, "precision": precision, "date_start": start, "date_end": end}
 
 
@@ -425,20 +490,36 @@ def _dates(data: dict, prefix: str = "") -> dict:
 def create_event(
     *, proceeding: Proceeding, user, description: str, kind: str = Event.Kind.CORE, dates: dict,
     claim: ClaimIssue | None = None, claim_role: str = ClaimEvent.Role.CORE, is_synthetic: bool = False,
-    source: dict | None = None,
+    source: dict | None = None, more_sources: list[dict] | None = None, people: list[dict] | None = None,
+    things: list[dict] | None = None, notes: str = "",
 ) -> Event:
     """``source`` ({anchor_id, source_text?, wording?}): the passage the event is taken from, saved in the same
-    transaction as its first account, so an event never exists without the source it was made from."""
+    transaction as its first account, so an event never exists without the source it was made from.
+    ``more_sources``: further passages, each one more account. ``people``: [{party_id, role}] linked by name in the
+    wording, each saved as an EventRole (only people of this case). ``things``: [{thing_id}] places and things named
+    in the wording, each linked as "mentioned" (only this case's)."""
     if not description.strip():
         raise ChronologyError("Describe the event.")
     event = Event.objects.create(
-        description=description.strip(), kind=kind, created_by=user, is_synthetic=is_synthetic, **_dates(dates)
+        description=description.strip(), kind=kind, created_by=user, is_synthetic=is_synthetic,
+        notes=(notes or "").strip(), **_dates(dates)
     )
     EventLink.objects.create(event=event, proceeding=proceeding)
     if claim is not None:
         link_claim(event=event, proceeding=proceeding, claim=claim, role=claim_role)
     if source:
         add_account(event=event, proceeding=proceeding, user=user, data=source)
+    for extra in more_sources or ():
+        add_account(event=event, proceeding=proceeding, user=user, data=extra)
+    if people:
+        from .capture import check_people
+
+        for entry in check_people(proceeding, people):
+            add_role(event=event, party_id=entry["party_id"], role=entry["role"])
+    if things:
+        from .capture import link_things
+
+        link_things(proceeding, event, things)
     return event
 
 
@@ -448,9 +529,11 @@ def update_event(*, event: Event, data: dict) -> Event:
         merged = {**{k: getattr(event, k) for k in DATE_KEYS}, **{k: v for k, v in data.items() if k in DATE_KEYS}}
         for k, v in _dates(merged).items():
             setattr(event, k, v)
-    for k in ("description", "kind"):
+    for k in ("description", "kind", "notes"):
         if k in data:
-            setattr(event, k, data[k])
+            setattr(event, k, data[k].strip() if k != "kind" else data[k])
+    if not event.description:
+        raise ChronologyError("Describe the event.")
     event.save()
     return event
 
@@ -472,12 +555,14 @@ def unlink_event(*, event: Event, proceeding: Proceeding) -> bool:
     return False
 
 
-def link_claim(*, event: Event, proceeding: Proceeding, claim: ClaimIssue, role: str) -> ClaimEvent:
+def link_claim(*, event: Event, proceeding: Proceeding, claim: ClaimIssue, role: str, replace: bool = True) -> ClaimEvent:
     if claim.proceeding_id != proceeding.id:
         raise ChronologyError("That allegation belongs to another proceeding.", 404)
     if not EventLink.objects.filter(event=event, proceeding=proceeding).exists():
         raise ChronologyError("No such event in this proceeding.", 404)
     link, created = ClaimEvent.objects.get_or_create(claim=claim, event=event, defaults={"role": role})
+    if not created and not replace:
+        raise ChronologyError("Already linked. Review any role change on the chronology.", 409)
     if not created and link.role != role:
         link.role = role
         link.save(update_fields=["role"])
@@ -487,7 +572,7 @@ def link_claim(*, event: Event, proceeding: Proceeding, claim: ClaimIssue, role:
 def add_account(*, event: Event, proceeding: Proceeding, user, data: dict) -> EventAccount:
     use = anchor = None
     if data.get("use_id"):
-        use = next(iter(visible_uses(proceeding, id=data["use_id"])), None)
+        use = next(iter(extensions.visible_uses(proceeding, id=data["use_id"])), None)
         if use is None:
             raise ChronologyError("No such evidence use in this proceeding.", 404)
     if data.get("anchor_id"):
@@ -583,10 +668,17 @@ def search_provider(*, user, proceeding: Proceeding, query: str, normalized: str
         return []
     view = View(proceeding)
     hits = []
-    qs = _events_qs().filter(links__proceeding=proceeding)
+    # Search only reads the wording and sources of accounts, never the event's
+    # participants, tags, other cases or graph of related events.
+    accounts = EventAccount.objects.filter(
+        Q(proceeding__isnull=True) | Q(proceeding=proceeding)
+    ).select_related("anchor__version", "evidence_use__anchor__version")
+    qs = visible_events(proceeding).prefetch_related(
+        Prefetch("accounts", queryset=accounts, to_attr="search_accounts")
+    )
     for event in qs:
         parts = [event.description]
-        for acc in event.accounts.all():
+        for acc in event.search_accounts:
             if view.account_visible(acc):
                 parts += [acc.wording, acc.source_text, acc.notes]
         text = normalize_for_search(" ".join(p for p in parts if p))

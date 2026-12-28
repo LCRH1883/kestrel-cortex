@@ -1,17 +1,23 @@
 import { api } from "@caseorg/api-client/api";
 import { appendPartyFilters, type PartySelection } from "@caseorg/ui/parties/api";
+import type { HistoryWhere, PleadingHistory } from "./historyTypes";
 import type {
   ConfirmParagraphComparisonPayload,
   ConfirmParagraphComparisonResponse,
   CourtTimelineResponse,
   CreateDocumentTypePayload,
+  DocumentFamilyAsOfResponse,
+  DocumentFamilyBranch,
   DocumentTypeItem,
   DocumentTypeOption,
   ParagraphComparisonResponse,
   ParagraphEditPreview,
   ParagraphEditResponse,
+  RegisterAsOfResponse,
   RegisterFamilyDetail,
   RegisterListResponse,
+  RelinkChoice,
+  RelinkOptions,
   ReviewQueueCategory,
   ReviewQueueItem,
   ReviewQueueResponse,
@@ -282,7 +288,7 @@ export function listReviewQueue(
 export const resolveReviewQueueItem = (
   code: string,
   itemId: number,
-  body: { status: ReviewQueueStatus; resolution_note?: string },
+  body: { status: ReviewQueueStatus; resolution_note?: string; relink?: RelinkChoice },
 ) =>
   api<ReviewQueueItem>(
     `proceedings/${encodeURIComponent(code)}/review-queue/${itemId}/resolve`,
@@ -290,6 +296,15 @@ export const resolveReviewQueueItem = (
       method: "POST",
       body: JSON.stringify(body),
     },
+  );
+
+export const relinkOptions = (code: string, itemId: number) =>
+  api<RelinkOptions>(`proceedings/${encodeURIComponent(code)}/review-queue/${itemId}/relink`);
+
+export const undoParagraphComparison = (code: string, familyId: number, fromVersionId: number, toVersionId: number) =>
+  api<{ links_removed: number; checks_removed: number }>(
+    `proceedings/${encodeURIComponent(code)}/documents/${familyId}/compare/undo`,
+    { method: "POST", body: JSON.stringify({ from_version_id: fromVersionId, to_version_id: toVersionId }) },
   );
 
 const docUrl = (code: string, familyId: number, rest = "") =>
@@ -328,12 +343,36 @@ export const deleteDocument = (code: string, familyId: number) =>
   api<{ deleted_document: number }>(docUrl(code, familyId, "/remove"), send("POST", {}));
 
 /** Copy a court document's (or letter's) file into Evidence; the original stays. Answers with the new EV label. */
-export const markAsEvidence = (code: string, label: string, version?: number | null) =>
+export const markAsEvidence = (code: string, label: string, version?: number | null, acquisitionId?: number) =>
   api<{ label: string; copied_from: string; copied_from_version: number }>(
     `proceedings/${encodeURIComponent(code)}/evidence/${encodeURIComponent(label)}/mark-as-evidence`,
-    send("POST", version ? { version } : {}),
+    send("POST", { version: version || undefined, acquisition_id: acquisitionId }),
   );
 
 /** Answers with the detail of the document the version moved to. */
 export const moveVersion = (code: string, familyId: number, versionId: number, toFamilyId: number) =>
   api<RegisterFamilyDetail>(docUrl(code, familyId, `/versions/${versionId}/move`), send("POST", { family_id: toFamilyId }));
+
+/** Read-only full proceeding register reconstruction as of a YYYY-MM-DD court date. */
+export const getRegisterAsOf = (code: string, date: string, branch?: DocumentFamilyBranch | null) => {
+  const qs = new URLSearchParams({ date });
+  if (branch) qs.set("branch", branch);
+  return api<RegisterAsOfResponse>(
+    `proceedings/${encodeURIComponent(code)}/register/as-of?${qs.toString()}`,
+  );
+};
+
+/** What a pleading said at a paragraph, in a version or on a date, and what became of it since. Read-only. */
+export const getPleadingHistory = (code: string, familyId: number, at: HistoryWhere) => {
+  const query = new URLSearchParams();
+  if (at.paragraph) query.set("paragraph", String(at.paragraph));
+  else if (at.version) query.set("version", String(at.version));
+  else if (at.on) query.set("date", at.on);
+  return api<PleadingHistory>(`${docUrl(code, familyId, "/history")}?${query}`);
+};
+
+/** Read-only single document family reconstruction as of a YYYY-MM-DD court date. */
+export const getDocumentFamilyAsOf = (code: string, familyId: number, date: string) =>
+  api<DocumentFamilyAsOfResponse>(
+    `${docUrl(code, familyId, "/as-of")}?date=${encodeURIComponent(date)}`,
+  );

@@ -12,7 +12,7 @@ from caseorg_core.documents.models import UseGrant
 from caseorg_core.extraction.tests import client, user  # noqa: F401
 
 from .models import FactualProposition, GraphSuggestion, SuggestionRun
-from .services import fact_grounding, fact_model, fact_runs, suggestion_runs, suggestions
+from .services import fact_chronology, fact_grounding, fact_model, fact_runs, suggestion_runs, suggestions
 from .services.common import AnalysisError
 
 URL = "/api/proceedings/C1/intelligence/facts"
@@ -128,6 +128,8 @@ def test_scan_preserves_promise_and_deadline_and_requires_review(client, user, m
         "action": "accept", "revision": promise.revision, "edits": {"text": "The source reports a promise, not payment."},
     })
     assert accepted.accepted_kind == "proposition"
+    from caseorg_legal.arguments.models import EvidenceUse
+    assert not EvidenceUse.objects.filter(proposition_id=accepted.accepted_id).exists()
     assert Event.objects.count() == before[0]
 
     UseGrant.objects.filter(acquisition=acquisition).update(status=UseGrant.Status.REVOKED)
@@ -174,7 +176,7 @@ def test_invalid_output_or_revoked_access_rolls_back_batch(user, model, monkeypa
 def test_scans_continue_at_exact_next_block_and_compare_scoped_dates(client, user, model, monkeypatch):
     proceeding = Proceeding.objects.get(code="C1")
     other = Proceeding.objects.get(code="C2")
-    text = "Jo says the parcel arrived on 12 June 2025."
+    text = "Jo says parcel PX-193 arrived on 12 June 2025."
     _, version, _ = make_source(user, proceeding, "EV-9401", [(text, "embedded"), (TEXT, "embedded")])
     monkeypatch.setattr(fact_runs, "MAX_WINDOWS", 1)
     received = []
@@ -199,15 +201,95 @@ def test_scans_continue_at_exact_next_block_and_compare_scoped_dates(client, use
     suggestion_runs.execute(second.data["run_id"])
     assert received == [text, TEXT]
 
-    for case, description in ((proceeding, "Possible duplicate"), (other, "Foreign event")):
+    for case, description in ((proceeding, "Parcel PX-193 arrived"), (other, "Foreign parcel PX-193 arrived")):
         event = Event.objects.create(description=description, date_start=dt.date(2025, 6, 12), precision="day",
                                      created_by=user, is_synthetic=True)
         EventLink.objects.create(event=event, proceeding=case)
     dated, *undated = client.get(URL + "/chronology").data["results"]
     assert dated["date"]["sort"] == "2025-06-12" and dated["attribution"] == "Jo says"
-    assert [e["label"] for e in dated["possible_duplicates"]] == ["Possible duplicate"]
+    assert [e["label"] for e in dated["possible_duplicates"]] == ["Parcel PX-193 arrived"]
     assert len(undated) == 2
 
+
+
+def test_duplicate_candidates_use_overlapping_dates_and_only_permitted_exact_references(client, user, model, monkeypatch):
+    case = Proceeding.objects.get(code="C1")
+    other = Proceeding.objects.get(code="C2")
+    month = "June 2025"
+    claim = f"Parcel PX-193 arrived in {month}."
+    _, version, claim_copy = make_source(user, case, "EV-9401", [(claim, "embedded")])
+
+    def respond(self, text):
+        return fact_model._groundable(text, {"extractions": [{
+            "reported_event": text,
+            "reported_event_attributes": {"stance": "reported", "action": "arrived", "date": month},
+        }]})
+
+    monkeypatch.setattr(fact_model.LocalFactModel, "extract", respond)
+    run = fact_runs.start(case, user, label="EV-9401", version=version.number)
+    suggestion_runs.execute(run.run_id)
+
+    def event(description, start, *, proceeding=case, **fields):
+        row = Event.objects.create(description=description, date_start=start, created_by=user, **fields)
+        EventLink.objects.create(event=row, proceeding=proceeding)
+        return row
+
+    day = dt.date(2025, 6, 1)
+    for index in range(5):
+        event(f"Parcel PX-{194 + index} arrived", day)
+    event("Parcel PX-1930 arrived", day)
+    event("Parcel PX-193 and PX-194 arrived", day)
+    event("Parcel PX-193 arrived", day, proceeding=other)
+    event("Parcel PX-193 arrived outside June", dt.date(2025, 7, 1))
+    event("Unrelated parcel arrived", day)
+    overlapping = event("Parcel PX-193 arrived around month-end", dt.date(2025, 5, 28),
+                        date_end=dt.date(2025, 6, 3), range_meaning="between")
+    candidate = event("Parcel PX-193 arrived mid-June", dt.date(2025, 6, 12))
+    _, source, candidate_copy = make_source(user, case, "EV-9402", [("Parcel PX-193 arrived.", "embedded")])
+    anchor = Anchor.objects.create(
+        version=source, kind=Anchor.Kind.PAGES, page_start=1, page_end=1,
+        quote="Parcel PX-193 arrived.", created_by=user,
+    )
+    EventAccount.objects.create(
+        event=candidate, proceeding=case, anchor=anchor, date_start=dt.date(2025, 6, 12), created_by=user,
+    )
+    second = event("Parcel PX-193 arrival log", day, precision="month")
+    reserve = event("Parcel PX-193 delivery note", dt.date(2025, 6, 30))
+
+    def duplicates():
+        row, = client.get(URL + "/chronology").data["results"]
+        assert row["date"]["precision"] == "month"
+        return [entry["id"] for entry in row["possible_duplicates"]]
+
+    assert duplicates() == [overlapping.pk, second.pk, candidate.pk]
+    UseGrant.objects.filter(acquisition=candidate_copy).update(status=UseGrant.Status.REVOKED)
+    assert duplicates() == [overlapping.pk, second.pk, reserve.pk]
+    UseGrant.objects.filter(acquisition=claim_copy).update(status=UseGrant.Status.REVOKED)
+    assert client.get(URL + "/chronology").data["results"] == []
+
+
+def test_pending_limit_counts_only_visible_facts(client, user, model, monkeypatch):
+    case = Proceeding.objects.get(code="C1")
+    monkeypatch.setattr(fact_chronology, "LIMIT", 1)
+    def respond(self, text):
+        return fact_model._groundable(text, {"extractions": [{
+            "promise": text,
+            "promise_attributes": {"stance": "reported", "action": "promised to pay",
+                                   "date": "14 March" if "14 March" in text else "15 March"},
+        }]})
+
+    monkeypatch.setattr(fact_model.LocalFactModel, "extract", respond)
+    visible = "On 14 March I promised to pay."
+    hidden = "On 15 March I promised to pay."
+    _, source, revoked_copy = make_source(user, case, "EV-9401", [(hidden, "embedded")])
+    _, kept, _ = make_source(user, case, "EV-9402", [(visible, "embedded")])
+    for version in (source, kept):
+        run = fact_runs.start(case, user, label=version.evidence_item.label, version=version.number)
+        suggestion_runs.execute(run.run_id)
+    UseGrant.objects.filter(acquisition=revoked_copy).update(status=UseGrant.Status.REVOKED)
+    result = client.get(URL + "/chronology").data
+    assert len(result["results"]) == 1 and result["limited"] is False
+    assert result["results"][0]["date"]["written"] == "14 March"
 
 def test_no_worker_is_queued_when_local_facts_are_disabled(client, settings):
     settings.CASEORG_FACT_OLLAMA_PORT = ""
@@ -295,3 +377,44 @@ def test_pinned_model_sends_a_real_promise_to_the_review_queue(client, user, tex
         detail = suggestions.detail(proceeding, user, proposal.local_id)
         assert detail["citations"][0]["quote"] == text
     assert Event.objects.count() == before
+
+
+def test_word_rendering_is_not_a_second_source_for_facts_or_meaning_search(user):
+    from caseorg_core.documents.models import DocumentVersion
+    from caseorg_core.search import semantic
+    from .services import fact_sources
+
+    proceeding = Proceeding.objects.get(code="C1")
+    _, version, _ = make_source(user, proceeding, "EV-9427", [(TEXT, "embedded")])
+    version.kind = DocumentVersion.Kind.DOCX
+    version.save(update_fields=["kind"])
+    run = version.extraction_runs.get()
+    section = run.blocks.create(order=2, block_type="paragraph", block_key="p1",
+                                text=TEXT, search_text=TEXT.lower(), origin="embedded")
+    annotations = [
+        run.blocks.create(order=order, block_type=kind, block_key=f"{kind}:1.p1",
+                          text=TEXT, search_text=TEXT.lower(), origin="embedded")
+        for order, kind in enumerate(("footnote", "endnote", "comment"), 3)
+    ]
+    assert list(fact_sources.source_blocks(version, run, proceeding)) == [section]
+    windows = [w for page in semantic._pages(user, proceeding) for w in page.windows.values()]
+    assert [w.block_id for w in windows] == [section.pk, *(note.pk for note in annotations)]
+
+
+@pytest.mark.parametrize("kind", ["html", "markdown"])
+def test_quoted_web_sections_do_not_feed_fact_extraction(user, kind):
+    from .services import fact_sources
+
+    proceeding = Proceeding.objects.get(code="C1")
+    _, version, _ = make_source(user, proceeding, "EV-9428", [])
+    version.kind = kind
+    version.save(update_fields=["kind"])
+    run = version.extraction_runs.get()
+    body = run.blocks.create(order=1, block_type="paragraph", block_key="body",
+                             text=TEXT, search_text=TEXT.lower(), origin="embedded")
+    run.blocks.create(order=2, block_type="quote", block_key="quote",
+                      text=TEXT, search_text=TEXT.lower(), origin="embedded")
+    if kind == "html":
+        run.blocks.create(order=3, block_type="paragraph", block_key="/html/body/blockquote[2]/p",
+                          text=TEXT, search_text=TEXT.lower(), origin="embedded")
+    assert list(fact_sources.source_blocks(version, run, proceeding)) == [body]

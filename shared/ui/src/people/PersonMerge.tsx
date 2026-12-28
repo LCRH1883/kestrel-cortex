@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Input, Modal, Radio, Select, Spin } from "antd
 import { useEffect, useId, useState } from "react";
 import { ApiError } from "@caseorg/api-client/api";
 import { PanelSection } from "../shell/parts";
+import { formatDateTime } from "../time/zoneTime";
 import { peopleApi, type MergeResult, type MergeRows, type PersonBrief, type PersonKind } from "./api";
 
 const fmt = (rows: MergeRows[]) => rows.map((r) => `${r.count} × ${r.what}${r.why ? ` (${r.why})` : ""}`);
@@ -51,7 +52,7 @@ export function PersonMerge({ partyId, name, kind, caseCode, mergedInto }: {
                   <b>{m.merged.name}</b> merged into <b>{m.kept.name}</b>
                 </span>
                 <span className="muted">
-                  {new Date(m.at).toLocaleString()}
+                  {formatDateTime(m.at)}
                   {m.by ? ` · ${m.by}` : ""}
                   {m.undone ? " · undone later" : ""}
                 </span>

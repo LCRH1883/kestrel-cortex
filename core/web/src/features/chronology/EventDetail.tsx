@@ -1,14 +1,21 @@
 import { RecordLinks } from "../links/RecordLinks";
+import { EventThings } from "../things/EventThings";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { claimUrl, chronologyEventUrl } from "@caseorg/ui/links/urls";
-import { FilePdfOutlined, PlusOutlined, ShareAltOutlined } from "@ant-design/icons";
-import { Button, Dropdown, Tooltip } from "antd";
+import { FilePdfOutlined, PlusOutlined, ShareAltOutlined } from "@caseorg/ui/icons";
+import { Button, Dropdown } from "antd";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Proceeding } from "@caseorg/api-client/api";
 import { targetHref } from "@caseorg/viewers/pdf/types";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { ItemHead } from "@caseorg/ui/shell/itemParts";
+import { PanelSection, Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import "./chronology.css";
-import { relationState, sourceWhere, type AccountRelation, type ChronEvent, type EventAccount, type SourceRef } from "./types";
+import { AccountMark } from "./AccountMark";
+import { dateMarkWords } from "./accountMarkWords";
+import { dateText } from "./eventDates";
+import { disputedText, relationState, sourceWhere, type AccountRelation, type ChronEvent, type EventAccount, type SourceRef } from "./types";
 
 const RELATION_DOT: Record<AccountRelation, string> = {
   original: "u5-dot-core",
@@ -24,7 +31,7 @@ const PRECISION_LABEL: Record<string, string> = {
   unknown: "unknown",
 };
 
-/** Kind, disputed state and account count as dots with text (no chips). */
+/** Core or context, as a mark and a word. */
 export function KindFlag({ event }: { event: ChronEvent }) {
   return (
     <span className="u5-flag">
@@ -32,12 +39,6 @@ export function KindFlag({ event }: { event: ChronEvent }) {
       {event.kind === "core" ? "Core" : "Context"}
     </span>
   );
-}
-
-export function disputedText(e: ChronEvent) {
-  return e.competing_count > 0
-    ? `Competing version${e.competing_count > 1 ? "s" : ""}`
-    : "Accounts give different dates";
 }
 
 /** Right panel: one event with its accounts, people, allegations and related events. */
@@ -51,6 +52,7 @@ export function EventDetail({
   onShare,
   onSelect,
   known,
+  links,
 }: {
   event: ChronEvent;
   code: string;
@@ -62,44 +64,55 @@ export function EventDetail({
   onSelect: (id: number) => void;
   /** Event ids present in the current timeline (related events outside it are not selectable). */
   known: Set<number>;
+  /** Links to the same event on other screens, shown under the buttons. */
+  links?: ReactNode;
 }) {
   const inCase = event.cases.includes(code);
   const shareTargets = others.filter((p) => !event.cases.includes(p.code));
   return (
     <div>
       <div className="chr-head">
-        <div className="chr-head-date">
-          {event.date_label}
-          {event.precision !== "day" && event.precision !== "unknown" && (
-            <span className="muted"> · {event.precision} precision</span>
+        <ItemHead
+          label={<span className="chr-head-date">{dateText(event.date_label)}</span>}
+          meta={[
+            event.precision !== "day" && event.precision !== "unknown" ? `${event.precision} precision` : "",
+            event.date_text ? `worded “${event.date_text}”` : "",
+          ].filter(Boolean).join(" · ") || undefined}
+          title={<span className="chr-head-desc">{event.description}</span>}
+          status={(event.disputed || event.archived) && <>
+            {event.disputed && <StatusChip tone="warn">{disputedText(event)}</StatusChip>}
+            {event.archived && <StatusChip>Archived</StatusChip>}
+          </>}
+          actions={inCase && <>
+            <Button icon={<PlusOutlined />} onClick={onAddAccount}>Add account</Button>
+            <Dropdown
+              trigger={["click"]}
+              disabled={shareTargets.length === 0}
+              menu={{
+                items: shareTargets.map((p) => ({ key: p.code, label: `Also in ${p.code} · ${p.title}` })),
+                onClick: ({ key }) => onShare(key),
+              }}
+            >
+              <Button icon={<ShareAltOutlined />} aria-label="Link event to another case">Also in…</Button>
+            </Dropdown>
+          </>}
+        >
+          {event.archived && (
+            <p className="chr-archived-note" role="note">
+              {event.merged_into ? `Merged into event ${event.merged_into}. Undo the merge to restore it.` : "Restore it from the list."}
+            </p>
           )}
-          {event.date_text && <span className="muted"> · worded “{event.date_text}”</span>}
-        </div>
-        <div className="chr-head-desc">{event.description}</div>
+        </ItemHead>
+        {(inCase || links) && (
+          <div className="chr-actions">
+            {links}
+            {inCase && <RecordLinks code={code} source={`event:${event.id}`} links={[
+              ...event.claims.map(c => ({ group: "Claims", url: claimUrl(c.case, c.claim), title: c.title, reference: c.claim })),
+              ...event.relations.map(r => ({ group: "Timeline", url: chronologyEventUrl(code, r.other.id), title: r.other.description })),
+            ]} />}
+          </div>
+        )}
       </div>
-      {inCase && (
-        <div className="chr-actions">
-          <RecordLinks code={code} source={`event:${event.id}`} links={[
-            ...event.claims.map(c => ({ group: "Claims", url: claimUrl(c.case, c.claim), title: c.title, reference: c.claim })),
-            ...event.relations.map(r => ({ group: "Timeline", url: chronologyEventUrl(code, r.other.id), title: r.other.description })),
-          ]} />
-          <Button size="small" type="text" icon={<PlusOutlined />} onClick={onAddAccount}>
-            Add account
-          </Button>
-          <Dropdown
-            trigger={["click"]}
-            disabled={shareTargets.length === 0}
-            menu={{
-              items: shareTargets.map((p) => ({ key: p.code, label: `Also in ${p.code} · ${p.title}` })),
-              onClick: ({ key }) => onShare(key),
-            }}
-          >
-            <Button size="small" type="text" icon={<ShareAltOutlined />} aria-label="Link event to another case">
-              Also in…
-            </Button>
-          </Dropdown>
-        </div>
-      )}
 
       <PanelSection title="Event">
         <PropertyList>
@@ -107,20 +120,12 @@ export function EventDetail({
             <KindFlag event={event} />
           </Prop>
           <Prop label="Date">
-            <span className="num">{event.date_label}</span>{" "}
+            {dateText(event.date_label)}{" "}
             <span className="muted">({PRECISION_LABEL[event.precision] ?? event.precision})</span>
           </Prop>
           {event.claim_role_label && <Prop label="In this claim">{event.claim_role_label}</Prop>}
-          {event.disputed && (
-            <Prop label="Status">
-              <span className="u5-flag">
-                <span className="dot u5-dot-warn" aria-hidden />
-                {disputedText(event)}
-              </span>
-            </Prop>
-          )}
           <Prop label="Cases">
-            <span className="chr-cases" style={{ color: "inherit" }}>
+            <span className="chr-in-cases">
               {event.cases.map((c, i) => (
                 <span key={c}>
                   {i > 0 && " "}
@@ -129,11 +134,13 @@ export function EventDetail({
               ))}
             </span>
           </Prop>
+          {!!event.tags?.length && <Prop label="Tags">{event.tags.join(", ")}</Prop>}
+          {event.notes && <Prop label="Notes"><span className="chr-notes">{event.notes}</span></Prop>}
           {event.roles.length > 0 && (
             <Prop label="People">
               {event.roles.map((r) => (
                 <div key={r.id}>
-                  {r.party.name} <span className="muted">· {r.role_label.toLowerCase()}</span>
+                  <span className="chip chip--person chr-g-chip">{r.party.name}</span> <span className="muted">{r.role_label.toLowerCase()}</span>
                 </div>
               ))}
             </Prop>
@@ -142,10 +149,10 @@ export function EventDetail({
             <Prop label="Allegations">
               {event.claims.map((c) => (
                 <div key={`${c.case}-${c.claim}`}>
-                  <Link to={`/c/${c.case}/claims/${c.claim}?tab=chronology`}>
+                  <RefLink className="id" to={`/c/${c.case}/claims/${c.claim}?tab=chronology`} title={c.title}>
                     {multiCase || c.case !== code ? `${c.case} ` : ""}
                     {c.claim}
-                  </Link>{" "}
+                  </RefLink>{" "}
                   <span className="muted">· {c.role_label}</span>
                 </div>
               ))}
@@ -154,8 +161,14 @@ export function EventDetail({
         </PropertyList>
       </PanelSection>
 
+      {inCase && (
+        <PanelSection title="Places & things">
+          <EventThings code={code} eventId={event.id} />
+        </PanelSection>
+      )}
+
       <PanelSection title="Accounts" count={event.accounts.length}>
-        <div style={{ margin: "0 -12px" }}>
+        <div className="chr-bleed">
           {event.accounts.length === 0 && <p className="u5-hint">No accounts recorded.</p>}
           {event.accounts.map((a) => (
             <AccountRow key={a.id} a={a} code={code} multiCase={multiCase} onOpenSource={onOpenSource} />
@@ -165,12 +178,12 @@ export function EventDetail({
 
       {event.relations.length > 0 && (
         <PanelSection title="Related events" count={event.relations.length}>
-          <div style={{ margin: "0 -12px" }}>
+          <div className="chr-bleed">
             {event.relations.map((r) => {
               const body = (
                 <>
                   <span className="muted">{r.direction === "out" ? r.kind_label : `${r.kind_label} (from)`} → </span>
-                  <span className="num">{r.other.date_label}</span>: {r.other.description}
+                  <span className="num">{dateText(r.other.date_label)}</span>: {r.other.description}
                   <div className="chr-account-meta">
                     {[relationState(r), r.explanation].filter(Boolean).join(" — ")}
                   </div>
@@ -210,25 +223,18 @@ function AccountRow({
   multiCase: boolean;
   onOpenSource: (src: SourceRef, inCase: string) => void;
 }) {
-  const meta = [a.party?.name, a.source_text, a.recorded_on && `recorded ${a.recorded_on}`].filter(Boolean).join(" · ");
+  const meta = [a.party?.name, a.source_text, a.recorded_on && `recorded ${formatDate(a.recorded_on)}`].filter(Boolean).join(" · ");
+  const use = a.source?.use;
   return (
     <div className="chr-account">
       <div className="chr-account-line">
-        <span className="u5-flag" style={{ fontWeight: 500 }}>
+        <span className="u5-flag chr-relation">
           <span className={`dot ${RELATION_DOT[a.relation] ?? ""}`} aria-hidden />
           {a.relation_label}
         </span>
-        <span className="num">{a.date_label}</span>
+        <span className="num">{dateText(a.date_label)}</span>
         {a.date_text && <span className="chr-account-meta">worded “{a.date_text}”</span>}
-        {a.differs_from_event && (
-          <Tooltip title="This source dates the event differently">
-            <span className="u5-flag chr-account-meta">
-              <span className="dot u5-dot-warn" aria-hidden />
-              Different date
-            </span>
-          </Tooltip>
-        )}
-        <span style={{ flex: 1 }} />
+        <AccountMark words={dateMarkWords(a.date_mark)} inline />
         {a.source && (
           <Button
             type="link"
@@ -255,14 +261,13 @@ function AccountRow({
         </div>
       )}
       {a.wording && <div className="quote u5-quote">{a.wording}</div>}
-      {a.source?.use?.explanation && (
-        <div className="chr-account-meta" style={{ marginTop: 4 }}>
-          Linked to{" "}
-          <Link to={targetHref(code, a.source.use)}>{a.source.use.target}</Link> ({a.source.use.direction}):{" "}
-          {a.source.use.explanation}
+      {use && (
+        <div className="chr-account-meta chr-account-more">
+          Linked to <Link to={targetHref(code, use)}>{use.target}</Link> ({use.direction})
+          {use.explanation && `: ${use.explanation}`}
         </div>
       )}
-      {a.notes && <div className="chr-account-meta" style={{ marginTop: 4 }}>{a.notes}</div>}
+      {a.notes && <div className="chr-account-meta chr-account-more">{a.notes}</div>}
     </div>
   );
 }

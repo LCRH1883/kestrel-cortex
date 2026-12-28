@@ -1,8 +1,8 @@
-import { CheckOutlined, CloseOutlined, DeleteOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, DeleteOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Input, Modal, Spin } from "antd";
 import { useId, useState } from "react";
 import { useChatGroups, useRemoveGroup, useSaveGroup } from "../api";
-import { coverage, plural } from "../format";
+import { localMinute, coverage, plural } from "../format";
 import type { ChatGroup, GroupCandidate, GroupChat, GroupPair } from "../types";
 import { AskPanel, RunHead, SentDetails, useAssistFlow } from "../profiles/AssistParts";
 import "../profiles/profiles.css";
@@ -89,7 +89,7 @@ function AiSection({ code, anchor, saved }: { code: string; anchor: string; save
       {flow.runId && !r && <Spin />}
       {r && (
         <>
-          <RunHead run={r} working={flow.working} onAgain={flow.reset} />
+          <RunHead chat={{ code, label: anchor }} run={r} working={flow.working} onAgain={flow.reset} />
           {!!r.checks.skipped_chats && (
             <p className="muted chat-small">{plural(r.checks.skipped_chats, "chat")} left out by the sharing check.</p>
           )}
@@ -154,7 +154,7 @@ function ChatLines({ chats }: { chats: GroupChat[] }) {
   );
 }
 
-const minute = (local: string) => local.slice(0, 16).replace("T", " ");
+const minute = (local: string) => localMinute(local) ?? local;
 
 /** In plain words, what the files say two chats have in common. */
 function pairFact(p: GroupPair): { sure: boolean; text: string } {

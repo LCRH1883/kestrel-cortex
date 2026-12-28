@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Input, Skeleton } from "antd";
 import { useEffect, useState } from "react";
 import { api } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import { SectionHead, StatusBand } from "./SettingsParts";
 
 export interface NumberingKind {
   area: string;
@@ -49,17 +49,17 @@ export function NumberingCentre() {
   const changed = kinds.filter((k) => cleanPrefix(draft[k.area] ?? "") !== k.prefix);
 
   return (
-    <div className="settings-block">
-      <h2>Numbering</h2>
-      <p className="settings-lead">
-        Evidence, court documents and correspondence each have their own numbers, so they never mix. Change a prefix to
-        number new files differently; files that already have a number keep it.
-      </p>
-      <table className="settings-numbering">
+    <>
+      <SectionHead
+        title="Numbering"
+        lead="Each kind of file has its own numbers, so they never mix."
+        how={<NumberingHow />}
+      />
+      <table className="set-table set-gap">
         <thead>
           <tr>
             <th>Kind</th>
-            <th>Prefix</th>
+            <th>Starts with</th>
             <th>Next number</th>
           </tr>
         </thead>
@@ -75,7 +75,7 @@ export function NumberingCentre() {
                     aria-label={`${k.name} prefix`}
                     value={value}
                     maxLength={11}
-                    style={{ width: 110 }}
+                    className="set-prefix"
                     onChange={(e) => setDraft({ ...draft, [k.area]: e.target.value })}
                   />
                 </td>
@@ -85,7 +85,9 @@ export function NumberingCentre() {
           })}
         </tbody>
       </table>
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <p className="settings-note set-gap">Use 1 to 10 letters or digits. Two kinds cannot start with the same letters.</p>
+      <StatusBand title="A change only affects new files">Files that already have a number keep it.</StatusBand>
+      <div className="settings-actions">
         <Button
           type="primary"
           disabled={!changed.length}
@@ -101,14 +103,13 @@ export function NumberingCentre() {
           Cancel
         </Button>
       </div>
-    </div>
+    </>
   );
 }
 
-export function NumberingRight() {
+function NumberingHow() {
   return (
-    <PanelSection title="How numbering works">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
+    <>
         <p>Each kind of file has its own series: evidence EV-0001, court documents CD-0001, correspondence COR-0001.</p>
         <p>A prefix is 1–10 letters or digits followed by “-”. Two kinds can’t use the same prefix.</p>
         <p>Changing a prefix only affects new files. Old numbers never change, so nothing you have written goes stale.</p>
@@ -116,7 +117,6 @@ export function NumberingRight() {
           A court document or letter marked as evidence gets an evidence copy with its own EV number; the original keeps
           its number.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

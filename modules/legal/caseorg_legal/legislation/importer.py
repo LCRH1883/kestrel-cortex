@@ -4,7 +4,7 @@
   updated in place so notes and uses keep pointing at the same rows.
 - Unchanged sections are not written. Changed or new sections get a fresh search vector.
 - A section missing from the new text is deleted, unless a proceeding has pinned it
-  or written a note on it: then it is kept and marked repealed, so the use stays valid.
+  or written a note on it: then it is kept as an earlier copy, so the use stays valid.
 - Instruments missing from a completed import are removed the same way.
 """
 
@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 EXPECTED = {"act": 980, "regulation": 4950}
 STALE_AFTER = timedelta(minutes=30)  # an active import with no progress for this long has died
 JOB_TIMEOUT_S = 3 * 3600
-SECTION_FIELDS = ("heading", "path", "text", "text_sha", "order", "anchor", "repealed")
+SECTION_FIELDS = ("heading", "path", "text", "text_sha", "order", "anchor", "repealed", "missing_from_source")
 
 
 def official_url(kind: str, code: str) -> str:
@@ -67,8 +67,7 @@ def upsert_instrument(parsed: ParsedInstrument, *, jurisdiction: str, defaults: 
         seen = set()
         for p in parsed.sections:
             seen.add(p.label)
-            values = {"heading": p.heading, "path": p.path, "text": p.text, "text_sha": p.text_sha,
-                      "order": p.order, "anchor": p.anchor, "repealed": p.repealed}
+            values = {key: getattr(p, key) for key in SECTION_FIELDS}
             row = existing.get(p.label)
             if row is None:
                 new.append(Section(instrument=inst, label=p.label, **values))
@@ -88,11 +87,12 @@ def upsert_instrument(parsed: ParsedInstrument, *, jurisdiction: str, defaults: 
             drop = [s.id for s in gone if s.id not in pinned]
             if drop:
                 Section.objects.filter(id__in=drop).delete()
-            keep = [s for s in gone if s.id in pinned and not s.repealed]
+            keep = [s for s in gone if s.id in pinned and not s.missing_from_source]
             for s in keep:
-                s.repealed = True
+                s.missing_from_source = True
+                s.repealed = True  # keep the old inactive marker for older replicas
             if keep:
-                Section.objects.bulk_update(keep, ["repealed"])
+                Section.objects.bulk_update(keep, ["repealed", "missing_from_source"])
             stats["deleted"] += len(drop)
             stats["kept"] += len(pinned)
         if changed:
@@ -117,6 +117,8 @@ def remove_missing(kinds: set[str], seen: dict[str, set[str]]) -> int:
         for inst in qs:
             if (SectionUse.objects.filter(section__instrument=inst).exists()
                     or SectionNote.objects.filter(section__instrument=inst).exists()):
+                # A complete archive may also omit an entire pinned law.
+                inst.sections.filter(missing_from_source=False).update(missing_from_source=True, repealed=True)
                 continue
             inst.delete()
             removed += 1
@@ -237,12 +239,19 @@ def _run(source: LegislationSource) -> None:
                      message=f"Reading {label}… {done} instruments")
     if done == 0:
         raise fetch.FetchError("The download held no legislation files.")
-    removed = remove_missing(kinds, seen)
+    # A skipped file or absent folder is not evidence that the publisher removed
+    # the law. Keep the previous copies until a complete import can replace them.
+    incomplete = bool(failures or stats.rejected or any(not seen[kind] for kind in kinds))
+    removed = 0 if incomplete else remove_missing(kinds, seen)
     result = counts()
     result.update({
         "read": done, "sections_created": totals["created"], "sections_updated": totals["updated"],
         "sections_deleted": totals["deleted"], "sections_kept_pinned": totals["kept"], "instruments_removed": removed,
-        "parse_failures": failures[:50], "rejected_members": stats.rejected[:50],
+        "parse_failures": failures[:50], "rejected_members": stats.rejected[:50], "incomplete": incomplete,
     })
+    message = f"Ready: {result['acts']} Acts, {result['regulations']} Regulations."
+    if incomplete:
+        message = ("Import incomplete. Some laws may be missing or out of date. "
+                   "Previous copies of unread laws were kept. Try the download again.")
     _set(source.id, status=LegislationSource.Status.READY, progress=100, counts=result, imported_at=timezone.now(),
-         message=f"Ready: {result['acts']} Acts, {result['regulations']} Regulations.")
+         message=message)

@@ -1,0 +1,120 @@
+/* All cases as a board: full-height lanes parted by lines, each case a plain row of its lane. */
+.cb-board {
+  display: flex;
+  min-width: 100%;
+  width: max-content;
+  min-height: 100%;
+}
+.cb-lane {
+  flex: 1 0 200px;
+  width: 200px;
+  border-inline-end: 1px solid var(--c-line);
+}
+.cb-lane:last-child {
+  border-inline-end: 0;
+}
+.cb-lane--over {
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+}
+.cb-lane-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--c-ground);
+  border-bottom: 1px solid var(--c-line);
+}
+.cb-lane-head h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.cb-empty {
+  padding: 14px 16px;
+  color: var(--c-text-2);
+}
+.cb-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 12px 10px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.cb-row--current {
+  background: var(--c-selected);
+}
+.cb-row--current .cb-open {
+  font-weight: 600;
+}
+.cb-row--drag {
+  opacity: 0.5;
+}
+.cb-grip {
+  flex: none;
+  cursor: grab;
+  color: var(--c-text-2);
+  line-height: 20px;
+  user-select: none;
+}
+.cb-text {
+  flex: 1;
+  min-width: 0;
+}
+.cb-open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.cb-open:hover {
+  text-decoration: underline;
+}
+.cb-sub {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.cb-move.ant-btn {
+  margin: 4px 0 0 -8px;
+}
+.cs-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cs-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.cs-name {
+  flex: 1;
+}
+.cs-name--hidden {
+  color: var(--c-text-2);
+}
+.cs-actions {
+  display: flex;
+  white-space: nowrap;
+}
+.cs-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from caseorg_core.ai.mcp_server import handle_jsonrpc_message
 from caseorg_core.ai.models import (
@@ -18,10 +19,12 @@ from caseorg_core.ai.tests import ai_world  # noqa: F401 - pytest fixture
 from caseorg_core.audit import actions
 from caseorg_core.audit.models import AuditEvent
 from caseorg_core.cases.models import ClaimIssue, Party, Position, ProceedingParty
+from caseorg_core.chronology.models import Event, EventLink, Precision
 from caseorg_core.citations.models import Anchor, SourceComment
 from caseorg_core.documents.models import Acquisition, EvidenceItem, UseGrant
 from caseorg_core.drafts.models import WorkingDocument
 from caseorg_core.review.models import ItemTag, Restriction
+from caseorg_core.tasks.models import Task
 from caseorg_legal.arguments.legal_fixtures import world  # noqa: F401 - pytest fixture
 from caseorg_legal.arguments.models import Argument, EvidenceUse
 
@@ -42,6 +45,80 @@ def _mcp_call(raw_token: str, tool_name: str, arguments: dict, req_id: int = 1) 
     return body, bool(result.get("isError"))
 
 
+def test_task_and_event_proposals_require_explicit_review(ai_world):
+    client, user, proceeding = ai_world["client"], ai_world["user"], ai_world["C1"]
+    _, token = McpToken.mint(name="planning", created_by=user, proceeding=proceeding)
+    base = "/api/proceedings/C1/ai/proposals"
+    task_count = Task.objects.count()
+    event_count = Event.objects.count()
+    anchor_id = ai_world["anchor_pub"]["id"]
+
+    task, error = _mcp_call(token, "propose_task", {"title": "Check delivery", "due_date": "2026-12-31"})
+    assert not error and task["status"] == "pending"
+    event, error = _mcp_call(token, "propose_event", {
+        "title": "Delivery", "description": "A parcel arrived", "anchor_id": anchor_id,
+    })
+    assert not error and event["status"] == "pending"
+    _, error = _mcp_call(token, "propose_event", {
+        "title": "Bad date", "description": "A parcel arrived", "anchor_id": anchor_id, "date_start": "2026-02-30",
+    })
+    assert error
+    _, error = _mcp_call(token, "propose_event", {"title": "Uncited", "description": "A parcel arrived"})
+    assert error
+    assert Task.objects.count() == task_count
+    assert Event.objects.count() == event_count
+    assert client.get(f"{base}?status=pending").json()["pending_count"] == 2
+
+    response = client.post(f"{base}/{task['proposal_id']}/accept", {"title": "Check parcel delivery"}, format="json")
+    assert response.status_code == 200, response.json()
+    saved_task = Task.objects.get(proceeding=proceeding, title="Check parcel delivery")
+    assert saved_task.due_date == date(2026, 12, 31)
+    assert saved_task.status == Task.Status.TODO
+
+    stored = Proposal.objects.get(pk=event["proposal_id"])
+    assert stored.citations[0]["anchor_id"] == anchor_id
+    # A replica can assign a different local ID. The stable source identity governs review.
+    stored.citations = [{**stored.citations[0], "anchor_id": 0}]
+    stored.save(update_fields=["citations"])
+    view = client.get(f"{base}/{event['proposal_id']}").json()
+    assert view["citations"][0]["anchor_id"] == anchor_id
+    response = client.post(f"{base}/{event['proposal_id']}/accept", {}, format="json")
+    assert response.status_code == 200, response.json()
+    saved_event = Event.objects.get(description="A parcel arrived")
+    assert saved_event.precision == Precision.UNKNOWN
+    assert EventLink.objects.filter(proceeding=proceeding, event=saved_event).exists()
+    assert saved_event.accounts.get().anchor_id == anchor_id
+
+    from caseorg_core.sync import hooks
+    from caseorg_core.sync.identity import uuid_for
+
+    from caseorg_core.sync.export_scope import ExportScope
+
+    handler = hooks.snapshot_handler(Proposal)
+    if handler:
+        assert handler.prepare(stored, None, ExportScope(user), None, {})
+        scope = ExportScope(user)
+        scope._item_ok[Anchor.objects.get(pk=anchor_id).version.evidence_item_id] = False
+        assert not handler.prepare(stored, None, scope, None, {})
+
+    for proposed, record in ((event, saved_event), (task, saved_task)):
+        result = Proposal.objects.get(pk=proposed["proposal_id"])
+        assert result.created_object_id == str(uuid_for(record))
+        assert "id" not in result.created_summary
+        url = f"{base}/{result.pk}"
+        view = client.get(url).json()
+        assert view["created_object_id"] == str(record.pk)
+        assert view["created_summary"]["id"] == record.pk
+        # Numeric PKs from older installations must never resolve by coincidence.
+        result.created_object_id = str(record.pk)
+        result.save(update_fields=["created_object_id"])
+        assert client.get(url).json()["created_object_id"] == ""
+        change = {"model": "ai.Proposal", "fields": {"kind": result.kind}}
+        caps = set(hooks.capabilities())
+        assert hooks.supports_batch([change], caps)
+        assert not hooks.supports_batch([change], caps - {"planning-results-v1"})
+
+
 def test_mcp_propose_tools_only_create_pending_proposals_and_accept_applies_all_kinds(ai_world):  # noqa: F811
     client = ai_world["client"]
     user = ai_world["user"]
@@ -49,7 +126,7 @@ def test_mcp_propose_tools_only_create_pending_proposals_and_accept_applies_all_
     anchor_pub_id = ai_world["anchor_pub"]["id"]
 
     # Ensure a ProceedingParty exists for position proposals
-    party = Party.objects.create(name="Acme Contracting Ltd.")
+    party = Party.objects.create(name="Acme Contracting Ltd.", short_name="Acme")
     ProceedingParty.objects.create(proceeding=c1, party=party, role="Defendant", side=ProceedingParty.Side.OPPOSING)
 
     _, raw_token = McpToken.mint(
@@ -152,6 +229,12 @@ def test_mcp_propose_tools_only_create_pending_proposals_and_accept_applies_all_
         assert data["proposal"]["created_object_type"] == expected_obj_type
         assert data["proposal"]["created_object_id"]
 
+    duplicate, failed = _mcp_call(raw_token, "propose_evidence_use", dict(calls)["propose_evidence_use"])
+    assert failed and duplicate["status"] == 409
+    comment = Proposal.objects.get(pk=proposal_ids["comment"])
+    assert comment.created_summary["label"] == "EV-9501" and comment.created_summary["anchor_id"] == anchor_pub_id
+    assert comment.citations[0]["anchor_id"] == anchor_pub_id
+
     # Verify real domain objects now exist
     assert Position.objects.count() == counts_before["position"] + 1
     assert Argument.objects.count() == counts_before["argument"] + 1
@@ -242,9 +325,10 @@ def test_proposals_enforce_scope_privilege_sealed_and_post_proposal_revocation(a
     ]:
         res, is_err = _mcp_call(raw_hosted, tool_name, args)
         assert is_err is True, (tool_name, args, res)
-        assert res.get("status") == 403
+        # An item that is not in the case at all is simply not found: its existence is not disclosed.
+        assert res.get("status") == (404 if args.get("label") == "EV-9599" else 403)
 
-    # 2. Hosted MCP token WITH AgentPrivilegeOverride covering EV-9502 allows EV-9502,
+    # 2. Hosted MCP token WITH AgentPrivilegeOverride covering EV-9502 still refuses EV-9502,
     #    but STILL refuses sealed (EV-9598) and ungranted (EV-9599)!
     override = AgentPrivilegeOverride.objects.create(
         proceeding=c1,
@@ -262,8 +346,8 @@ def test_proposals_enforce_scope_privilege_sealed_and_post_proposal_revocation(a
         privilege_override=override,
     )
     ok_res, ok_err = _mcp_call(raw_override, "propose_comment", {"anchor_id": priv_anchor_id, "body": "Allowed via override"})
-    assert ok_err is False, ok_res
-    assert ok_res["status"] == "pending"
+    assert ok_err is True, ok_res
+    assert ok_res["status"] == 403
 
     for tool_name, args in [
         ("propose_tag", {"label": "EV-9598", "tag_name": "still-sealed"}),
@@ -273,14 +357,17 @@ def test_proposals_enforce_scope_privilege_sealed_and_post_proposal_revocation(a
     ]:
         res, is_err = _mcp_call(raw_override, tool_name, args)
         assert is_err is True, (tool_name, args, res)
-        assert res.get("status") == 403
+        assert res.get("status") == (404 if args.get("label") == "EV-9599" else 403)
 
     # 3. Post-proposal revocation/sealing: create valid proposals on EV-9501, then seal EV-9501 -> accept MUST refuse!
     p_comment, err1 = _mcp_call(raw_hosted, "propose_comment", {"anchor_id": pub_anchor_id, "body": "Will be sealed"})
     p_tag, err2 = _mcp_call(raw_hosted, "propose_tag", {"label": "EV-9501", "tag_name": "will-be-sealed"})
     p_use, err3 = _mcp_call(raw_hosted, "propose_evidence_use", {"claim_local_id": "A12", "anchor_id": pub_anchor_id})
     p_snip, err4 = _mcp_call(raw_hosted, "propose_snippet", {"title": "Will be sealed", "body": "Body", "anchor_ids": [pub_anchor_id]})
-    assert not any([err1, err2, err3, err4])
+    p_event, err5 = _mcp_call(raw_hosted, "propose_event", {
+        "title": "Will be sealed", "description": "A parcel arrived", "anchor_id": pub_anchor_id,
+    })
+    assert not any([err1, err2, err3, err4, err5])
 
     # Seal EV-9501 AFTER the proposals were created
     Restriction.objects.create(item=pub_item, category=Restriction.Category.SEALED, created_by=user)
@@ -290,7 +377,8 @@ def test_proposals_enforce_scope_privilege_sealed_and_post_proposal_revocation(a
     uses_before = EvidenceUse.objects.count()
     snippets_before = Snippet.objects.count()
 
-    for p_res in (p_comment, p_tag, p_use, p_snip):
+    events_before = Event.objects.count()
+    for p_res in (p_comment, p_tag, p_use, p_snip, p_event):
         acc = client.post(f"/api/proceedings/C1/ai/proposals/{p_res['proposal_id']}/accept", {}, format="json")
         assert acc.status_code == 403, (p_res, acc.content)
         # Proposal remains pending and no domain object was created
@@ -300,6 +388,7 @@ def test_proposals_enforce_scope_privilege_sealed_and_post_proposal_revocation(a
     assert ItemTag.objects.count() == tags_before
     assert EvidenceUse.objects.count() == uses_before
     assert Snippet.objects.count() == snippets_before
+    assert Event.objects.count() == events_before
 
 
 def test_mcp_proposal_links_agent_run_and_appends_proposal_event(ai_world):  # noqa: F811
@@ -340,8 +429,26 @@ def test_mcp_proposal_links_agent_run_and_appends_proposal_event(ai_world):  # n
     assert by_run.status_code == 200
     assert [p["id"] for p in by_run.json()["proposals"]] == [proposal.id]
 
+    AgentEvent.objects.create(run=run, seq=ev.seq + 1, kind="status", summary="Synthetic")
     runs_resp = client.get("/api/proceedings/C1/ai/runs")
     assert runs_resp.status_code == 200
     matching = [r for r in runs_resp.json() if r["run_id"] == run.run_id]
     assert len(matching) == 1
-    assert matching[0]["proposal_count"] == 1
+    assert matching[0]["proposal_count"] == 1 and matching[0]["event_count"] == 2
+
+
+def test_revoked_citation_blocks_edited_accept_but_allows_rejection(ai_world):
+    client = ai_world["client"]
+    proposal = Proposal.objects.create(
+        proceeding=ai_world["C1"], kind="deadline", title="Synthetic confidential detail",
+        created_by=ai_world["user"], payload={"date": "2031-06-04", "from": "EV-9501"},
+        citations=[{"label": "EV-9502", "version": 1, "quote": "Synthetic confidential detail"}],
+    )
+    url = f"/api/proceedings/C1/ai/proposals/{proposal.pk}"
+    assert UseGrant.objects.filter(acquisition__evidence_item__label="EV-9502").update(status="revoked")
+    response = client.post(f"{url}/accept", {"payload": proposal.payload}, format="json")
+    assert response.status_code == 403
+    result = client.post(f"{url}/reject", {}, format="json").json()["proposal"]
+    assert result["status"] == "rejected"
+    assert not result["payload"] and not result["citations"]
+    assert "Synthetic confidential detail" not in str(result)

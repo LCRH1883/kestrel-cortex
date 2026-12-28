@@ -69,10 +69,13 @@ def fuzzy(sc, query: str, wanted: set[str], allowed: set[str] | None) -> Result:
     return Result(mode="fuzzy", hits=hits)
 
 
-def meaning(user, sc, vector: list[float] | None, allowed: set[str] | None) -> Result:
+def meaning(user, sc, vector: semantic.QueryVector | None, allowed: set[str] | None) -> Result:
     from . import service
 
     ids = selected_ids(allowed, "block:")
+    if sc.narrowed:  # before ranking, so the best of this place are not lost behind better hits elsewhere
+        here = set(service._blocks(sc).order_by().values_list("pk", flat=True))
+        ids = here if ids is None else ids & here
     hits, index = semantic.ranked(user, sc.proceeding, vector, block_ids=ids, limit=service.CANDIDATE_CAP)
     if not index["indexed"]:
         return Result(notice="No permitted passages are indexed for meaning search. Showing ordinary search.", index=index)

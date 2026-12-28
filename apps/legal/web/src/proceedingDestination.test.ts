@@ -3,7 +3,7 @@ import { it } from "node:test";
 import { proceedingDestination } from "./proceedingDestination.ts";
 
 it("keeps the section and strips case-specific records and selections", () => {
-  for (const section of ["claims", "applications", "chats", "drafts", "documents", "analysis/incidents"]) {
+  for (const section of ["claims", "applications", "evidence-emails", "chats", "drafts", "documents", "analysis/incidents"]) {
     assert.equal(proceedingDestination("B", `/c/A/${section}/123`, "?item=234"), `/c/B/${section}`);
   }
   assert.equal(proceedingDestination("B", "/c/A/chats/timeline", "?item=1"), "/c/B/chats/timeline");

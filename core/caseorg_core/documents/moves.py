@@ -20,6 +20,7 @@ from django_q.tasks import async_task
 
 from caseorg_core import audit
 from caseorg_core.audit import actions
+from caseorg_core.platform import files
 
 from . import vault, volumes
 from .models import Blob
@@ -64,7 +65,7 @@ def _unlink(path: Path) -> None:
         os.chmod(path, 0o644)
     except OSError:
         pass
-    path.unlink(missing_ok=True)
+    files.remove(path)
 
 
 def _place(src: Path, dest_root: Path, blob: Blob, dest_label: str) -> Path:
@@ -81,7 +82,7 @@ def _place(src: Path, dest_root: Path, blob: Blob, dest_label: str) -> Path:
         if _copy(src, part) != blob.sha256:
             raise MoveError("The file at its current place does not match its recorded SHA-256. Nothing was moved.")
         final.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(part, final)
+        files.replace(part, final)
     finally:
         part.unlink(missing_ok=True)
     try:

@@ -69,7 +69,11 @@ def evidence_uses(request: Request, code: str) -> Response:
             acquisition_id=data.get("acquisition_id"),
         )
     except services.UseError as exc:
-        return Response({"detail": str(exc)}, status=exc.status)
+        body = {"detail": str(exc)}
+        if exc.existing is not None:
+            # The same passage of the same file is already linked through another item: offer to open it.
+            body.update(code="same_file_linked", existing_use=services.use_payload(exc.existing, request.user))
+        return Response(body, status=exc.status)
     return Response(services.use_payload(use, request.user), status=201)
 
 
@@ -171,6 +175,16 @@ def argument_detail(request: Request, code: str, argument_id: int) -> Response:
     except services.UseError as exc:
         return Response({"detail": str(exc)}, status=exc.status)
     return Response(_one(proceeding, argument.id, request.user))
+
+
+@api_view(["GET"])
+def argument_evidence_options(request: Request, code: str, argument_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    argument = _argument_or_404(proceeding, argument_id)
+    return Response(
+        [services.use_payload(use, request.user) for use in services.argument_evidence_options(argument)],
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @api_view(["POST"])

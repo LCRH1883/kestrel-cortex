@@ -1,0 +1,24 @@
+parties
+Fern Gable | Gable | plaintiff
+Loombrook Foods Inc. | Loombrook | defendant
+page
+No. S-966968
+Kelowna Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: FERN GABLE, PLAINTIFF
+AND: LOOMBROOK FOODS INC., DEFENDANT
+ORDER MADE AFTER APPLICATION
+Having considered the affidavits and heard both counsel on August 5, 2025,
+THIS COURT ORDERS THAT:
+1. The plaintiff may rely on the second affidavit filed out of time.
+2. Loombrook must produce the temperature readings recorded on July 9, 2024 no later than August 18, 2025.
+page
+3. Gable shall send a proposed sampling plan to the defendant by August 22, 2025.
+4. Within three business days after delivery of the plan, the defendant is to nominate a laboratory.
+5. Liberty to apply is reserved.
+BY THE COURT
+Registrar
+expect
+2 | 2025-08-18 | Loombrook Foods Inc.
+3 | 2025-08-22 | Fern Gable
+4 | - | Loombrook Foods Inc.

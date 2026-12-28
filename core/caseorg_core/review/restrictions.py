@@ -15,6 +15,7 @@ from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents.models import Acquisition, EvidenceItem
 
+from . import copy_protection
 from .models import Restriction, RestrictionChange
 
 
@@ -32,8 +33,10 @@ def create_restriction(
     effective_to=None,
     user,
     at=None,
+    pass_on: bool = True,
 ) -> Restriction:
-    """Create a restriction, append its initial RestrictionChange row, and audit the action."""
+    """Create a restriction, append its initial RestrictionChange row, and audit the action. Copies of the item in the
+    same cases get it too; ``passed_to`` on the result names them."""
     proceedings = list(proceedings)
     r = Restriction.objects.create(
         item=item,
@@ -56,6 +59,7 @@ def create_restriction(
         changed_at=at or r.created_at,
     )
     _audit_restriction(user, actions.RESTRICTION_ADDED, r, proceedings)
+    r.passed_to = copy_protection.pass_on_restriction(r, proceedings, user) if pass_on else []
     return r
 
 

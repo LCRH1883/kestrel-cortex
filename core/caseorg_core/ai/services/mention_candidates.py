@@ -25,26 +25,30 @@ from dataclasses import dataclass
 
 from caseorg_core.cases.name_forms import compared, long_enough, term_pattern
 
+from .calendar_forms import full_dates, mask_identifiers
+from .english_dates import MONTHS
+
 ENGINE = "dictionary-v1"
 MAX_TEXT = 200_000  # code points per call; callers pass one block or message at a time
-MONTHS = {name: i for i, names in enumerate((
-    (), ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",), ("june", "jun"),
-    ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"), ("october", "oct"), ("november", "nov"),
-    ("december", "dec"),
-)) for name in names}
 # English month names count only as written in title or upper case, so "you may 4" is not a date.
 _MONTH = "|".join(form for name in sorted(MONTHS, key=len, reverse=True) for form in (name.title(), name.upper()))
 _NO_DIGIT_BEFORE, _NO_DIGIT_AFTER = r"(?<![\d.,/-])", r"(?![\d/-]|[.,]\d)"
 _NO_WORD_BEFORE = r"(?<![\w.,/-])"
+_SPACE = r"[ \t\u00a0]*"  # spaces around separators, not a jump to a different row
+_YMD_END = rf"{_NO_DIGIT_AFTER}(?!(?!T\d\d:)[A-Za-z_])"
 DATE_PATTERNS = (  # (pattern, order); earlier patterns win where two overlap
     (rf"{_NO_DIGIT_BEFORE}(?P<y>\d{{4}})\s*년\s*(?P<m>\d{{1,2}})\s*월\s*(?P<d>\d{{1,2}})\s*일", "ymd"),
     (rf"{_NO_DIGIT_BEFORE}(?P<y>\d{{4}})\s*년\s*(?P<m>\d{{1,2}})\s*월(?!\s*\d)", "ym"),
     (rf"{_NO_DIGIT_BEFORE}(?P<m>\d{{1,2}})\s*월\s*(?P<d>\d{{1,2}})\s*일", "md"),
-    (rf"{_NO_WORD_BEFORE}(?P<y>\d{{4}})-(?P<m>\d{{1,2}})-(?P<d>\d{{1,2}}){_NO_DIGIT_AFTER}", "ymd"),
-    (rf"{_NO_WORD_BEFORE}(?P<y>\d{{4}})\.\s?(?P<m>\d{{1,2}})\.\s?(?P<d>\d{{1,2}})\.?{_NO_DIGIT_AFTER}", "ymd"),
+    (rf"{_NO_WORD_BEFORE}(?P<y>\d{{4}}){_SPACE}(?P<sep>[-/]){_SPACE}(?P<m>\d{{1,2}})"
+     rf"{_SPACE}(?P=sep){_SPACE}(?P<d>\d{{1,2}}){_YMD_END}", "ymd"),
+    (rf"{_NO_WORD_BEFORE}(?P<y>\d{{4}}){_SPACE}\.{_SPACE}(?P<m>\d{{1,2}})"
+     rf"{_SPACE}\.{_SPACE}(?P<d>\d{{1,2}})\.?{_YMD_END}", "ymd"),
     (rf"{_NO_WORD_BEFORE}(?P<a>\d{{1,2}})(?P<sep>[/.-])(?P<b>\d{{1,2}})(?P=sep)(?P<y>\d{{4}}|\d{{2}}){_NO_DIGIT_AFTER}",
      "numeric"),
-    (rf"{_NO_WORD_BEFORE}(?P<d>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<mn>{_MONTH})"
+    (rf"{_NO_WORD_BEFORE}(?P<d>\d{{1,2}})-(?P<mn>{_MONTH})-(?P<y>\d{{4}}){_YMD_END}", "d_mon"),
+    (rf"{_NO_WORD_BEFORE}(?P<mn>{_MONTH})-(?P<d>\d{{1,2}})-(?P<y>\d{{4}}){_YMD_END}", "mon_d"),
+    (rf"{_NO_WORD_BEFORE}(?P<d>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:(?:day\s+)?of\s+)?(?P<mn>{_MONTH})"
      rf"(?:\.?,?\s+(?P<y>\d{{4}}))?(?![\w])", "d_mon"),
     (rf"(?<![\w])(?P<mn>{_MONTH})\.?\s+(?P<d>\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(?P<y>\d{{4}}))?(?![\w])", "mon_d"),
     (rf"(?<![\w])(?P<mn>{_MONTH})\.?\s+(?P<y>\d{{4}})(?![\w])", "mon_y"),
@@ -114,11 +118,12 @@ def find_names(text: str, index: dict[str, tuple[int, ...]]) -> list[Mention]:
 
 
 def _valid(year: int, month: int, day: int) -> bool:
-    return 1 <= month <= 12 and 1 <= day <= monthrange(year, month)[1]
+    return 1 <= year <= 9999 and 1 <= month <= 12 and 1 <= day <= monthrange(year, month)[1]
 
 
-def _years(raw: str) -> list[int]:
-    return [int(raw)] if len(raw) == 4 else [1900 + int(raw), 2000 + int(raw)]
+def year_options(raw: str) -> tuple[int, ...]:
+    """Keep both centuries when only the last two digits were written."""
+    return (int(raw),) if len(raw) == 4 else (1900 + int(raw), 2000 + int(raw))
 
 
 def _readings(m: re.Match, order: str) -> tuple[tuple[str, ...], str]:
@@ -126,10 +131,11 @@ def _readings(m: re.Match, order: str) -> tuple[tuple[str, ...], str]:
     month = MONTHS[g["mn"].casefold()] if g.get("mn") else None
     if order == "ym" or order == "mon_y":
         month = month or int(g["m"])
-        return ((f"{int(g['y']):04d}-{month:02d}",) if 1 <= month <= 12 else ()), "month"
+        year = int(g["y"])
+        return ((f"{year:04d}-{month:02d}",) if _valid(year, month, 1) else ()), "month"
     if order == "numeric":
         a, b = int(g["a"]), int(g["b"])
-        found = {(y, mo, d) for y in _years(g["y"]) for mo, d in ((a, b), (b, a)) if _valid(y, mo, d)}
+        found = {(y, mo, d) for y in year_options(g["y"]) for mo, d in ((a, b), (b, a)) if _valid(y, mo, d)}
         return tuple(sorted(f"{y:04d}-{mo:02d}-{d:02d}" for y, mo, d in found)), "day"
     month, day = month or int(g["m"]), int(g["d"])
     if not g.get("y"):
@@ -139,17 +145,24 @@ def _readings(m: re.Match, order: str) -> tuple[tuple[str, ...], str]:
 
 
 def find_dates(text: str) -> list[Mention]:
-    taken: list[tuple[int, int]] = []
+    text = mask_identifiers(text)
+    # Mark occupied code points once instead of comparing each timestamp with every
+    # earlier timestamp. An impossible full date must not reappear as a partial date.
+    taken = bytearray(len(text))
     out = []
+    for start, end, (y, m, d), _ in full_dates(text):
+        taken[start:end] = b"\x01" * (end - start)
+        if _valid(y, m, d):
+            out.append(Mention("date", start, end, text[start:end], readings=(f"{y:04d}-{m:02d}-{d:02d}",), precision="day"))
     for pattern, order in _DATES:
         for m in pattern.finditer(text):
-            if any(m.start() < end and start < m.end() for start, end in taken):
+            if taken.find(b"\x01", m.start(), m.end()) >= 0:
                 continue
+            taken[m.start():m.end()] = b"\x01" * (m.end() - m.start())
             readings, precision = _readings(m, order)
             if readings:
-                taken.append((m.start(), m.end()))
                 out.append(Mention("date", m.start(), m.end(), m.group(0), readings=readings, precision=precision))
-    return out
+    return sorted(out, key=lambda mention: mention.start)
 
 
 def scan(text: str, index: dict[str, tuple[int, ...]]) -> Scan:

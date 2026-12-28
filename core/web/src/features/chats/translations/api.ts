@@ -8,8 +8,12 @@ export type TranslationMethod = "manual" | "local_ai" | "hosted_ai";
 export type TranslationStatus = "candidate" | "approved" | "edited" | "rejected";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
-/** `transcript`, `transcript_long`: voice notes (by file name) whose transcript got no translation. */
-export type ProblemCode = "missing" | "extra" | "repeated" | "empty" | "transcript" | "transcript_long";
+/**
+ * `transcript`, `transcript_long`: voice notes (by file name) whose transcript got no translation.
+ * `left_out`, `transcript_left_out`: translated with a marker, because a part is addressed to an AI.
+ */
+export type ProblemCode =
+  | "missing" | "extra" | "repeated" | "empty" | "transcript" | "transcript_long" | "left_out" | "transcript_left_out";
 
 export interface TranslationJob {
   job_id: string;
@@ -21,7 +25,7 @@ export interface TranslationJob {
   ai_profile: string;
   model: string;
   destination: "local_ai" | "hosted_ai";
-  /** What the AI left out, added, doubled or left empty, by message number. Nothing was saved for those. */
+  /** What the AI left out, added, doubled or left empty, by message number. Nothing was saved for those, except the two `left_out` codes. */
   problems: { code: ProblemCode; messages: (number | string)[] }[];
   /** Messages that were not sent at all (marked not for court, for a hosted AI), and why; `transcripts`: the voice notes whose transcript was not sent either. */
   skipped?: { count: number; messages: number[]; reason: string; transcripts?: string[] } | null;

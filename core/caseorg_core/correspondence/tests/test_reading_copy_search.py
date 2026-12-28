@@ -226,3 +226,45 @@ def test_place_email_and_attachments_in_binder_respects_privilege(user, client):
     assert ok.status_code == 201, ok.content
     assert [p["label"] for p in ok.json()["placed"]] == [out.label]
     assert len(ok.json()["skipped"]) == 1 and ok.json()["skipped"][0]["reason"] == "privileged"
+
+
+def test_recipient_roles_and_intersecting_mail_filters(user, client):
+    case = Proceeding.objects.get(code="C1")
+    labels = []
+    for i, role in enumerate(["To", "Cc", "Bcc"]):
+        recipients = "Sam <sam@example.invalid>"
+        if role != "To":
+            recipients = f"Lee <lee@example.invalid>\r\n{role}: {recipients}"
+        mail = _raw_eml(frm="Pat <pat@example.invalid>", to=recipients, subject="Filtered mail",
+                        date=f"Sat, {14 + i} Mar 2026 13:45:00 +0000", body="Items arrived.",
+                        mid=f"recipients-{i}@example.invalid")
+        labels.append(_import_email(user, mail, f"recipients-{i}.eml", case, f"recipients-{i}").label)
+
+    def results(q, **filters):
+        res = client.get("/api/proceedings/C1/correspondence", {"q": q, **filters})
+        assert res.status_code == 200
+        return [h["label"] for h in res.json()["results"]]
+
+    assert results("to:Sam") == labels
+    assert results("cc:Sam") == labels[1:2]
+    assert results("bcc:Sam") == labels[2:]
+    assert results('to:Lee cc:"Sam"') == labels[1:2]
+    assert results("to:Lee bcc:Sam") == labels[2:]
+    assert results("after:2026-03-16 after:2026") == labels[2:]
+    assert results("before:2026-03-14 before:2026") == labels[:1]
+    assert results("after:2026-03-16", after="2026-03-15") == labels[2:]
+    assert results("before:2026-03-14", before="2026-03-15") == labels[:1]
+    for q, filters in (
+        ("after:0000", {}), ("before:2025-02-29", {}), ("", {"after": "2025-02-31"}),
+        ("privilege:typo", {}), ("privilege:claimed privilege:none", {}),
+        ("privilege:claimed", {"privilege": "none"}), ("has:attachment -has:attachment", {}),
+        ("-has:attachment", {"has_attachment": "1"}), ("type:letter", {"type": "email"}),
+    ):
+        response = client.get("/api/proceedings/C1/correspondence", {"q": q, **filters})
+        assert response.status_code == 200 and not response.json()["results"], (q, filters)
+        assert response.json().get("notice"), (q, filters)
+    for query, expected in (("cc:Sam", labels[1:2]), ("bcc:Sam", labels[2:]), ("privilege:typo", [])):
+        result = client.get("/api/proceedings/C1/search", {"q": query, "kinds": "correspondence"}).json()
+        assert [r["label"] for r in result["results"]] == expected
+        if not expected:
+            assert result["notice"]

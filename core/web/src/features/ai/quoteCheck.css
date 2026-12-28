@@ -1,0 +1,19 @@
+/* A quote with its check (QuoteCheckChip.tsx); the chip itself is the shared status chip. */
+.qc-quote {
+  margin: 4px 0 12px;
+}
+.qc-source {
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 3px solid var(--c-line-strong);
+  font-family: var(--font-serif);
+  white-space: pre-wrap;
+}
+.qc-ai {
+  margin: 6px 0 0 15px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.qc-ai-label {
+  font-weight: 600;
+}

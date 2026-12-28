@@ -1,0 +1,20 @@
+parties
+Elin Goldmere | Goldmere | applicant
+Kerr Hillstead | Hillstead | respondent
+Nora Peckvale | Peckvale | respondent
+page
+1. At the resumed hearing the parties identified three disputed entries in the partnership ledger.
+2. Elin Goldmere is to send a schedule of those entries to both respondents by 12 February 2027.
+3. No later than 26 February 2027, Kerr Hillstead must produce the cash book to the applicant.
+4. Nora Peckvale must allow the applicant to inspect the original receipts within ten working days of service of the schedule.
+5. The applicant may take photographs in the course of inspection.
+page
+6. Each respondent is prohibited from altering the ledger while the accounts are under review.
+7. If an entry is conceded, the applicant shall notify the court promptly of the concession.
+8. All other questions are adjourned.
+expect
+2 | 2027-02-12 | Elin Goldmere
+3 | 2027-02-26 | Kerr Hillstead
+4 | - | Nora Peckvale
+6 | - | -
+7 | - | Elin Goldmere

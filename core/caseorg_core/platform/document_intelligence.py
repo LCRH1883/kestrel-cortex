@@ -7,6 +7,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 class Feature(StrEnum):
+    EVIDENCE_LINKING = "evidence-linking"
     TABLES = "tables"
     SPREADSHEET_IMPORT = "spreadsheet-import"
     ENTITY_MATCHING = "entity-matching"

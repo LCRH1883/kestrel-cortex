@@ -1,0 +1,20 @@
+/* The private review of one item (ReviewPanel.tsx). */
+.review-lead { display: grid; gap: 4px; padding: 12px var(--inspector-gutter, 16px); }
+.review-switch { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.review-switch > div { min-width: 0; }
+.review-switch > .ant-switch { flex: none; margin-top: 3px; }
+.review-switch-label { font-weight: 600; }
+.review-form { padding-block: 8px; }
+.review-grounds.ant-checkbox-group { display: grid; gap: 4px; }
+.review-wide.ant-select { width: 100%; }
+.review-until { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.review-until > .ant-input { width: 150px; }
+
+.review-restriction { display: flex; align-items: flex-start; gap: 8px; padding-block: 3px; }
+.review-restriction-words { flex: 1; min-width: 0; font-size: 13px; line-height: 22px; color: var(--c-text-2); overflow-wrap: anywhere; }
+
+.review-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.review-tags > .ev-tag-chip { display: inline-flex; align-items: center; gap: 5px; line-height: 24px; }
+.review-tags .ant-btn { width: 20px; min-width: 20px; height: 20px; font-size: 11px; }
+
+.tag-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c-text-3); }

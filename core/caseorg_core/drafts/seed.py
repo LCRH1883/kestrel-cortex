@@ -14,8 +14,11 @@ SENTENCE = "The approval request is still pending."
 TITLE = "Approval still pending (EV-0042)"
 
 
-def _page5_block(user):
-    item = EvidenceItem.objects.filter(label="EV-0042").first()
+def _page5_block(user, proceeding=None):
+    qs = EvidenceItem.objects.filter(label="EV-0042")
+    if proceeding is not None:
+        qs = qs.filter(proceeding=proceeding)
+    item = qs.order_by("id").first()
     if item is None:
         return None
     version = item.versions.order_by("number").first()
@@ -38,13 +41,13 @@ def seed(user) -> list[str]:
         return []
     if WorkingDocument.objects.filter(proceeding=c1, title=TITLE).exists():
         return ["Drafts: C1 demo note already present"]
-    block = _page5_block(user)
+    block = _page5_block(user, c1)
     if block is None or SENTENCE not in block.text:
         return ["Drafts: EV-0042 page 5 text not available; demo note skipped"]
     anchor = services.ensure_block_anchor(block=block, quote=SENTENCE, user=user)
     visible = services.VisibilityCache(c1)
     sections = services.sections_for_anchors(c1, [anchor.id], visible)
-    built = services.build_markdown(TITLE, sections)
+    built = services.build_markdown(sections)
     content = built.content + (
         "\nThis supports allegation A2: as of May 3, 2024 the request had not been decided.\n"
     )

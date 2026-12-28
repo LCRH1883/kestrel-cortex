@@ -1,9 +1,10 @@
-import { CopyOutlined, ExportOutlined, EyeOutlined, LinkOutlined, PlusOutlined, ShareAltOutlined } from "@ant-design/icons";
+import { CopyOutlined, ExportOutlined, EyeOutlined, LinkOutlined, PlusOutlined, ShareAltOutlined } from "@caseorg/ui/icons";
 import type { App } from "antd";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { chronologyEventUrl } from "@caseorg/ui/links/urls";
 import type { ChronEvent } from "./types";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
+import { OPEN_NEW } from "../settings/newWindow";
 
 type MessageInstance = ReturnType<typeof App.useApp>["message"];
 
@@ -24,7 +25,7 @@ export function eventMenuItems(
   const shareTargets = others.filter((p) => !e.cases.includes(p.code));
   return [
     { key: "open", label: "Open", icon: <EyeOutlined />, onSelect: a.onOpen },
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
     { type: "divider" },
     {
       key: "account",

@@ -1,0 +1,33 @@
+/* A date to do something by, and where it comes from (DueDateFields.tsx). */
+.due-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.due-field > label,
+.due-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.due-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.due-row > .due-field {
+  flex: 0 0 160px;
+}
+
+.due-row > .due-how {
+  flex: 1 1 220px;
+}
+
+.due-field > .ant-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}

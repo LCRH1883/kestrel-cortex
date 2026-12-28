@@ -114,7 +114,8 @@ def test_ai_question_records_what_was_sent_and_where(user, c1, monkeypatch, djan
     profile = AiProfile.objects.create(name="Fake hosted", kind=AiProfile.Kind.ANTHROPIC, destination="hosted_ai",
                                        model_id="fake", api_key_env="AUDIT_TEST_KEY")
     monkeypatch.setenv("AUDIT_TEST_KEY", "synthetic-not-a-key")
-    monkeypatch.setattr(providers.embedding_service, "hybrid_retrieve", lambda *a, **k: [{"label": "EV-1"}])
+    monkeypatch.setattr(providers.embedding_service, "hybrid_retrieve", lambda *a, **k: [
+        {"label": "EV-1", "version": 1, "page": 1, "quote": "Made-up words of a letter."}])
 
     def refuse(self, profile, **kwargs):
         raise providers.ProviderError("offline in tests", status_code="provider_error")

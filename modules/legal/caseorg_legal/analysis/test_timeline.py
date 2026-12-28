@@ -155,6 +155,81 @@ def test_month_precision_spans_the_month_without_a_day(t):
     assert e4["date_label"] == "May 2024" and not re.search(r"\b1\b|\d+,", e4["date_label"])
 
 
+
+def test_may_accounts_keep_compatible_precision_and_competing_after_date_separate(t):
+    event = t["e4"]
+    case = Proceeding.objects.get(code="T1")
+    user = event.created_by
+
+    def account(label, **fields):
+        _, _, anchor = _source(user, label, [case])
+        return EventAccount.objects.create(
+            event=event, anchor=anchor, recorded_on=date(2024, 6, 10), created_by=user, **fields,
+        )
+
+    month = account("EV-MONTH", precision="month", date_start=date(2024, 5, 1),
+                    date_text="May", wording="I remember it happened in May.")
+    day = account("EV-DAY", precision="day", date_start=date(2024, 5, 6),
+                  date_text="May 6", wording="It happened on May 6.")
+    before = everything(tl(t["client"]))
+    assert before[f"event:{event.id}"]["disputed"] is False
+    assert before[f"account:{day.id}"]["date_conflict"] is False
+
+    later = account("EV-AFTER", precision="unknown", relation=EventAccount.Relation.COMPETING,
+                    date_text="after May 8", wording="It was after May 8.")
+    occurrence = everything(tl(t["client"]))
+    event_item = occurrence[f"event:{event.id}"]
+    assert (event_item["date_label"], event_item["display"], event_item["uncertain"]) == ("May 2024", "range", True)
+    assert (event_item["competing_count"], event_item["date_conflict_count"], event_item["disputed"]) == (1, 0, True)
+
+    reported = tl(t["client"], query="dimension=reported&from=2024-05-06&to=2024-05-06")
+    placed = {item["account_id"]: item for item in reported["items"]}
+    assert placed[day.id]["start"] == "2024-05-06"
+    assert placed[month.id]["display"] == "range" and placed[month.id]["uncertain"]
+    assert placed[month.id]["recorded_on"] == "2024-06-10"
+    assert later.id not in placed
+    assert everything(reported)[f"account:{later.id}"]["start"] is None
+    statements = everything(tl(t["client"], query="dimension=statement"))
+    for source, label, precision in ((month, "May 2024", "month"), (day, "May 6, 2024", "day"),
+                                     (later, "Date unknown", "unknown")):
+        item = statements[f"account:{source.id}"]
+        assert item["start"] == "2024-06-10"
+        assert item["account_date"]["precision"] == precision
+        assert item["account_date"]["date_label"] == label
+        assert item["account_date"]["date_text"] == source.date_text
+        assert item["source"]["anchor_id"] == source.anchor_id
+        assert item["disputed"] is (source == later)
+    later.refresh_from_db()
+    assert later.date_start is None and later.date_end is None
+
+
+def test_disjoint_account_dates_are_visible_only_in_their_permitted_scope(t):
+    event = t["e4"]
+    t1 = Proceeding.objects.get(code="T1")
+    t2 = Proceeding.objects.get(code="T2")
+    EventLink.objects.create(event=event, proceeding=t2)
+    _, _, permitted = _source(event.created_by, "EV-MAY6", [t1, t2])
+    _, _, restricted = _source(event.created_by, "EV-MAY9", [t2])
+    first = EventAccount.objects.create(
+        event=event, anchor=permitted, precision="day", date_start=date(2024, 5, 6),
+        recorded_on=date(2024, 6, 10), created_by=event.created_by,
+    )
+    other = EventAccount.objects.create(
+        event=event, anchor=restricted, precision="day", date_start=date(2024, 5, 9),
+        date_end=date(2024, 5, 12), range_meaning="between", recorded_on=date(2024, 6, 11),
+        created_by=event.created_by,
+    )
+    strict = everything(tl(t["client"], query="compare=T2&mode=strict"))
+    assert strict[f"event:{event.id}"]["date_conflict_count"] == 0
+    assert strict[f"account:{first.id}"]["date_conflict"] is False
+    assert f"account:{other.id}" not in strict
+
+    union = everything(tl(t["client"], query="compare=T2"))
+    assert union[f"event:{event.id}"]["date_conflict_count"] == 2
+    assert union[f"event:{event.id}"]["disputed"] is True
+    assert union[f"account:{first.id}"]["date_conflict"] is True
+    assert union[f"account:{other.id}"]["date_conflict"] is True
+
 def test_undated_event_only_in_undated_context(t):
     out = tl(t["client"])
     eid = f"event:{t['e5'].id}"
@@ -296,3 +371,119 @@ def test_queries_are_bounded(t, django_assert_max_num_queries):
     with django_assert_max_num_queries(30):
         out = tl(t["client"], query="compare=T2")
     assert len(out["items"]) > 60
+
+
+def test_witness_lens_uses_recorded_roles_and_attributed_accounts(t):
+    from ..people.models import CaseRole
+
+    witness_event = f"event:{t['e2'].id}"
+    only = everything(tl(t["client"], query="lens=witness"))
+    assert set(only) == {witness_event}
+
+    proceeding = Proceeding.objects.get(code="T1")
+    CaseRole.objects.create(proceeding=proceeding, party=t["lee"], role=CaseRole.Role.WITNESS)
+    items = everything(tl(t["client"], query="lens=witness&dimension=statement"))
+    assert set(items) == {f"account:{t['corr'].id}"}
+    assert next(iter(items.values()))["start"] == "2024-04-04"
+
+
+def test_court_procedure_projects_recorded_steps_and_preserves_unknown_dates(t):
+    from ..register.models import ProceduralEvent
+
+    t1, t2 = (Proceeding.objects.get(code=code) for code in ("T1", "T2"))
+    hearing = ProceduralEvent.objects.create(
+        proceeding=t1, recorded_by=t["e1"].created_by, event_kind="heard", title="Recorded appearance",
+        event_date=date(2024, 4, 2), event_time=time(10, 30), certainty="provisional",
+    )
+    note = ProceduralEvent.objects.create(
+        proceeding=t1, recorded_by=t["e1"].created_by, event_kind="note", title="Date not recorded",
+    )
+    ProceduralEvent.objects.create(
+        proceeding=t2, recorded_by=t["e1"].created_by, event_kind="entered", title="Other case order",
+    )
+    out = tl(t["client"], query="lens=procedure&compare=T2&mode=strict")
+    assert [row["id"] for row in out["items"]] == [f"procedure:{hearing.id}"]
+    assert out["items"][0]["start"] == "2024-04-02T10:30"
+    assert out["items"][0]["uncertain"]
+    assert [row["id"] for row in out["context"]["undated"]] == [f"procedure:{note.id}"]
+
+
+def test_documents_lens_respects_correspondence_source_scope(t):
+    from ..register.correspondence_models import CorrespondenceEntry
+
+    proceeding = Proceeding.objects.get(code="T1")
+    kwargs = {"proceeding": proceeding, "created_by": t["e1"].created_by}
+    letter = CorrespondenceEntry.objects.create(subject="Recorded letter", **kwargs)
+    CorrespondenceEntry.objects.create(
+        subject="Email without a grant", source_email=t["hidden"].anchor.version.evidence_item, **kwargs
+    )
+    out = tl(t["client"], query="lens=documents")
+    assert not out["items"]
+    assert [row["id"] for row in out["context"]["undated"]] == [f"letter:{letter.id}"]
+
+
+def test_a_tracked_email_is_on_the_documents_lens_once(t):
+    from caseorg_core.correspondence.models import Correspondence
+    from caseorg_core.correspondence.services.ingest import AREA
+
+    from ..register.correspondence_models import CorrespondenceEntry
+
+    proceeding = Proceeding.objects.get(code="T1")
+    item, _, _ = _source(t["e1"].created_by, "EV-MAIL", [proceeding])
+    item.area = AREA
+    item.save(update_fields=["area"])
+    message = Correspondence.objects.create(
+        evidence_item=item, subject="Tracked email", date_precision="minute",
+        sent_at_reported="2024-04-04T17:30:00-07:00",
+    )
+    CorrespondenceEntry.objects.create(
+        proceeding=proceeding, subject="Tracked email", source_email=item, correspondence_date=date(2024, 4, 5),
+        created_by=t["e1"].created_by,
+    )
+    out = tl(t["client"], query="lens=documents")
+    assert [row["id"] for row in out["items"]] == [f"message:T1:{message.id}"]
+    assert not out["context"]["undated"]
+
+
+def test_documents_lens_combines_visible_register_versions_and_mail(t):
+    from caseorg_core.correspondence.models import Correspondence
+    from caseorg_core.correspondence.services.ingest import AREA
+
+    from ..register.models import DocumentFamily, DocumentFamilyVersion, DocumentType
+
+    proceeding = Proceeding.objects.get(code="T1")
+    doc_type = DocumentType.objects.create(code="timeline-test", name="Test document", home_class=1)
+    family = DocumentFamily.objects.create(
+        proceeding=proceeding, doc_type=doc_type, home_class=1, display_label="Recorded document",
+        created_by=t["e1"].created_by,
+    )
+    dfv = DocumentFamilyVersion.objects.create(
+        family=family, version_number=1, meaningful_date=date(2024, 4, 3), date_kind="filed",
+        document_version=t["original"].anchor.version, created_by=t["e1"].created_by,
+    )
+    hidden_version = DocumentFamilyVersion.objects.create(
+        family=family, version_number=2, document_version=t["hidden"].anchor.version, created_by=t["e1"].created_by,
+    )
+    item, _, _ = _source(t["e1"].created_by, "EV-MAIL", [proceeding])
+    item.area = AREA
+    item.save(update_fields=["area"])
+    message = Correspondence.objects.create(
+        evidence_item=item, subject="Visible email", date_precision="minute",
+        sent_at_reported="2024-04-04T17:30:00-07:00",
+    )
+    rows = everything(tl(t["client"], query="lens=documents"))
+    assert rows[f"document:{dfv.id}"]["start"] == "2024-04-03"
+    assert rows[f"message:T1:{message.id}"]["start"] == "2024-04-04T17:30"
+    assert f"document:{hidden_version.id}" not in rows
+
+
+def test_changing_an_event_day_preserves_its_recorded_time_and_zone(t):
+    event = t["e2"]
+    response = t["client"].patch(
+        f"/api/proceedings/T1/events/{event.id}",
+        {"date_start": "2024-03-21", "date_end": None}, format="json",
+    )
+    assert response.status_code == 200
+    item = everything(tl(t["client"]))[f"event:{event.id}"]
+    assert item["start"] == "2024-03-21T14:05"
+    assert item["timezone"] == "America/Vancouver"

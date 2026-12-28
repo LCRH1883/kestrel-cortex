@@ -1,0 +1,14 @@
+parties
+Taron Windleby | Windleby | claimant
+Celia Rookfell | Rookfell | defendant
+page
+1. The parties agree that the boxes at the depot contain the claimant's costumes.
+2. Celia  Rookfell  must  authorise  release  of  the  boxes
+   by  4  pm  on  16  November  2026.
+3. Within 72 hours of authorisation the claimant shall collect all the boxes.
+4. A van may be brought into the loading bay for this purpose.
+5. Taron Windleby is forbidden to open any other consignment at the depot.
+expect
+2 | 2026-11-16 | Celia Rookfell
+3 | - | Taron Windleby
+5 | - | Taron Windleby

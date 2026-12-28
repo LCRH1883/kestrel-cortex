@@ -131,6 +131,10 @@ def test_vault_backup_never_archives_agent_data(places):
 # ------------------------------------------------------------------ case tools only, enforced
 
 
+def _gemini_settings(spec: dict) -> dict:
+    return json.loads((Path(spec["env"]["GEMINI_CLI_HOME"]) / ".gemini/settings.json").read_text())
+
+
 def _rules(spec: dict) -> list[tuple[str, str]]:
     wrapper = spec["wrapper"]
     rules, command = landlock_exec.parse_args(wrapper[3:] + ["true"])
@@ -165,8 +169,7 @@ def test_case_tools_only_spec_has_no_shell_or_file_tools_and_runs_in_the_sandbox
         assert "features.shell_tool=false" in flags
     else:
         assert spec["env"]["GEMINI_SANDBOX"] == "false" and "--sandbox" not in flags
-        excluded = json.loads(Path(spec["env"]["GEMINI_CLI_SYSTEM_SETTINGS_PATH"]).read_text())["tools"]["exclude"]
-        assert {"run_shell_command", "read_file", "write_file", "glob"} <= set(excluded)
+        assert _gemini_settings(spec)["tools"]["core"] == ["mcp_cortex_*"]  # an allow-list
 
 
 @pytest.mark.parametrize("agent_id", ["claude", "codex", "gemini"])
@@ -181,8 +184,8 @@ def test_scratch_file_tools_spec_is_confined_to_the_scratch_folder(places, abi, 
     if agent_id == "codex":
         assert spec["flags"][spec["flags"].index("--sandbox") + 1] == "workspace-write"
     if agent_id == "gemini":
-        excluded = json.loads(Path(spec["env"]["GEMINI_CLI_SYSTEM_SETTINGS_PATH"]).read_text())["tools"]["exclude"]
-        assert "run_shell_command" in excluded and "read_file" not in excluded
+        allowed = _gemini_settings(spec)["tools"]["core"]
+        assert "read_file" in allowed and "run_shell_command" not in allowed
 
 
 def test_without_landlock_only_claude_case_tools_only_runs_and_the_rest_is_refused(places, abi):
@@ -331,7 +334,7 @@ def test_external_http_mcp_bridge_wired_per_cli_without_raw_token_in_spec(places
         assert 'mcp_servers.cortex.bearer_token_env_var="CASEORG_MCP_TOKEN"' in flags
         assert "--json" in flags
     else:
-        cfg_path = Path(spec["env"]["GEMINI_CLI_SYSTEM_SETTINGS_PATH"])
+        cfg_path = Path(spec["mcp_config_path"])
         assert (cfg_path.stat().st_mode & 0o777) == 0o600
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         assert cfg["mcpServers"]["cortex"]["httpUrl"] == "http://app:8000/mcp"

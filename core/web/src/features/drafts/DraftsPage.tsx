@@ -1,35 +1,32 @@
-import {
-  DownOutlined,
-  FileTextOutlined,
-  FileWordOutlined,
-  ImportOutlined,
-  InboxOutlined,
-  PlusOutlined,
-  RightOutlined,
-  SnippetsOutlined,
-} from "@ant-design/icons";
+import { keepOpenRow } from "../keepOpenRow";
+import { useListTools } from "@caseorg/ui/lists/useListTools";
+import { FileTextOutlined, FileWordOutlined, ImportOutlined, InboxOutlined, PlusOutlined, SnippetsOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Dropdown, Result, Skeleton, Space, Tooltip } from "antd";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { App, Button, Result } from "antd";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { LIST_ROW_SELECTOR, ListRow } from "@caseorg/ui/shell/parts";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { Workspace, type PanelTab } from "@caseorg/ui/shell/Workspace";
 import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
 import { ARCHIVE_CONFIRM, useSetArchived } from "./ArchiveControls";
+import { useNoteWindow } from "@caseorg/ui/notes/noteWindow";
 import { useFileDropTarget } from "../evidence/fileDropTarget";
-import { openInDefaultApp } from "../settings/desktopBridge";
+import { isDesktopApp, openInDefaultApp } from "../settings/desktopBridge";
 import { draftMenuItems, focusTitleOf } from "./draftMenus";
 import { DraftEditor } from "./DraftEditor";
+import { DraftList } from "./DraftList";
+import { isNote } from "./isNote";
 import { ORIGIN } from "./DraftPanels";
 import { draftsApi, saveDocx, type DraftRow } from "./draftsApi";
 import { FromSourceModal } from "./FromSourceModal";
 import { SlotProvider, SlotTarget, type RightTab } from "./panelSlots";
 import "./drafts.css";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
-import { formatDate, formatTime } from "@caseorg/ui/time/zoneTime";
 
-/** Notes and drafts: notes (left) · editor (centre) · sources, history, details, outline (right). */
+/** Drafts: Word drafts and drafted documents (left) · editor (centre) · sources, history, details (right). Notes have
+ * their own screen (Overview → Notes); a note's old address here leads there. */
 export function DraftsPage() {
   const { code = "", draftId } = useParams();
   const navigate = useNavigate();
@@ -38,6 +35,9 @@ export function DraftsPage() {
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const proceeding = proceedings.data?.find((p) => p.code === code);
   const list = useQuery({ queryKey: ["drafts", code], queryFn: () => draftsApi.list(code), enabled: !!proceeding });
+  const drafts = useMemo(() => list.data?.filter((d) => !isNote(d)), [list.data]);
+  const noteCount = (list.data?.length ?? 0) - (drafts?.length ?? 0);
+  const notes = useNoteWindow();
   const selected = draftId ? Number(draftId) : undefined;
   // Archived notes are hidden from the list above; they are listed (and restored) from the foot of it.
   const archived = useQuery({
@@ -45,29 +45,23 @@ export function DraftsPage() {
     queryFn: () => draftsApi.listArchived(code),
     enabled: !!proceeding,
   });
-  const [showArchived, setShowArchived] = useState(false);
   const setArchived = useSetArchived(code);
-  const openArchived = !!selected && !!archived.data?.some((d) => d.id === selected);
-  useEffect(() => {
-    if (openArchived) setShowArchived(true);
-  }, [openArchived]);
 
   const [fromSourceOpen, setFromSourceOpen] = useState(false);
   const [rightTab, setRightTab] = useState<RightTab>("sources");
   const [reveal, setReveal] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
 
   // Open the most recently saved note when the case's notes are entered without one. Only once per case: after
   // that an empty centre is the user's own doing (e.g. the rail link) and is left alone.
   const settled = useRef<string>(undefined);
   useEffect(() => {
     if (selected) settled.current = code;
-    if (settled.current === code || !list.data?.length) return;
+    if (settled.current === code || !drafts?.length) return;
     settled.current = code;
-    const latest = list.data.reduce((a, b) => (Date.parse(b.updated_at) > Date.parse(a.updated_at) ? b : a));
+    const latest = drafts.reduce((a, b) => (Date.parse(b.updated_at) > Date.parse(a.updated_at) ? b : a));
     navigate(`/c/${code}/drafts/${latest.id}`, { replace: true });
-  }, [selected, list.data, code, navigate]);
+  }, [selected, drafts, code, navigate]);
 
   const openTab = useCallback((name: RightTab) => {
     setRightTab(name);
@@ -79,10 +73,9 @@ export function DraftsPage() {
     navigate(`/c/${code}/drafts/${doc.id}`);
   };
   const create = useMutation({
-    mutationFn: (format: "markdown" | "docx") =>
-      draftsApi.createBlank(code, format === "docx" ? "Untitled draft" : "Untitled note", format),
+    mutationFn: () => draftsApi.createBlank(code, "Untitled draft", "docx"),
     onSuccess: opened,
-    onError: (err) => message.error(`Could not create a note: ${err.message}`),
+    onError: (err) => message.error(`Could not create a draft: ${err.message}`),
   });
   const importWord = useMutation({
     mutationFn: (file: File) => draftsApi.importDocx(code, file),
@@ -90,43 +83,33 @@ export function DraftsPage() {
     onError: (err) => message.error(`Could not import the Word file: ${err.message}`),
   });
 
-  // Word files dropped on Notes become notes; anything else is not a note.
+  // Word files dropped here become drafts; anything else is not a draft.
   useFileDropTarget({
-    title: "Import Word files as notes",
-    detail: "Each .docx becomes a note. Other files are not imported here.",
+    title: "Import Word files as drafts",
+    detail: "Each .docx becomes a draft. Other files are not imported here.",
     onFiles: (files) => {
       const docx = files.filter((f) => /\.docx$/i.test(f.name));
       for (const f of docx) importWord.mutate(f);
       if (docx.length < files.length)
-        void message.warning("Only Word (.docx) files can become notes. Import other files as evidence.");
+        void message.warning("Only Word (.docx) files can become drafts. Import other files as evidence.");
     },
   });
+
+  const tools = useListTools(drafts ?? [], {
+    Title: d => d.title, Updated: d => d.updated_at, Format: d => d.format, Origin: d => ORIGIN[d.origin] ?? d.origin,
+  }, "notes");
 
   if (proceedings.isSuccess && !proceeding) {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
   }
 
-  const rows = list.data ?? [];
-  const archivedRows = archived.data ?? [];
-  const current = rows.find((d) => d.id === selected) ?? archivedRows.find((d) => d.id === selected);
-
-  // ↑/↓ move between notes, like the other lists.
-  function onListKey(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>(LIST_ROW_SELECTOR) ?? []);
-    if (!buttons.length) return;
-    e.preventDefault();
-    const at = buttons.findIndex((b) => b === document.activeElement);
-    const from = at >= 0 ? at : rows.findIndex((d) => d.id === selected);
-    const next = Math.min(buttons.length - 1, Math.max(0, from + (e.key === "ArrowDown" ? 1 : -1)));
-    buttons[next].focus();
-    const row = rows[next];
-    if (row && row.id !== selected) navigate(`/c/${code}/drafts/${row.id}`);
-  }
+  const rows = keepOpenRow(drafts ?? [], tools.rows, d => d.id === selected);
+  const archivedRows = (archived.data ?? []).filter((d) => !isNote(d));
+  const current = list.data?.find((d) => d.id === selected) ?? archivedRows.find((d) => d.id === selected);
 
   const copy = (text: string, what: string) => sharedCopy(message, text, what);
   const open = (id: number) => id !== selected && navigate(`/c/${code}/drafts/${id}`);
-  const openInApp = (d: DraftRow) => {
+  const openInApp = async (d: Pick<DraftRow, "id" | "title" | "format" | "head_revision" | "restricted">) => {
     const rev = d.head_revision;
     if (!rev || d.restricted) return;
     const ext = d.format === "docx" ? "docx" : "md";
@@ -134,10 +117,11 @@ export function DraftsPage() {
     const filename = safeTitle.endsWith(`.${ext}`) ? safeTitle : `${safeTitle}.${ext}`;
     let parentRev = rev;
 
-    void openInDefaultApp({
+    await openInDefaultApp({
       url: draftsApi.downloadUrl(code, d.id, rev),
       filename,
       editable: true,
+      preferWord: d.format === "docx",
       editKey: `draft-${code}-${d.id}`,
       onSaveBack: async (blob, _filename, key) => {
         const revision = { parent_revision: parentRev, idempotency_key: key };
@@ -166,8 +150,21 @@ export function DraftsPage() {
         ),
       )
       .catch((err: unknown) =>
-        message.error(err instanceof Error ? err.message : "Could not open draft in default app"),
+        message.error(err instanceof Error ? err.message : typeof err === "string" ? err : "Could not open draft in default app"),
       );
+  };
+
+  const openWordDraft = async (id: number) => {
+    try {
+      const draft = await draftsApi.get(code, id);
+      if (draft.read_only || draft.uses.export_private?.allowed === false) {
+        message.error("Private download is blocked for this draft.");
+        return;
+      }
+      await openInApp({ ...draft, head_revision: draft.revision.number, restricted: draft.read_only });
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : "Could not open the Word draft");
+    }
   };
 
   // Right-click, Shift+F10 or "⋯" on a note: the note's own actions (Details tab), from the list.
@@ -178,9 +175,12 @@ export function DraftsPage() {
       items={() =>
         draftMenuItems(code, d, {
           open: () => open(d.id),
-          openInDefaultApp: () => openInApp(d),
+          openInDefaultApp: d.format === "docx"
+            ? (isDesktopApp() ? () => void openWordDraft(d.id) : undefined)
+            : () => void openInApp(d),
           rename: () => {
-            open(d.id);
+            if (d.format === "docx") navigate(`/c/${code}/drafts/${d.id}?word=edit`);
+            else open(d.id);
             focusTitleOf(d.id);
           },
           archive: () =>
@@ -202,132 +202,60 @@ export function DraftsPage() {
   const busy = create.isPending || importWord.isPending;
   const headerActions = (
     <>
-      <Space.Compact size="small">
-        <Tooltip title="New Markdown note">
-          <Button
-            size="small"
-            type="primary"
-            icon={<PlusOutlined />}
-            loading={busy}
-            aria-label="New note"
-            onClick={() => create.mutate("markdown")}
-          >
-            New
-          </Button>
-        </Tooltip>
-        <Dropdown
-          trigger={["click"]}
-          menu={{
-            items: [
-              { key: "md", icon: <FileTextOutlined />, label: "Markdown note", onClick: () => create.mutate("markdown") },
-              { key: "docx", icon: <FileWordOutlined />, label: "Word draft", onClick: () => create.mutate("docx") },
-              { key: "src", icon: <SnippetsOutlined />, label: "From a source…", onClick: () => setFromSourceOpen(true) },
-              { key: "import", icon: <ImportOutlined />, label: "Import a Word file…", onClick: () => fileInput.current?.click() },
-            ],
-          }}
-        >
-          <Button size="small" type="primary" icon={<DownOutlined />} aria-label="More ways to start a note" />
-        </Dropdown>
-      </Space.Compact>
-      <Tooltip title="New note from a source passage or page">
-        {/* Icon only so the panel title keeps its room at 14px; also in the New menu. */}
-        <Button size="small" type="text" icon={<SnippetsOutlined />} aria-label="New note from a source" onClick={() => setFromSourceOpen(true)} />
-      </Tooltip>
+      <MoreMenu
+        label="New draft"
+        className="pick--line"
+        items={[
+          { key: "docx", icon: <FileWordOutlined />, label: "Word draft", disabled: busy, onSelect: () => create.mutate() },
+          { key: "note", icon: <FileTextOutlined />, label: "Note…", onSelect: () => notes?.newNote({ code }) },
+          { key: "src", icon: <SnippetsOutlined />, label: "From a source…", onSelect: () => setFromSourceOpen(true) },
+          { key: "import", icon: <ImportOutlined />, label: "Import a Word file…", disabled: busy, onSelect: () => fileInput.current?.click() },
+        ]}
+      >
+        <PlusOutlined aria-hidden /> <span className="pick-value">New</span>
+      </MoreMenu>
+      {tools.controls}
     </>
   );
 
-  const archivedSection = archivedRows.length > 0 && (
-    <div className="u4-archived">
-      <button
-        type="button"
-        className="u4-archived-toggle"
-        aria-expanded={showArchived}
-        onClick={() => setShowArchived((v) => !v)}
-      >
-        <RightOutlined className="u4-archived-chevron" aria-hidden />
-        Archived <span className="num">({archivedRows.length})</span>
-      </button>
-      {showArchived && (
-        <div role="list" aria-label={`${code} archived notes`}>
-          {archivedRows.map((d) => (
-            <div role="listitem" key={d.id}>
-              {rowMenu(d, <ListRow
-                withLinks
-                selected={d.id === selected}
-                title={d.title}
-                meta={<span className="u4-format">{d.format === "docx" ? "Word" : "MD"}</span>}
-                secondary={<NoteMeta row={d} />}
-                trailing={
-                  !d.restricted && (
-                    <Button
-                      size="small"
-                      type="link"
-                      aria-label={`Restore ${d.title} to the notes list`}
-                      disabled={setArchived.isPending}
-                      onClick={() => setArchived.mutate({ id: d.id, archived: false })}
-                    >
-                      Restore
-                    </Button>
-                  )
-                }
-                onClick={() => navigate(`/c/${code}/drafts/${d.id}`)}
-              />)}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
-  const notesList = (
+  const go = (id: number) => navigate(`/c/${code}/drafts/${id}`);
+  const draftsList = (
     <>
-      <div ref={listRef} role="list" aria-label={`${code} notes`} onKeyDown={onListKey}>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          hidden
-          aria-label="Word file to import"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) importWord.mutate(f);
-            e.target.value = "";
-          }}
-        />
-        {list.isPending ? (
-          <div style={{ padding: 12 }}>
-            <Skeleton active paragraph={{ rows: 4 }} title={false} />
-          </div>
-        ) : rows.length === 0 ? (
-          <p className="muted u4-pad">
-            {archivedRows.length > 0
-              ? "No notes in the list. Archived notes are below."
-              : "No notes yet. Start one here, or use Extract to note from a passage in the reader."}
-          </p>
-        ) : (
-          rows.map((d) => (
-            <div role="listitem" key={d.id}>
-              {rowMenu(d, <ListRow
-                selected={d.id === selected}
-                title={d.title}
-                meta={<span className="u4-format">{d.format === "docx" ? "Word" : "MD"}</span>}
-                secondary={<NoteMeta row={d} />}
-                onClick={() => navigate(`/c/${code}/drafts/${d.id}`)}
-              />)}
-            </div>
-          ))
-        )}
-      </div>
-      {archivedSection}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        hidden
+        aria-label="Word file to import"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) importWord.mutate(f);
+          e.target.value = "";
+        }}
+      />
+      <DraftList
+        code={code}
+        rows={rows}
+        archived={archivedRows}
+        loading={list.isPending}
+        selected={selected}
+        filtered={tools.active}
+        outsideFilters={rows !== tools.rows}
+        onClearFilters={tools.clearFilters}
+        noteCount={noteCount}
+        onOpen={go}
+        rowMenu={rowMenu}
+        restoring={setArchived.isPending}
+        onRestore={(id) => setArchived.mutate({ id, archived: false })}
+      />
     </>
   );
 
   const markdown = current ? current.format === "markdown" : false;
-  const none = "Choose a note to see this.";
   const tabs: PanelTab[] = [
-    { key: "sources", label: "Sources", children: selected ? <SlotTarget name="sources" empty="Loading…" /> : <Empty text={none} /> },
-    { key: "history", label: "History", children: selected ? <SlotTarget name="history" empty="Loading…" /> : <Empty text={none} /> },
-    { key: "details", label: "Details", children: selected ? <SlotTarget name="details" empty="Loading…" /> : <Empty text={none} /> },
+    { key: "sources", label: "Sources", children: <SlotTarget name="sources" empty="Loading…" /> },
+    { key: "history", label: "History", children: <SlotTarget name="history" empty="Loading…" /> },
+    { key: "details", label: "Details", children: <SlotTarget name="details" empty="Loading…" /> },
   ];
   if (markdown) tabs.push({ key: "outline", label: "Outline", children: <SlotTarget name="outline" empty="Loading…" /> });
   const activeTab = tabs.some((t) => t.key === rightTab) ? rightTab : "sources";
@@ -338,58 +266,35 @@ export function DraftsPage() {
         id="drafts"
         reveal={{ right: reveal || undefined }}
         left={{
-          label: "Notes",
+          label: "Drafts",
           title: (
             <>
-              Notes <span className="muted num">{rows.length || ""}</span>
+              Drafts {rows.length > 0 && <span className="view-tab-count">{rows.length}</span>}
             </>
           ),
           extra: headerActions,
-          content: notesList,
+          content: draftsList,
         }}
-        right={{
-          label: "Note details",
+        right={selected ? {
+          label: "Draft details",
           tabs,
           activeTab,
           onTabChange: (k) => setRightTab(k as RightTab),
-        }}
+        } : undefined}
       >
         {selected ? (
-          <DraftEditor key={`${code}:${selected}`} code={code} draftId={selected} />
+          <DraftEditor key={`${code}:${selected}`} code={code} draftId={selected} onOpenWord={openWordDraft} />
         ) : (
-          <p className="muted u4-centre-empty">Choose a note on the left, or start a new one.</p>
+          <EmptyState icon={<FileWordOutlined />} title={rows.length ? "Choose a draft on the left" : "No drafts yet"}
+            actions={rows.length === 0 && list.isSuccess && <>
+              <Button type="primary" icon={<PlusOutlined />} loading={create.isPending} onClick={() => create.mutate()}>New Word draft</Button>
+              <Button icon={<ImportOutlined />} loading={importWord.isPending} onClick={() => fileInput.current?.click()}>Import a Word file</Button>
+            </>}>
+            {rows.length ? undefined : "Write in Word or here. Each save is kept as its own version."}
+          </EmptyState>
         )}
       </Workspace>
       <FromSourceModal code={code} open={fromSourceOpen} onClose={() => setFromSourceOpen(false)} onCreated={opened} />
     </SlotProvider>
   );
-}
-
-function Empty({ text }: { text: string }) {
-  return <p className="muted u4-pad">{text}</p>;
-}
-
-function NoteMeta({ row }: { row: DraftRow }) {
-  const parts: string[] = [fmtWhen(row.updated_at), ORIGIN[row.origin] ?? row.origin];
-  if (row.link_count > 0) parts.push(`${row.link_count} source${row.link_count === 1 ? "" : "s"}`);
-  return (
-    <>
-      {row.restricted && (
-        <span className="u4-flag" title="A source of this note is not permitted in this proceeding">
-          <span className="dot u4-dot-bad" aria-hidden /> Not permitted ·{" "}
-        </span>
-      )}
-      {row.approved_use && (
-        <span className="u4-flag" title="Used under your recorded approval">
-          <span className="dot" aria-hidden /> Approved ·{" "}
-        </span>
-      )}
-      <span className="num">{parts.join(" · ")}</span>
-    </>
-  );
-}
-
-export function fmtWhen(iso: string): string {
-  const sameDay = formatDate(iso) === formatDate(Date.now());
-  return sameDay ? `Saved ${formatTime(iso)}` : `Saved ${formatDate(iso)}`;
 }

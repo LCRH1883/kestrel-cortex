@@ -60,10 +60,10 @@ def ev0043_anchor(user=None) -> Anchor | None:
     return _region_anchor("EV-0043", 2, EV0043_REGION, user)
 
 
-def _ev0042_anchor():
+def _ev0042_anchor(code: str = "C1"):
     from caseorg_core.citations.seed import ev0042_anchor
 
-    return ev0042_anchor()
+    return ev0042_anchor(code)
 
 
 def _event(description: str, user, *, kind, precision, start=None, end=None) -> tuple[Event, bool]:
@@ -77,7 +77,11 @@ def _event(description: str, user, *, kind, precision, start=None, end=None) -> 
 
 
 def _account(event: Event, user, **fields) -> None:
-    if event.accounts.filter(relation=fields["relation"], source_text=fields.get("source_text", "")).exists():
+    if event.accounts.filter(
+        relation=fields["relation"],
+        source_text=fields.get("source_text", ""),
+        anchor=fields.get("anchor"),
+    ).exists():
         return
     fields.setdefault("precision", event.precision)
     if "date_start" not in fields:
@@ -101,7 +105,8 @@ def seed(user) -> list[str]:
     morgan = Party.objects.filter(name="Casey Morgan").first()
     a12 = _claim("C1", "A12")
     ev43 = ev0043_anchor(user)
-    ev42 = _ev0042_anchor()
+    ev42_c1 = _ev0042_anchor("C1")
+    ev42_c2 = _ev0042_anchor("C2")
     out = []
 
     # ---- C1 A12: the core event, a later account and a competing version.
@@ -142,9 +147,12 @@ def seed(user) -> list[str]:
     for code, local_id in (("C1", "A2"), ("C2", "A8")):
         if claim := _claim(code, local_id):
             ClaimEvent.objects.get_or_create(claim=claim, event=pending, defaults={"role": C.CORE})
-    if ev42:
+    if ev42_c1:
         _account(pending, user, relation=R.ORIGINAL, party=northgate, source_text="Email of May 3, 2024 (EV-0042 p. 5)",
-                 wording="The approval request is still pending.", recorded_on=date(2024, 5, 3), anchor=ev42)
+                 wording="The approval request is still pending.", recorded_on=date(2024, 5, 3), anchor=ev42_c1)
+    if ev42_c2:
+        _account(pending, user, relation=R.ORIGINAL, party=northgate, source_text="Email of May 3, 2024 (EV-0042 p. 5)",
+                 wording="The approval request is still pending.", recorded_on=date(2024, 5, 3), anchor=ev42_c2)
     if ev43:
         # Cites C1-only evidence: visible in C1, never in C2.
         _account(pending, user, relation=R.CORROBORATING, party=lee, source_text="Site delivery receipt",

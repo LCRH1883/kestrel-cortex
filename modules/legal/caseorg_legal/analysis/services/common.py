@@ -16,6 +16,16 @@ class AnalysisError(Exception):
         self.code = code
 
 
+def text_place(anchor) -> str:
+    """"TR-0002 45:4–45:5" for a passage in a plain-text transcript, whose stored page only counts the pages of the
+    file. Blank for every other source: its page, message or cells are what it is known by."""
+    from caseorg_core.citations.services import TEXT_KINDS, passage_place
+
+    if anchor.page_start is None or anchor.version.kind not in TEXT_KINDS:
+        return ""
+    return passage_place(anchor.version, anchor, anchor.page_start, anchor.page_end)
+
+
 def check_revision(obj, expected) -> None:
     """Refuse an update based on an older copy of the record."""
     if expected is None:
@@ -42,9 +52,9 @@ def party_in(proceeding: Proceeding, party_id: int | None) -> ProceedingParty | 
 def paragraph_in(proceeding: Proceeding, paragraph_id: int | None) -> PleadingParagraph | None:
     if paragraph_id is None:
         return None
-    para = PleadingParagraph.objects.select_related("version").filter(
-        id=paragraph_id, version__proceeding=proceeding
-    ).first()
+    from caseorg_legal.register.visibility import visible_legacy_pleadings
+
+    para = visible_legacy_pleadings(proceeding, [paragraph_id]).select_related("version").first()
     if para is None:
         raise AnalysisError("That pleading paragraph is not in this proceeding.")
     return para

@@ -134,7 +134,7 @@ export function RefPicker({ data, kinds, exclude, value, onChange, label, placeh
       optionFilterProp="label"
       aria-label={label}
       placeholder={placeholder}
-      style={{ width: "100%" }}
+      className="an-wide"
       value={value}
       onChange={(v?: string) => onChange(v)}
       options={refOptions(data, kinds, exclude)}
@@ -168,7 +168,7 @@ export function SourcesEditor({ data, value, onChange }: { data: PickerData; val
               size="small"
               aria-label="How the source bears on it"
               value={s.direction}
-              style={{ width: 130 }}
+              className="an-short"
               options={SOURCE_DIRECTIONS}
               onChange={(d: SourceDirection) => onChange(value.map((x, j) => (j === i ? { ...x, direction: d } : x)))}
             />

@@ -3,6 +3,7 @@
 // The enriched detail keys (span, sections, participants, issues, sources, relations) are optional here so the page
 // still works against an older server: missing sections are rebuilt from `members`.
 
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
 import { api, ApiError } from "@caseorg/api-client/api";
 import type { ChronEvent, ClaimRole, Precision, Timeline } from "@caseorg/core-web/features/chronology/types";
 import { apiDelete } from "../../claims/legalApi";
@@ -80,7 +81,10 @@ export interface IncidentSource {
   version: number;
   page_start: number | null;
   page_end: number | null;
+  where?: string;
   quote: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
   events: number[];
   accounts: number;
 }
@@ -136,7 +140,7 @@ export interface FindEventRow {
     relation_label?: string;
     source_text?: string;
     wording?: string;
-    source?: { anchor_id: number; label: string; version: number; page_start: number | null } | null;
+    source?: { anchor_id: number; label: string; version: number; page_start: number | null; where?: string } | null;
   };
   why: string[];
   suggested_role?: IncidentRole | null;
@@ -211,7 +215,7 @@ export const incidentApi = {
     body: {
       from_event: number;
       to_event: number;
-      kind: "contributed_to" | "alternative_explanation";
+      kind: "precedes" | "contributed_to" | "alternative_explanation";
       proponent_id?: number | null;
       explanation?: string;
       sources?: { anchor_id: number; direction: "supports" }[];
@@ -241,7 +245,7 @@ const PRECISION_TEXT: Record<string, string> = {
 
 /** The date as recorded, plus words for what is uncertain about it (never colour alone). */
 export function dateParts(e: Pick<MemberEvent, "date_label" | "precision" | "range_meaning" | "time" | "timezone" | "date_text" | "uncertain">) {
-  const label = e.date_label || "Date unknown";
+  const label = e.date_label ? dateText(e.date_label) : "Date unknown";
   const notes: string[] = [];
   if (e.precision === "month" || e.precision === "year") notes.push(PRECISION_TEXT[e.precision]);
   else if (e.precision === "unknown" && !/unknown|undated/i.test(label)) notes.push(PRECISION_TEXT.unknown);
@@ -292,11 +296,11 @@ export function allMembers(sections: Record<SectionKey, MemberRow[]>): MemberRow
 
 /** Earliest → latest core date, as labels (precision-honest: each end keeps its own label). */
 export function spanLabel(detail: IncidentDetail, sections: Record<SectionKey, MemberRow[]>): string | null {
-  if (detail.span !== undefined) return detail.span?.date_label ?? null;
+  if (detail.span !== undefined) return detail.span?.date_label ? dateText(detail.span.date_label) : null;
   const core = sections.during;
   if (!core.length) return null;
-  const first = core[0].event.date_label;
-  const last = core[core.length - 1].event.date_label;
+  const first = dateText(core[0].event.date_label);
+  const last = dateText(core[core.length - 1].event.date_label);
   return first === last ? first : `${first} to ${last}`;
 }
 

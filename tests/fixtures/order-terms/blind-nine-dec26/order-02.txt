@@ -1,0 +1,15 @@
+parties
+Tara Coveleigh | Coveleigh | claimant
+Bryn Maltden | Maltden | defendant
+page
+1. The injunction below concerns the name of the parties' former stall at the summer fair.
+2. From 1 June 2027 Bryn Maltden must cease trading under the name Copper Acorn.
+3. The defendant is prohibited from issuing gift vouchers in that name with immediate effect.
+4. No restraint is imposed on the use of the word Acorn on its own.
+5. The claimant shall supply the defendant with a list of outstanding vouchers by 28 May.
+6. On redemption of any listed voucher, Tara Coveleigh must issue the holder a receipt.
+expect
+2 | 2027-06-01 | Bryn Maltden
+3 | - | Bryn Maltden
+5 | ? | Tara Coveleigh
+6 | - | Tara Coveleigh

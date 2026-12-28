@@ -1,0 +1,15 @@
+parties
+Tess Wrenleigh | Wrenleigh | claimant
+Jonan Cragwell | Cragwell | defendant
+page
+1. The claimant's application for immediate possession of the corner shop is refused.
+2. As an interim measure the defendant must pay £475 into court by 12 noon on 17 March 2027.
+3. Thereafter, Jonan Cragwell shall pay the same amount into court on the first working day of each month pending trial.
+4. The payment does not amount to a concession as to the rent due.
+5. On production of a receipt, Tess Wrenleigh must credit the corresponding sum to the shop account.
+6. The claimant shall deliver a statement of that account to the defendant by 1 September 2027.
+expect
+2 | 2027-03-17 | Jonan Cragwell
+3 | - | Jonan Cragwell
+5 | - | Tess Wrenleigh
+6 | 2027-09-01 | Tess Wrenleigh

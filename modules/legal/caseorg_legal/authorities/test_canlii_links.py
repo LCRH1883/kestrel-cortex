@@ -83,6 +83,49 @@ def test_parse_reference(text, kind, expect, url, derived):
     assert len(out["fields"]["url"]) <= 500
 
 
+@pytest.mark.parametrize("raw", [
+    f"<{ONCA_URL}>.", f"({ONCA_URL}),", f"“{ONCA_URL}”", f"«{ONCA_URL}»", f"[{ONCA_URL}].",
+])
+def test_pasted_reference_can_be_wrapped_in_punctuation(raw):
+    result = parse_reference(raw)
+    assert result["kind"] == "canlii_url"
+    assert result["fields"]["url"] == ONCA_URL
+    assert result["fields"]["neutral_citation"] == "2020 ONCA 123"
+
+
+@pytest.mark.parametrize("raw", [
+    "2021 BCSC 87054 or 2021 BCSC 87055",
+    "2004 CanLII 890001 (ON SC). 2004 CanLII 890002 (ON SC)",
+    "2018 SCC 9843 and 2019 CanLII 987542 (ON CA)",
+    f"{ONCA_URL}  2020 ONCA 124",
+    f"{ONCA_URL} <{ONCA_URL.replace('123', '124')}>",
+    ONCA_URL.replace("doc/2020", "doc/2021"),
+    ONCA_URL.replace("123.html", "124.html"),
+    ONCA_URL.replace("/on/onca/", "/on/onsc/"),
+    ONCA_URL.replace("/on/", "/bc/"),
+    "<https://www.canlii.org.example.invalid/en/>",
+    "‘https://user@canlii.org/en/’",
+])
+def test_conflicting_or_untrusted_references_never_supply_a_case(raw):
+    result = parse_reference(raw)
+    assert result["kind"] == "unknown"
+    assert not any(v for key, v in result["fields"].items() if key != "source")
+    assert not result["url_derived"]
+
+
+def test_paste_preserves_one_decision_and_its_name_without_a_stray_quote():
+    assert parse_reference("“2018 SCC 86531”")["fields"]["style_of_cause"] == ""
+    assert parse_reference("<https://canlii.ca/t/fictional>, retrieved yesterday")["kind"] == "canlii_short_link"
+    for text in [f"Vale v. Stone, 2020 ONCA 123, <{ONCA_URL}>", f"{ONCA_URL} Vale v. Stone, 2020 ONCA 123"]:
+        out = parse_reference(text)
+        assert out["fields"]["style_of_cause"] == "Vale v. Stone"
+        assert out["fields"]["neutral_citation"] == "2020 ONCA 123"
+        assert out["fields"]["url"] == ONCA_URL and not out["url_derived"]
+    assert parse_reference(f"{ONCA_URL} {ONCA_URL}#par40")["kind"] == "canlii_url"
+    assert parse_reference("2018 SCC 86531 (CanLII), <https://canlii.ca/t/fictional>")["fields"][
+        "neutral_citation"] == "2018 SCC 86531"
+
+
 def test_search_and_case_links():
     assert case_url("en", "on", "onca", 2020, "2020onca123") == ONCA_URL
     assert search_url("2008 SCC 8") == "https://www.canlii.org/en/#search/text=2008%20SCC%208"

@@ -26,6 +26,30 @@ def run(w, q, proceeding=None, **kw):
     return service.search(w["user"], proceeding or w["x1"], q, limit=100, **kw)
 
 
+def test_person_filter_expands_each_group_once_across_claims(w):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from caseorg_core.cases.models import ClaimIssue, ClaimParty, Party, PartyGroup, PartyGroupMember, ProceedingParty
+
+    p = w["x1"]
+    role = ProceedingParty.objects.create(proceeding=p, party=Party.objects.create(name="Robin Vale"), role="defendant")
+    team = PartyGroup.objects.create(proceeding=p, name="Site team")
+    claims = [ClaimIssue.objects.create(proceeding=p, local_id=f"B{i}", title="Delivery", advanced_by=w["lee"])
+              for i in range(12)]
+    for claim in claims:
+        ClaimParty.objects.create(claim=claim, relation="against", group=team)
+    assert not keys(run(w, "person:Vale kind:claim"))
+    PartyGroupMember.objects.create(group=team, party=role)
+    with CaptureQueriesContext(connection) as queries:
+        selected = keys(run(w, "person:Vale kind:claim"))
+    assert selected == {f"claim:{c.id}" for c in claims}
+    assert sum(f'FROM "{ClaimParty._meta.db_table}"' in q["sql"] for q in queries) < len(claims)
+    role.status = ProceedingParty.Status.REMOVED
+    role.save(update_fields=["status"])
+    assert not keys(run(w, "person:Vale kind:claim"))
+
+
 @pytest.fixture
 def ow(w):  # noqa: F811 - fixture reuse
     seal_item = w["seal_a"].version.evidence_item
@@ -48,10 +72,10 @@ def ow(w):  # noqa: F811 - fixture reuse
 
 
 def test_parse_splits_operators_and_keeps_unknown_ones_as_words():
-    p = operators.parse('access claim:A1  has:gap "kind:event inside quotes" relation:contradicts', KINDS)
-    assert p.text == 'access "kind:event inside quotes" relation:contradicts'
+    p = operators.parse('access claim:A1  has:gap "kind:event inside quotes" unknown:contradicts', KINDS)
+    assert p.text == 'access "kind:event inside quotes" unknown:contradicts'
     assert p.applied == [{"name": "claim", "value": "A1"}, {"name": "has", "value": "gap"}]
-    assert p.ignored == ["relation:contradicts"] and p.kinds is None
+    assert p.ignored == ["unknown:contradicts"] and p.kinds is None
 
     p = operators.parse("kind:allegation kind:step review:Proposed case:X1 incident:\"INC-1\" event:event:12", KINDS)
     assert p.text == "" and p.kinds == {"claim", "inference"} and p.case == "X1"
@@ -65,8 +89,8 @@ def test_parse_splits_operators_and_keeps_unknown_ones_as_words():
 
 def test_correspondence_header_operators_pass_through_unreported():
     p = operators.parse("from:alice has:attachment after:2025-01-01 invoice", KINDS)
-    assert p.applied == [] and p.ignored == []
-    assert p.text == "from:alice has:attachment after:2025-01-01 invoice"
+    assert p.applied == [{"name": "after", "value": "2025-01-01"}] and p.ignored == []  # dates cover every record
+    assert p.text == "from:alice has:attachment invoice"
 
 
 # ------------------------------------------------------------------ filters
@@ -144,11 +168,11 @@ def test_hidden_and_foreign_records_are_never_selected(ow):
 
 
 def test_unknown_operator_is_searched_as_words_and_reported(ow):
-    res = run(ow, "relation:contradicts")
-    assert res["ignored_operators"] == ["relation:contradicts"] and res["operators"] == []
-    assert res["total"] == 0 and "relation:contradicts" in res["notice"]
-    res = run(ow, "suspended after:2025-01-01 binder:2")
-    assert res["ignored_operators"] == ["binder:2"]
+    res = run(ow, "related:contradicts")
+    assert res["ignored_operators"] == ["related:contradicts"] and res["operators"] == []
+    assert res["total"] == 0 and "related:contradicts" in res["notice"]
+    res = run(ow, "suspended after:2025-01-01 unknown:2")
+    assert res["ignored_operators"] == ["unknown:2"]
     assert run(ow, "suspended")["total"] >= 1
 
 

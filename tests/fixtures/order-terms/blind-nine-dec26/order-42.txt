@@ -1,0 +1,8 @@
+parties
+Tilda Ormswell | Ormswell | applicant
+Geoff Nettleby | Nettleby | respondent
+page
+1. The application to extend the lease proceeds on a mistaken description of the premises.
+2. The application is struck out.
+3. A fresh application may be issued at any time before 30 April 2027.
+expect

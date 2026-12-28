@@ -1,7 +1,8 @@
+import { passageText } from "./cite";
 import { refreshPassageLinks } from "./passageLinks";
-import { CloseOutlined } from "@ant-design/icons";
+import { CloseOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, Modal, Radio, Segmented, Skeleton, Typography } from "antd";
+import { Alert, Button, Form, Input, Modal, Radio, Skeleton, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
 import { useInlineForms } from "./inline";
@@ -15,7 +16,9 @@ import {
   titleFromText,
   type NewAllegationValue,
 } from "./NewAllegation";
-import { anchorWhere, createUse, DIRECTIONS, type Anchor, type Direction, type EvidenceUse } from "./types";
+import { RefLink } from "@caseorg/ui/links/RefLink";
+import { readerUrl } from "@caseorg/ui/links/urls";
+import { anchorWhere, createUse, DIRECTIONS, existingUseOf, type Anchor, type Direction, type EvidenceUse } from "./types";
 
 interface Props {
   open: boolean;
@@ -64,7 +67,7 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
   }, [open, claims.data, defaultClaim]);
   // Prefill the new allegation's title from the passage once it is resolved.
   useEffect(() => {
-    if (anchor?.quote) setDraft((d) => (d.title ? d : { ...d, title: titleFromText(anchor.quote) }));
+    if (anchor?.quote) setDraft((d) => (d.title ? d : { ...d, title: titleFromText(passageText(anchor)) }));
   }, [anchor?.quote]);
 
   const save = useMutation({
@@ -116,12 +119,14 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
           <div
             className={docked ? "quote pdf-dock__quote" : "quote"}
             style={{ marginTop: 4 }}
-            aria-label="Quoted passage (as stored)"
+            aria-label={anchor.words ? "Quoted passage" : "Quoted passage (as stored)"}
           >
-            {anchor.quote || anchor.description}
+            {passageText(anchor)}
           </div>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            This is the text stored for the source, which is what the link will quote.
+            {anchor.words
+              ? "Shown without the file's line numbers. The link quotes the text as it is stored."
+              : "This is the text stored for the source, which is what the link will quote."}
           </Typography.Text>
         </div>
       )}
@@ -131,16 +136,15 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
   const fields = (
     <Form layout="vertical" requiredMark={false} className={docked ? "pdf-dock__form" : undefined}>
       <Form.Item label="Allegation or proposition" style={{ marginBottom: docked ? 8 : 12 }}>
-        <Segmented
+        <Radio.Group
+          className="pdf-link__mode"
           aria-label="Allegation or proposition"
-          size="small"
           value={mode}
-          onChange={(v) => setMode(v as "existing" | "new")}
+          onChange={(e) => setMode(e.target.value)}
           options={[
             { value: "existing", label: "Existing" },
             { value: "new", label: "New allegation" },
           ]}
-          style={{ marginBottom: 8 }}
         />
         {mode === "existing" ? (
           <LinkTargetSelect targets={targets} onChange={setClaim} />
@@ -169,7 +173,19 @@ export function LinkToClaimModal({ open, code, anchor, anchorError, defaultClaim
     </Form>
   );
 
-  const error = save.isError && <Alert type="error" showIcon title={(save.error as Error).message} />;
+  const existing = existingUseOf(save.error);
+  const error = save.isError && (
+    <Alert
+      type="error"
+      showIcon
+      title={(save.error as Error).message}
+      description={existing && (
+        <RefLink to={readerUrl(code, existing.label, existing.version, existing.page_start, { anchor: existing.anchor_id })} onClick={onClose}>
+          Open the existing link ({existing.label})
+        </RefLink>
+      )}
+    />
+  );
 
   if (docked) {
     if (!open) return null;

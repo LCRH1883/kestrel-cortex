@@ -1,3 +1,5 @@
+import { chatUrl } from "@caseorg/ui/links/urls";
+import { ScissorOutlined } from "@caseorg/ui/icons";
 import { MessageLinks, type MessageIndex } from "./MessageLinks";
 import { senderKey, type Appearance } from "./PeopleColours";
 import { messageSide } from "./messageSide";
@@ -15,7 +17,6 @@ import { languageMark } from "./languages/words";
 import { useTranslations, type TranslationLayer, type TranslationRow } from "./translations/api";
 import { TranslationText } from "./translations/MessageTranslation";
 import type { ChatMessage } from "./types";
-import "./notes/notes.css";
 
 const EDGE = 36; // room above and below the rows for "start of the export" / "loading" lines
 
@@ -274,8 +275,7 @@ const MessageRow = memo(function MessageRow({
     <div
       role="listitem"
       data-side={messageSide(m, appearance?.owner)}
-      data-colour={m.kind !== "system" ? appearance?.colour : undefined}
-      className={`chat-msg chat-bubble chat-kind-${m.kind}${ranged ? " chat-in-range" : ""}`}
+      className={`chat-msg chat-kind-${m.kind}${ranged ? " chat-in-range" : ""}${m.scope ? " chat-out-of-scope" : ""}`}
       data-seq={m.seq}
       aria-current={selected ? "true" : undefined}
       tabIndex={focusable ? 0 : -1}
@@ -287,41 +287,54 @@ const MessageRow = memo(function MessageRow({
         }
       }}
     >
-      <Tooltip
-        placement="right"
-        mouseEnterDelay={0.4}
-        title={
-          <div className="chat-tip">
-            <div>Device time: {localFull(m.sent_local) ?? "not read"}</div>
-            <div>UTC: {utc(m.sent_at) ?? "not known"}</div>
-            <div>As written: “{m.sent_raw}”</div>
-            {flagged && <div>{TZ_LABEL[m.tz_status]}</div>}
-          </div>
-        }
-      >
-        <span className="chat-time num">
-          {time ?? <span className="muted">{m.sent_raw || "no time"}</span>}
-          {flagged && (
-            <span className="dot m-warn chat-time-flag" role="img" aria-label={TZ_LABEL[m.tz_status]} />
-          )}
+      <div className="chat-head">
+        <span className="chat-sender" title={senderTitle(m)}>
+          {m.name || m.sender || <span className="muted">{m.kind === "system" ? "System" : "No sender"}</span>}
         </span>
-      </Tooltip>
-      <span className="chat-sender" title={senderTitle(m)}>
-        {m.name || m.sender || <span className="muted">{m.kind === "system" ? "System" : "No sender"}</span>}
-      </span>
+        <Tooltip
+          placement="top"
+          mouseEnterDelay={0.4}
+          title={
+            <div className="chat-tip">
+              <div>Device time: {localFull(m.sent_local) ?? "not read"}</div>
+              <div>UTC: {utc(m.sent_at) ?? "not known"}</div>
+              <div>As written: “{m.sent_raw}”</div>
+              {flagged && <div>{TZ_LABEL[m.tz_status]}</div>}
+            </div>
+          }
+        >
+          <span className="chat-time num">
+            {time ?? <span className="muted">{m.sent_raw || "no time"}</span>}
+            {flagged && (
+              <span className="dot m-warn chat-time-flag" role="img" aria-label={TZ_LABEL[m.tz_status]} />
+            )}
+          </span>
+        </Tooltip>
+        <KindMarkers m={m} part="state" />
+        <MessageLinks code={chat.code} seq={m.seq} style={appearance} links={links} />
+      </div>
       <div className="chat-body">
-        {m.body && <div className="chat-text">{m.body}</div>}
-        {layer && translated && <TranslationText layer={layer} row={translated} />}
-        {m.reply_to_seq != null && <span className="muted chat-small chat-reply">Reply to message {m.reply_to_seq}</span>}
-        <KindMarkers m={m} />
+        <div className="chat-bubble" data-colour={m.kind !== "system" ? appearance?.colour : undefined}>
+          {m.reply_to_seq != null && <span className="muted chat-small chat-reply">Reply to message {m.reply_to_seq}</span>}
+          {m.body && <div className="chat-text">{m.body}</div>}
+          {layer && translated && (
+            <TranslationText layer={layer} row={translated} original={chatUrl(chat.code, chat.label, { v: chat.v, msg: m.seq })} />
+          )}
+          <KindMarkers m={m} part="content" />
+          <MessageMedia chat={chat} entry={media} note={m.media_note} partOf={partOf} />
+        </div>
         {language && (
           <span className="chat-markers chat-language" title="The language found by the detector on this computer">
             {language}
           </span>
         )}
-        <MessageMedia chat={chat} entry={media} note={m.media_note} partOf={partOf} />
         <NoteMarks marks={marks} />
-        <MessageLinks code={chat.code} seq={m.seq} style={appearance} links={links} />
+        {m.scope && (
+          <span className="muted chat-small chat-scope-tag" title="Out of the case scope: kept out of search and AI; nothing is deleted">
+            <ScissorOutlined aria-hidden /> Out of scope · {m.scope.status === "excluded" ? "Excluded" : "Not included"}
+            {m.scope.name ? ` · ${m.scope.name}` : ""}
+          </span>
+        )}
         {ranged && <span className="chat-sr">In the selected run of messages</span>}
       </div>
     </div>

@@ -1,0 +1,430 @@
+/* Paragraphs and answers: the outline, the paragraph rows with their editors, and the panels beside them. */
+
+.para-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container: paragraphs / inline-size;
+}
+
+.reg-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-side);
+  font-size: 13px;
+}
+
+.para-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 168px;
+  gap: 4px 12px;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--c-line-soft);
+  cursor: pointer;
+}
+
+.para-row:hover {
+  background: var(--c-hover);
+}
+
+.para-row.is-active {
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.para-row:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.para-level-1 .para-body {
+  padding-left: 24px;
+}
+
+.para-level-2 .para-body {
+  padding-left: 48px;
+}
+
+.para-row.is-heading {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 8px;
+}
+
+.para-heading {
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.para-serif {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 23px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.para-answers {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  justify-items: start;
+}
+
+.para-answer-note {
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.para-claims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.para-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.para-page.ant-btn {
+  height: auto;
+  padding: 0;
+}
+
+@container paragraphs (width < 560px) {
+  .para-row:not(.is-heading) {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .para-answers {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------------------------------------------------------------- outline */
+
+.para-outline {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.para-outline-list {
+  flex: 1;
+}
+
+.para-outline-part {
+  display: grid;
+  line-height: 18px;
+  font-size: 13px;
+}
+
+.para-outline-part strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.para-outline-heading {
+  padding-left: 12px;
+}
+
+.para-outline-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-centre);
+}
+
+.para-progress {
+  width: 100px;
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--c-hover);
+  appearance: none;
+}
+
+.para-progress::-webkit-progress-bar {
+  background: var(--c-hover);
+}
+
+.para-progress::-webkit-progress-value {
+  background: var(--c-accent);
+}
+
+/* ---------------------------------------------------------------- panels and suggestions */
+
+.para-form {
+  padding: 14px var(--inspector-gutter, 16px);
+}
+
+.para-form > p {
+  margin: 0;
+}
+
+.para-choices.ant-radio-group {
+  display: grid;
+  gap: 6px;
+}
+
+.para-answer {
+  display: grid;
+  gap: 6px;
+}
+
+.para-answer + .para-answer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.para-suggest {
+  container: matches / inline-size;
+  flex: none;
+  max-height: 45%;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--c-line);
+  overflow: auto;
+}
+
+.para-suggest-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.para-suggest-head .muted {
+  flex: 1;
+}
+
+.para-suggest-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+}
+
+.para-suggest-actions {
+  align-self: end;
+  display: flex;
+  gap: 4px;
+  align-items: start;
+}
+
+.para-match-words summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.para-match-words p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.para-suggest-answer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 6px;
+}
+
+@container matches (width < 530px) {
+  .para-suggest-item { grid-template-columns: minmax(0, 1fr); }
+  .para-suggest-head { justify-content: space-between; }
+  .para-suggest-head .muted { order: 1; flex-basis: 100%; }
+}
+
+@media (max-width: 750px) {
+  .para-suggest { max-height: 72%; padding-inline: 12px; }
+  .page-title:has(.para-documents) { min-width: min(100%, 9rem); }
+}
+
+@media (max-width: 575px) {
+  .page-title:has(.para-documents) { min-width: min(100%, 6rem); }
+  .page-head:has(.para-documents) .page-actions .ant-btn { padding-inline: 9px; }
+  .page-head:has(.para-documents) .page-title h1 { font-size: 15px; }
+}
+
+/* ---------------------------------------------------------------- number, notes and the split editor */
+
+/* Paragraph number: a light pilcrow, a gap, then the number, so "¶1" doesn't read as one glyph. */
+.reg-para-num {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.reg-para-sym {
+  font-weight: 400;
+  color: var(--c-text-2);
+  margin-right: 0.3em;
+}
+
+.reg-para-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.reg-para-back .anticon {
+  transform: scaleX(-1);
+}
+.reg-para-pin {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.reg-para-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--c-line-soft);
+  border-left: 3px solid var(--c-warn);
+  border-radius: 3px;
+  font-size: 12px;
+}
+.reg-para-corrected {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: pre-wrap;
+}
+.reg-para-split {
+  display: grid;
+  gap: 6px;
+}
+.reg-para-split-text {
+  width: 100%;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--c-accent);
+  border-radius: 3px;
+  background: var(--c-centre);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  caret-color: var(--c-accent);
+}
+.reg-para-split-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.reg-para-split-bar kbd {
+  padding: 0 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  font-size: 12px;
+}
+.reg-add-para {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.reg-add-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 90px;
+  gap: 8px;
+}
+
+.reg-add-page.ant-input-number {
+  width: 100%;
+}
+
+.reg-para-old {
+  margin-right: 4px;
+  font-weight: 400;
+}
+
+/* Left out of the pleading's content (a title page): still listed, visibly set aside. */
+.para-row.is-left-out .para-serif,
+.para-row.is-left-out .para-heading,
+.para-row.is-left-out .reg-para-num {
+  color: var(--c-text-2);
+  font-style: italic;
+}
+
+/* What the amendment did to a paragraph, said in a word beside it. */
+.para-amended {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.para-none {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--c-text-2);
+}
+
+/* A paragraph the amendment struck out whole: its own quiet one-line row, with no box and no answer. */
+.para-struck-row {
+  padding-block: 6px;
+  background: var(--c-side);
+  cursor: default;
+}
+
+.para-struck-row:hover {
+  background: var(--c-side);
+}
+
+.para-struck-row .para-no {
+  padding-left: 24px;
+  color: var(--c-text-2);
+}
+
+.para-struck-row .para-serif {
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.para-struck-row.is-before .para-serif {
+  white-space: pre-wrap;
+}
+
+/* The row's menu button: there for the keyboard and on hover, out of the way otherwise. */
+.para-row {
+  position: relative;
+}
+
+.para-more.ant-btn {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  width: 20px;
+  opacity: 0;
+}
+
+.para-row:hover > .para-more,
+.para-row.is-active > .para-more,
+.para-more:focus-visible {
+  opacity: 1;
+}

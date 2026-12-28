@@ -1,0 +1,9 @@
+sent 2031-03-24
+message
+어머니, 밴쿠버 변호사한테서 메일이 왔습니다. 영어라서 제가 요점만 옮깁니다.
+Notice of Application 심리가 April 16, 2031 at 9:45 a.m. 에 BC Supreme Court (800 Smithe St.)에서 열린대요. 우리 쪽 Application Response는 April 7, 2031까지 file & serve 해야 한답니다.
+진술서(affidavit)에 서명하려면 공증이 필요하다고 하니 이번 주에 통화해요.
+지난번 case planning conference는 2031년 1월 22일에 이미 끝난 거라 신경 안 쓰셔도 됩니다.
+expect
+2031-04-16 | 09:45 | Notice of Application 심리가
+2031-04-07 | - | file & serve

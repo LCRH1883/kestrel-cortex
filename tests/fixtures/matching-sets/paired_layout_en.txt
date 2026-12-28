@@ -1,0 +1,95 @@
+# Synthetic paired layout checks.
+
+= freshen0 docx log
+@ 2026-06-12
+| Date | Action |
+| 2 May 2026 | Replaced the damaged lock. |
+| 15 May 2026 | Returned the spare keys. |
+> 2026-05-02 | Replaced the damaged lock
+> 2026-05-15 | Returned the spare keys
+
+= freshen1 pdf diary
+@ 2026-06-12
+3 May 2026
+I visited the nursery.
+16 May 2026
+I called the director.
+> 2026-05-03 | I visited the nursery
+> 2026-05-16 | I called the director
+
+= freshen2 docx minutes
+@ 2026-06-12
+Board minutes
+4 May 2026
+The board approved the budget.
+17 May 2026
+The chair signed the minutes.
+> 2026-05-04 | The board approved the budget
+> 2026-05-17 | The chair signed the minutes
+
+= freshen3 pdf notice
+@ 2026-06-12
+Inspection scheduled for: 5 May 2026
+Reply due by: 18 May 2026
+
+= freshen4 docx ledger
+@ 2026-06-12
+| Date | Details |
+| 6 May 2026 | Paid the storage fee. |
+| 19 May 2026 | Received a partial refund. |
+> 2026-05-06 | Paid the storage fee
+> 2026-05-19 | Received a partial refund
+
+= freshen5 pdf form
+@ 2026-06-12
+Date of incident: 7 May 2026
+Sent the sample to the lab.
+Date of incident: 20 May 2026
+Received the test report.
+> 2026-05-07 | Sent the sample to the lab
+> 2026-05-20 | Received the test report
+
+= freshen6 docx list
+@ 2026-06-12
+8 May 2026 - The tenant moved out.
+21 May 2026 - The owner changed the code.
+> 2026-05-08 | The tenant moved out
+> 2026-05-21 | The owner changed the code
+
+= freshen7 pdf log
+@ 2026-06-12
+| Day | Event |
+| 9 May 2026 | The courier delivered the parcel. |
+| 22 May 2026 | The buyer returned the goods. |
+> 2026-05-09 | The courier delivered the parcel
+> 2026-05-22 | The buyer returned the goods
+
+= freshen8 docx journal
+@ 2026-06-12
+10 May 2026
+I photographed the broken gate.
+23 May 2026
+I filed a complaint.
+> 2026-05-10 | I photographed the broken gate
+> 2026-05-23 | I filed a complaint
+
+= freshen9 pdf notice
+@ 2026-06-12
+Proposed start date: 11 May 2026
+Proposed end date: 24 May 2026
+
+= freshen10 docx report
+@ 2026-06-12
+12 May 2026
+We inspected the pump.
+25 May 2026
+We installed a new filter.
+> 2026-05-12 | We inspected the pump
+> 2026-05-25 | We installed a new filter
+
+= freshen11 pdf list
+@ 2026-06-12
+13 May 2026 - The manager cancelled the order.
+26 May 2026 - The bank reversed the payment.
+> 2026-05-13 | The manager cancelled the order
+> 2026-05-26 | The bank reversed the payment

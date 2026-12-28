@@ -164,7 +164,7 @@ def _result(kind: str, message: str, fields: dict | None = None, url_derived: bo
 
 def _style_before(text: str, start: int) -> str:
     style = text[:start].strip().rstrip(",;:").strip()
-    return style[:300]
+    return style.strip("“”‘’«»\"").strip()[:300]
 
 
 def parse_reference(text: str) -> dict:
@@ -174,24 +174,41 @@ def parse_reference(text: str) -> dict:
     if not text:
         return _result("unknown", "Paste a CanLII address or a citation such as 2008 SCC 8.")
 
-    token = _CANLII_TOKEN.search(text)
-    if token:
-        return _parse_url(token.group(0))
+    links = [_parse_url(token) for token in _CANLII_TOKEN.findall(text)]
+    for link in links:
+        if link["kind"] == "unknown":
+            return link
+    text = _CANLII_TOKEN.sub(" ", text).strip()
     if _SCHEME.match(text) or "://" in text:
         return _result("unknown", "Only canlii.org addresses can be read. Paste a CanLII address or a citation "
                        "such as 2008 SCC 8.")
 
-    canlii = _CANLII_CITE.search(text)
-    if canlii:
-        return _parse_canlii_citation(text, canlii)
+    citations = [_parse_canlii_citation(text, m) for m in _CANLII_CITE.finditer(text)]
     for m in _NEUTRAL.finditer(text):
         code = m.group("court").upper()
-        if code == "CANLII":
-            continue
-        # Outside the court table, only an all-capitals code counts ("2019 the 3 parties" is prose).
-        if code not in COURTS and not m.group("court").isupper():
-            continue
-        return _parse_neutral(text, m, code)
+        if code != "CANLII" and (code in COURTS or m.group("court").isupper()):
+            citations.append(_parse_neutral(text, m, code))
+
+    # Keep the supplied link (including a pinpoint) only if all identifiers agree.
+    decisions = [link for link in links if link["fields"]["canlii_case_id"]]
+    fields = [r["fields"] for r in decisions + citations]
+    ids = {f["canlii_case_id"] or f["neutral_citation"] for f in fields}
+    dbs = {f["canlii_db"] for f in fields if f["canlii_db"]}
+    if len(ids) > 1 or len(dbs) > 1 or (len(links) > 1 and len(decisions) != len(links)):
+        return _result("unknown", "These references may identify different decisions. Paste one decision at a time.")
+    if decisions:
+        result = decisions[0]
+        if citations:
+            result["fields"]["style_of_cause"] = citations[0]["fields"]["style_of_cause"]
+            result["message"] = "Read from the citation and address. Check the case details."
+        return result
+    if citations:
+        result = citations[0]
+        if links:
+            result["message"] += " The pasted link could not be matched offline and was ignored."
+        return result
+    if links:
+        return links[0]
     return _result(
         "unknown",
         "Couldn't read a citation. Try a neutral citation (2008 SCC 8), a CanLII citation "
@@ -201,7 +218,7 @@ def parse_reference(text: str) -> dict:
 
 
 def _parse_url(raw: str) -> dict:
-    raw = raw.rstrip(".,;)]>\"'")
+    raw = raw.lstrip("([<{“‘«\"'").rstrip(".,;)]>}”’»\"'")
     candidate = raw if _SCHEME.match(raw) else "https://" + raw
     if candidate.lower().startswith(("http://", "https://")):
         try:
@@ -222,6 +239,10 @@ def _parse_url(raw: str) -> dict:
     path = urlsplit(url).path.lower()
     m = _CASE_PATH.match(path)
     if not m:
+        if "/doc/" in path:
+            return _result("unknown", "The decision address looks incomplete or inconsistent. Check the link.")
+        if re.fullmatch(r"/(?:en|fr)/[a-z]{2,3}/[a-z0-9]{2,40}/?", path):
+            return _result("unknown", "This is a database directory. Paste the address of one decision.")
         return _result("canlii_url", "This CanLII address is kept as a link, but it doesn't look like a decision "
                        "page; fill in the case details yourself.", fields)
     lang, folder, db, year, case_id = (m.group(k) for k in ("lang", "folder", "db", "year", "case_id"))
@@ -231,6 +252,10 @@ def _parse_url(raw: str) -> dict:
         fields.update(court=known[1].name, jurisdiction=known[1].jurisdiction)
     search = ""
     cid = _CASE_ID.match(case_id)
+    if (known and known[1].folder != folder) or (cid and (
+        cid.group("year") != year or (known and cid.group("letters") not in ("canlii", known[0].lower()))
+    )):
+        return _result("unknown", "The court or year does not match the decision address. Check the link.")
     if cid and cid.group("letters") == "canlii":
         search = f"{cid.group('year')} CanLII {int(cid.group('num'))}"
     elif cid and known and cid.group("letters").upper() == known[0]:

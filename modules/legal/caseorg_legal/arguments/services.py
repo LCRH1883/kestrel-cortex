@@ -1,23 +1,92 @@
 """Create, list and remove evidence uses. All reads apply documents.scope at read time."""
 
 from collections import defaultdict
+from contextlib import nullcontext
+from hashlib import sha256
+import json
+from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef, Q, QuerySet
 from django.shortcuts import get_object_or_404
 
 from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.cases.roles import show_kept
 from caseorg_core.citations.models import Anchor
+from caseorg_core.citations.services import origin_label
 from caseorg_core.documents import scope
-from caseorg_core.documents.models import Acquisition
+from caseorg_core.documents.models import Acquisition, UseGrant
+from caseorg_core.sync.identity import insert_with_uuid
+from caseorg_core.transcripts import places
 
 from .models import EvidenceUse
 
 
 class UseError(Exception):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, existing=None):
         super().__init__(message)
         self.status = status
+        # The use that already cites the same passage of the same file, for "open the existing link".
+        self.existing = existing
+
+
+# ------------------------------------------------------------------ identical bytes received separately
+
+
+def source_identity(anchor) -> list:
+    """A located passage without replica-local block ids: equal for the same bytes in any item or copy."""
+    return [
+        anchor.kind, anchor.page_start, anchor.page_end,
+        anchor.quote_sha256 or sha256(json.dumps(anchor.quote, ensure_ascii=False).encode()).hexdigest(),
+        anchor.description,
+        [{key: value for key, value in segment.items() if key != "block_id"} for segment in anchor.segments],
+    ]
+
+
+def passage_key(anchor) -> tuple:
+    """The same bytes and the same located passage, whichever evidence item received them.
+
+    Separate acquisitions of identical bytes stay separate items (different custodians and provenance), but
+    they cite one passage. Blobs are merged by sha256 on every copy, so the blob row stands for the content."""
+    digest = sha256(json.dumps(source_identity(anchor), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return anchor.version.blob_id, digest
+
+
+def twins(rows, anchor) -> list:
+    """Rows citing ``anchor``'s passage through another evidence item that holds the same bytes."""
+    rows = rows.filter(anchor__version__blob_id=anchor.version.blob_id, anchor__kind=anchor.kind).exclude(
+        anchor__version_id=anchor.version_id,
+    )
+    source = source_identity(anchor)
+    return [row for row in rows if source_identity(row.anchor) == source]
+
+
+def twin_labels(rows) -> str:
+    return ", ".join(sorted({row.anchor.version.evidence_item.label for row in rows}))
+
+
+def fold_twins(uses) -> list[tuple]:
+    """One entry per target, direction and passage of identical bytes: ``[(use, also_received_as), ...]``.
+
+    Uses of the same passage through other items fold into the first one. Uses within one item stay separate."""
+    out, first = [], {}
+    for use in uses:
+        key = (use.claim_id, use.proposition_id, use.direction, passage_key(use.anchor))
+        label = use.anchor.version.evidence_item.label
+        seen = first.get(key)
+        if seen is not None and label != seen[0].anchor.version.evidence_item.label:
+            if label not in seen[1]:
+                seen[1].append(label)
+            continue
+        entry = (use, [])
+        first.setdefault(key, entry)
+        out.append(entry)
+    return out
+
+
+def also_received(labels) -> dict:
+    """Payload fields for a use that stands for the same passage received as other items."""
+    return {"also_received_as": labels, "also_received_note": f"Also received as {', '.join(labels)}"} if labels else {}
 
 
 def _locator_label(anchor) -> str:
@@ -27,24 +96,98 @@ def _locator_label(anchor) -> str:
     return locator_label(anchor.version, anchor, anchor_locator(anchor))
 
 
-def visible_uses(proceeding: Proceeding, **filters) -> list[EvidenceUse]:
+def accepted_link_basis(proceeding: Proceeding):
+    from caseorg_legal.analysis.models import LinkBasis
+
+    return LinkBasis.objects.filter(
+        proceeding=proceeding, proposition_id=OuterRef("proposition_id"), acquisition_id=OuterRef("acquisition_id"),
+        anchor_id=OuterRef("anchor_id"), proposal__status="accepted",
+    )
+
+
+def scoped_uses(proceeding: Proceeding, *conditions: Q, **filters) -> QuerySet[EvidenceUse]:
     """Uses in this proceeding whose copy and passage are still permitted here."""
-    return list(
-        EvidenceUse.objects.filter(proceeding=proceeding, **filters)
-        .filter(
-            acquisition__in=scope.visible_acquisitions(proceeding),
-            acquisition__evidence_item_id=F("evidence_item_id"),
-            anchor__version__evidence_item_id=F("evidence_item_id"),
-            anchor__version__blob_id=F("acquisition__blob_id"),
-        )
+    from caseorg_legal.analysis.services.propositions import visible_propositions
+
+    # A separate hearing grant cannot substitute for the preparation grant
+    # that authorized a typed proposal. Preserve ordinary manual-use policy.
+    linked = accepted_link_basis(proceeding)
+    grants = scope.approved_grants(proceeding).filter(
+        acquisition_id=OuterRef("acquisition_id"), purpose=UseGrant.Purpose.LITIGATION,
+    )
+    return EvidenceUse.objects.filter(*conditions, proceeding=proceeding, **filters).exclude(
+        review_status=EvidenceUse.ReviewStatus.CONFLICT,
+    ).filter(
+        ~Exists(linked) | Exists(grants),
+        Q(proposition__isnull=True) | Q(proposition__in=visible_propositions(proceeding)),
+        acquisition__in=scope.visible_acquisitions(proceeding),
+        acquisition__evidence_item_id=F("evidence_item_id"),
+        anchor__version__evidence_item_id=F("evidence_item_id"),
+        anchor__version__blob_id=F("acquisition__blob_id"),
+    )
+
+
+def visible_uses(proceeding: Proceeding, *conditions: Q, **filters) -> list[EvidenceUse]:
+    uses = list(
+        scoped_uses(proceeding, *conditions, **filters)
         .select_related("claim", "proposition", "evidence_item", "anchor__version__evidence_item", "author")
         .order_by("created_at", "id")
     )
+    places.prime([use.anchor for use in uses])
+    return uses
+
+
+def chat_reading_uses(*, proceeding, version, run):
+    """Use the reader's scoped lookup and return only the target and original anchor."""
+    for use in visible_uses(proceeding, anchor__version=version, anchor__run=run):
+        yield {
+            "id": use.id,
+            "anchor_id": use.anchor_id,
+            "claim": use.claim.local_id if use.claim_id else None,
+            "target": use.target_label,
+            "direction_label": use.get_direction_display(),
+        }
+
+
+def worksheet_evidence(claim, user):
+    """Show a shared fact once even when several elements refer to it."""
+    from caseorg_legal.analysis.services.link_targets import claim_branches, read_claim_targets
+    from caseorg_legal.register.models import DocumentFamily
+
+    target = read_claim_targets(claim.proceeding, claim_local_id=claim.local_id)
+    targets = [target] if target else []
+    if target is None:
+        # A whole-claim search cannot safely mix pleading branches. Display
+        # only facts the reader can resolve against a single operative branch.
+        for branch in sorted(claim_branches(claim)):
+            located = read_claim_targets(claim.proceeding, claim_local_id=claim.local_id, branch=branch)
+            if located:
+                targets.append(located)
+    choices, facts = [], {}
+    for group in targets:
+        for fact in group["propositions"]:
+            if fact["id"] in facts:
+                continue
+            facts[fact["id"]] = fact
+            choice = {"local_id": fact["local_id"], "text": fact["text"]}
+            if target is None:
+                choice["branch_label"] = DocumentFamily.Branch(group["branch"]).label
+            choices.append(choice)
+    direct = visible_uses(claim.proceeding, claim=claim)
+    derived = visible_uses(claim.proceeding, proposition_id__in=list(facts), claim__isnull=True)
+    # Identical bytes received separately are listed and counted once per passage.
+    direct, derived = fold_twins(direct), fold_twins(derived)
+    rows = [{**use_payload_with_paper(use, user), **also_received(labels)} for use, labels in direct]
+    for use, labels in derived:
+        # Removing a shared fact's source would also change the other allegations.
+        rows.append({**use_payload_with_paper(use, user), "can_delete": False,
+                     "ledger_row": use.anchor.version.kind in ("csv", "xlsx"), **also_received(labels)})
+    return choices, rows, [use for use, _ in direct + derived], target is None
 
 
 def counts_by_claim(proceeding: Proceeding) -> dict[int, dict[str, int]]:
     counts: dict[int, dict[str, int]] = defaultdict(lambda: {"supports": 0, "contradicts": 0, "context": 0})
-    for use in visible_uses(proceeding, claim__isnull=False):
+    for use, _ in fold_twins(visible_uses(proceeding, claim__isnull=False)):
         counts[use.claim_id][use.direction] += 1
     return counts
 
@@ -53,6 +196,7 @@ def counts_by_claim(proceeding: Proceeding) -> dict[int, dict[str, int]]:
 def create_use(
     *, proceeding: Proceeding, claim: ClaimIssue | None = None, anchor: Anchor, direction: str,
     explanation: str, user, acquisition_id: int | None = None, proposition=None,
+    row_uuid: UUID | None = None,
 ) -> EvidenceUse:
     """Link a passage to a claim or to a factual proposition (analysis app) in this proceeding."""
     if claim is None and proposition is None:
@@ -61,6 +205,11 @@ def create_use(
         raise UseError("That allegation belongs to another proceeding.", 404)
     if proposition is not None and proposition.proceeding_id != proceeding.id:
         raise UseError("That proposition belongs to another proceeding.", 404)
+    if proposition is not None:
+        from caseorg_legal.analysis.services.propositions import visible_propositions
+
+        if not visible_propositions(proceeding).filter(pk=proposition.pk).exists():
+            raise UseError("This proposition is unavailable in this proceeding.", 404)
     version = anchor.version
     item = version.evidence_item
     # Two tabs can select the same passage under distinct anchor IDs. Serialize writes for
@@ -97,8 +246,21 @@ def create_use(
         if existing.filter(targets).exists():
             raise UseError("This passage is already linked to that target.", 409)
 
+    # Identical bytes received separately (e.g. imported on two devices) are one piece of evidence: never
+    # link the same passage to the same target twice through another item. The caller may open the existing use.
+    for target_filter, word in ((dict(claim=claim), "allegation"), (dict(proposition=proposition), "proposition")):
+        if next(iter(target_filter.values())) is None:
+            continue
+        linked = twins(scoped_uses(proceeding, **target_filter).select_related("anchor__version__evidence_item"), anchor)
+        if linked:
+            raise UseError(
+                f"This passage is already linked to that {word} through {twin_labels(linked)}, which holds the same "
+                "file. Open the existing link instead.", 409, existing=min(linked, key=lambda use: use.pk),
+            )
+
+    identity = insert_with_uuid(row_uuid) if row_uuid is not None else nullcontext()
     try:
-        with transaction.atomic():
+        with transaction.atomic(), identity:
             return EvidenceUse.objects.create(
                 proceeding=proceeding, claim=claim, proposition=proposition, evidence_item=item,
                 acquisition=acquisition, anchor=anchor, direction=direction, explanation=explanation.strip(),
@@ -124,6 +286,7 @@ def use_payload(use: EvidenceUse, user=None) -> dict:
         "explanation": use.explanation,
         "review_status": use.review_status,
         "quote": anchor.quote or anchor.description,
+        **places.words_field(anchor),
         "label": anchor.version.evidence_item.label,
         "version": anchor.version.number,
         "page_start": anchor.page_start,
@@ -132,6 +295,7 @@ def use_payload(use: EvidenceUse, user=None) -> dict:
         "anchor_id": anchor.id,
         "anchor_kind": anchor.kind,
         "origin": anchor.origin,
+        "origin_label": origin_label(anchor),
         "segments": anchor.segments,
         "acquisition_id": use.acquisition_id,
         "author": use.author.get_username(),
@@ -223,6 +387,20 @@ def update_argument(*, argument, data: dict):
     return argument
 
 
+def argument_evidence_options(argument) -> list[EvidenceUse]:
+    """Visible uses of the claim and its linked propositions available to this argument."""
+    from caseorg_legal.analysis.models import ElementProposition
+
+    propositions = ElementProposition.objects.filter(
+        claim_id=argument.claim_id, proposition__proceeding_id=argument.proceeding_id,
+    ).values("proposition_id")
+    return visible_uses(
+        argument.proceeding,
+        Q(claim_id=argument.claim_id) | Q(proposition_id__in=propositions),
+        ~Q(argument_links__argument=argument),
+    )
+
+
 def link_argument_evidence(*, argument, use_id: int, role: str, note: str = ""):
     from .models import ArgumentEvidence
 
@@ -290,7 +468,9 @@ def arguments_for(proceeding: Proceeding, user=None, **filters) -> list[dict]:
     )
     uses = {u.id: u for u in visible_uses(proceeding)}
     side_rank = {Argument.Side.OURS: 0, Argument.Side.OPPOSING: 1, Argument.Side.NEUTRAL: 2}
-    rows = sorted(qs, key=lambda a: (a.claim.order, side_rank.get(a.side, 9), a.order, a.id))
+    rows = list(qs)
+    show_kept((rows, "party"))
+    rows.sort(key=lambda a: (a.claim.order, side_rank.get(a.side, 9), a.order, a.id))
     return [argument_payload(a, uses, sc, user) for a in rows]
 
 

@@ -1,61 +1,262 @@
-/* Evidence matrix (antd Table). Builds on ../analysis.css (.an-matrix) and shell tokens. */
-
-/* The table is wider than the centre: keep its horizontal scrollbar visible (overlay scrollbars hide it),
-   with the issue column fixed on the left. */
-.an-matrix .ant-table-body::-webkit-scrollbar,
-.an-matrix .ant-table-content::-webkit-scrollbar {
-  height: 10px;
+/* Issue matrix: what is claimed, what each side says, and the sources on both sides. Builds on ../analysis.css. */
+.mx-box {
+  min-width: 0;
 }
-.an-matrix .ant-table-body::-webkit-scrollbar-thumb,
-.an-matrix .ant-table-content::-webkit-scrollbar-thumb {
-  background: var(--c-line-strong);
-  border: 2px solid var(--c-centre);
-  border-radius: 6px;
-}
-.an-matrix .ant-table-body::-webkit-scrollbar-thumb:hover,
-.an-matrix .ant-table-content::-webkit-scrollbar-thumb:hover {
-  background: var(--c-text-3);
-}
-.an-matrix .ant-table-body::-webkit-scrollbar-track,
-.an-matrix .ant-table-content::-webkit-scrollbar-track {
-  background: var(--c-line-soft);
-}
-@supports not selector(::-webkit-scrollbar) {
-  .an-matrix .ant-table-body,
-  .an-matrix .ant-table-content {
-    scrollbar-width: thin;
-    scrollbar-color: var(--c-line-strong) var(--c-line-soft);
-  }
+.mx-hidden {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--c-line);
 }
 
-/* antd sets scrollbar-color on the body, which makes Chrome ignore the ::-webkit-scrollbar styles above. */
-@supports selector(::-webkit-scrollbar) {
-  .an-matrix.ant-table-wrapper .ant-table .ant-table-body,
-  .an-matrix.ant-table-wrapper .ant-table .ant-table-content {
-    scrollbar-color: auto;
-    scrollbar-width: auto;
-  }
+.an-matrix .ant-table-cell {
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 20px;
 }
-
-/* "Element" kind label: 12px sentence case (no capitals, no 11px text). */
-.an-matrix .an-kind {
+.an-matrix .ant-table-thead > tr > th.ant-table-cell {
+  background: var(--c-centre);
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 8px;
+}
+.an-matrix .ant-table-thead > tr > th.ant-table-cell::before {
+  display: none;
+}
+.an-matrix .ant-table-tbody > tr > td.ant-table-cell {
+  padding: 9px 8px 10px;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.an-matrix :is(.ant-table-thead > tr > th, .ant-table-tbody > tr > td).ant-table-cell:first-child {
+  padding-left: 16px;
+}
+.an-matrix .ant-table-tbody > tr {
+  cursor: pointer;
+}
+.an-matrix .ant-table-tbody > tr:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+.an-matrix .ant-table-tbody > tr.an-selected > td.ant-table-cell {
+  background: var(--c-selected);
+}
+.an-matrix .ant-table-tbody > tr.an-selected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.an-matrix tr.an-dim > td {
+  opacity: 0.5;
+}
+/* What has to be shown: a grey row across the whole table, its propositions under it. */
+.an-matrix .ant-table-tbody > tr.an-group-row > td.ant-table-cell {
+  padding-block: 5px;
+  font-size: 13px;
+}
+.an-matrix .ant-table-tbody > tr.an-group-row:not(.an-selected) > td.ant-table-cell {
+  background: var(--c-side);
+}
+.an-matrix .id {
+  white-space: nowrap;
+}
+.mx-element {
+  width: calc(100% - 24px);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  color: var(--c-text-2);
+}
+.mx-element.is-sub {
+  padding-left: 16px;
+}
+.mx-element b {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.mx-element-end {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 12px;
+}
+.mx-element-end .an-uses {
+  display: flex;
+  gap: 8px;
+}
+.mx-fold {
+  margin-right: 4px;
+  width: 20px;
+  height: 20px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-text-3);
   font-size: 12px;
-  text-transform: none;
-  letter-spacing: 0;
+  cursor: pointer;
+}
+.mx-fold:hover {
+  background: var(--c-hover);
+}
+.mx-fold:focus-visible {
+  outline: 2px solid var(--c-focus);
 }
 
-/* More columns to the right: a soft edge shadow (antd marks the table while it can scroll further). */
-.an-matrix .ant-table-container {
-  position: relative;
+.mx-first {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.an-matrix .ant-table.ant-table-fix-end-shadow-show .ant-table-container::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 14px;
-  pointer-events: none;
-  z-index: 4;
-  background: linear-gradient(to left, color-mix(in srgb, var(--c-text) 14%, transparent), transparent);
+.an-issue {
+  display: grid;
+  gap: 1px;
+}
+.mx-text {
+  font-weight: 500;
+}
+.mx-gap {
+  font-size: 13px;
+  color: var(--c-warn);
+}
+.mx-gap .dot {
+  vertical-align: -1px;
+}
+.mx-ref {
+  padding-left: 18px;
+}
+.mx-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* A stance as its mark and words, without the chip's tint. */
+.status-chip.mx-says {
+  align-items: baseline;
+  padding: 0;
+  background: none;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: normal;
+}
+.mx-says::before {
+  position: relative;
+  top: 1px;
+  width: 13px;
+  height: 13px;
+}
+.mx-says.stance--admits::before { color: var(--c-ok); }
+.mx-says.stance--denies::before { color: var(--c-error); }
+.mx-says.stance--partly::before { color: var(--c-warn); }
+.mx-says.stance--alleges::before { color: var(--c-info); }
+.mx-says:is(.stance--no_knowledge, .stance--not_answered, .stance--no_position)::before { color: var(--c-text-3); }
+
+/* How many passages point one way: the direction's mark and colour, and the number. */
+.mx-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text);
+}
+.mx-mark {
+  width: 13px;
+  height: 13px;
+  background: var(--c-text-2);
+  -webkit-mask: var(--m-ring) center / contain no-repeat;
+  mask: var(--m-ring) center / contain no-repeat;
+}
+.use--supports > .mx-mark {
+  background: var(--c-supports);
+  -webkit-mask-image: var(--m-plus);
+  mask-image: var(--m-plus);
+}
+.use--contradicts > .mx-mark {
+  background: var(--c-contradicts);
+  -webkit-mask-image: var(--m-minus);
+  mask-image: var(--m-minus);
+}
+.mx-use {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mx-use.is-on {
+  font-weight: 600;
+}
+.mx-use:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+.mx-at {
+  font-size: 13px;
+}
+
+/* Details beside the matrix. */
+.cl-gap.mx-note {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+.quote.mx-quote {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.mx-passage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.mx-position {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.mx-position > .mx-ref {
+  grid-column: 1 / -1;
+}
+.mx-role {
+  width: 140px;
+}
+
+/* Header and foot. */
+.mx-head-claim {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.mx-head-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mx-help {
+  max-width: 380px;
+}
+.mx-help p {
+  margin: 0 0 8px;
+}
+.mx-wait {
+  padding: 16px;
+}
+/* A narrow window keeps "Open claim" under ⋯ only. */
+@media (max-width: 1240px) {
+  .mx-open {
+    display: none;
+  }
 }

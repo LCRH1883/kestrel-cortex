@@ -1,9 +1,10 @@
-import { CheckCircleFilled, ExclamationCircleOutlined, SearchOutlined, WarningFilled } from "@ant-design/icons";
+import { ExclamationCircleOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Checkbox, Input, InputNumber, Select, Skeleton } from "antd";
+import { App as AntApp, Button, Checkbox, Input, InputNumber, Progress, Select, Skeleton } from "antd";
 import { useState } from "react";
 import { api, type Proceeding } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 import {
   driveStateHelp,
@@ -19,6 +20,7 @@ import {
   type StorageItem,
   type StorageOverview,
 } from "./storage";
+import { Block, Field, SectionHead, SettingRow } from "./SettingsParts";
 
 const KEY = ["settings-storage"];
 const post = <T,>(path: string, body?: unknown) =>
@@ -35,10 +37,17 @@ export function useStorageOverview(enabled: boolean) {
 }
 
 function DriveState({ drive }: { drive: DriveDto }) {
-  const ok = drive.status === "online";
+  return <StatusChip tone={drive.status === "online" ? "ok" : "warn"}>{drive.status_label}</StatusChip>;
+}
+
+/** How full a drive is; nothing when its size is not known. */
+function UsedBar({ free, total }: { free: number | null; total: number | null }) {
+  if (free === null || !total) return null;
+  const used = Math.min(100, Math.max(0, Math.round(100 * (1 - free / total))));
   return (
-    <span className={ok ? "settings-status-ok" : "settings-status-warn"}>
-      {ok ? <CheckCircleFilled aria-hidden /> : <WarningFilled aria-hidden />} {drive.status_label}
+    <span className="set-used">
+      <Progress percent={used} showInfo={false} size="small" aria-label={`${used}% used`} />
+      <span className="settings-proc-meta num">{used}% used</span>
     </span>
   );
 }
@@ -48,6 +57,7 @@ function Drives({ data }: { data: StorageOverview }) {
   const queryClient = useQueryClient();
   const [label, setLabel] = useState("");
   const [path, setPath] = useState("");
+  const [adding, setAdding] = useState(false);
   const done = (text: string) => (res: StorageOverview) => {
     queryClient.setQueryData(KEY, res);
     message.success(text);
@@ -59,6 +69,7 @@ function Drives({ data }: { data: StorageOverview }) {
       done("Drive added.")(res);
       setLabel("");
       setPath("");
+      setAdding(false);
     },
     onError: failed,
   });
@@ -74,78 +85,75 @@ function Drives({ data }: { data: StorageOverview }) {
   });
 
   return (
-    <div className="settings-block">
-      <h2>Evidence drives</h2>
-      <p className="settings-lead">
-        Large evidence can live on an external drive. A drive is recognised by a small id file written to its folder,
-        so it is found again when its path or drive letter changes.
-      </p>
-      {data.drives.length > 0 ? (
-        <ul className="settings-proc-list">
-          {data.drives.map((d) => (
-            <li key={d.id} className="settings-backup-row">
-              <div className="settings-backup-main">
-                <span>
-                  <strong>{d.label}</strong> · <DriveState drive={d} />
-                </span>
-                <span className="settings-proc-meta">
-                  {holdsLine(d.blob_count, d.blob_bytes)} · {spaceLine(d.free_bytes, d.total_bytes, d.status !== "offline")}
-                </span>
-                <span className="settings-proc-meta">
-                  {driveStateHelp(d)} Folder: <code>{d.mount_path}</code>
-                  {d.last_verified_at
-                    ? ` · Last checked ${formatDateTime(d.last_verified_at)}: ${d.last_verified_ok ? "all files intact" : "problems found"}`
-                    : " · Not checked yet"}
-                </span>
-              </div>
-              <div className="settings-backup-actions">
-                <Button
-                  size="small"
-                  disabled={d.blob_count > 0 || forget.isPending}
-                  title={d.blob_count > 0 ? "Move its files back to the main vault first" : undefined}
-                  onClick={() =>
-                    modal.confirm({
-                      title: `Remove drive “${d.label}” from the list?`,
-                      content: "It holds no evidence. Nothing on the drive is deleted.",
-                      okText: "Remove from list",
-                      onOk: () => forget.mutateAsync(d.id),
-                    })
-                  }
-                >
-                  Remove from list
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="settings-proc-meta">No drives added. All evidence is in the main vault.</p>
-      )}
-      <div className="settings-actions">
-        <Button icon={<SearchOutlined />} loading={find.isPending} disabled={data.drives.length === 0} onClick={() => find.mutate()}>
-          Find drives again
-        </Button>
-      </div>
-      <div className="settings-backup-controls" style={{ marginTop: 16 }}>
-        <label>
-          <span className="settings-proc-meta">Name for the drive</span>
-          <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Storage label" maxLength={80} />
-        </label>
-        <label>
-          <span className="settings-proc-meta">Folder on the drive (absolute path)</span>
-          <Input value={path} onChange={(e) => setPath(e.target.value)} placeholder="Absolute path to the storage folder" />
-        </label>
-        <p className="settings-note">
-          The folder is created if needed and a write test is made. In Docker, the drive must first be mounted into
-          the app and worker containers; use the path inside the container.
-        </p>
-        <div>
-          <Button type="primary" loading={add.isPending} disabled={!label.trim() || !path.trim()} onClick={() => add.mutate()}>
-            Add drive
+    <Block
+      title="Evidence drives"
+      hint="Large evidence can live on an external drive. It is found again when its path or drive letter changes."
+      action={
+        <>
+          <Button type="text" loading={find.isPending} disabled={data.drives.length === 0} onClick={() => find.mutate()}>
+            Find drives again
           </Button>
+          <Button aria-expanded={adding} onClick={() => setAdding(!adding)}>Add a drive</Button>
+        </>
+      }
+    >
+      {adding && (
+        <div className="settings-backup-controls set-inset">
+          <Field label="Name for the drive" htmlFor="drive-name">
+            <Input id="drive-name" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Storage label" maxLength={80} />
+          </Field>
+          <Field label="Folder on the drive (absolute path)" htmlFor="drive-folder">
+            <Input id="drive-folder" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Absolute path to the storage folder" />
+          </Field>
+          <p className="settings-note">
+            The folder is created if needed and a write test is made. In Docker, use the path inside the container.
+          </p>
+          <div className="settings-actions">
+            <Button type="primary" loading={add.isPending} disabled={!label.trim() || !path.trim()} onClick={() => add.mutate()}>
+              Add drive
+            </Button>
+            <Button onClick={() => setAdding(false)}>Cancel</Button>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+      {data.drives.length === 0 && <p className="settings-proc-meta">No drives added. All evidence is in the main store.</p>}
+      {data.drives.map((d) => (
+        <SettingRow
+          key={d.id}
+          label={<span className="set-name">{d.label} <DriveState drive={d} /></span>}
+          hint={
+            <>
+              {holdsLine(d.blob_count, d.blob_bytes)} · {spaceLine(d.free_bytes, d.total_bytes, d.status !== "offline")} ·{" "}
+              {d.last_verified_at
+                ? `checked ${formatDateTime(d.last_verified_at)}: ${d.last_verified_ok ? "all files intact" : "problems found"}`
+                : "not checked yet"}
+              <br />
+              {driveStateHelp(d)} <code>{d.mount_path}</code>
+            </>
+          }
+        >
+          {d.status !== "offline" && <UsedBar free={d.free_bytes} total={d.total_bytes} />}
+          <MoreMenu
+            label={`More actions for ${d.label}`}
+            items={[
+              {
+                key: "forget",
+                label: "Remove from list",
+                disabled: d.blob_count > 0 || forget.isPending,
+                reason: d.blob_count > 0 ? "Move its files back to the main vault first" : "Busy",
+                onSelect: () =>
+                  void modal.confirm({
+                    title: `Remove drive “${d.label}” from the list?`,
+                    content: "It holds no evidence. Nothing on the drive is deleted.",
+                    okText: "Remove from list",
+                    onOk: () => forget.mutateAsync(d.id),
+                  }),
+              },
+            ]}
+          />
+        </SettingRow>
+      ))}
+    </Block>
   );
 }
 
@@ -190,16 +198,14 @@ function MoveEvidence({ data }: { data: StorageOverview }) {
   const usable = data.drives.filter((d) => d.status === "online");
 
   return (
-    <div className="settings-block">
-      <h2>Move evidence</h2>
-      <p className="settings-lead">
-        Moving never changes a file: it is copied, its SHA-256 is checked where it lands, and every move is logged.
-      </p>
-      <div className="settings-backup-controls" style={{ maxWidth: 640 }}>
+    <Block
+      title="Move evidence"
+      hint="Moving never changes a file: it is copied, checked where it lands, and every move is logged."
+    >
+      <div className="settings-backup-controls">
         <label className="settings-control-row">
           <span>Move to</span>
           <Select
-            style={{ width: 320 }}
             placeholder="Choose where"
             value={target}
             onChange={setTarget}
@@ -212,7 +218,6 @@ function MoveEvidence({ data }: { data: StorageOverview }) {
         <label className="settings-control-row">
           <span>Choose by</span>
           <Select
-            style={{ width: 320 }}
             value={mode}
             onChange={setMode}
             options={[
@@ -224,14 +229,13 @@ function MoveEvidence({ data }: { data: StorageOverview }) {
         {mode === "size" ? (
           <label className="settings-control-row">
             <span>Every file of at least (MB)</span>
-            <InputNumber min={1} value={minMb} onChange={setMinMb} style={{ width: 120 }} />
+            <InputNumber min={1} value={minMb} onChange={setMinMb} />
           </label>
         ) : (
           <>
             <label className="settings-control-row">
               <span>Case</span>
               <Select
-                style={{ width: 320 }}
                 placeholder="Choose a case"
                 loading={proceedings.isPending}
                 value={code}
@@ -245,14 +249,14 @@ function MoveEvidence({ data }: { data: StorageOverview }) {
             {code && items.isPending ? <Skeleton active paragraph={{ rows: 3 }} /> : null}
             {items.data && items.data.items.length === 0 ? <p className="settings-proc-meta">This case has no evidence.</p> : null}
             {items.data && items.data.items.length > 0 ? (
-              <Checkbox.Group value={picked} onChange={(v) => setPicked(v as string[])} style={{ display: "block" }}>
-                <ul className="settings-proc-list" style={{ maxHeight: 320, overflow: "auto" }} aria-label="Evidence, largest first">
+              <Checkbox.Group value={picked} onChange={(v) => setPicked(v as string[])}>
+                <ul className="settings-proc-list set-pick-list" aria-label="Evidence, largest first">
                   {items.data.items.map((it) => (
                     <li key={it.label}>
                       <Checkbox value={it.label}>
                         <strong>{it.label}</strong> {it.title}
                       </Checkbox>
-                      <span className="settings-proc-meta" style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
+                      <span className="settings-proc-meta set-end">
                         {formatBytes(it.size)} · Stored: {it.stored.join(", ")}
                       </span>
                     </li>
@@ -263,12 +267,12 @@ function MoveEvidence({ data }: { data: StorageOverview }) {
           </>
         )}
         <div>
-          <Button type="primary" disabled={!ready} loading={start.isPending} onClick={() => start.mutate()}>
+          <Button disabled={!ready} loading={start.isPending} onClick={() => start.mutate()}>
             Move…
           </Button>
         </div>
       </div>
-    </div>
+    </Block>
   );
 }
 
@@ -284,9 +288,7 @@ function MoveHistory({ data }: { data: StorageOverview }) {
     onError: (err: Error) => message.error(err.message || "Could not continue the move."),
   });
   return (
-    <div className="settings-block">
-      <h2>Moves</h2>
-      {data.jobs.length === 0 ? <p className="settings-proc-meta">Nothing has been moved yet.</p> : null}
+    <Block title="Moves" hint={data.jobs.length === 0 ? "Nothing has been moved yet." : undefined}>
       <ul className="settings-proc-list">
         {data.jobs.map((j) => (
           <li key={j.id} className="settings-backup-row">
@@ -312,7 +314,7 @@ function MoveHistory({ data }: { data: StorageOverview }) {
           <p className="settings-note">Log of the last {data.moves.length} file moves (kept permanently, never edited):</p>
           <ul className="settings-proc-list">
             {data.moves.map((m) => (
-              <li key={m.id} className="settings-backup-main" style={{ alignItems: "flex-start" }}>
+              <li key={m.id} className="settings-backup-main">
                 <span>
                   {m.result === "failed" ? <ExclamationCircleOutlined aria-hidden /> : null} {m.result_label}: {m.from} → {m.to} ·{" "}
                   {formatBytes(m.size)} · <code title={m.sha256}>{m.sha256.slice(0, 12)}</code>
@@ -328,27 +330,34 @@ function MoveHistory({ data }: { data: StorageOverview }) {
           </ul>
         </>
       ) : null}
-    </div>
+    </Block>
   );
 }
 
 export function StorageCentre({ data, isPending }: { data: StorageOverview | undefined; isPending: boolean }) {
-  if (isPending || !data) return <div className="settings-block">{isPending ? <Skeleton active /> : "Storage could not be loaded."}</div>;
+  const head = <SectionHead title="Storage" lead="Where your files are kept." how={<StorageHow />} />;
+  if (isPending || !data) return <>{head}{isPending ? <Skeleton active /> : <p className="warn-line">Storage could not be loaded.</p>}</>;
   const b = data.latest_backup;
   return (
     <>
-      <div className="settings-block">
-        <h2>Main vault</h2>
-        <p className="settings-lead">
-          {holdsLine(data.main.blob_count, data.main.blob_bytes)} · {spaceLine(data.main.free_bytes, data.main.total_bytes)} ·{" "}
-          <code>{data.main.path}</code>
-        </p>
-        <p className="settings-note">
-          {b
-            ? `Newest backup that includes the vault: ${formatDateTime(b.created_at)}${b.available ? "" : " (its archive is no longer on disk)"}.`
-            : "No backup includes the vault yet. Until one does, a moved file's old copy is kept and no space is freed."}
-        </p>
-      </div>
+      {head}
+      <Block>
+        <SettingRow
+          label="Main evidence store"
+          hint={
+            <>
+              {holdsLine(data.main.blob_count, data.main.blob_bytes)} · {spaceLine(data.main.free_bytes, data.main.total_bytes)} ·{" "}
+              <code>{data.main.path}</code>
+              <br />
+              {b
+                ? `Newest backup that includes it: ${formatDateTime(b.created_at)}${b.available ? "" : " (its archive is no longer on disk)"}.`
+                : "No backup includes it yet. Until one does, a moved file's old copy is kept and no space is freed."}
+            </>
+          }
+        >
+          <UsedBar free={data.main.free_bytes} total={data.main.total_bytes} />
+        </SettingRow>
+      </Block>
       <Drives data={data} />
       <MoveEvidence data={data} />
       <MoveHistory data={data} />
@@ -356,25 +365,23 @@ export function StorageCentre({ data, isPending }: { data: StorageOverview | und
   );
 }
 
-export function StorageRight() {
+function StorageHow() {
   return (
-    <PanelSection title="How evidence drives work">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
-        <p style={{ margin: "0 0 10px" }}>
+    <>
+        <p>
           While a drive is not connected, the app keeps working: chat timelines, extracted text, notes and
           comparisons are in the database. Only opening the original file (or its media) needs the drive, and says
           “stored on drive …, not connected”.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           An old copy is removed only when a verified backup includes the file. Otherwise it is kept: make a backup
           that includes the vault, then move the same files again to free the space.
         </p>
-        <p className="settings-note">
+        <p>
           Backups copy files from both the main vault and every connected drive. If a drive is disconnected during a
           backup, a warning is recorded and any earlier backup that is the only verified copy covering those files is
           protected from automatic pruning and accidental deletion.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

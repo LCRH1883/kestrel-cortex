@@ -1,45 +1,51 @@
-import { useCombinedSelection } from "./CombinedEvidence";
-import { AcrossChats, acrossUrl } from "./AcrossChats";
-import { PersonFilter, personKey, personNames, personOptions } from "./PersonFilter";
-import { RecordLinks } from "../links/RecordLinks";
-import { useMessageLinks } from "./MessageLinks";
-import { senderKey, useFiledColours } from "./PeopleColours";
-import { ReviewPane, ReviewList } from "./ReviewPane";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ColumnWidthOutlined } from "@ant-design/icons";
-import { Alert, App as AntApp, Button, Skeleton } from "antd";
+import { SearchOutlined, UploadOutlined } from "@caseorg/ui/icons";
+import { Alert, Button, Skeleton } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "@caseorg/api-client/api";
 import type { Anchor } from "@caseorg/viewers/pdf/types";
+import { useReadOnly } from "@caseorg/viewers/source/readOnly";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { chatTimelineUrl, chatUrl, evidenceUrl } from "@caseorg/ui/links/urls";
+import { chatsUrl, chatTimelineUrl, chatUrl, evidenceUrl } from "@caseorg/ui/links/urls";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
 import { Toolbar } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { RecordLinks } from "../links/RecordLinks";
+import { chatMessageId } from "../popout/chatMessageItem";
+import { AcrossChats, acrossUrl } from "./AcrossChats";
 import { chatKeys, useChatDetail, useChatSources, type ChatRef } from "./api";
-import { coverage, localTime, PlatformMark, plural, StatusMark } from "./format";
-import { useChatNotes, type NoteChat, type SeqRange } from "./notes/api";
-import { MessageNotes } from "./notes/MessageNotes";
-import { NoteDialogs, type NoteDialog, type NoteKind } from "./notes/NoteDialogs";
-import { extendRange, inRange, messageLine, messageMenuItems, RangeBar, seqRange, type MsgRange } from "./notes/messageMenu";
-import { CourtMarkDialogs, useChatMarks, type CourtDialog } from "./marks/CourtMarks";
-import { ExhibitPdfModal } from "./exhibits/ExhibitPdfModal";
-import type { ExhibitTarget } from "./exhibits/exhibit";
-import { markedCount, withCourtMarks } from "./marks/marks";
+import { useChatAiJobs } from "./ChatAiJobs";
+import { ChatImport } from "./ChatImport";
+import { ChatList } from "./ChatList";
+import { useChatTools } from "./ChatTools";
+import { ChatViewMenu } from "./ChatViewMenu";
+import { useCombinedSelection } from "./CombinedEvidence";
+import { FindBar } from "./FindBar";
+import { coverage, plural, StatusMark } from "./format";
 import { useChatLanguages } from "./languages/api";
 import { filterOptions, filterWords } from "./languages/words";
 import { useChatMedia } from "./media/api";
 import { MediaPanel } from "./media/MediaPanel";
 import { MessagePanel } from "./MessagePanel";
 import { MessageTimeline } from "./MessageTimeline";
+import { ChatReadFailure } from "./ChatReadFailure";
+import { MessageNotes } from "./notes/MessageNotes";
+import { extendRange, messageMenuItems, seqRange } from "./notes/messageMenu";
+import { PeopleBar } from "./PeopleBar";
+import { senderKey, useFiledColours } from "./PeopleColours";
+import { PersonFilter, personKey, personNames, personOptions } from "./PersonFilter";
+import { privateLabel, useReviewImports } from "./privateColumns";
+import { ReviewPane } from "./ReviewPane";
 import { SettingsPanel } from "./SettingsPanel";
 import { SourcePanel } from "./SourcePanel";
-import { FindSection, SourceList } from "./SourceList";
 import { TranscriptHits } from "./transcripts/TranscriptHits";
 import { useTranslationLayer } from "./translations/api";
 import { MessageTranslation } from "./translations/MessageTranslation";
 import { TranslationPanel } from "./translations/TranslationPanel";
 import type { ChatMessage } from "./types";
+import { useChatSelection } from "./useChatSelection";
 import "./chats.css";
 
 const int = (s: string | null) => (s && /^\d+$/.test(s) ? Number(s) : undefined);
@@ -50,9 +56,10 @@ const int = (s: string | null) => (s && /^\d+$/.test(s) ? Number(s) : undefined)
  * /c/:code/chats/:label?v=&msg=&gen=&q=&sender=&lang=, so Back/Forward and search hits work. ?anchor= (a cited
  * passage, e.g. from an evidence use or a chronology account) opens its parse with its messages selected.
  */
-export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?: string } = {}) {
+export function ChatsPage() {
   const { code = "", label = "" } = useParams();
   const [params, setParams] = useSearchParams();
+  const readOnly = useReadOnly() || !!params.get("from");
   const navigate = useNavigate();
   const location = useLocation();
   // Selecting the same chat or transcript again should still uncover the messages on a phone.
@@ -86,41 +93,49 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
   const layer = useTranslationLayer(chat, tl);
 
   const sources = useChatSources(code);
+  const imports = useReviewImports(code);
+  // Entered without a chat: open one, as other screens open on something. The newest Ready filed chat (evidence)
+  // comes first, then the newest private import; the import form shows only when there is neither. "Import chat
+  // for review" and + Add → Chat export still open the form on purpose (?review=new).
+  const landing = !label && !params.has("across") && !params.has("review");
+  const defaultChat = useMemo(() => {
+    const filed = (sources.data?.sources ?? []).filter((s) => s.status === "ready")
+      .sort((a, b) => (b.coverage_end ?? "").localeCompare(a.coverage_end ?? ""))[0];
+    if (filed) return chatUrl(code, filed.label, { v: filed.version });
+    const newest = imports.data?.[0];
+    return newest && `${chatsUrl(code)}?review=${newest.id}`;
+  }, [sources.data, imports.data, code]);
+  useEffect(() => {
+    if (!landing || sources.isPending || imports.isPending) return;
+    navigate(defaultChat ?? `${chatsUrl(code)}?review=new`, { replace: true });
+  }, [landing, sources.isPending, imports.isPending, defaultChat, code, navigate]);
   const media = useChatMedia(chat, !!label, generation);
   const [tab, setTab] = useState(msg != null ? "message" : "source");
+  // ✦ AI view → a job that opens one of the panel's tabs: show that tab, uncovered, on this visit only.
+  const [jobReveal, setJobReveal] = useState<{ key: string; n: number } | null>(null);
+  const locationKey = useRef(location.key);
+  locationKey.current = location.key;
+  const showTab = useCallback((t: string) => {
+    setTab(t);
+    setJobReveal((prev) => ({ key: locationKey.current, n: (prev?.n ?? 0) + 1 }));
+  }, []);
+  const aiJobs = useChatAiJobs({ code, detail: label ? d : undefined, chat, showTab });
   const languages = useChatLanguages(chat, !!label);
   const timelineKey = `${code}|${label}|${chat.v ?? ""}|${generation ?? ""}|${q}|${sender}|${person}|${lang}`;
   // The selected message as the centre loaded it, tagged with the timeline it came from.
   const [loaded, setLoaded] = useState<{ key: string; m?: ChatMessage }>();
   const onMessage = useCallback((m?: ChatMessage) => setLoaded({ key: timelineKey, m }), [timelineKey]);
   const selected = loaded?.key === timelineKey && loaded.m?.seq === msg ? loaded.m : undefined;
-  const { message, modal } = AntApp.useApp();
-
-  // Notes, evidence links and the run of messages being selected (reset with the timeline).
-  const noteChat = useMemo<NoteChat | null>(
-    () => (d && generation != null ? { code, label: d.label, version: d.version, generation } : null),
-    [code, d?.label, d?.version, generation], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const notes = useChatNotes(noteChat);
-  const messageLinks = useMessageLinks(noteChat, notes);
-  // Runs of messages marked not for court: the tag on each message, and the two menu actions.
-  const courtMarks = useChatMarks(noteChat);
-  const markIndex = useMemo(() => withCourtMarks(notes.index, courtMarks), [notes.index, courtMarks]);
-  const [courtDialog, setCourtDialog] = useState<CourtDialog>(null);
-  const [exhibit, setExhibit] = useState<ExhibitTarget | null>(null);
-  const court = (r: SeqRange) =>
-    noteChat
-      ? {
-          marked: markedCount(courtMarks, r),
-          onMark: () => setCourtDialog({ kind: "mark", chat: noteChat, range: r }),
-          onRemove: () => setCourtDialog({ kind: "unmark", chat: noteChat, range: r, data: courtMarks }),
-        }
-      : undefined;
-  const [range, setRange] = useState<MsgRange | null>(null);
-  useEffect(() => setRange(null), [timelineKey]);
+  const pick = useChatSelection({ code, label, d, generation, timelineKey, readOnly, layer: tl });
+  const { noteChat, canAnnotate, notes, openDialog, setRange, range } = pick;
+  const [original, setOriginal] = useState<{ seq: number; n: number }>();
+  // The find bar opens from the toolbar, and by itself while words, a person or a language narrow the chat.
+  const [finding, setFinding] = useState(false);
+  const narrowed = !!(q || sender || person || lang);
 
   // A cited passage: open the parse it was cited in, scroll to its first message and select its messages.
   const anchorId = int(params.get("anchor"));
+  const resolvedVersion = d?.version;
   const cited = useQuery({
     queryKey: ["anchor", code, anchorId],
     queryFn: () => api<Anchor>(`proceedings/${code}/anchors/${anchorId}`),
@@ -128,7 +143,7 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
   });
   useEffect(() => {
     const a = cited.data;
-    if (!a || !d || a.label !== label || generation == null) return;
+    if (!a || a.label !== label || a.version !== resolvedVersion || generation == null) return;
     const seqs = a.segments.map((s) => /^m(\d+)$/.exec(s.block_key ?? "")?.[1]).filter(Boolean).map(Number);
     if (!seqs.length) return;
     if (a.run && a.run.generation !== generation) return setQuery({ gen: a.run.generation }, { replace: true });
@@ -136,57 +151,7 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
     setRange({ chat: label, start: from, end: Math.max(...seqs) });
     setQuery({ anchor: null, msg: from }, { replace: true });
     setTab("message");
-  }, [cited.data, label, generation, timelineKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [dialog, setDialog] = useState<NoteDialog>(null);
-  const [original, setOriginal] = useState<{ seq: number; n: number }>();
-  const rowsRef = useRef<ChatMessage[]>([]);
-  const readRange = async (r: SeqRange) => {
-    if (!noteChat || r.to - r.from >= 500) throw new Error("Choose up to 500 messages.");
-    const { version, generation } = noteChat;
-    const size = r.to - r.from + 1;
-    const page = await api<{ generation: number; messages: ChatMessage[] }>(
-      `proceedings/${code}/chats/${encodeURIComponent(label)}/messages?v=${version}&gen=${generation}&after=${r.from - 1}&limit=${size}`,
-    );
-    if (page.generation !== generation || page.messages.length !== size || page.messages.some((m, i) => m.seq !== r.from + i))
-      throw new Error("Could not read the entire selection.");
-    const loaded = new Set(rowsRef.current.map(m => m.seq));
-    const hidden = page.messages.filter(m => !loaded.has(m.seq)).length;
-    if (hidden) {
-      const proceed = await modal.confirm({
-        title: `The selection includes ${plural(hidden, "message")} outside the loaded results`,
-        content: <div className="quote chat-note-quote">{textOf(page.messages)}</div>,
-        okText: `Use all ${size} messages`,
-      });
-      if (!proceed) return null;
-    }
-    return page.messages;
-  };
-  const textOf = (rows: ChatMessage[]) => rows
-      .map((m) => messageLine(m, localTime(m)))
-      .join("\n");
-  const copy = (text: string, what: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => message.success(`${what} copied`),
-      () => message.error(`Could not copy the ${what.toLowerCase()}`),
-    );
-  const copyRange = (r: SeqRange) => readRange(r).then(rows => { if (rows) copy(textOf(rows), "Text"); }).catch(e => message.error(e.message));
-  const openDialog = async (kind: NoteKind, r: SeqRange) => {
-    if (!noteChat) return;
-    const rows = await readRange(r).catch(e => { message.error(e.message); return null; });
-    if (!rows) return;
-    setDialog({
-      kind,
-      target: {
-        chat: noteChat,
-        range: r,
-        preview: textOf(rows),
-        title: d?.title,
-        timezone: d?.parse?.settings?.timezone ?? d?.timezone,
-        first: rows.find((m) => m.seq >= r.from && m.seq <= r.to && m.sent_local),
-      },
-    });
-  };
-
+  }, [cited.data, label, resolvedVersion, generation, timelineKey]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Change query parameters; null removes one. Pushes a history entry unless `replace`. */
   const setQuery = useCallback(
     (patch: Record<string, string | number | null>, options?: { replace?: boolean; panel?: "centre" | "right" }) => {
@@ -228,13 +193,11 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
   const others = list.filter((s) => s.label !== label && s.status === "ready").slice(0, 3).map((s) => s.label);
 
   const menuFor = (m: ChatMessage) => {
-    const target = inRange(range, label, m.seq) ? seqRange(range!) : { from: m.seq, to: m.seq };
+    const target = pick.isSelected(m.seq) ? seqRange(range!) : { from: m.seq, to: m.seq };
     const key = senderKey(m.sender, m.phone);
     const participant = d?.participants.find(p => p.name === m.sender && p.phone === m.phone);
     return [
-      { key: "file", label: "Add to evidence", onSelect: () => d && setExhibit({
-        kind: "run", chat: { label: d.label, version: d.version, title: d.title }, generation, ...target,
-      }) },
+      ...(canAnnotate ? [{ key: "file", label: "Add to evidence", onSelect: () => pick.exhibitOf(target) }] : []),
       ...(participant && m.kind !== "system" ? [{
         key: "across", label: "Find this person across chats",
         onSelect: () => navigate(acrossUrl(code, [personKey(participant.id, filedColours.styles.get(key)?.partyId)])),
@@ -248,15 +211,14 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
       ...messageMenuItems({
       target,
       canExtend: range?.chat === label,
-      onNote: () => openDialog("note", target),
-      onTag: () => openDialog("tag", target),
-      onEvidence: () => openDialog("evidence", target),
-      onEvent: () => openDialog("event", target),
-      court: court(target),
+      onNote: canAnnotate ? () => openDialog("note", target) : undefined,
+      onTag: canAnnotate ? () => openDialog("tag", target) : undefined,
+      evidenceActions: pick.evidenceFor(target),
+      court: pick.court(target),
       onStart: () => setRange({ chat: label, start: m.seq, end: m.seq }),
       onExtend: () => setRange((r) => extendRange(r, label, m.seq)),
-      onCopyText: () => copyRange(target),
-      onCopyLink: () => copy(window.location.origin + chatUrl(code, label, { v: d?.version, gen: chat.gen, msg: m.seq }), "Link"),
+      onCopyText: () => pick.copyRange(target),
+      onCopyLink: () => pick.copy(window.location.origin + chatUrl(code, label, { v: d?.version, gen: chat.gen, msg: m.seq }), "Link"),
       open: m.sent_at && d?.parse?.current
         ? {
             label: "Open in side-by-side timeline",
@@ -270,73 +232,59 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
       },
     })];
   };
-  // Side by side: the open chat, or else every Ready chat (at most four).
-  const sideBySide = label ? [label] : list.filter((s) => s.status === "ready").slice(0, 4).map((s) => s.label);
+  // Side by side: the open chat or private import first, then other Ready chats and private imports (at most four).
+  const everyChat = [
+    ...list.filter((s) => s.status === "ready").map((s) => s.label),
+    ...(imports.data ?? []).map((i) => privateLabel(i.id)),
+  ];
+  const first = label || (typeof review === "number" ? privateLabel(review) : "");
+  const sideBySide = first ? [first, ...everyChat.filter((l) => l !== first)].slice(0, label ? 1 : 4) : everyChat.slice(0, 4);
+
+  const tools = useChatTools(code, list, label || undefined);
+  const total = list.length + (imports.data?.length ?? 0);
+  const importing = review === "new";
+  const failedFirstRead = generation == null && d?.status === "failed" && !d.pending;
+  const emptyRead = !!d?.parse?.current && d.message_count === 0 && !d.pending;
+  const reread = d?.parse?.current && !d.pending
+    ? d.warnings.find((w) => w.code === "last_parse_failed" || w.code === "last_parse_empty")
+    : undefined;
 
   return (
     <Workspace
       id="chats"
+      limits={{ left: { def: 260, min: 230 } }}
       reveal={{
         inlineRight: msg,
-        right: location.state?.chatDetails && location.key,
+        right:
+          (location.state?.chatDetails && location.key) ||
+          (jobReveal?.key === location.key ? `job${jobReveal.n}` : undefined),
         centre: across ? "across" : review ? String(review) : label ? [code, label, v, gen, msg, visit].join("|") : "",
       }}
       left={{
         label: "Chats",
-        title: "Chats",
-        extra: (
-          <Button
-            size="small"
-            type="text"
-            icon={<ColumnWidthOutlined />}
-            disabled={!sideBySide.length}
-            title="Several chats side by side in time order"
-            onClick={() => navigate(chatTimelineUrl(code, { sources: sideBySide }))}
-          >
-            Side by side
-          </Button>
-        ),
         content: (
-          <>
-            <ReviewList code={code} selected={review} />
-            <SourceList
-              code={code}
-              sources={list}
-              loading={sources.isPending}
-              error={sources.error?.message}
-              selected={label || undefined}
-              onSelect={(s) => navigate(chatUrl(code, s.label, { v: s.version }), { state: { chatVisit: location.key } })}
-              onSettings={(s) => {
-                navigate(chatUrl(code, s.label, { v: s.version }), { state: { chatDetails: true } });
-                setTab("settings");
-              }}
-            />
-            {label && d && (
-              <FindSection
-                key={label}
-                q={q}
-                sender={sender || person}
-                language={lang}
-                languages={filterOptions(languages.data)}
-                personFilter={<PersonFilter options={choices} value={peopleKeys}
-                  legacySender={sender} onChange={keys => setQuery({ person: keys.join(","), sender: "", msg: null }, { panel: "centre" })} />}
-                onChange={(next) => setQuery(next.sender === "" ? { ...next, person: "" } : next)}
-              >
-                {(searched) => (
-                  <TranscriptHits chat={chat} q={searched} selected={msg} onJump={(seq) => {
-                    setQuery({ q: "", sender: "", person: "", lang: "", msg: seq }, { panel: "centre" });
-                    setTab("message");
-                  }} />
-                )}
-              </FindSection>
-            )}
-          </>
+          <ChatList code={code} review={typeof review === "number" ? review : undefined} across={across}
+            index={{ onGo: (e) => e.kind === "court" && e.source ? navigate(chatUrl(code, e.source, { msg: e.msg }))
+              : e.review != null && navigate(`${chatsUrl(code)}?review=${e.review}${e.msg != null ? `&msg=${e.msg}` : ""}`) }}
+            sources={list}
+            loading={sources.isPending}
+            error={sources.error?.message}
+            selected={label || undefined}
+            onSelect={(s) => navigate(chatUrl(code, s.label, { v: s.version }), { state: { chatVisit: location.key } })}
+            onSettings={(s) => {
+              navigate(chatUrl(code, s.label, { v: s.version }), { state: { chatDetails: true } });
+              setTab("settings");
+            }}
+          />
         ),
       }}
       right={review ? undefined : {
         label: "Message and chat details",
         activeTab: tab,
         onTabChange: setTab,
+        popOut: tab === "message" && msg != null && d
+          ? { kind: "chat-message", code, id: chatMessageId({ label, seq: msg, v: d.version, gen: generation ?? undefined }) }
+          : undefined,
         tabs: [
           {
             key: "message",
@@ -359,8 +307,8 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
                         seq={m.seq}
                         onAddNote={() => openDialog("note", { from: m.seq, to: m.seq })}
                         onAddTag={() => openDialog("tag", { from: m.seq, to: m.seq })}
-                        onAddEvidence={() => openDialog("evidence", { from: m.seq, to: m.seq })}
-                        onAddEvent={() => openDialog("event", { from: m.seq, to: m.seq })}
+                        readOnly={!canAnnotate}
+                        evidenceActions={pick.evidenceFor({ from: m.seq, to: m.seq }) ?? []}
                       />
                     )}
                   </>
@@ -387,7 +335,8 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
           {
             key: "settings",
             label: "Settings",
-            children: d ? <SettingsPanel key={`${d.label}:${d.version}:${d.profile_key}:${d.self_name}`} chat={route} detail={d} /> : none,
+            children: d ? <SettingsPanel key={`${d.label}:${d.version}:${d.profile_key}:${d.self_name}`} chat={chat} detail={d}
+              job={aiJobs.settingsJob} onJobTaken={aiJobs.takeSettingsJob} /> : none,
           },
           {
             key: "translation",
@@ -401,8 +350,23 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
         ],
       }}
     >
-      {across ? <AcrossChats key={code} code={code} people={peopleKeys} selection={collection} /> : review ? (
-        <ReviewPane key={code + ":" + review + ":" + location.key} code={code} id={review} restrictedLabel={restrictedLabel} />
+      <PageHeader title="Chats" sub={sources.isSuccess && imports.isSuccess &&
+        <span className="num chat-case-count" title={`${total} in this case`}>{total}<span> in this case</span></span>
+      } actions={<>
+        <span className="chat-view-choice">
+          <ChatViewMenu code={code} view="single" label={label || undefined} version={d?.version} sideBySide={sideBySide} />
+        </span>
+        {landing ? null : importing ? <Button onClick={() => navigate(defaultChat ?? `/c/${code}/evidence`)}>Cancel</Button> : <>
+          <Button type="primary" className="chat-add-file" aria-label="Import chat" icon={<UploadOutlined />}
+            onClick={() => navigate(`${chatsUrl(code)}?review=new`)}><span>Import<span className="chat-add-suffix"> chat</span></span></Button>
+          <MoreMenu label="More chat actions" items={tools.items} />
+        </>}
+      </>} />
+      {tools.windows}
+      {/* Don't present a usable file form while a pending landing redirect can still discard it. */}
+      {landing ? <Skeleton active className="chat-pad" /> : importing ? <ChatImport key={code + location.key} code={code} />
+        : across ? <AcrossChats key={code} code={code} people={peopleKeys} selection={collection} /> : review ? (
+        <ReviewPane key={code + ":" + review + ":" + location.key} code={code} id={review} />
       ) : detail.isError ? (
         <Alert
           className="chat-pad"
@@ -421,26 +385,38 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
       ) : (
         <>
           <Toolbar>
-            <h1 className="chat-title" title={d.title}>
-              {d.title || d.item_title}
-            </h1>
-            {filedColours.control}
-            <PlatformMark platform={d.platform} label={d.platform_label} />
+            <h2 className="chat-title" title={`${d.title || d.item_title} · ${d.platform_label}, ${plural(d.message_count, "message")}, ${coverage(d.coverage_start, d.coverage_end)}`}>{d.title || d.item_title}</h2>
+            <RefLink className="id" to={evidenceUrl(code, d.label)} title="Open in the evidence register">{d.label}</RefLink>
             <RecordLinks code={code} source={`chat:${d.label}`} />
-            <RefLink to={evidenceUrl(code, d.label)} title="Open in the evidence register">
-              <span className="id">{d.label}</span>
-            </RefLink>
-            <span className="muted num chat-small">
-              {plural(d.message_count, "message")} · {coverage(d.coverage_start, d.coverage_end)}
-            </span>
             {d.status !== "ready" && (
               <StatusMark status={d.status} label={d.pending ? "Reading a new parse" : d.status_label} running={d.pending} />
             )}
-            <span className="muted chat-small" title="Times shown are the exporting device's clock">
+            <span className="toolbar-spacer" />
+            {filedColours.control}
+            <Button type="text" icon={<SearchOutlined />} aria-label="Find in this chat" title="Find in this chat"
+              aria-expanded={finding || narrowed} disabled={narrowed} onClick={() => setFinding(!finding)} />
+          </Toolbar>
+          {(finding || narrowed) && (
+            <FindBar key={label} q={q} sender={sender || person} language={lang} languages={filterOptions(languages.data)}
+              personFilter={<PersonFilter options={choices} value={peopleKeys} legacySender={sender}
+                onChange={keys => setQuery({ person: keys.join(","), sender: "", msg: null }, { panel: "centre" })} />}
+              onChange={(next) => setQuery(next.sender === "" ? { ...next, person: "" } : next)}>
+              {(searched) => (
+                <TranscriptHits chat={chat} q={searched} selected={msg} onJump={(seq) => {
+                  setQuery({ q: "", sender: "", person: "", lang: "", msg: seq }, { panel: "centre" });
+                  setFinding(true);
+                  setTab("message");
+                }} />
+              )}
+            </FindBar>
+          )}
+          <PeopleBar people={choices} value={peopleKeys}
+            onChange={keys => setQuery({ person: keys.join(","), sender: "", msg: null }, { panel: "centre" })}>
+            <span title="Times shown are the exporting device's clock">
               Times: {d.parse?.settings?.timezone ?? d.timezone}
               {d.parse?.current && d.timezone === d.parse.settings?.timezone && !d.timezone_confirmed && " (assumed)"}
             </span>
-          </Toolbar>
+          </PeopleBar>
           {gen != null && d.parse && !d.parse.current && (
             <Alert
               banner
@@ -453,71 +429,55 @@ export function ChatsPage({ restrictedLabel = "Restricted" }: { restrictedLabel?
               }
             />
           )}
-          {(q || sender || person || lang) && (
+          {narrowed && (
             <div className="chat-filterbar">
-              Showing only messages
-              {person && <> from <b>{personNames(choices, peopleKeys)}</b>
-                <Button type="link" size="small" onClick={() => navigate(acrossUrl(code, peopleKeys))}>
-                  Find across chats
-                </Button></>}
-              {sender && (
-                <>
-                  {" "}from <b>{sender}</b>
-                </>
-              )}
-              {q && (
-                <>
-                  {" "}matching “<b>{q}</b>”
-                </>
-              )}
-              {lang && <> {filterWords(lang)}</>}.{" "}
+              <span>Showing only messages
+              {person && <> from <b>{personNames(choices, peopleKeys)}</b></>}
+              {sender && <> from <b>{sender}</b></>}
+              {q && <> matching “<b>{q}</b>”</>}
+              {lang && <> {filterWords(lang)}</>}.</span>
+              {person && <Button type="link" size="small" onClick={() => navigate(acrossUrl(code, peopleKeys))}>Find across chats</Button>}
               <Button type="link" size="small" onClick={() => setQuery({ q: "", sender: "", person: "", lang: "" })}>
                 Show all
               </Button>
             </div>
           )}
-          {range && (
-            <RangeBar
-              chatName={d.label}
-              range={seqRange(range)}
-              onNote={() => openDialog("note", seqRange(range))}
-              onTag={() => openDialog("tag", seqRange(range))}
-              onEvidence={() => openDialog("evidence", seqRange(range))}
-              onEvent={() => openDialog("event", seqRange(range))}
-              onCourt={court(seqRange(range))?.onMark}
-              onExhibit={() =>
-                setExhibit({ kind: "run", chat: { label: d.label, version: d.version, title: d.title }, generation, ...seqRange(range) })
-              }
-              onCopy={() => copyRange(seqRange(range))}
-              onClear={() => setRange(null)}
-            />
+          {reread && !emptyRead && (
+            <Alert banner type="warning" title={reread.code === "last_parse_empty"
+              ? "The latest attempt found no messages. Showing the last successful reading."
+              : "The latest attempt failed. Showing the last successful reading."}
+              action={<Button size="small" onClick={() => showTab("source")}>See why</Button>} />
           )}
-          <MessageTimeline
-            key={timelineKey}
-            messageLinks={messageLinks}
-            senderStyles={filedColours.styles}
-            chat={chat}
-            generation={generation}
-            filter={{ q, sender, person, language: lang }}
-            msg={msg}
-            onSelect={selectMessage}
-            onMessage={onMessage}
-            marks={markIndex}
-            inRange={(seq) => inRange(range, label, seq)}
-            onExtend={(seq) => setRange((r) => extendRange(r, label, seq, msg != null ? { chat: label, seq: msg } : undefined))}
-            menuFor={menuFor}
-            rowsRef={rowsRef}
-            translation={layer}
-            media={media.bySeq}
-            partOf={media.data?.part_of}
-          />
-          <NoteDialogs dialog={dialog} onClose={() => setDialog(null)} />
-          <CourtMarkDialogs dialog={courtDialog} onClose={() => setCourtDialog(null)} />
-          {exhibit && (
-            <ExhibitPdfModal code={code} target={exhibit} layers={tl != null ? { [exhibit.kind === "run" ? exhibit.chat.label : ""]: tl } : undefined} onClose={() => setExhibit(null)} />
-          )}
+          <div className="chat-stage">
+            {failedFirstRead || emptyRead ? <ChatReadFailure
+              key={timelineKey} chat={chat} readOnly={readOnly} empty={emptyRead}
+              reason={reread?.message ?? d.warnings.find((w) => w.code === "failed")?.message}
+              settings={() => showTab("settings")}
+            /> : <MessageTimeline
+              key={timelineKey}
+              messageLinks={pick.messageLinks}
+              senderStyles={filedColours.styles}
+              chat={chat}
+              generation={generation}
+              filter={{ q, sender, person, language: lang }}
+              msg={msg}
+              onSelect={selectMessage}
+              onMessage={onMessage}
+              marks={pick.markIndex}
+              inRange={pick.isSelected}
+              onExtend={(seq) => setRange((r) => extendRange(r, label, seq, msg != null ? { chat: label, seq: msg } : undefined))}
+              menuFor={menuFor}
+              rowsRef={pick.rowsRef}
+              translation={layer}
+              media={media.bySeq}
+              partOf={media.data?.part_of}
+            />}
+            {pick.bar}
+          </div>
+          {pick.dialogs}
         </>
       )}
+      {aiJobs.windows}
     </Workspace>
   );
 }

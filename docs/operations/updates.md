@@ -10,10 +10,14 @@ see [offline deployment](../../apps/legal/server/offline/README.md).
 
 Save work, finish imports and sync, then open **Settings → General & updates → Upload update**.
 The server owner selects one signed Linux AMD64 `.cortex` file. On an Apple silicon
-Mac select one `.cortexmac` file. Check the verified version, then choose **Install update**.
+Mac select one `.cortexmac` file, on Windows a `.cortexwin` file and on Linux a `.cortexlinux` file
+(see [Windows and Linux desktop](#windows-and-linux-desktop)). Check the verified version, then choose **Install update**.
 The server backs up and restarts. Keep the page open while it reconnects. The Mac
 creates a local backup and restarts after replacing the application. Update both
 editions during the same maintenance window. A repeated version is refused.
+
+Nothing looks for updates online. The server's owner sees a notice once a paired desktop runs a newer version, and a
+desktop once its server does: each side says its version at every sync (`SyncDevice.app_version`, `SyncPeer.hub_version`).
 
 The server owner is a Django superuser. Only session-authenticated owners can send
 chunks or confirm a verified package. The web service has no Docker socket. A host
@@ -103,6 +107,24 @@ required. Use `scripts/cortex/release verify FILE` for a signature check,
 daemon for a fresh installation, or `scripts/cortex/release web` to open the uploader
 from source. Set `CORTEX_OUTPUT` or `CORTEX_KEYS` for alternate directories.
 
+### Desktop build caches and NAS images
+
+On the build Mac, run `python3 scripts/cortex/desktop_cache.py --install` to install or
+refresh the daily user LaunchAgent. It checks Docker Desktop at login and daily while
+logged in. It skips checks when the local socket is unavailable. After 14 days of
+inactivity it removes Cortex desktop Linux and Windows cross-build volumes and
+toolchain tags, including the Windows check and updater test volumes. The clock
+starts at first observation and resets on builds, container use or replacement.
+The next build downloads and compiles dependencies again. Shared Docker build
+cache and other projects are outside this policy.
+
+The TrueNAS updater opts into image cleanup with `.cortex-image-retention` in its
+private configuration directory. After a verified deployment and snapshot rotation,
+it reads the current and snapshotted image references. It removes only older
+revision-labelled Cortex server and web tags unused by any container. Missing
+rollback images, unreadable settings or fewer than two configuration snapshots
+stop image cleanup. Backup retention is independent.
+
 ### Mac desktop
 
 On a Mac with Xcode command line tools, Node.js 22, Rust and the tools listed in
@@ -115,6 +137,204 @@ signature pair remains supported by the built-in Mac picker. A desktop archive a
 a server package are separate files. For public Mac distribution configure Developer ID
 signing and a notary profile with `CORTEX_SIGN_ID` and `CORTEX_NOTARY_PROFILE`.
 A local updater signature alone does not confer Apple notarization.
+
+### Local build retention
+
+After `release server` or `release desktop-install` completes the newest Mac and
+NAS pair for the current commit, the release script keeps the two highest complete
+versions and any version installed at `/Applications/Cortex Case.app`. A pair
+includes a verified signed server package, arm64 DMG, desktop archive, signature
+and matching update wrapper. Building just one half leaves the previous pair in place.
+
+The policy covers the named release files directly under `dist/cortex/` and
+directories such as `dist/cortex/0.17.0-9d881b93/` with the standard updater kit.
+It skips custom output locations, incomplete sets and version directories with
+unexpected files. Duplicate complete versions or failed server verification stop
+cleanup. App backups, recovery folders, updater profiles and NAS storage stay untouched.
+
+On the Mac, cleanup also removes unused older `cortex-case/server` and
+`cortex-case/web` tags from local Docker Desktop. It checks revision labels, Git
+history and both running and stopped containers. It skips remote Docker contexts.
+
+Preview or apply the same policy from the repository root.
+
+```sh
+scripts/cortex/release cleanup
+scripts/cortex/release cleanup --apply
+```
+
+### Windows and Linux desktop
+
+There is no online update feed for these systems yet. The person chooses a signed file in
+**Settings → General & updates → Upload update**. The app checks the signature with the publisher key built into
+it, then the product, system, processor, package type and version, which are all part of what was signed. The name
+of the file on disk does not matter. An older or equal version is refused. Before anything changes, the app makes a
+backup in the same way as on the Mac.
+
+| Installed as | What happens after **Install update** | If it is interrupted |
+|---|---|---|
+| Windows installer | The program folder is copied to `DATA_DIR\updates\previous\`, services stop, and the installer in the update starts by itself and reopens the app. | Open `cortex-case.exe` in that copy, or run the installer again. The copy goes once the new version has started its services. |
+| AppImage | The new file is written beside the old one and takes its place in one step. The app restarts. | The AppImage is always a whole app, old or new. The old one stays beside it as `… (previous <version>).AppImage` until the new version has started its services. |
+| `.deb` package | The checked package is saved in Downloads. **Close and open installer** hands it to the computer's software installer, which asks for the administrator's password. | The app never installs it as administrator. Open the saved package again, or run `sudo apt install` with its path. |
+
+A copy that no package installed, such as a development build, takes no update file. If the app cannot start after
+an update, the recovery screen names the kept version. A version that already upgraded the database is not rolled
+back: restore the data from before the update on that screen first, then open the kept version.
+
+To make an update file, build the package with the publisher's public key in `TAURI_UPDATER_PUBKEY`. A build
+without it can neither check nor install updates. Then, on macOS or Linux with the publisher's keys, run:
+
+```sh
+scripts/cortex/release desktop-update "dist/linux/amd64/Cortex Case_<version>_amd64.deb"
+```
+
+It accepts a `.deb`, an `.AppImage` or a `…-setup.exe` with the version in `apps/legal/VERSION`, and writes a
+`.cortexlinux` or `.cortexwin` file to `CORTEX_OUTPUT` (`dist/cortex` by default). Check the result with the app it
+contains, on a computer with that system and processor: `cortex-case --check-update-package FILE`. On Linux without
+a screen put `xvfb-run` in front.
+
+A Windows update signature is not a Microsoft code signature. Windows may still warn about the first installation.
+
+## Upgrading to 0.18.0
+
+Update the NAS and Mac together before resuming sync. One legislation migration moves both copies
+from `s-293-b43721` to `s-294-66e156` on sync protocol 2. Sections kept for a pin or note can now
+record that a later import omitted them. Existing sections default to false. The Mac build is 18000.
+
+## Upgrading to 0.17.0
+
+Update the server and Mac together before resuming sync. The two migrations move both copies from
+`s-291-fcb17d` to `s-293-b43721` on sync protocol 2. Claims gain the **Struck out** status.
+Paragraphs gain optional amendment marks and a **Leave out** flag that defaults to false in the database.
+Existing paragraphs stay included. Run **Find paragraphs in the document** again to read the marks on
+an existing amended pleading. The Mac build is 17000. Save hosted AI keys again in Settings after updating.
+
+## Upgrading to 0.16.0
+
+Update the server and Mac together before resuming sync. Twenty-two migrations move both copies from `s-269-755172` to
+`s-291-fcb17d`. They add tables, columns with defaults and allowed words. Two also write rows: each case gets a matching
+row in the new workspace table, under the identifier its files already use, and AI profiles that named a retired local
+model name Qwen 3.5 instead. Nothing else that exists changes. Sync protocol 2 is unchanged. On the Mac, save each hosted
+AI key again in **Settings** after the update. The Mac build is 16000.
+
+## Upgrading to 0.15.0
+
+Update the server and Mac together before resuming sync. Eleven migrations move both copies from `s-258-94e2b7` to
+`s-269-755172`. They only add tables, columns with defaults and allowed words, so no existing rows change. Sync
+protocol 2 is unchanged. A new background check looks for items that share one source every ten minutes, so the first
+one on a large case takes a while. Chat exports already filed keep their reading until someone reads them again. On
+the Mac, save each hosted AI key again in **Settings** after the update. The Mac build is 15000.
+
+A copy made inside a case before 0.15.0 did not take over the privilege tag or restrictions of its original, and the
+update does not change such copies. Check them once.
+
+## Upgrading to 0.14.0
+
+Update the server and Mac together before resuming sync. One migration moves both copies from `s-257-e17704` to
+`s-258-94e2b7`. It adds two columns and one table for continued agent runs, all kept on the installation that ran them,
+so no existing rows change. Sync protocol 2 is unchanged. On the Mac, hosted AI keys now live in the login keychain:
+save each key again in **Settings** after this update and after each later one. The Mac build is 14000.
+
+## Upgrading to 0.13.0
+
+Update the server and Mac together before resuming sync. One migration moves both copies from `s-256-282bf7` to
+`s-257-e17704`. It only adds columns and one table, so earlier comparisons and links are unchanged. Sync protocol 2 is
+unchanged. An installation on 0.11.0 can go straight to 0.13.0; the 0.12.0 notes below still apply. The Mac build is
+13000.
+
+## Upgrading to 0.12.0
+
+Update the server and Mac together before resuming sync. Two migrations move both copies from `s-254-d5c132` to
+`s-256-282bf7`. Sync protocol 2 is unchanged. Each evidence item now belongs to one case, with its own numbers, and
+sending it to another case makes a copy. An item two cases already share stays shared, owned by the case that had it
+first. Stored files are not moved by the upgrade. `manage.py migrate_case_vaults` moves them into per-case folders on
+an installation that does not sync with another, and refuses on a paired one. The Mac build is 12000.
+
+## Upgrading to 0.10.10
+
+Update the server and Mac together before resuming sync. Twenty-nine migrations move
+both copies from `s-215-a87087` to `s-244-3b3441`. Sync protocol 2 is unchanged.
+List screens gain view tabs and a filter bar, Evidence and Correspondence gain tabs,
+claim templates show a "Proposed" status and reports are fixed. Review migration 0008
+groups older files into uploads by case, person and import day. If files arrive later
+without an upload, for example synced from a copy that was not yet upgraded, run
+`manage.py backfill_upload_batches` on that copy. It only links files that have no
+upload and is safe to run again. The Mac build is 10010.
+
+## Upgrading to 0.10.9
+
+Update the server and Mac together. The issue matrix now displays propositions
+created from passages before they have an allegation. You can review the visible
+sources and link the proposition to an allegation or element. The schema remains
+`s-215-a87087`, sync protocol 2 is unchanged and the Mac build is 10009.
+
+## Upgrading to 0.10.8
+
+Update the server and Mac together so both resolve synced chat citations by message key
+in the saved reading. This release also fixes allegation selection for chat events and
+reopening sources from claims. The schema remains `s-215-a87087` and sync protocol 2
+is unchanged. The Mac build is 10008.
+
+## Upgrading to 0.10.7
+
+Update the server and Mac together before resuming sync. Nine migrations move both
+copies from `s-206-8f0532` to `s-215-a87087`. Sync protocol 2 is unchanged.
+Six AI migrations extend questions and proposals. Three new tables store attachment
+letter choices, evidence importance and list preferences. The Mac build is 10007.
+
+## Upgrading to 0.10.6
+
+No migrations: schema stays `s-206-8f0532` and sync protocol 2. People & colours no longer locks its boxes while a
+large side-by-side view reloads, and a sender can be linked to a new case person from the person box. The Mac
+build number is 10006.
+
+## Upgrading to 0.10.5
+
+No migrations: schema stays `s-206-8f0532` and sync protocol 2. It adds the Chat tab to the side-by-side
+timeline (people, details and settings of the chat picked from its column). The Mac build number is 10005.
+
+## Upgrading to 0.10.4
+
+This release has one migration, `chats.0028_named_marks_and_filed_sections`. Mac and server move from
+schema `s-205-95f6ee` to `s-206-8f0532`; sync protocol stays 2. It adds three columns, each with a
+database default so older code keeps working: a name on not-for-court chat marks and on their log
+(`ChatPrivilegeMark` SAFETY and `ChatPrivilegeMarkLog` IMMUTABLE; an older peer ignores the field), and
+the evidence label on private-import section log entries (LOCAL). No existing rows change. The Mac build
+number is 10004. Update both installations together.
+
+## Upgrading to 0.10.3
+
+This release has one migration, `chats.0027_chat_scopes`. Mac and server move from schema
+`s-204-c47d46` to `s-205-95f6ee`; sync protocol stays 2. It adds case scope windows (Included /
+Excluded stretches of time across every chat of a case) and their append-only log. Windows are case
+data shared between the Mac and the NAS (`ChatScope` MUTABLE, `ChatScopeLog` IMMUTABLE). No existing
+rows change and nothing is out of scope until a window is added. The Mac build number is 10003.
+Update both installations together.
+
+## Upgrading to 0.10.2
+
+This release has one migration, `chats.0026_review_sections`. Mac and server move from schema
+`s-203-1eab82` to `s-204-c47d46`; sync protocol stays 2. It adds named Confidential / Ignored
+sections to private chat imports, with an append-only log. Both tables stay on the installation
+that holds the import (sync class LOCAL). The migration groups each import's existing marks into
+unnamed sections and turns the former "Restricted" (Attorney–client privilege) mark into
+Confidential. No message text changes. The Mac build number is 10002. Update both installations
+together.
+
+## Upgrading to 0.10.1
+
+This release has no migrations. Mac and server stay on schema `s-203-1eab82` and sync
+protocol 2. Private chat imports open in the side-by-side timeline again, with synced
+scrolling, search and the message right-click menu, and **Search across chats** results get
+a right-click menu. The Mac build number is 10001. Update both installations together.
+
+## Upgrading to 0.10.0
+
+This release has no migrations. Mac and server stay on schema `s-203-1eab82` and sync
+protocol 2. It lets you drag the details panel wider and keeps panel options, dialogs and
+**Move to case** in view at any window size. It also stops the desktop's database check from
+logging a failed sign-in at every start. The Mac build number is 10000. Update both
+installations together with **Update Everything**, as for 0.9.26.
 
 ## Upgrading to 0.9.26
 
@@ -183,7 +403,10 @@ Review the failure before restarting. Never restore over the live database or do
 
 ### Release automation
 
-Push reviewed main with a higher shared version. Forgejo runs `.forgejo/workflows/cortex.yml`
+Pushing reviewed changes to `main` runs `checks.yml` for source verification only.
+For an authorized release build, push the higher shared version, then manually run
+**Cortex Case release checks** (`cortex.yml`) on `main` in Forgejo Actions. This repeats
+the source checks and builds the web application. Both workflows run
 in a repository-scoped Docker runner labelled `cortex-isolated` with a temporary PostgreSQL
 service and no host mounts. Its local image `cortex-ci:1` is built from
 `scripts/cortex/Dockerfile.ci` after building the development image in `build/legal/Dockerfile`.
@@ -202,8 +425,8 @@ configured directory. Set `public_url` to the same HTTPS origin and `data_datase
 Test with **Check** before a deployment.
 The operator stops if configuration is missing or the Git origin differs.
 
-Every five minutes the Mac build agent checks whether local main matches the successful
-Forgejo commit. It prepares the AMD64 images and Developer ID signed Apple silicon app from
+Every five minutes the Mac build agent checks whether local main matches a successful
+`cortex.yml` run for a newer version. It prepares the AMD64 images and Developer ID signed Apple silicon app from
 that Git archive. It never deploys unattended. Build receipts, hashes, signed ZIPs, previous
 app bundles and logs live under `~/Library/Application Support/Cortex Case Updater/`.
 The workstation needs its existing Git credential, NAS SSH key, signing identity, Rust, Node,
@@ -237,6 +460,9 @@ for the custom TrueNAS installation. Keep the existing pairing and data director
 4. In a shared synthetic case, link two permitted items, sync and follow the reverse link on
    the other copy. Unlink, sync twice and check that both files remain and the link stays absent.
    Repeat in the other direction. Review sync results before reopening access.
+5. If files synced from a copy that was not yet upgraded show no upload in Evidence › Files, run
+   `python manage.py backfill_upload_batches` on either copy, then **Sync now**. It groups files
+   with no upload by case, person and import day, and is safe to run again on both copies.
 
 If a check fails, pause writes and sync. Preserve logs and both copies. Review the upgrade result
 and [exit codes](#exit-codes) before attempting recovery. A startup failure can follow a successful
@@ -278,16 +504,21 @@ Plain `docker compose --env-file .env -f apps/legal/server/compose.prod.yaml up 
 2. **Guard:** if the database was used by a *newer* version, it stops and changes nothing (exit 3).
 3. **Only if needed:** if no database changes are pending, it finishes in seconds with no restore point.
 4. Otherwise it takes a **restore point**: `pg_dump` plus a manifest with versions, row counts, the vault
-   file list and schema access rules.
-5. Applies the migrations, creates the cache table, and re-applies the non-superuser database role and
+   file list, schema access rules and the dump's SHA-256. The whole dump is read back before anything
+   changes; a dump that is truncated or unreadable stops the upgrade with nothing changed (exit 4).
+   Every vault file must be present, and free disk space is checked again, before migrating.
+5. Marks the restore point `PENDING` just before migrating. If the upgrade is killed or fails, the next
+   run reuses that verified restore point instead of dumping the half-migrated database, and resumes the
+   remaining migrations. Pruning never removes a `PENDING` restore point.
+6. Applies the migrations, creates the cache table, and re-applies the non-superuser database role and
    row-level security when `POSTGRES_APP_USER` is set.
-6. **Verifies:**
+7. **Verifies:**
    - Django checks;
    - row counts are not lower than at the restore point;
    - row-level security is on for every sensitive table and the runtime role is unprivileged;
    - every vault file exists with the right size.
-7. If migration or verification fails, normal startup stops with exit 6 and preserves the restore point and diagnostics. Only isolated recovery tests opt into automatic restore.
-8. Records successful upgrades in `AppUpgrade` and saves `result.json` in the restore-point folder. A failed migration writes diagnostics without changing the partial database.
+8. If migration or verification fails, normal startup stops with exit 6 and preserves the restore point and diagnostics. Only isolated recovery tests opt into automatic restore. Run `python manage.py upgrade --restore-pending` to restore the pending restore point without manual SQL; the dump is verified before the schema is replaced.
+9. Records successful upgrades in `AppUpgrade` and saves `result.json` in the restore-point folder. A failed migration writes diagnostics without changing the partial database.
 
 The vault is never rewritten. Evidence files are write-once and content-addressed, so the restore point
 lists them rather than copying them.
@@ -302,7 +533,10 @@ lists them rather than copying them.
 | 3 | The database is from a **newer** version; nothing changed | Install the latest version |
 | 4 | Failed before changing anything (e.g. not enough disk space for the restore point) | Fix the cause and run again |
 | 5 | The upgrade failed **and** the automatic restore failed | Don't start the app. Restore by hand from the folder named in the message (below) |
-| 6 | Migration or verification failed | Keep the site stopped. Preserve the database, logs and restore point for review. |
+| 6 | Migration or verification failed | Keep the site stopped. Preserve the database, logs and restore point for review. Starting again resumes from the same restore point; `upgrade --restore-pending` restores it instead. |
+
+`upgrade --restore-pending` returns 2 when it restored the pending restore point, 4 when no upgrade is
+pending, and 5 when the restore point fails verification (the database is left as it is).
 
 ### Useful commands
 
@@ -326,7 +560,7 @@ docker compose --env-file .env -f apps/legal/server/compose.prod.yaml exec app p
   - `manifest.json` (versions, schema fingerprint, row counts, vault blob list, `public` schema owner and
     grants);
   - `result.json` (what the upgrade did).
-- **Retention:** the newest 3 are kept.
+- The app keeps the two newest upgrade restore points and protects pending restores.
 - **Not a backup.** They protect the upgrade only. Keep taking regular backups with `scripts/backup.sh` or
   **Settings → Backups**; see [backup-restore.md](backup-restore.md).
 
@@ -359,6 +593,17 @@ https://github.com/lcrh1883/kestrel-cortex/releases/latest/download/stable.json
   upgrade stops startup with a plain-language message and a link to GitHub Releases without touching
   your data folder. After resolving the cause, choose **Restart Cortex Case** on the recovery screen.
   This also works if the local services failed on their first start.
+- **Restore after a failed database upgrade:** when `manage.py upgrade` exits 6, the recovery screen
+  also shows **Restore data from before the update**. It runs only after a second, confirming click and
+  runs `upgrade --restore-pending` against the bundled database. If the updater kept the previous app,
+  the result names its location so you can reopen it. Evidence files are not touched.
+- **Interrupted replacement:** before replacing the app, the updater checks free space on the app and
+  profile volumes, then copies the current app to `DATA_DIR/updates/previous/` and records each step in
+  `DATA_DIR/updates/replacement.json`. On the next launch it finishes or rolls back a replacement that
+  was cut off. The retained copy is deleted only after the new version's services start. On volumes
+  other than APFS, a crash between the two renames can leave the install location empty; open the
+  retained copy in `DATA_DIR/updates/previous/` to recover. A version that has already started is not
+  rolled back automatically, because it may have upgraded the database; keep the copy and the backup.
 - The desktop supervisor disables Python bytecode writes so imports preserve the signature of the
   macOS application bundle.
 - **Support bundles:** **Settings → General & updates → Create support bundle** (or the splash screen
@@ -390,6 +635,50 @@ the Mac installer, signed updater, `stable.json` and `SHA256SUMS.txt` on the Git
 The standalone updater reads the manifest from the latest release. Older installations
 configured for GitHub Pages need a manual upgrade to switch channels. Manual
 `workflow_dispatch` runs build checks without publishing a release or images.
+
+### Qualifying an upgrade between Mac bundles
+
+Run the packaged runtime test on Apple silicon with two extracted apps, earlier version first.
+It uses a temporary profile and local database port. Leave vault, backup, agent and restore-point
+directory overrides unset. Neither app needs to be installed.
+
+```sh
+CASEORG_UPGRADE_TEST_FROM="/path/to/previous/Cortex Case.app" \
+CASEORG_UPGRADE_TEST_TO="/path/to/candidate/Cortex Case.app" \
+cargo test --locked --manifest-path apps/legal/desktop/src-tauri/Cargo.toml \
+  --test desktop_upgrade -- --ignored --nocapture
+```
+
+The test starts the previous bundle's backend and PostgreSQL, seeds synthetic cases and files, then
+starts the candidate on the same profile. It checks the replica and case UUIDs, case data, vault
+verification, web entry point, readiness and applied schema. Set `CASEORG_UPGRADE_TEST_STAGED` to
+a separate temporary app layout to exercise an additional staged backend after the two bundles.
+Record that phase separately from the packaged results. This test starts the runtime directly. Interactive desktop startup needs a separate check.
+
+### Rehearsing signed Mac replacement
+
+Use a trusted extracted previous app, the new signed package and the public key distributed for that
+publisher. Leave `CASEORG_UPGRADE_TEST_TO` and `CASEORG_UPGRADE_TEST_STAGED` unset. Run from the repository
+root using the desktop crate’s default debug target directory.
+
+```sh
+manifest=apps/legal/desktop/src-tauri/Cargo.toml
+cargo build --locked --manifest-path "$manifest" --example signed_desktop_swap
+CASEORG_UPGRADE_TEST_FROM="/path/to/previous/Cortex Case.app" \
+CASEORG_UPGRADE_TEST_PACKAGE="/path/to/CORTEX-CASE-0.10.8.cortexmac" \
+CASEORG_UPGRADE_TEST_PUBKEY="/path/to/desktop.key.pub" \
+cargo test --locked --manifest-path "$manifest" --test desktop_upgrade -- --ignored --nocapture
+```
+
+The rehearsal creates a backup of the synthetic profile and verifies it with a dry-run restore.
+It stops the old runtime, copies the prior app to a private temporary directory, and uses the same
+offline signature and version checks and Tauri installation code as Settings. It checks the replaced
+bundle with `codesign`, runs the new app's package preflight and checks the existing profile on restart.
+The example refuses targets outside a child of the user's macOS temporary directory. The publisher
+signature on the update package is separate from Apple Developer ID signing and notarization.
+
+If replacement and automatic rollback both fail, keep the previous app at the recovery path shown by
+the updater. Quit Cortex Case and restore that bundle before restarting. Preserve the data backup.
 
 ## Development stack
 

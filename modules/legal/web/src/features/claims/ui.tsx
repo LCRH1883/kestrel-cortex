@@ -3,6 +3,7 @@ import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } 
 import type { Stance } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { binderLocationUrl } from "@caseorg/ui/links/urls";
+import { STANCE_WORD } from "./claimWords";
 import { paperLabel, type PaperPlace } from "./legalApi";
 import "./claims.css";
 
@@ -34,6 +35,15 @@ export function StanceDot({ stance, party, short }: { stance: Stance; party?: st
   );
 }
 
+/** A party's answer as one word with its mark: "Denied", "Admitted", "In part", "No answer". */
+export function StanceChip({ stance, title }: { stance: Stance; title?: string }) {
+  return (
+    <span className={`status-chip stance--${stance}`} title={title ?? STANCE_TEXT[stance].label}>
+      {STANCE_WORD[stance]}
+    </span>
+  );
+}
+
 /** Small text button for row actions. */
 export function TextAction({
   icon,
@@ -57,13 +67,13 @@ export function PaperLine({ code, paper }: { code: string; paper?: PaperPlace[] 
     <span className="cl-meta">
       {paper.map((p, i) => (
         <span key={`${p.edition}-${p.volume}-${p.tab}-${p.leaf}`}>
-          {i > 0 && <span style={{ marginRight: 6 }}>;</span>}
+          {i > 0 && "; "}
           <Tooltip
             title={`${p.binder}${p.frozen ? " (frozen edition)" : " (draft edition)"}${
               p.printed_label ? ` · printed page ${p.printed_label}` : ""
             }${p.alias ? ` · ${p.alias}` : ""}`}
           >
-            <span className="mono" style={{ whiteSpace: "nowrap" }}>
+            <span className="mono nowrap">
               <RefLink
                 to={binderLocationUrl(code, { edition: p.edition, volume: p.volume, tab: p.tab, leaf: p.leaf })}
                 title="Open this binder location"

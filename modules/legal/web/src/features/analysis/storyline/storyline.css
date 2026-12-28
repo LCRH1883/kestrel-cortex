@@ -54,31 +54,22 @@
   stroke-width: 4px;
 }
 
-/* No text under 12px on this page (the timeline's tags are 11px). */
-.sl-canvas .tl-tag {
-  font-size: 12px;
-  line-height: 16px;
-}
-.sl-lane {
-  display: block;
-  max-width: 200px;
-}
 .sl-lane-note {
   display: block;
   font-weight: 400;
   font-size: 12px;
   color: var(--c-text-3);
 }
-/* Counterexample: a heavy dotted border plus its "Counterexample" text tag. */
-.sl-canvas .vis-item.vis-box.sl-counter,
-.sl-canvas .vis-item.vis-range.sl-counter {
-  border-style: dotted;
-  border-width: 2.5px;
+/* Counterexample: a dotted outline plus its "Counterexample" text tag. */
+.sl-canvas .vis-item.sl-counter .vis-item-content {
+  border: 2px dotted var(--c-contradicts);
+}
+.sl-role {
+  margin: 0 0 0 6px;
 }
 .sl-tag--counter {
   border-style: dotted;
-  border-width: 1.5px;
-  color: var(--c-text);
+  color: var(--c-contradicts);
 }
 
 /* ---- lists under the line */
@@ -86,8 +77,8 @@
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 12px;
-  padding: 4px 8px 12px;
+  gap: 0 20px;
+  padding: 4px 20px 12px;
   border-top: 1px solid var(--c-line);
 }
 .sl-sec {
@@ -96,13 +87,17 @@
 .sl-sec--links {
   grid-column: 1 / -1;
 }
-.sl-sec .tl-ctx-head,
 .sl-sec .tl-ctx-note,
 .sl-sec .tl-ctx-none {
+  margin: 0 0 6px;
   font-size: 12px;
+  color: var(--c-text-3);
+}
+.sl-sec .sl-undated {
+  margin: 0 -12px;
 }
 .sl-table {
-  padding: 0 4px;
+  padding: 0;
 }
 .sl-table td {
   padding: 4px 6px;
@@ -120,19 +115,33 @@
 }
 .sl-changes {
   margin: 0;
-  padding: 0 4px 0 24px;
+  padding: 0 0 0 20px;
   display: grid;
   gap: 6px;
   font-size: 13px;
   line-height: 18px;
 }
-.sl-back {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 13px;
+
+/* ---- filter bar and legend */
+.sl-focus {
+  width: 280px;
+  max-width: 100%;
+}
+.sl-key {
+  width: 22px;
+  border-top: 1.5px dashed var(--c-text-2);
+}
+.sl-key--on {
+  border-top: 2.5px solid var(--c-accent);
 }
 
-/* ---- left panel */
+/* ---- patterns tab */
+.sl-row {
+  display: contents;
+}
+.sl-form .ant-select {
+  width: 100%;
+}
 .sl-pat-note {
   margin: 0;
 }
@@ -157,10 +166,7 @@
   white-space: pre-wrap;
 }
 .sl-status {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  width: 160px;
 }
 .sl-members {
   padding: 4px 8px 8px;
@@ -168,33 +174,45 @@
 .sl-members table {
   table-layout: fixed;
 }
+.sl-members th:first-child {
+  width: 36%;
+}
+.sl-members th:nth-child(2) {
+  width: 132px;
+}
 .sl-members td {
   padding: 5px 6px;
   overflow-wrap: anywhere;
 }
-.sl-rel {
-  display: inline-block;
-  padding: 0 4px;
-  border: 1px solid var(--c-line-strong);
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 16px;
-}
-.sl-rel--reviewed {
-  border-width: 2px;
-}
-.sl-rel--counterexample {
-  border-style: dotted;
-  border-width: 2px;
-}
-.sl-rel--context {
-  border-style: dashed;
-  color: var(--c-text-2);
-}
 .sl-row-acts {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   margin-top: 2px;
+}
+/* A narrow details panel has no room for three columns: each member stacks as
+   member, relation, then why and its actions, so Edit and Remove stay in view. */
+@container inspector (width < 460px) {
+  .sl-members table,
+  .sl-members tbody {
+    display: block;
+    width: 100%;
+  }
+  .sl-members thead,
+  .sl-members colgroup {
+    display: none;
+  }
+  .sl-members tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--c-line-soft);
+  }
+  .sl-members td {
+    display: block;
+    border-bottom: 0;
+    padding: 2px 6px;
+  }
 }
 .sl-tr-form > td {
   background: var(--c-paper);

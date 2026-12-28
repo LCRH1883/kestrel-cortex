@@ -1,4 +1,4 @@
-import { EditOutlined } from "@ant-design/icons";
+import { EditOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { refreshCase } from "../refresh";
 import { Alert, Button, Form, Modal, Select, Skeleton } from "antd";
@@ -178,7 +178,7 @@ function PartySidesModal<K extends string>({
       destroyOnHidden
       width={640}
     >
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+      {error && <Alert type="error" showIcon title={error} className="case-alert" />}
       {loading ? (
         <Skeleton active />
       ) : (

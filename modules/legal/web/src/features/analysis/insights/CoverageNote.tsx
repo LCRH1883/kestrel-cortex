@@ -1,4 +1,4 @@
-import { DownOutlined, InfoCircleOutlined } from "@ant-design/icons";
+import { DownOutlined, InfoCircleOutlined } from "@caseorg/ui/icons";
 import { Popover } from "antd";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
@@ -52,7 +52,7 @@ export function CoverageNote({ report }: { report: ReportedCoverage | null }) {
         open={open}
         onOpenChange={setOpen}
         trigger="click"
-        placement="bottomRight"
+        placement="bottomLeft"
         title="Coverage incomplete"
         content={
           <div className="an-coverage-pop">

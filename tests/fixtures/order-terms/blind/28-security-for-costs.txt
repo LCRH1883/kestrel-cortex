@@ -1,0 +1,37 @@
+parties
+Amberline Fisheries Ltd. | Amberline Fisheries | plaintiff
+Amberline Freight Ltd. | Amberline Freight | defendant
+page
+COURT OF APPEAL OF WEST KELLAND
+
+Docket: CA-49117
+Amberline Fisheries Ltd., Appellant (Plaintiff)
+Amberline Freight Ltd., Respondent (Defendant)
+
+Before: The Honourable Mr. Justice Renshaw-Cole (in Chambers)
+Date: 8 November 2027
+
+ORDER
+
+UPON the application of the respondent for security for costs, IT IS ORDERED that:
+
+1. The appellant post security for the costs of the appeal in the amount of
+$18,000 by 10 December 2027.
+
+2. The appeal is stayed until the security is posted.
+
+3. If the security is not posted by that date, the respondent may apply to have
+the appeal dismissed as abandoned.
+
+4. Amberline Freight Ltd. file its factum within 30 days after the security is
+posted.
+
+5. The appellant's time for filing its appeal book is extended to 17 January 2028.
+page
+6. The application for security for the costs of the trial is dismissed.
+
+7. Costs of this application are in the cause of the appeal.
+expect
+1 | 2027-12-10 | Amberline Fisheries Ltd.
+4 | - | Amberline Freight Ltd.
+5 | 2028-01-17 | Amberline Fisheries Ltd.

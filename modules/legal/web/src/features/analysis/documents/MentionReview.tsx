@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { readerUrl } from "@caseorg/ui/links/urls";
 import { PanelSection } from "@caseorg/ui/shell/parts";
+import { MentionState, readingLabel } from "./MentionTable";
 import { ReviewStamp } from "./ReviewStamp";
 import { mentionsApi, type ReviewRequest } from "./mentionsApi";
 import {
@@ -11,7 +12,6 @@ import {
   personUrl,
   precisionLabel,
   segmentLabel,
-  statusLabel,
   unreadReasonLabel,
   type MentionRowData,
 } from "./mentionsModel";
@@ -74,7 +74,7 @@ export function MentionReview({ code, jobId, row, stale, namesChanged, onRefresh
         </RefLink>
 
         <div className="di-mention-meta">
-          <strong role="status">Status · {statusLabel(row.status)}</strong>
+          <span role="status"><MentionState status={row.status} /></span>
           {row.kind === "name" && <span> · Mentioned (dictionary match only)</span>}
           {segment && <span> · {segment}</span>}
         </div>
@@ -241,7 +241,7 @@ export function MentionReview({ code, jobId, row, stale, namesChanged, onRefresh
               {terminal && row.decision && (
                 <>
                   <div><dt>Decision</dt><dd>{row.decision.outcome_label}</dd></div>
-                  {row.decision.reading && <div><dt>Reading</dt><dd>{row.decision.reading}</dd></div>}
+                  {row.decision.reading && <div><dt>Reading</dt><dd>{readingLabel(row.decision.reading)}</dd></div>}
                 </>
               )}
             </dl>
@@ -271,7 +271,7 @@ export function MentionReview({ code, jobId, row, stale, namesChanged, onRefresh
                       disabled={disabled}
                       onClick={() => decide.mutate({ action: "date_reading", reading })}
                     >
-                      Use {reading}
+                      Use {readingLabel(reading)}
                     </Button>
                   ))}
                   {!row.open && (

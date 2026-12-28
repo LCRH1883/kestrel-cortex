@@ -1,124 +1,264 @@
-/* Prepare presentation. Builds on ../analysis.css (.mp-table, .an-*) and shell tokens. No cards: blocks are
+/* Print & share. Builds on ../analysis.css (.an-*) and shell tokens. No cards: blocks are
    separated by rules. State is shown in words plus a shaped mark (.dot m-ok / m-err …), never by colour alone. */
 
-.ex-intro {
-  margin: 8px 16px 0;
+.ex-pad {
+  margin: 0;
+  padding: 10px 14px;
 }
-.ex-empty {
-  padding: 16px;
+.ex-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.ex-how {
+  max-width: 360px;
+  margin: 0;
 }
 
-/* Centre table. */
-.ex-list-table td.ex-id {
-  width: 52px;
-  white-space: nowrap;
+/* Centre: steps, choices, foot. */
+.ex-form {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  container: exform / inline-size;
 }
-.ex-list-table td.ex-meta {
+.ex-steps {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 52px;
+  padding: 6px 28px;
+  border-bottom: 1px solid var(--c-line);
+}
+.ex-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-3);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ex-step:disabled {
+  cursor: default;
+}
+.ex-step-n {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 50%;
   font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
-  max-width: 120px;
-}
-.ex-list-table td.ex-title {
-  min-width: 160px;
-}
-.ex-list-table td.ex-st {
-  white-space: nowrap;
-}
-.ex-list-table td.ex-when {
-  white-space: nowrap;
-}
-.ex-aud-shareable {
   font-weight: 600;
 }
-
-/* Left form. */
-.ex-form {
-  font-size: 14px;
+.ex-step[aria-current] {
+  color: var(--c-text);
+  font-weight: 600;
+}
+.ex-step[aria-current] .ex-step-n {
+  border-color: var(--c-text);
+  background: var(--c-text);
+  color: var(--c-centre);
+}
+.ex-step-line {
+  flex: 0 1 44px;
+  height: 1px;
+  background: var(--c-line-strong);
+}
+.ex-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 28px 28px;
+}
+.ex-part {
+  max-width: 880px;
+  padding-top: 24px;
+}
+.ex-part > h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.ex-part > h3 {
+  margin: 24px 0 8px;
+  font-size: 13px;
   line-height: 20px;
+  font-weight: 600;
+}
+.ex-part > h3 .num {
+  margin-inline-start: 4px;
+  font-weight: 400;
+  color: var(--c-text-3);
+}
+.ex-facts-note {
+  margin: 16px 0 0;
+  color: var(--c-text-2);
+}
+.ex-facts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.ex-facts-list:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.ex-facts-list li {
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.ex-facts-kind {
+  font-size: 13px;
+  color: var(--c-text-3);
 }
 .ex-choices.ant-radio-group {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin-inline: -12px;
 }
 .ex-choices .ant-radio-wrapper {
   align-items: flex-start;
   margin-inline-end: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
 }
-.ex-choices .ant-radio-wrapper .ant-radio {
+.ex-choices .ant-radio-wrapper-checked {
+  background: var(--c-selected);
+}
+.ex-choices .ant-radio-wrapper .ant-radio,
+.ex-formats .ant-checkbox-wrapper .ant-checkbox {
   align-self: flex-start;
   margin-top: 3px;
 }
-.ex-choices .ant-radio-wrapper > span:last-child {
+.ex-choices .ant-radio-wrapper > span:last-child,
+.ex-formats .ant-checkbox-wrapper > span:last-child {
   display: grid;
-  gap: 0;
+  flex: 1;
 }
 .ex-choice-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 500;
 }
 .ex-choice-hint {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
 }
-.ex-choices .ant-radio-wrapper-disabled .ex-choice-label {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
+.ex-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--c-side);
+  color: var(--c-text-2);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.ex-court-note.ant-alert {
+  margin-top: 12px;
 }
 .ex-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ex-field {
   display: grid;
+  align-content: start;
   gap: 4px;
-}
-.ex-fields > label,
-.ex-dates label,
-.ex-formats legend {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
-  margin-top: 4px;
-}
-.ex-dates {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0 8px;
-}
-.ex-dates > span {
-  display: grid;
-  gap: 4px;
+  flex: 1 1 220px;
+  max-width: 320px;
   min-width: 0;
 }
-.ex-formats {
-  margin: 0;
-  padding: 0;
-  border: 0;
+.ex-field--date {
+  flex: 0 1 160px;
 }
-.ex-formats legend {
-  padding: 0;
-  margin-bottom: 4px;
+.ex-field--wide {
+  flex-basis: 320px;
+  max-width: 420px;
 }
-.ex-formats .ant-checkbox-group {
+.ex-field > label {
+  font-weight: 500;
+}
+.ex-formats.ant-checkbox-group {
   display: grid;
-  gap: 2px;
+  gap: 8px;
 }
 .ex-formats .ant-checkbox-wrapper {
   align-items: flex-start;
   margin-inline-end: 0;
 }
-.ex-formats .ant-checkbox-wrapper .ant-checkbox {
-  align-self: flex-start;
-  margin-top: 3px;
+.ex-check {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 1px solid var(--c-line);
 }
-.ex-formats .ant-checkbox-wrapper > span:last-child {
-  display: grid;
-  gap: 0;
+.ex-check li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line);
 }
-.ex-formats .ant-checkbox-wrapper-disabled .ex-choice-label {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
+.ex-check .ex-hint {
+  margin: 0;
 }
-.ex-submit {
-  padding-top: 8px;
-  border-top: 1px solid var(--c-line-soft);
+.ex-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--c-line);
+}
+.ex-foot-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-3);
+}
+@container exform (width < 560px) {
+  .ex-choices.ant-radio-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ex-step-line {
+    display: none;
+  }
+}
+
+/* Right: earlier exports, then the chosen one. */
+.ex-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+.ex-list-rows--short {
+  max-height: 34vh;
+  overflow: auto;
+  border-bottom: 1px solid var(--c-line);
 }
 .ex-error {
   margin: 4px 0 0;
@@ -126,7 +266,6 @@
   line-height: 18px;
 }
 
-/* Right panel. */
 .ex-pane {
   font-size: 14px;
   line-height: 20px;
@@ -148,19 +287,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.ex-files li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 8px;
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--c-line-soft);
-  font-size: 13px;
-}
-.ex-file {
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 .ex-hash {
   font-family: var(--font-mono);
@@ -222,6 +348,7 @@
   color: var(--c-text-2);
 }
 .ex-table th {
+  white-space: nowrap;
   text-align: left;
   font-weight: 600;
   font-size: 12px;
@@ -249,9 +376,6 @@
 .ex-dispute {
   font-size: 12px;
   font-weight: 600;
-}
-.ex-dispute::before {
-  content: "◆ ";
 }
 .ex-rel {
   font-style: italic;
@@ -286,7 +410,23 @@
   font-size: 13px;
   line-height: 18px;
 }
+.ex-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 5px 14px;
+}
+.ex-file {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ex-file-size {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
 .ex-delete {
-  border-top: 1px solid var(--c-line-soft);
-  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
 }

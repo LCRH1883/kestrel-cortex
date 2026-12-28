@@ -138,11 +138,11 @@ export function FromSourceModal({
         <Form.Item name="title" label="Title (optional)">
           <Input maxLength={300} />
         </Form.Item>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary">
           Source links (label, version, pages and the original quotation) are always kept, whatever you choose here.
           Text from scanned pages is marked as OCR text.
         </Typography.Text>
-        {error && <Alert type="error" title={error} style={{ marginTop: 12 }} />}
+        {error && <Alert type="error" title={error} className="u4-clean-error" />}
       </Form>
     </Modal>
   );

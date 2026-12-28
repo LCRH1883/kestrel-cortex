@@ -10,6 +10,7 @@ be missing: a fact that is not in the report is simply left blank. Nothing here 
 
 from __future__ import annotations
 
+import codecs
 import csv
 import hashlib
 import io
@@ -44,6 +45,7 @@ COLUMNS = {
 }
 PATH_COLUMNS = ("exportnativepath", "nativepath", "exportpath", "filepath", "compoundpath", "path",
                 "nativefilename", "exportfilename", "filename", "name")
+KNOWN_HEADERS = set(PATH_COLUMNS).union(*COLUMNS.values())
 
 
 class ManifestError(Exception):
@@ -201,11 +203,22 @@ class Manifest:
         """The report row naming this file: by path when the report gives one, else by a unique file name."""
         rel = _norm_path(relative)
         found = self._by_name.get(rel.rsplit("/", 1)[-1], [])
-        if len(found) > 1:
-            found = [(p, r) for p, r in found if "/" in p and (rel.endswith("/" + p) or p.endswith("/" + rel)
-                                                               or p == rel)]
+        paths = [(p, r) for p, r in found if "/" in p]
+        if paths:
+            exact = [(p, r) for p, r in paths if p == rel]
+            found = exact or [(p, r) for p, r in paths if "/" in rel and
+                              (rel.endswith("/" + p) or p.endswith("/" + rel))]
         rows = {id(r): r for _, r in found}
         return next(iter(rows.values())) if len(rows) == 1 else None
+
+    def match_files(self, files: list[ExportFile]) -> dict[str, Row]:
+        """Check the other direction too. A row can safely describe only one file in the whole export."""
+        unique: dict[int, tuple[str, Row] | None] = {}
+        for file in files:
+            row = self.row_for(file.relative)
+            if row:
+                unique[id(row)] = None if id(row) in unique else (file.relative, row)
+        return dict(pair for pair in unique.values() if pair)
 
 
 def _pick(headers: dict[str, str], names: tuple[str, ...]) -> str | None:
@@ -224,23 +237,38 @@ def read_manifest(paths: list[Path], opener) -> Manifest:
             data = raw.read()
         digest.update(data)
         try:
-            reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig", errors="replace"), newline=""))
-            headers = {_key(h): h for h in reversed(reader.fieldnames or []) if h}
+            encoding = "utf-16" if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
+            text = data.decode(encoding)
+            if "\x00" in text:
+                raise ManifestError(f"The item report {path.name} contains a null character")
+            reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+            names = next(reader, [])
+            headers = {}
+            for name in names:
+                key = _key(name)
+                if key in KNOWN_HEADERS and key in headers:
+                    raise ManifestError(f"The item report {path.name} has a repeated column heading")
+                headers[key] = name
             cols = {fact: _pick(headers, names) for fact, names in COLUMNS.items()}
             path_cols = [headers[n] for n in PATH_COLUMNS if n in headers]
             count = 0
-            for record in reader:
+            for number, cells in enumerate(reader, start=2):
+                if not any(c.strip() for c in cells):
+                    continue
+                if any(c.strip() for c in cells[len(names):]):
+                    raise ManifestError(f"Row {number} of {path.name} has more values than column headings")
+                record = dict(zip(names, cells))
                 count += 1
                 if len(out.rows) >= MANIFEST_MAX_ROWS:
                     raise ManifestError("The item report has too many rows to read")
                 facts = {fact: (record.get(col) or "").strip()[:FIELD_MAX * (10 if fact == "participants" else 1)]
                          if col else "" for fact, col in cols.items()}
-                row = Row(number=reader.line_num, report=path.name, facts=facts,
+                row = Row(number=number, report=path.name, facts=facts,
                           paths=[p for p in (_norm_path(record.get(c) or "") for c in path_cols) if p])
                 out.rows.append(row)
                 for p in row.paths:
                     out._by_name.setdefault(p.rsplit("/", 1)[-1], []).append((p, row))
-        except csv.Error as exc:
+        except (csv.Error, UnicodeError) as exc:
             raise ManifestError(f"The item report {path.name} can't be read as CSV: {exc}") from exc
         out.files.append({"name": path.name, "sha256": digest.hexdigest(), "rows": count})
         for fact, col in cols.items():

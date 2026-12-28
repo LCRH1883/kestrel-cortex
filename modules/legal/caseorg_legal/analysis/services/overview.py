@@ -167,8 +167,8 @@ def overview(primary: Proceeding, compare: list[Proceeding] | None = None, *, mo
     # ---- gaps of the primary proceeding (work product of one case)
     all_gaps = gap_services.derive_all(primary, reasoning=r)
     unsupported = [g for g in all_gaps if g["type"] == "unsupported_element"]
-    sections.append(_section("unsupported_elements", "Elements with no recorded proposition", [
-        {"id": g["key"], "label": g["target"]["label"], "detail": "No proposition recorded (a coverage gap)",
+    sections.append(_section("unsupported_elements", "Elements without supporting propositions", [
+        {"id": g["key"], "label": g["target"]["label"], "detail": "No active link marked Supports or Necessary",
          "href": g["target"]["href"]} for g in unsupported
     ], href("gaps", ("type", "unsupported_element"), ctx=False)))
 

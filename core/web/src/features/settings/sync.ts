@@ -1,5 +1,6 @@
 /** Types and plain-language words for Settings › Sync and the top-bar sync indicator.
  *  Pure functions, so they can be tested with node --test. API calls live in syncApi.ts. */
+import type { SyncPause, SyncWaiting } from "./syncPause.ts";
 
 export type PeerStatus =
   | "idle"
@@ -10,7 +11,8 @@ export type PeerStatus =
   | "paused_update_server"
   | "paused_protocol"
   | "error"
-  | "revoked";
+  | "revoked"
+  | "server_restored";
 
 export type FileMode = "all" | "on_demand";
 
@@ -22,6 +24,8 @@ export interface SyncPeer {
   status: PeerStatus;
   status_label: string;
   status_detail: string;
+  /** Set while a person has paused sync (absent from an older server). */
+  pause?: SyncPause | null;
   last_cursor: number;
   last_pushed_cursor?: number;
   last_synced_at: string | null;
@@ -35,6 +39,7 @@ export interface SyncStatus {
   edition: string;
   replica: { uuid: string; name: string; role: "hub" | "spoke" };
   peer: SyncPeer | null;
+  waiting?: SyncWaiting | null;
 }
 
 export interface SyncDevice {
@@ -94,7 +99,7 @@ export interface PushConflict {
 
 /** The result of "Sync now": changes sent (pushed) first, then changes received (pulled). */
 export interface PullResult {
-  status: PeerStatus | "unpaired";
+  status: PeerStatus | "unpaired" | "paused";
   detail?: string;
   /** Another sync (the background one, or Sync now) was already running. */
   busy?: boolean;
@@ -111,9 +116,69 @@ export interface PullResult {
   push_errors?: unknown[];
 }
 
-/** A conflict waiting on the server for staff to choose a version (Settings › Sync, server side). */
-export interface SyncConflict {
+/** What happened, as the server reports it; the words for each kind are in syncConflictCopy.ts. */
+export type ConflictKind =
+  | "edited_both"
+  | "deleted_on_server"
+  | "deleted_on_desktop"
+  | "missing_target"
+  | "deferred_delete"
+  | "linked_review"
+  | "duplicate_link"
+  | "waiting_link"
+  | "waiting_parent";
+
+/** Where a record lives, for a link (null when hidden or unknown). */
+export interface ConflictPlace {
+  case_code: string | null;
+  evidence_label: string | null;
+}
+
+/** Work on this computer that still uses a record the server deleted. */
+export interface BlockingWork extends ConflictPlace {
+  record: string;
+}
+
+/** A record a desktop's change refers to: back on the server, deleted, held in another conflict, or unknown. */
+export interface ConflictTarget {
+  field: string;
+  record: string;
+  state: "present" | "deleted" | "held" | "missing";
+  conflict_id: number | null;
+}
+
+export interface ConflictOption {
+  key: "keep_server" | "apply_desktop" | "merge" | "keep_both";
+  allowed: boolean;
+  reason: string;
+  /** What to send for it; null when it is not possible. */
+  choice: ConflictChoice | null;
+}
+
+/** One detail of a record in both versions, in words ("" = nothing entered). Its fields always move together. */
+export interface MergeDetail {
+  key: string;
+  label: string;
+  server: string;
+  desktop: string;
+}
+
+/** A conflict waiting for staff to choose a version (Settings › Sync). */
+export interface SyncConflict extends Partial<ConflictPlace> {
   id: number;
+  kind?: ConflictKind;
+  blocking?: BlockingWork[];
+  targets?: ConflictTarget[];
+  can_keep_server?: boolean;
+  can_apply_desktop?: boolean;
+  /** Every way out, and why the ones that are not possible are not (absent from an older server). */
+  choices?: ConflictOption[];
+  /** Names the two copies as shown; sent back with a choice so one made on an older copy is refused. */
+  shown_token?: string | null;
+  /** The details that differ and can be picked one by one; empty when the record cannot be merged. */
+  merge_details?: MergeDetail[];
+  /** The server's row is gone by now. */
+  server_gone?: boolean;
   model: string;
   model_name: string;
   table: string;
@@ -122,15 +187,74 @@ export interface SyncConflict {
   device: string | null;
   op: "U" | "D";
   changed_fields: string[];
+  /** For "waiting_parent": the plain name of the record it waits for (e.g. "production edition"). */
+  waiting_for?: string | null;
+  protected_review?: boolean;
+  linked_review?: LinkedReview | null;
+  linked_review_required?: boolean;
+  withheld?: boolean;
   server_fields: Record<string, unknown>;
   desktop_fields: Record<string, unknown>;
-  status: "pending" | "keep_server" | "apply_desktop";
+  status: "pending" | ConflictChoice;
   created_at: string;
   resolved_at: string | null;
   resolved_by: string | null;
 }
 
-export type ConflictChoice = "keep_server" | "apply_desktop";
+/** One of two separately created links at the same passage. */
+export interface DuplicateLink {
+  uuid: string;
+  direction: string;
+  note: string;
+  author: string | null;
+  created_at: string;
+  reviewed: boolean;
+  citations: number;
+}
+
+export interface LinkedReview {
+  ids: number[];
+  token: string;
+  label: string;
+  server: string;
+  desktop: string;
+  /** "duplicate_link": two links a person may merge ("apply_desktop") or keep apart ("keep_server").
+   *  "waiting_link": this computer keeps a link aside until the server decides about its pair (no choice here). */
+  kind?: "duplicate_link" | "waiting_link";
+  case_code?: string;
+  evidence_label?: string;
+  page?: number | null;
+  target?: string;
+  target_path?: string;
+  links?: DuplicateLink[];
+  merge_problem?: string | null;
+}
+
+export function visibleConflictRows(conflicts: SyncConflict[]) {
+  const byId = new Map(conflicts.map((conflict) => [conflict.id, conflict]));
+  const linkedByPrimary = new Map<number, LinkedReview>();
+  const grouped = new Set<number>();
+
+  for (const conflict of conflicts) {
+    const linked = conflict.linked_review;
+    if (conflict.withheld || !linked || linked.ids[0] !== conflict.id) continue;
+    if (!linked.ids.every((id) => {
+      const member = byId.get(id);
+      return member && !member.withheld;
+    })) continue;
+    linkedByPrimary.set(conflict.id, linked);
+    for (const id of linked.ids.slice(1)) grouped.add(id);
+  }
+
+  return conflicts
+    .filter((conflict) => !grouped.has(conflict.id))
+    .map((conflict) => ({ conflict, review: linkedByPrimary.get(conflict.id) }));
+}
+
+export type ConflictChoice = "keep_server" | "apply_desktop" | "merge" | "keep_both";
+
+/** Which copy each differing detail is taken from, by MergeDetail.key. */
+export type MergePicks = Record<string, "server" | "desktop">;
 
 export type Tone = "ok" | "busy" | "warning" | "error" | "neutral";
 
@@ -144,6 +268,7 @@ const LABELS: Record<PeerStatus, string> = {
   paused_protocol: "Paused: sync versions differ",
   error: "Sync stopped by an error",
   revoked: "Access removed",
+  server_restored: "Stopped: the server was restored from a backup",
 };
 
 /** The badge text on Settings › Sync. */
@@ -165,7 +290,7 @@ export function pillLabel(status: PeerStatus): string {
   if (status === "syncing") return "Syncing…";
   if (status === "offline") return "Waiting for server";
   if (status === "idle") return "Not synced";
-  if (status === "error" || status === "revoked") return "Sync stopped";
+  if (status === "error" || status === "revoked" || status === "server_restored") return "Sync stopped";
   return "Sync paused";
 }
 
@@ -185,6 +310,7 @@ function plural(n: number, one: string, many: string): string {
 /** One line after "Sync now": what was sent, what was received, and anything that needs attention. */
 export function pullSummary(result: PullResult): string {
   if (result.status === "unpaired") return "This computer is not connected to a server.";
+  if (result.status === "paused") return result.detail || "Sync is paused.";
   if (result.busy) return result.detail || "A sync is already running. It will finish on its own.";
   if (result.status !== "synced") return result.detail || statusLabel(result.status);
   const sent = plural(result.pushed ?? 0, "change", "changes") + " sent";
@@ -209,8 +335,9 @@ export function pullSummary(result: PullResult): string {
 
 /** "Edited on Laptop: title, status" — one line per conflict. */
 export function conflictLine(
-  c: Pick<SyncConflict, "op" | "device" | "changed_fields"> & { server_fields?: Record<string, unknown> },
+  c: Pick<SyncConflict, "op" | "device" | "changed_fields"> & { server_fields?: Record<string, unknown>; withheld?: boolean },
 ): string {
+  if (c.withheld) return "The source is unavailable. Conflict details are hidden.";
   const who = c.device ? `on ${c.device}` : "on a desktop";
   if (c.op === "D") return `Deleted ${who}, but changed on the server`;
   if (c.server_fields && Object.keys(c.server_fields).length === 0) {

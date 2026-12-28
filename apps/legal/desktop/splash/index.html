@@ -155,6 +155,7 @@
       <div id="errorBox" class="error-box" role="alert"></div>
       <div id="actions" class="actions">
         <button id="restartBtn" class="primary" type="button">Restart Cortex Case</button>
+        <button id="restoreBtn" type="button" style="display: none">Restore data from before the update</button>
         <button id="bundleBtn" type="button">Save a support file</button>
         <a
           id="releasesLink"
@@ -181,6 +182,9 @@
       const releasesLinkEl = document.getElementById("releasesLink");
       const bundleBtn = document.getElementById("bundleBtn");
       const restartBtn = document.getElementById("restartBtn");
+      const restoreBtn = document.getElementById("restoreBtn");
+      const RESTORE_LABEL = "Restore data from before the update";
+      let restoreArmed = false;
       const bundleBoxEl = document.getElementById("bundleBox");
       const bundleNoteEl = document.getElementById("bundleNote");
 
@@ -192,7 +196,13 @@
         return internals.invoke(cmd, args || {});
       }
 
-      function showError(message, releasesUrl) {
+      function showRestore(available) {
+        restoreArmed = false;
+        restoreBtn.textContent = RESTORE_LABEL;
+        restoreBtn.style.display = available ? "" : "none";
+      }
+
+      function showError(message, releasesUrl, restoreAvailable) {
         spinnerEl.style.display = "none";
         titleEl.textContent = "Cortex Case needs a restart";
         statusEl.textContent = "Your data is safe. Restart Cortex Case below; a support file helps if it keeps happening.";
@@ -204,7 +214,40 @@
           releasesLinkEl.href = releasesUrl;
           releasesLinkEl.style.display = "inline-block";
         }
+        showRestore(Boolean(restoreAvailable));
       }
+
+      // Never automatic: the first click asks for confirmation, the second runs the restore.
+      restoreBtn.addEventListener("click", async () => {
+        if (!restoreArmed) {
+          restoreArmed = true;
+          restoreBtn.textContent = "Confirm: restore the restore point taken before the update";
+          statusEl.textContent =
+            "This puts your database back to how it was just before the failed update. Your evidence files are not touched.";
+          return;
+        }
+        restoreBtn.disabled = true;
+        restartBtn.disabled = true;
+        spinnerEl.style.display = "";
+        titleEl.textContent = "Restoring your data…";
+        statusEl.textContent = "Putting the database back to how it was before the update.";
+        errorBoxEl.style.display = "none";
+        let message;
+        try {
+          message = (await invoke("restore_pending_upgrade")).message;
+        } catch (err) {
+          message = String(err);
+        }
+        let info = {};
+        try {
+          info = await invoke("desktop_info");
+        } catch (_) {}
+        showError(message, info.releases_url, info.restore_available);
+        titleEl.textContent = "Restore finished";
+        statusEl.textContent = "Read the result below, then choose Restart Cortex Case or save a support file.";
+        restoreBtn.disabled = false;
+        restartBtn.disabled = false;
+      });
 
       restartBtn.addEventListener("click", async () => {
         restartBtn.disabled = true;
@@ -217,7 +260,11 @@
           statusEl.textContent = "Opening Cortex Case…";
           window.location.replace(result.server_url);
         } catch (err) {
-          showError(String(err), null);
+          let info = {};
+          try {
+            info = await invoke("desktop_info");
+          } catch (_) {}
+          showError(String(err), null, info.restore_available);
         } finally {
           restartBtn.disabled = false;
         }
@@ -242,7 +289,7 @@
         try {
           const info = await invoke("desktop_info");
           if (info.startup_error) {
-            showError(info.startup_error, info.releases_url);
+            showError(info.startup_error, info.releases_url, info.restore_available);
             return;
           }
           if (info.server_url) {

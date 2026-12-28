@@ -50,7 +50,7 @@ object_for(Proceeding, some_uuid)        # the live object, or Proceeding.DoesNo
 |---|---|---|
 | `immutable` | yes | created once, never edited (includes append-only change logs: `UseGrantChange`, `RestrictionChange`, `ChatPrivilegeMarkLog`, `AuditEvent`) |
 | `mutable` | yes | edited in place |
-| `safety` | yes | access and review state where the stricter state wins in sync (`UseGrant`, `Restriction`, `InboxEntry`, `ChatPrivilegeMark`) |
+| `safety` | yes | access and review state where the stricter state wins in sync, except a restriction lifted by staff (`UseGrant`, `Restriction`, `InboxEntry`, `ChatPrivilegeMark`) |
 | `derived_kept` | yes | derived generations referenced by anchors |
 | `rebuilt` | no | rebuilt locally (embeddings) |
 | `local` | no | installation-local only: secrets, settings, sessions, queues, users |
@@ -150,7 +150,8 @@ and checks that identity again during each handshake before exchanging case data
 
 The desktop sends `{sync_protocol, schema_fingerprint, app_version, replica_uuid}`. The hub answers with
 `{ok, status, detail, server_version, sync_protocol, schema_fingerprint, replica_uuid, replica_name,
-latest_cursor, sync_capabilities}`. Sync runs only when `ok` is true.
+latest_cursor, sync_capabilities, restores}`. Sync runs only when `ok` is true and the server was not put back from
+an older backup (see "A server restored from an older backup").
 
 | `status` | When |
 |---|---|
@@ -189,6 +190,16 @@ If the desktop lacks required support, the hub answers HTTP 409 with `update_des
 support, the desktop pauses before uploading blobs or records for that page. Neither path acknowledges the
 incompatible page. Update the receiving peer and retry sync to resume. This check does not recover records
 skipped by earlier clients that already advanced their cursors.
+
+### Mixed-version qualification
+
+Run `tests/integration/mixed_version_sync.py` with the Python interpreter from an extracted Mac app.
+The script creates a temporary PostgreSQL cluster, starts two loopback servers and tests both roles.
+Use `--compare-release` with a second extracted app for saved-view round trips between releases.
+For a release paired with the checkout, `--fixture-pythonpath` can supply pytest and its test-only
+dependencies for the synthetic evidence fixture. Keep them outside the app. The harness checks the
+actual API version metadata, verifies the blocked cursor on two attempts, then migrates the receiving
+profile in place and checks the accepted link and its source after repeated sync.
 
 ## Label blocks over sync
 
@@ -269,6 +280,8 @@ disconnects automatically: updates, version differences and outages never unpair
   neither hides rows from a pull nor refuses them in a push.
 - **Pairs stored in order.** `applier.ORDERED_PAIRS` (`cases.ProceedingLink` first < second) puts a pair back
   in order after its uuids are resolved, because ids differ between copies.
+- **A server restored from an older backup** (`restored.py`). See below: sync stops with status `server_restored`
+  until a person chooses **Compare and continue**. The pairing stays.
 - **Audit.** `sync.pull_completed` is recorded only for runs that moved something (rows, files, conflicts or
   alarms), so the 2-minute schedule does not flood the audit log.
 
@@ -277,6 +290,30 @@ and private local-network addresses (RFC 1918, `100.64.0.0/10`, link-local, IPv6
 `*.home.arpa`/`*.internal`, or single-label LAN hostnames), with an unencrypted-LAN warning in the UI.
 Redirects are refused, so the token is never sent elsewhere (`transport.py`, Python's `urllib`, no new
 dependency).
+
+### A server restored from an older backup
+
+A desktop asks for changes after a number. A restored server starts again from a lower number, so the desktop would
+silently miss its new changes. `hello` gives two signs, checked before anything is sent or received:
+
+- `latest_cursor` is lower than `SyncPeer.hub_position`, the highest number this desktop has seen (pulled, or answered
+  to a push). Works with every server version.
+- `restores`: `[{id, position, at}]`, the notes that `manage.py restore` and `scripts/restore.sh` leave as the comment
+  on `sync_replica` (`restore_mark.py`; a comment also fits a backup from an older schema and is part of later backups).
+  A note newer than `SyncPeer.hub_restore_id` whose `position` is lower than `hub_position` tells the desktop even after
+  the server has passed that number. A raw `pg_restore` leaves no note, so then only the first sign works.
+
+An upgrade, putting back its restore point, pairing again, or a restore that lost nothing this desktop had seen do not
+stop it. Disconnecting records what the desktop had seen, so pairing again cannot hide a restore.
+
+**The way out** is Settings → Sync → **Compare and continue** (`POST /api/settings/sync/rejoin`, `client.rejoin_hub`),
+once on each desktop that stopped. No new code is needed unless the backup is older than that desktop's pairing.
+Every synced record held there is offered to the server, parents first (what the server has already changes nothing);
+only then is everything read again from the start, with `own=1` so that the desktop's own records are included.
+Records changed on both sides since the restore become conflicts. With a note, `rejoin_base` says up to where the two
+histories agree; without one it is 0 and every difference is asked about. Deletions sent before the restore are not
+repeated, so a record deleted since the backup comes back. Records the server holds back are refused once and not
+retried. Reserved numbers are given up and new ones reserved.
 
 ### Change export (hub): `GET /api/sync/v1/changes`
 
@@ -322,6 +359,11 @@ withheld target is an expected skip. An actual write error or integrity alarm ma
 and leaves the last successful sync time unchanged. Pull retries start at the failed page. Push
 retries use the local outbox. See [upgrade recovery checks](../operations/updates.md#maintenance-window).
 
+An attachment's letter classification is shared within its case. If both copies classify the
+same attachment independently, matching choices converge under the server's identity and
+different choices appear as a sync conflict. A page containing these choices waits for the
+receiver to support `attachment-letter-choices-v1`.
+
 ### Applying a batch (desktop): `applier.apply_batch`
 
 One transaction, change capture suppressed (nothing is echoed back), constraints deferred, each change in its
@@ -339,8 +381,11 @@ own savepoint. Upserts run parents first, deletes children first. Returns
   or original content raises an **integrity alarm**.
 - A draft is created before its revisions. An arriving current revision can fill an empty head.
   This handles a document and revision arriving on different pages.
-- `safety`: stricter state wins (`safety_merge.py`): a revoked grant stays revoked, an active restriction
-  stays active and a sealed one stays sealed, an active chat mark stays, a sorted inbox entry is not reset.
+- `safety`: stricter state wins (`safety_merge.py`): a revoked grant stays revoked, a sealed restriction stays
+  sealed, an active chat mark stays, a sorted inbox entry is not reset. One exception: a restriction lifted by staff
+  is lifted on every copy. The person named as lifting it and the person who paired the copies must both be active
+  staff where the change arrives. A lift is final, so an older active copy cannot undo it, and of two lifts every copy
+  keeps the earlier. Any other lift stays where it was made. Lifts made before this rule are not sent again by themselves.
 - `mutable` / `derived_kept`: take the server's values. Deletes apply to these only.
 
 Search vectors (`legislation.Section.search`) are not synced, so pulled sections are missing from full-text
@@ -377,6 +422,7 @@ background schedule (`run_background_sync`) and the Django Q task `caseorg_core.
 | `POST /api/settings/sync/pair` | staff | `{server_url, pairing_code, device_name?}` |
 | `PUT /api/settings/sync/peer` | staff | `file_mode` (`all` / `on_demand`), `sync_all_cases`, `selected_proceeding_uuids` |
 | `POST /api/settings/sync/pull` | staff | sync now (push, then pull; S4); `{peer, result}` |
+| `POST /api/settings/sync/rejoin` | staff | "Compare and continue" with a server restored from an older backup |
 | `POST /api/settings/sync/disconnect` | staff | forget the server, keep the data |
 | `GET /api/settings/sync/cases` | staff | cases with sync uuids and per-case rules |
 
@@ -418,7 +464,11 @@ Device token; only a hub (`Replica.role == hub`) accepts pushes (400 otherwise).
 
 Checked on the server, never only in a UI:
 
-- `local`, `rebuilt` and unknown tables are skipped with an error.
+- A table unknown to the hub stops the entire push with HTTP 409 and `update_server` before any
+  writes. A desktop receiving the older untyped “This kind of record does not sync.” reply also pauses
+  without advancing its push cursor. An older hub may have applied part of the page. After upgrading,
+  the same UUIDs are replayed. A known `local` or `rebuilt` table receives the per-row
+  `record_not_syncable` code and stays out of the retry queue. Ordinary policy refusals remain retryable.
 - A personal row (`PERSONAL_FIELDS`) always belongs to the device's paired user, in its fields and its
   natural key, whatever the desktop calls its own account; a desktop cannot change another person's row.
 - A row deleted by a field (`registry.TOMBSTONE_FIELDS`, e.g. a saved view's `deleted_at`) stays deleted
@@ -460,7 +510,7 @@ By class:
 | Class | Push |
 |---|---|
 | `immutable` | never overwritten or deleted; same content (or natural-key adoption) = applied, different = integrity alarm |
-| `safety` | `safety_merge`: the stricter state wins; never deleted |
+| `safety` | `safety_merge`: the stricter state wins, except a restriction lifted by staff; never deleted |
 | `mutable`, `derived_kept` | new → inserted with the desktop's uuid; edit/delete of an existing row → applied, unless a **concurrent hub edit** |
 
 A concurrent hub edit is a `SyncChange` of the row after the desktop's `last_pulled_cursor` whose
@@ -480,18 +530,48 @@ desktop never pulls back its own edits (its cursor still moves past them).
 | Endpoint | Who | What |
 |---|---|---|
 | `GET /api/settings/sync/conflicts[?resolved=1]` | staff | pending conflicts (and the 20 latest resolved) with device, fields and both versions |
-| `POST /api/settings/sync/conflicts/<id>/resolve` | staff | `{choice: "keep_server" \| "apply_desktop"}`; audit `sync.conflict_resolved` |
+| `POST /api/settings/sync/conflicts/<id>/resolve` | staff | `{choice: "keep_server" \| "apply_desktop", shown_token?}`; 409 when the server's row changed; audit `sync.conflict_resolved` |
 
 `keep_server` only marks the conflict. `apply_desktop` re-checks the hub's rules, writes the desktop's
 values (or the delete) as an ordinary hub change, so every desktop converges on its next pull, and marks it.
 The **Sync conflicts** block on the server's Settings → Sync shows each pending one with the differing
 fields side by side and **Keep server version** / **Use desktop version**.
 
+Each conflict lists `choices: [{key, allowed, reason, choice}]` for `keep_server`, `apply_desktop`, `merge` and
+`keep_both` (`conflict_choices.py`): what is possible and one plain sentence for what is not. The server's side is shown
+as it is now, with a `shown_token`; `apply_desktop` on any other row is refused with "The server's copy changed. Look
+again". A conflict about a record this user may not see shows no details and can only keep the server's copy.
+
+A completed linked review has two records. The product handler returns the conflict IDs, summaries and
+a token bound to both snapshots in `linked_review`. The client posts that token as `review_token` with
+the choice. The server locks the live rows and both conflicts, checks the current source and permissions
+and commits both decisions with one audit entry. Missing, stale and single-row confirmations cannot
+replace a protected decision. A withheld review exposes neither snapshot.
+
+**Historical review identities** use a local `SyncIdentityAlias` in migration `sync.0006`. The identity
+map allows only one live UUID per row, but an older copy can already have a different UUID for the same
+selection. The alias records a peer UUID and remote row UUID against the original identity, leaving the
+outbox, original IDs and past review history intact. Only the registered product handler can establish a
+match. It checks the selection, source and scope on receipt. Aliases resolve foreign keys on later pages
+from that peer. They cannot authorize edits, deletes or access to tombstoned rows. Restore this local
+table with its identity map. Reverting the migration drops the local mappings and requires reconciliation
+before dependent records can sync again.
+
+An older approval can refer to a UUIDv7 evidence use that was created separately. The acceptance event
+alone cannot distinguish a newly created link from a reused manual link. The
+`evidence-use-reference-v1` capability carries the exact UUID as a reference. When the receiver already
+has the selection, it checks that the active use matches the acquisition, proposition, direction and
+pinned passage under current access rules. It keeps the original use ID and creates no alias for it.
+A historical reference in a batch follows the use it depends on. When an earlier outbox insert already
+shows the latest approval, a later update can complete the review after the use arrives. An unresolved
+final reference raises an integrity alarm. A second identity for the same linked passage cannot silently
+replace the original.
+
 Edge-case protections:
 
 - **Retries without blocking**: rows refused by the hub (policy, missing file) are re-queued at the end of the
-  desktop's local outbox after each sync pass so the next sync retries them automatically without blocking
-  newer rows.
+  desktop's local outbox in the same transaction as the page checkpoint. A newer queued event for the same row
+  takes precedence. A missing acknowledgement leaves the original page available to retry.
 - **Widening case selection**: adding cases or switching to "All cases" resets both `last_cursor` and
   `last_pushed_cursor` so earlier local rows in newly chosen cases are resent.
 - **Edit vs. server delete**: a desktop edit to a mutable row that was deleted on the server becomes a

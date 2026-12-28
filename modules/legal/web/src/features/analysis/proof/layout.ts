@@ -53,18 +53,17 @@ export function elkOptions(direction: LayoutDirection): Record<string, string> {
 
 // ---------------------------------------------------------------- node sizes
 
-const WIDTH: Partial<Record<ProofNode["kind"], number>> = { inference: 236, claim: 236, element: 220 };
+const WIDTH: Partial<Record<ProofNode["kind"], number>> = { inference: 236, claim: 236, element: 220, relief: 236, ruling: 260 };
 const LINE = 18;
-const CHARS_PER_LINE = 30;
 const MAX_LABEL_LINES = 3;
 
 /** Box size per node, deterministic from its content (the box draws at exactly this size). */
 export function nodeSize(n: ProofNode): { w: number; h: number } {
   const w = WIDTH[n.kind] ?? 208;
-  const perLine = Math.round(CHARS_PER_LINE * (w / 208));
-  const lines = Math.min(MAX_LABEL_LINES, Math.max(1, Math.ceil(n.label.length / perLine)));
-  let h = 10 + 16 + 2 + lines * LINE; // padding, header line, label
+  // Reserve the CSS line clamp: proportional fonts and word breaks can wrap short labels.
+  let h = 10 + 16 + 2 + MAX_LABEL_LINES * LINE; // padding, header line, label
   if (n.sublabel || n.proponent || n.kind === "inference") h += 16; // meta line
+  if (n.kind === "relief" || n.kind === "ruling") h += 34; // a second meta line and "Open record"
   if (n.flags.length) h += 22; // "Review: N prompts"
   return { w, h: h + 8 };
 }

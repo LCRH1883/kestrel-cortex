@@ -1,4 +1,4 @@
-import { DeleteOutlined, FilePdfOutlined } from "@ant-design/icons";
+import { DeleteOutlined, FilePdfOutlined } from "@caseorg/ui/icons";
 import { Popconfirm } from "antd";
 import { Link } from "react-router-dom";
 import { RefLink } from "@caseorg/ui/links/RefLink";
@@ -20,7 +20,7 @@ interface Props {
 export function AuthorityUseRow({ code, use, showVia, onOpenSource, onRemove, nested }: Props) {
   const p = use.pinpoint;
   return (
-    <div className={nested ? "cl-sub" : "cl-row"} style={nested ? { paddingLeft: 0 } : undefined}>
+    <div className={nested ? "cl-sub cl-sub--flush" : "cl-row"}>
       <div className="cl-line">
         <Dot kind={use.role} />
         <span className="cl-meta">{use.role_label}</span>

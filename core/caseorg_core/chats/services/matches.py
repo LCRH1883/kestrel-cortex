@@ -19,7 +19,7 @@ import json
 from django.db import transaction
 
 from ..models import ChatAssistRun, ChatParticipant, ChatSource
-from . import assist_prompt, people, visible
+from . import assist_left_out, assist_prompt, people, visible
 from .handles import SELF_WORDS, digits
 
 KIND = "participant_match"
@@ -86,14 +86,15 @@ def local(this: ChatSource, people: list[dict]) -> list[dict]:
 
 def prepare(this: ChatSource, sources: list[ChatSource]) -> dict:
     people = senders(sources)
-    lines = []
+    lines, clean = [], assist_left_out.field
+    left = assist_left_out.note(names=sum(clean(r[k]) != r[k] for r in people for k in ("name", "title", "phone", "handle")))
     for i, r in enumerate(people, 1):
         tag = "THIS" if r["source"] == this.id else "other"
-        lines.append(json.dumps({"n": i, "chat": f"{tag}: {r['label']} {r['title']}"[:120], "app": r["platform"],
-                                 "name": r["name"], "phone": r["phone"], "account": r["handle"],
+        lines.append(json.dumps({"n": i, "chat": f"{tag}: {r['label']} {clean(r['title'])}"[:120], "app": r["platform"],
+                                 "name": clean(r["name"]), "phone": clean(r["phone"]), "account": clean(r["handle"]),
                                  "messages": r["count"]}, ensure_ascii=False))
-    prompt = "<senders>\n" + "\n".join(lines) + "\n</senders>"
-    return {"system": SYSTEM, "prompt": prompt, "checks": {"people": people, "chats": len(sources)}}
+    prompt = "<senders>\n" + "\n".join(lines) + "\n</senders>" + (assist_left_out.ASK if left else "")
+    return {"system": SYSTEM, "prompt": prompt, "checks": {"people": people, "chats": len(sources), **left}}
 
 
 def finish(this: ChatSource, people: list[dict], answer: str) -> tuple[dict, list[str], bool]:

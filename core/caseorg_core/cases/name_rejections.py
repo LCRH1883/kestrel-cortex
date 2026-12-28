@@ -25,7 +25,7 @@ from caseorg_core.audit import actions
 from caseorg_core.ai.services.mention_candidates import NameTerm, name_index
 
 from . import case_people
-from .merge_models import active_merges
+from .merge_models import merges as _merges, resolve
 from .models import NameRejection, NameRejectionWithdrawal, Proceeding
 from .name_forms import folded
 
@@ -44,19 +44,6 @@ class Dictionary:
     rejected: frozenset[tuple[int, str]]  # (person id, name as matched)
     index: dict[str, tuple[int, ...]]  # name as matched -> people it may be
     digest: str  # changes whenever a name or rejection changes the index; holds no names
-
-
-def _merges() -> dict[int, int]:
-    return dict(active_merges().values_list("merged_id", "kept_id"))
-
-
-def resolve(party_id: int, merges: dict[int, int]) -> int:
-    """The record a person now lives on, following merges (merge chains end; a cycle stops at the start)."""
-    seen = {party_id}
-    while party_id in merges and merges[party_id] not in seen:
-        party_id = merges[party_id]
-        seen.add(party_id)
-    return party_id
 
 
 def active(proceeding: Proceeding):

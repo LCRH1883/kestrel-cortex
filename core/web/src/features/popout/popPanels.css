@@ -1,0 +1,8 @@
+/* Details panels and messages shown in a window of their own. The insets come from the panels' own styles. */
+.pop-details { padding-bottom: 16px; }
+.pop-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pop-email { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--c-centre); }
+.pop-line { margin: 0; padding: 12px 16px 0; }
+/* The email's own buttons, which the page header holds elsewhere. */
+.pop-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 0; }
+.pop-actions:empty { display: none; }

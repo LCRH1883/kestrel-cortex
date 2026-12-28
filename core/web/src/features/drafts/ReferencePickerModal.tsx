@@ -1,6 +1,9 @@
-import { SearchOutlined } from "@ant-design/icons";
+import { useListSetting } from "@caseorg/ui/lists/useListSetting";
+import { SearchOutlined } from "@caseorg/ui/icons";
+import { PickMenu, type PickOption } from "@caseorg/ui/menus/PickMenu";
 import { useQuery } from "@tanstack/react-query";
-import { Empty, Input, Modal, Segmented, Spin, Tag, Typography } from "antd";
+import { EmptyState } from "@caseorg/ui/shell/parts";
+import { Input, Modal, Spin } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@caseorg/api-client/api";
 import type { SearchResponse, SearchResult } from "../search/searchApi";
@@ -11,6 +14,8 @@ export interface PickedTarget {
   target_ref: string;
   target_label: string;
   target_url: string;
+  /** A file of the case: what to cite. `version` is missing when the search does not say. */
+  file?: { label: string; version?: number; page?: number };
 }
 
 interface ClaimRow {
@@ -27,12 +32,26 @@ interface EvidenceRow {
 
 type FilterKind = "all" | BlockTargetKind;
 
-const KIND_LABELS: Record<BlockTargetKind, { label: string; color: string }> = {
-  claim: { label: "Claim", color: "blue" },
-  evidence: { label: "Evidence", color: "geekblue" },
-  correspondence: { label: "Correspondence", color: "purple" },
-  authority: { label: "Authority", color: "gold" },
-  chronology: { label: "Chronology", color: "cyan" },
+const KIND_LABELS: Record<BlockTargetKind, string> = {
+  claim: "Claim",
+  evidence: "Evidence",
+  correspondence: "Letter",
+  authority: "Case law",
+  chronology: "Chronology",
+};
+
+const FILTERS: PickOption<FilterKind>[] = [
+  { label: "All", value: "all" },
+  { label: "Claims", value: "claim" },
+  { label: "Evidence", value: "evidence" },
+  { label: "Correspondence", value: "correspondence" },
+  { label: "Case law", value: "authority" },
+];
+
+const TITLES = {
+  reference: "Insert a reference",
+  "block-link": "Link this paragraph to a case item",
+  source: "Choose a source",
 };
 
 function mapSearchResult(code: string, r: SearchResult): PickedTarget | null {
@@ -61,6 +80,7 @@ function mapSearchResult(code: string, r: SearchResult): PickedTarget | null {
         target_ref: ref,
         target_label: `${ref} · ${title}`,
         target_url: url,
+        file: { label: lbl, version: r.version ?? undefined, page: r.page ?? undefined },
       };
     }
     case "correspondence":
@@ -108,21 +128,19 @@ export function ReferencePickerModal({
 }: {
   code: string;
   open: boolean;
-  mode: "reference" | "block-link";
+  /** "source": only files of the case, to name as the source of a sentence. */
+  mode: "reference" | "block-link" | "source";
   initialExcerpt?: string;
   onClose: () => void;
   onSelect: (target: PickedTarget, excerpt: string) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [filter, setFilter] = useState<FilterKind>("all");
+  const [query, setQuery] = useListSetting("ReferencePickerModal:query", "");
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
+  const [filter, setFilter] = useListSetting<FilterKind>("ReferencePickerModal:filter", "all");
   const [excerpt, setExcerpt] = useState(initialExcerpt);
 
   useEffect(() => {
     if (open) {
-      setQuery("");
-      setDebouncedQuery("");
-      setFilter("all");
       setExcerpt(initialExcerpt.slice(0, 300));
     }
   }, [open, initialExcerpt]);
@@ -199,6 +217,7 @@ export function ReferencePickerModal({
               target_ref: lbl,
               target_label: `${lbl} · ${ttl}`,
               target_url: `/c/${code}/read/${encodeURIComponent(lbl)}?v=${v}&page=1`,
+              file: { label: lbl, version: v },
             });
           }
         }
@@ -220,14 +239,20 @@ export function ReferencePickerModal({
           target_ref: ev.label,
           target_label: `${ev.label} · ${ttl}`,
           target_url: `/c/${code}/read/${encodeURIComponent(ev.label)}?v=${v}&page=1`,
+          file: { label: ev.label, version: v },
         });
       }
+    }
+    if (mode === "source") {
+      const newest = new Map((evidenceQ.data ?? []).map((ev) => [ev.label, ev.current_version?.number ?? 1]));
+      return raw.flatMap((item) => (item.file
+        ? [{ ...item, file: { ...item.file, version: item.file.version ?? newest.get(item.file.label) ?? 1 } }] : []));
     }
     if (filter !== "all") {
       raw = raw.filter((item) => item.target_kind === filter);
     }
     return raw;
-  }, [code, debouncedQuery, searchQ.data, claimsQ.data, evidenceQ.data, filter]);
+  }, [code, debouncedQuery, searchQ.data, claimsQ.data, evidenceQ.data, filter, mode]);
 
   const loading =
     (debouncedQuery.length > 0 && searchQ.isPending) ||
@@ -240,15 +265,12 @@ export function ReferencePickerModal({
       footer={null}
       width={560}
       destroyOnHidden
-      title={mode === "reference" ? "Insert clickable reference" : "Link note block to case item"}
+      title={TITLES[mode]}
     >
       {mode === "block-link" && (
         <div className="rn-picker-excerpt">
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Block excerpt
-          </Typography.Text>
+          <span className="muted">Text of the paragraph</span>
           <Input
-            size="small"
             value={excerpt}
             maxLength={300}
             onChange={(e) => setExcerpt(e.target.value)}
@@ -262,56 +284,41 @@ export function ReferencePickerModal({
         <Input
           autoFocus
           prefix={<SearchOutlined />}
-          placeholder="Search claims, evidence, correspondence and authorities…"
+          placeholder={mode === "source" ? "Search the files of this case and their text…" : "Search claims, evidence, correspondence and authorities…"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          // The last search is kept; typing starts a new one.
+          onFocus={(e) => e.target.select()}
           allowClear
           aria-label="Search case items"
         />
-        <Segmented
-          aria-label="Show"
-          size="small"
-          value={filter}
-          onChange={(v) => setFilter(v as FilterKind)}
-          options={[
-            { label: "All", value: "all" },
-            { label: "Claims", value: "claim" },
-            { label: "Evidence", value: "evidence" },
-            { label: "Correspondence", value: "correspondence" },
-            { label: "Authorities", value: "authority" },
-          ]}
-        />
+        {mode !== "source" && <PickMenu outlined label="Show" value={filter} onChange={setFilter} options={FILTERS} />}
       </div>
 
       <div className="rn-picker-list" role="listbox" aria-label="Matching case items">
         {loading ? (
-          <div style={{ padding: 24, textAlign: "center" }}>
+          <div className="u4-loading">
             <Spin size="small" />
           </div>
         ) : items.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No matching items found" />
+          <EmptyState title="No matching items" />
         ) : (
-          items.map((item) => {
-            const meta = KIND_LABELS[item.target_kind];
-            return (
-              <button
-                key={`${item.target_kind}:${item.target_ref}`}
-                type="button"
-                role="option"
-                className="rn-picker-item"
-                onClick={() => {
-                  onSelect(item, excerpt.trim() || item.target_label);
-                  onClose();
-                }}
-              >
-                <Tag color={meta.color} style={{ marginInlineEnd: 0, flex: "none" }}>
-                  {meta.label}
-                </Tag>
-                <span className="rn-picker-label">{item.target_label}</span>
-                <span className="rn-picker-ref mono muted">{item.target_ref}</span>
-              </button>
-            );
-          })
+          items.map((item) => (
+            <button
+              key={`${item.target_kind}:${item.target_ref}`}
+              type="button"
+              role="option"
+              className="rn-picker-item"
+              onClick={() => {
+                onSelect(item, excerpt.trim() || item.target_label);
+                onClose();
+              }}
+            >
+              <span className="rn-picker-kind">{KIND_LABELS[item.target_kind]}</span>
+              <span className="rn-picker-label">{item.target_label}</span>
+              <span className="rn-picker-ref mono muted">{item.target_ref}</span>
+            </button>
+          ))
         )}
       </div>
     </Modal>

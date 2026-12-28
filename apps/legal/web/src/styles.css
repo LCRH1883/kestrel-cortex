@@ -3,7 +3,7 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background: #f4f4f2;
+  background: var(--c-centre);
 }
 
 /* Inter 14/20 with Pretendard for Hangul. cv05/cv08 tell l, I and 1 apart (exhibit and paragraph
@@ -12,7 +12,7 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 20px;
-  color: #1c1e21;
+  color: var(--c-text);
   font-feature-settings: "cv05" 1, "cv08" 1;
   font-optical-sizing: auto;
 }
@@ -27,12 +27,12 @@ body {
   font-size: 16px;
   line-height: 26px;
   font-feature-settings: normal;
-  color: #1c1e21;
+  color: var(--c-text);
   white-space: pre-wrap;
 }
 
 .quote.superseded {
-  background: #f4f4f2;
+  background: var(--c-ground);
   color: var(--c-text-2);
 }
 
@@ -44,5 +44,5 @@ body {
 .pane {
   height: 100%;
   overflow: auto;
-  background: #fff;
+  background: var(--c-centre);
 }

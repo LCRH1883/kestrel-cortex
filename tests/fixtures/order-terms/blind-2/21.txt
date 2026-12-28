@@ -1,0 +1,39 @@
+parties
+Aldous Finnerty | Finnerty | plaintiff
+Sable Ridge Homes Corp. | Sable Ridge | defendant
+Kittering Glass Ltd. | Kittering | third_party
+page
+SUPERIOR COURT OF JUSTICE - ONTARIO
+COURT FILE NO.: CV-25-00077120
+
+RE: Aldous Finnerty, Plaintiff
+AND: Sable Ridge Homes Corp., Defendant
+AND: Kittering Glass Ltd., Third Party
+
+BEFORE: Justice P. Van Houtte
+HEARD: May 27, 2027
+
+ENDORSEMENT
+
+[1] The plaintiff moves to compel answers to undertakings and refusals from the examination of Sable Ridge's president on October 28, 2026.
+
+[2] A person examined for discovery must answer any proper question that is relevant to a matter in issue. Rule 31.06 says so in terms. The question is only whether these eleven questions were proper.
+
+[3] Questions 14, 22 and 61 go to the wording of the window warranty. They are relevant. Sable Ridge shall answer them in writing by June 25, 2027.
+
+[4] Question 88 asks what the president was told by his lawyer. It is privileged and need not be answered.
+
+[5] The remaining refusals were withdrawn at the hearing. That leaves the undertakings. It is not good enough to say that the bookkeeper has been busy.
+page
+Sable Ridge has had seven months. It shall satisfy every outstanding undertaking within 21 days of this endorsement.
+
+[6] Kittering asked that I also order the plaintiff to undergo a second examination. That was not in any notice of motion. I decline to deal with it.
+
+[7] The plaintiff was largely successful. Sable Ridge shall pay the plaintiff's costs of this motion fixed at $4,200 all-in, payable by July 30, 2027.
+
+P. Van Houtte J.
+Date: May 31, 2027
+expect
+3 | 2027-06-25 | Sable Ridge Homes Corp.
+5 | - | Sable Ridge Homes Corp.
+7 | 2027-07-30 | Sable Ridge Homes Corp.

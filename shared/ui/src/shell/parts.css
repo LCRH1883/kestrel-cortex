@@ -1,0 +1,571 @@
+/* Shared parts: small plain classes any screen can use. Tokens come from shell.css (--c-*).
+   Nothing under 12px; state is never colour alone (status chips carry a mark AND a word).
+
+   .view-tabs        Row of view tabs. Children: <button class="view-tab"> (add .is-active or aria-selected="true"),
+                     each with an optional <span class="view-tab-count">12</span> pill. .view-tab-add for "+ View".
+                     Built by lists/ViewTabs.tsx (.view-tabs-list holds the tabs, .view-tab-more is the "⋯").
+   .filter-bar       One row under the tabs: search, .filter-pill pills, "+ Filter", Clear all, then
+                     .filter-bar-trailing (count, sort, layout, Columns). Built by lists/FilterBar.tsx;
+                     .filter-menu is its "+ Filter" popover.
+   .filter-pill      Removable filter chip: <span class="filter-pill"><b>Issue:</b> A2
+                     <button class="filter-pill-x" aria-label="Remove filter">×</button></span>
+   .chip             Small inline pill. Kinds: .chip--person (blue tint, semibold), .chip--thing (outlined),
+                     .chip--issue (outlined, square corners), .chip--tag (grey, square corners).
+   .status-chip      Tinted pill with a shaped mark before the word. Tones: --ok (tick circle), --warn (triangle),
+                     --bad (octagon cross), --info (ring). Always write the word inside it.
+   .progress-thin    4px bar with the number beside it: <span class="progress-thin">
+                     <span class="progress-thin-bar"><span style="width: 40%"></span></span>40%</span>
+   .bulk-bar         Dark bar floating at the foot of a scrolling list, shown when rows are ticked.
+   .ai-box           An AI suggestion waiting for a decision (AiBox in parts.tsx): teal, always marked ✦.
+   .empty-state      One sentence and one button where a list has nothing yet (EmptyState in parts.tsx). */
+
+/* ---------------------------------------------------------------- view tabs */
+
+.view-tabs {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0 8px;
+  min-height: var(--s-tabs);
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid var(--c-line-pane);
+}
+
+.view-tab,
+.view-tab-add {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--s-tabs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-2);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--c-ease);
+}
+
+.view-tab:hover,
+.view-tab-add:hover {
+  color: var(--c-text);
+}
+
+.view-tab.is-active,
+.view-tab[aria-selected="true"] {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.view-tab.is-active::after,
+.view-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--c-accent);
+}
+
+.view-tab-add {
+  margin-left: 8px;
+  color: var(--c-text-3);
+}
+
+.view-tab-rest {
+  align-self: center;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.view-tab-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-tabs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0 20px;
+}
+
+.view-tab:focus-visible,
+.view-tab-add:focus-visible,
+.view-tab-more:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.view-tab-more {
+  align-self: center;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.view-tab-more:hover {
+  background: var(--c-hover);
+}
+
+.view-tabs-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  align-self: center;
+  white-space: nowrap;
+}
+
+.view-tab-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-tab.is-active .view-tab-count,
+.view-tab[aria-selected="true"] .view-tab-count {
+  background: var(--c-accent-soft);
+  color: var(--c-link);
+}
+
+/* ---------------------------------------------------------------- filter pill */
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 2px 5px 2px 11px;
+  border: 1px solid var(--c-accent-line);
+  border-radius: 999px;
+  background: var(--c-accent-soft);
+  color: var(--c-link);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.filter-pill b {
+  font-weight: 600;
+}
+
+.filter-pill-x {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--c-ease);
+}
+
+.filter-pill-x:hover {
+  background: var(--c-accent-line);
+}
+
+/* ---------------------------------------------------------------- filter bar */
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--s-bar);
+  padding: 7px 16px 7px 20px;
+  border-bottom: 1px solid var(--c-line-pane);
+}
+
+/* The search field of a list is a quiet fill, not an outlined box; it shows its outline when in use. */
+.filter-bar-search.ant-input-affix-wrapper {
+  flex: 1 1 170px;
+  width: auto;
+  max-width: 260px;
+  height: var(--s-ctl);
+}
+
+.filter-bar-search.ant-input-affix-wrapper:not(:focus-within, :hover) {
+  border-color: transparent;
+  background: var(--c-hover);
+}
+
+.filter-bar-add.ant-btn {
+  border: 1px dashed var(--c-line-strong);
+  border-radius: 14px;
+  color: var(--c-text-2);
+}
+
+.filter-bar-trailing {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.filter-pill {
+  white-space: normal;
+}
+
+.filter-pill-x:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.filter-menu {
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+}
+
+.filter-menu-heading {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-3);
+}
+
+.filter-menu-section:first-child .filter-menu-heading {
+  margin-top: 0;
+}
+
+.filter-menu-field {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+}
+
+.filter-menu-field legend {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.filter-menu-option {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.filter-menu-count,
+.filter-menu-none {
+  color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- chips */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.chip--person {
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent-line);
+  color: var(--c-link);
+  font-weight: 600;
+}
+
+.chip--thing {
+  background: var(--c-centre);
+  border-color: var(--c-line-strong);
+  color: var(--c-text);
+}
+
+.chip--issue {
+  background: var(--c-centre);
+  border-color: var(--c-line-strong);
+  border-radius: 4px;
+  color: var(--c-text);
+}
+
+.chip--tag {
+  background: var(--c-hover);
+  border-radius: 4px;
+  color: var(--c-text-2);
+}
+
+/* A file's format before its title: "PDF". */
+.file-tag {
+  padding: 0 5px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 4px;
+  font: 500 12px/16px var(--font-mono);
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- status chip */
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-chip::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  -webkit-mask: var(--status-mark, var(--m-ring)) center / contain no-repeat;
+  mask: var(--status-mark, var(--m-ring)) center / contain no-repeat;
+}
+
+.status-chip--ok {
+  --status-mark: var(--m-ok);
+  background: var(--c-ok-bg);
+  color: var(--c-ok);
+}
+
+.status-chip--warn {
+  --status-mark: var(--m-warn);
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+
+.status-chip--bad {
+  --status-mark: var(--m-err);
+  background: var(--c-error-bg);
+  color: var(--c-error);
+}
+
+.status-chip--info {
+  --status-mark: var(--m-ring);
+  background: var(--c-info-bg);
+  color: var(--c-info);
+}
+
+@media (forced-colors: active) {
+  .status-chip::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* ---------------------------------------------------------------- thin progress */
+
+.progress-thin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.progress-thin-bar {
+  display: block;
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--c-hover);
+  overflow: hidden;
+}
+
+.progress-thin-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--c-accent);
+}
+
+/* ---------------------------------------------------------------- bulk bar */
+
+.bulk-bar {
+  position: sticky;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 4px 8px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  margin: 8px auto;
+  padding: 6px 8px 6px 16px;
+  border-radius: 12px;
+  background: var(--c-inverse);
+  color: #fff;
+  box-shadow: var(--c-shadow-pop);
+}
+
+.bulk-bar .ant-btn:not(.ant-btn-primary) {
+  border-color: transparent;
+  background: transparent;
+  color: #fff;
+}
+
+/* The library darkens a pointed-at button's words, which the dark bar would swallow. */
+.bulk-bar .ant-btn:not(.ant-btn-primary):not(:disabled):is(:hover, :active) { color: inherit; }
+
+.bulk-bar .ant-btn:not(.ant-btn-primary):not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.bulk-bar .ant-btn:not(.ant-btn-primary):disabled {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------------------------------------------------------------- AI suggestion */
+
+.ai-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-ai-line);
+  border-radius: 10px;
+  background: var(--c-ai-bg);
+}
+
+.ai-box-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-ai);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-box-note {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.ai-box-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-box .ant-btn-primary {
+  border-color: var(--c-ai);
+  background: var(--c-ai) !important;
+  color: var(--c-centre);
+}
+
+/* ---------------------------------------------------------------- empty state */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  margin: auto;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+  border-radius: 16px;
+  background: var(--c-hover);
+  color: var(--c-text-3);
+  font-size: 24px;
+}
+
+.empty-state h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.empty-state p {
+  margin: 0;
+  color: var(--c-text-3);
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* The clear and show-password marks in a field: 24px to press, whatever the size drawn. */
+.ant-input-affix-wrapper .ant-input-suffix :is(.ant-input-password-icon, .ant-input-clear-icon) {
+  position: relative;
+  z-index: 1;
+  margin: -6px;
+  padding: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-tab,
+  .view-tab-add,
+  .filter-pill-x {
+    transition: none;
+  }
+}

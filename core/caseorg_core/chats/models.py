@@ -431,6 +431,8 @@ from .language_models import ChatLanguageSetting, MessageLanguage  # noqa: E402,
 from .compare_models import ChatComparison, ChatComparisonRow, ChatMatchReview  # noqa: E402,F401
 from .media_models import ChatMediaFile, ChatMediaIndex, ChatMediaLink  # noqa: E402,F401
 from .privilege_models import ChatPrivilegeMark, ChatPrivilegeMarkLog  # noqa: E402,F401
+from .section_models import ChatReviewSection, ChatReviewSectionLog  # noqa: E402,F401
+from .scope_models import ChatScope, ChatScopeLog  # noqa: E402,F401
 from .transcript_models import ChatTranscript, SpeechModel, TranscriptJob, TranscriptReview  # noqa: E402,F401
 
 

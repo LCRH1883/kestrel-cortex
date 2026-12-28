@@ -1,0 +1,10 @@
+sent 2035-06-11
+message
+Hi 도윤 님,
+Just a quick recap of the call: 우리 쪽 expert report는 2035-07-13까지 serve, 그리고 상대방 rebuttal은 2035-08-10까지예요. The settlement conference is now on 2035-09-05 at 2:00 PM (not 2035-08-29), judge 앞에서 하니까 client도 직접 참석해야 해요.
+Thanks,
+Rowan
+expect
+2035-07-13 | - | expert report는
+2035-08-10 | - | 상대방 rebuttal은
+2035-09-05 | 14:00 | settlement conference

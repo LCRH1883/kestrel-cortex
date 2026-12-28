@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, ArrowRightOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, ArrowRightOutlined } from "@caseorg/ui/icons";
 import { Button, Tooltip } from "antd";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";

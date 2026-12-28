@@ -1,0 +1,17 @@
+parties
+Devon Hart | Hart | plaintiff
+Summit Lending Corp. | Summit | defendant
+page
+REASONS FOR JUDGMENT
+[1] The plaintiff seeks production of loan files.
+[2] A party must list every document that could prove a material fact. The rule is well known.
+[3] In May 2024 the lender told Mr. Hart that he must pay the arrears by June 30, 2024.
+[4] Summit says it has produced everything it is required to produce.
+page
+[5] I am satisfied that the loan file is relevant.
+[6] Summit shall produce the complete loan file by December 11, 2026.
+[7] The plaintiff will have his costs of the application.
+[8] Mr. Hart is to deliver a further affidavit of documents by December 18, 2026.
+expect
+6 | 2026-12-11 | Summit Lending Corp.
+8 | 2026-12-18 | Devon Hart

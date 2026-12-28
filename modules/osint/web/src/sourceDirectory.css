@@ -1,0 +1,68 @@
+.source-directory { overflow-wrap: anywhere; }
+.source-directory .page-heading { flex-wrap: wrap; }
+.directory-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(124px, auto) minmax(150px, auto) auto;
+  align-items: end;
+  gap: 12px;
+}
+.directory-search label { min-width: 0; margin: 0; }
+.directory-search button.secondary { min-height: 38px; }
+.directory-help, .directory-heading, .directory-primary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px 14px;
+}
+.directory-help { margin: 9px 0 18px; font-size: 13px; color: var(--c-text-2); }
+.directory-counts, .directory-summary, .directory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+}
+.directory-counts { margin: 0 0 24px; }
+.directory-counts .ref-link { padding: 5px 7px; color: var(--c-text-2); font-size: 13px; }
+.directory-counts strong { font-size: 16px; color: var(--c-text); font-variant-numeric: tabular-nums; margin-right: 3px; }
+.directory-counts .ref-link.is-current { color: var(--c-link); background: var(--c-selected); font-weight: 620; }
+.directory-counts .ref-link:hover { background: var(--c-hover); }
+.directory-group { margin-block: 20px 28px; }
+.directory-heading { align-items: flex-end; padding-bottom: 10px; border-bottom: 1px solid var(--c-line-pane); }
+.directory-summary, .directory-address, .directory-kind, .directory-actions {
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+.directory-group ul { list-style: none; padding: 0; margin: 0; }
+.directory-group li { border-bottom: 1px solid var(--c-line); padding: 12px 6px; }
+.directory-primary > .ref-link { font-weight: 560; }
+.directory-address { margin-top: 4px; }
+.directory-kind .anticon, .directory-actions .anticon { margin-right: 3px; }
+.directory-kind strong { color: var(--c-text); font-weight: 570; }
+.directory-actions:not(:empty) { margin-top: 6px; }
+.directory-receipt { font-size: 13px; margin-top: 6px; }
+.directory-receipt summary { cursor: pointer; width: fit-content; color: var(--c-text-2); }
+.directory-receipt dl {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr);
+  padding: 12px;
+  gap: 8px 15px;
+  margin: 10px 0 0;
+  background: var(--c-side);
+  border-radius: var(--c-radius-ctl);
+}
+.directory-receipt dt { color: var(--c-text-2); }
+.directory-receipt dd { margin: 0; }
+.directory-history { display: inline-block; margin-top: 10px; }
+@media (max-width: 1030px) {
+  .directory-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .directory-search label:first-child { grid-column: 1 / -1; }
+  .directory-search button.secondary { grid-column: 1 / -1; justify-self: start; }
+}
+@media (max-width: 520px) {
+  .directory-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .directory-counts .ref-link { font-size: 12px; padding-inline: 3px; }
+  .directory-group li { padding-inline: 0; }
+  .directory-receipt dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .directory-receipt dd + dt { margin-top: 5px; }
+}

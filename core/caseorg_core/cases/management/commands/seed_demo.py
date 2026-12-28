@@ -124,6 +124,7 @@ SEEDERS = [
     "caseorg_core.review.seed",
     "caseorg_core.correspondence.seed",
     "caseorg_core.chats.seed",
+    "caseorg_legal.production.seed",
 ]
 
 
@@ -324,7 +325,7 @@ class Command(BaseCommand):
             self.stdout.write(f"extra: removed {n} task/research/legislation row(s) in synthetic proceedings")
 
     def _detach_synthetic_proceeding_links(self, synthetic) -> None:
-        from caseorg_core.documents.models import Acquisition, CaseEvidence, UseGrant
+        from caseorg_core.documents.models import Acquisition, Blob, CaseEvidence, EvidenceItem, LabelAlias, UseGrant
         from caseorg_core.drafts.models import DerivedUseApproval
         from caseorg_core.review.models import ImportBatch, ItemTag, PrivilegeAssessment, Restriction, ReviewDecision
 
@@ -382,6 +383,29 @@ class Command(BaseCommand):
             restriction.proceedings.remove(*synthetic_ids)
         DerivedUseApproval.objects.filter(proceeding_id__in=synthetic_ids).delete()
 
+        # Detach any surviving real items / aliases / blobs from the synthetic proceedings so
+        # real evidence remains intact and synthetic proceedings can be deleted cleanly.
+        real_items = EvidenceItem.objects.filter(proceeding_id__in=synthetic_ids, is_synthetic=False)
+        detached_labels.update(real_items.values_list("label", flat=True))
+        real_items.update(proceeding=None)
+        EvidenceItem.objects.filter(origin_proceeding_id__in=synthetic_ids).update(origin_proceeding=None)
+        LabelAlias.objects.filter(proceeding_id__in=synthetic_ids).update(proceeding=None)
+        from caseorg_core.documents import purge
+
+        for blob in Blob.objects.filter(proceeding_id__in=synthetic_ids):
+            if purge.still_referenced(Blob, blob.pk):
+                existing_inbox = Blob.objects.filter(proceeding__isnull=True, sha256=blob.sha256).first()
+                if existing_inbox is not None:
+                    blob.versions.update(blob=existing_inbox)
+                    blob.acquisitions.update(blob=existing_inbox)
+                    if not purge.still_referenced(Blob, blob.pk):
+                        blob.delete()
+                        continue
+                blob.proceeding = None
+                blob.save(update_fields=["proceeding"])
+            else:
+                blob.delete()
+
         if detached_labels or ce_deleted or grant_deleted or orig_cleared or review_deleted or tag_deleted:
             labels = ", ".join(sorted(detached_labels))
             msg = (
@@ -427,7 +451,7 @@ class Command(BaseCommand):
         for i in range(spec["count"]):
             n = i + 1
             title, template = TOPICS[i % len(TOPICS)]
-            d = _event_date(i).strftime("%B %-d, %Y")
+            d = f"{_event_date(i):%B} {_event_date(i).day}, {_event_date(i).year}"
             body = template.format(a=a_name, r=r_name, d=d)
             if body.startswith("The "):
                 body = "t" + body[1:]

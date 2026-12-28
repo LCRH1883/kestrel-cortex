@@ -86,3 +86,34 @@ def test_public_law_is_adopted_by_natural_key(user):
     assert uuid_for(my_section) == hub_section
     note = SectionNote.objects.get()
     assert note.section == my_section and note.proceeding.code == "LG1"
+
+
+def test_missing_section_and_its_return_follow_the_same_note_after_sync(user):
+    from caseorg_legal.legislation.provincial import upload_law
+
+    device = SyncDevice.mint("Laptop", SPOKE, user)[0]
+    case = Proceeding.objects.create(code="LG2", court_file_number="F-2", court="Test court", title="Saved page")
+    fields = dict(jurisdiction="ab", kind="act", title="Synthetic records", citation="SYN", user=user,
+                  official_url="", filename="record.html")
+    page = b"<p>1 Storage.</p><p>2 Delivery.</p>"
+    upload_law(data=page, **fields)
+    section = Section.objects.get(label="2")
+    SectionNote.objects.create(proceeding=case, section=section, body="Delivery note", created_by=user)
+    identity = uuid_for(section)
+    first = serializer.export_changes(device, since=0, limit=500)
+    shorter = b"<p>1 Storage.</p>"
+    review, _ = upload_law(data=shorter, preview=True, **fields)
+    upload_law(data=shorter, preview_key=review["preview_key"], **fields)
+    omitted = serializer.export_changes(device, since=first["next_cursor"], limit=500)
+    review, _ = upload_law(data=page, preview=True, **fields)
+    upload_law(data=page, preview_key=review["preview_key"], **fields)
+    restored = serializer.export_changes(device, since=omitted["next_cursor"], limit=500)
+
+    wipe_synced_rows()
+    for batch, missing in ((first, False), (omitted, True), (restored, False)):
+        result = applier.apply_batch(batch["changes"], default_user=user)
+        assert not result["integrity_alarms"] and not result["errors"], result
+        note = SectionNote.objects.get()
+        assert uuid_for(note.section) == identity and note.body == "Delivery note"
+        assert note.section.missing_from_source is missing and not note.section.explicitly_repealed
+        assert Section.objects.count() == 2

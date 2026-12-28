@@ -29,6 +29,7 @@ from . import anchors as chat_anchors
 
 MAX_MESSAGES = chat_anchors.MAX_MESSAGES
 MAX_REASON = 2000
+MAX_NAME = 200
 BATCH = 1000
 Action = ChatPrivilegeMarkLog.Action
 
@@ -98,13 +99,14 @@ def runs_text(seqs) -> str:
 
 
 def set_mark(*, source: ChatSource, run: ExtractionRun, from_seq: int, to_seq: int, user,
-             reason: str = "") -> ChatPrivilegeMark:
-    """Mark whole messages from_seq..to_seq of ``run`` as not for court."""
+             reason: str = "", name: str = "") -> ChatPrivilegeMark:
+    """Mark whole messages from_seq..to_seq of ``run`` as not for court. ``name`` shows in the chat timeline list."""
     if from_seq > to_seq:
         raise MarkError("The run ends before it starts.")
     if to_seq - from_seq + 1 > MAX_MESSAGES:
         raise MarkError(f"Mark at most {MAX_MESSAGES} messages at a time.")
     reason = (reason or "").strip()[:MAX_REASON]
+    name = (name or "").strip()[:MAX_NAME]
     with transaction.atomic():
         ChatSource.objects.select_for_update().filter(id=source.id).first()
         rows = list(ChatMessage.objects.filter(run=run, seq__gte=from_seq, seq__lte=to_seq).order_by("seq")
@@ -122,9 +124,25 @@ def set_mark(*, source: ChatSource, run: ExtractionRun, from_seq: int, to_seq: i
             messages=[[seq, sha] for seq, sha, _, _ in rows], member_sha256=member or "",
             # Without the reading's settings the bytes can't be told apart later: an empty range matches nothing.
             byte_start=min(r[2] for r in rows) if member is not None else 0,
-            byte_end=max(r[3] for r in rows) if member is not None else 0, reason=reason, created_by=user)
-        ChatPrivilegeMarkLog.objects.create(mark=mark, action=Action.SET, reason=reason, created_by=user)
+            byte_end=max(r[3] for r in rows) if member is not None else 0, reason=reason, name=name,
+            created_by=user)
+        ChatPrivilegeMarkLog.objects.create(mark=mark, action=Action.SET, reason=reason, name=name, created_by=user)
         _audit(user, actions.CHAT_MARK_SET, source, mark)
+    return mark
+
+
+def rename(*, source: ChatSource, mark_id: int, user, name: str) -> ChatPrivilegeMark:
+    """Give a mark in force a new name (blank: named by its messages). Logged; the messages it covers never change."""
+    with transaction.atomic():
+        mark = ChatPrivilegeMark.objects.select_for_update().filter(id=mark_id, source=source).first()
+        if mark is None:
+            raise MarkError("No such mark in this chat.", 404)
+        if mark.removed_at is not None:
+            raise MarkError("This mark was removed.", 409)
+        mark.name = (name or "").strip()[:MAX_NAME]
+        mark.save(update_fields=["name"])
+        ChatPrivilegeMarkLog.objects.create(mark=mark, action=Action.RENAMED, name=mark.name, created_by=user)
+        _audit(user, actions.CHAT_MARK_RENAMED, source, mark)
     return mark
 
 
@@ -138,7 +156,7 @@ def remove(*, source: ChatSource, mark_id: int, user, reason: str = "") -> ChatP
             raise MarkError("This mark was already removed.", 409)
         mark.removed_at, mark.removed_by = timezone.now(), user
         mark.save(update_fields=["removed_at", "removed_by"])
-        ChatPrivilegeMarkLog.objects.create(mark=mark, action=Action.REMOVED,
+        ChatPrivilegeMarkLog.objects.create(mark=mark, action=Action.REMOVED, name=mark.name,
                                             reason=(reason or "").strip()[:MAX_REASON], created_by=user)
         _audit(user, actions.CHAT_MARK_REMOVED, source, mark)
     return mark
@@ -169,14 +187,14 @@ def payload(source: ChatSource, run: ExtractionRun | None) -> dict:
         "generation": run.generation if run is not None else None,
         "label": "Not for court",
         "marks": [{
-            "id": m.id, "anchor_id": m.anchor_id, "reason": m.reason, "created_by": _name(m.created_by),
+            "id": m.id, "anchor_id": m.anchor_id, "name": m.name, "reason": m.reason, "created_by": _name(m.created_by),
             "created_at": m.created_at, "marked_in": {"generation": m.generation, "from_seq": m.from_seq,
                                                        "to_seq": m.to_seq, "messages": len(m.messages or [])},
             "runs": [list(r) for r in runs_of(by_mark.get(m.id, []))], "found": len(by_mark.get(m.id, [])),
         } for m in marks],
         "seqs": sorted(found),
         "log": [{"id": e.id, "mark": e.mark_id, "action": e.action, "action_label": e.get_action_display(),
-                 "reason": e.reason, "by": _name(e.created_by), "at": e.created_at,
+                 "name": e.name, "reason": e.reason, "by": _name(e.created_by), "at": e.created_at,
                  "from_seq": e.mark.from_seq, "to_seq": e.mark.to_seq, "generation": e.mark.generation}
                 for e in log],
     }

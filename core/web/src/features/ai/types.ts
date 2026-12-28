@@ -1,9 +1,13 @@
+import type { AiKeyState } from "../settings/keyWords";
+import type { LeftOutPlace } from "./leftOut";
+
 export type AiProfileKind =
   | "local_ollama"
   | "openai_compatible"
   | "hermes_local"
   | "openai"
-  | "anthropic";
+  | "anthropic"
+  | "gemini";
 
 export type AiDestination = "local_ai" | "hosted_ai";
 
@@ -27,6 +31,7 @@ export interface AiProfile {
   embedding_model_id: string;
   api_key_env: string;
   has_api_key: boolean;
+  key: AiKeyState;
   enabled: boolean;
   supports_tools: boolean;
   supports_embeddings: boolean;
@@ -51,6 +56,8 @@ export interface AiCitation {
   version: number;
   page: number;
   quote: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
 }
 
 export type AiQuestionStatus =
@@ -72,8 +79,12 @@ export interface AiQuestion {
   fast_mode?: boolean;
   destination: AiDestination | null;
   question: string;
+  /** Evidence labels the question was limited to (asked about a selection); empty = the whole case. */
+  scope_labels?: string[];
   answer: string;
   citations: AiCitation[];
+  /** Pages whose text gives orders to an AI, which the AI was not given. */
+  left_out?: LeftOutPlace[];
   status: AiQuestionStatus;
   error_detail: string;
   started_at: string | null;
@@ -93,6 +104,8 @@ export interface SnippetAnchor {
   page_start: number | null;
   page_end: number | null;
   quote: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
 }
 
 export interface SnippetReviewRecord {
@@ -110,6 +123,8 @@ export interface Snippet {
   status: SnippetStatus;
   kind: SnippetKind;
   verbatim_text: string;
+  /** The same without a transcript file's line numbers, for showing only. */
+  words?: string;
   quote_sha256: string;
   explanation: string;
   topic_tags: string[];
@@ -200,9 +215,18 @@ export interface AgentRegistryEntry {
   binary_source?: "managed" | "system" | null;
   managed_installed?: boolean;
   installed_version?: string | null;
+  /** Version of a copy installed outside the app, when it can be read without starting it. */
+  system_version?: string | null;
+  /** Whether the installed version is the one this release was tested with; null when that is not known. */
+  up_to_date?: boolean | null;
+  /** False for an agent that works with an API key only. */
+  can_sign_in?: boolean;
+  /** Earlier app-managed versions still on this computer, the latest first. */
+  kept_versions?: string[];
   can_install_in_app?: boolean;
   install_state?: AgentInstallState;
   has_api_key?: boolean;
+  key?: AiKeyState;
   api_key_present?: boolean;
   auth?: AgentAuthStatus;
   login_session?: AgentLoginSession;
@@ -249,6 +273,8 @@ export interface AgentRun {
   allow_web_search: boolean;
   persist_session: boolean;
   enforced_by: string;
+  /** run_id of the run this one follows up. */
+  continues?: string | null;
   cli_session_id: string;
   final_answer: string;
   error_detail: string;
@@ -260,6 +286,10 @@ export interface AgentRun {
   created_at: string;
   event_count: number;
   proposal_count?: number;
+  /** What the run was not given, because the text is addressed to an AI. */
+  left_out?: unknown;
+  left_out_text?: unknown;
+  some_left_out?: boolean;
   privilege_override: AgentPrivilegeOverrideSummary | null;
   events?: AgentEvent[];
 }
@@ -272,7 +302,17 @@ export type ProposalKind =
   | "comment"
   | "tag"
   | "draft"
-  | "snippet";
+  | "snippet"
+  | "deadline"
+  | "proof_concern"
+  | "draft_edits"
+  | "task"
+  | "event"
+  | "binder_order"
+  | "translation"
+  | "list_order"
+  | "requirement"
+  | "person_note";
 
 export type ProposalStatus = "pending" | "accepted" | "rejected" | "expired";
 
@@ -282,6 +322,14 @@ export interface ProposalCitation {
   page?: number | null;
   anchor_id?: number | null;
   quote?: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
+  /** CF7 quote check: "matches", "corrected" or "not_found" (absent when not checked). */
+  quote_check?: "matches" | "corrected" | "not_found";
+  /** The source's words were read by the computer from a picture of the page. */
+  scan?: boolean;
+  /** The AI's own wording, when it differed from the source's. */
+  ai_quote?: string;
 }
 
 export interface Proposal {
@@ -302,6 +350,13 @@ export interface Proposal {
   review_notes: string;
   created_object_type: string;
   created_object_id: string;
+  accept_blocked?: string;
+  /** What accepting made, as the server described it (a claim's local id, an item's label…); empty for older ones. */
+  created_summary?: Record<string, unknown>;
+  /** What the agent run that made it was not given. Other jobs keep this in their payload. */
+  left_out?: unknown;
+  left_out_text?: unknown;
+  some_left_out?: boolean;
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;

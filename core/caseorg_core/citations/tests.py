@@ -75,6 +75,22 @@ def test_repeated_text_resolves_by_offset(client, source):
     assert b["prefix"].endswith("Repeat me. ")
 
 
+def test_reader_reuses_exact_anchor_without_merging_repeated_text_or_changed_runs(client, source, user, c1):
+    item, version, _ = source
+    run = version.extraction_runs.get()
+    first = KOREAN.index("Repeat me.")
+    second = KOREAN.index("Repeat me.", first + 1)
+    request = {"label": item.label, "version": version.number, "page": 2, "run_id": run.id, "reuse": True}
+    selected = post(client, **request, start=first, end=first + 10).json()
+    assert post(client, **request, start=first - 1, end=first + 10).json()["id"] == selected["id"]
+    other = post(client, **request, start=second, end=second + 10).json()
+    assert other["quote"] == selected["quote"] and other["id"] != selected["id"]
+    assert other["prefix"] != selected["prefix"]
+
+    make_source(user, c1, item.label, [("New reading", "embedded")])
+    assert post(client, **request, start=first, end=first + 10).status_code == 409
+
+
 def test_rects_one_per_line_and_partial_words_clipped(client, source):
     text = KOREAN
     start = text.index("상태") + 1  # mid-word on line 1

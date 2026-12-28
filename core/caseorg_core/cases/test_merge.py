@@ -86,6 +86,34 @@ def test_undo_puts_back_exactly_what_moved(api, two):
     assert api.get(f"/api/people/{kept.id}/merges").json()[1]["undone"] is True
 
 
+def test_a_row_made_again_keeps_its_time_and_the_record_has_its_new_id(api, two):
+    kept, dup, _ = two
+    email = dup.identifiers.get(kind="email")
+    record = PartyMerge.objects.get(pk=merge(api, dup, kept).json()["id"])
+    moved = kept.identifiers.get(kind="email")
+    assert moved.pk != email.pk and moved.created_at == email.created_at
+    assert ["cases.PartyIdentifier", moved.pk, "party"] in [row[:3] for row in record.moved]
+    assert not PartyIdentifier.objects.filter(pk=email.pk).exists()
+
+
+def test_a_merge_recorded_by_an_older_version_still_undoes(api, two):
+    """It changed the rows in place, so its record has the ids they always had."""
+    kept, dup, _ = two
+    email, address = dup.identifiers.get(kind="email"), dup.addresses.get()
+    for row in (email, address):
+        type(row).objects.filter(pk=row.pk).update(party=kept)
+    alias = PartyIdentifier.objects.create(party=kept, kind="alias", value="R. Park")
+    record = PartyMerge.objects.create(kind="merge", kept=kept, merged=dup, left=[],
+                                       moved=[["cases.PartyIdentifier", email.pk, "party"],
+                                              ["cases.PartyAddress", address.pk, "party"]],
+                                       created=[["cases.PartyIdentifier", alias.pk]])
+    res = api.post(f"/api/people/merges/{record.id}/undo")
+    assert res.status_code == 200 and res.json()["left"] == [], res.content
+    assert merged_into(dup.id) is None and dup.addresses.get().pk == address.pk
+    assert dup.identifiers.get(kind="email").value == email.value
+    assert set(kept.identifiers.values_list("kind", flat=True)) == {"phone"}
+
+
 def test_records_that_are_never_edited_stay(api, two, monkeypatch):
     kept, dup, _ = two
     monkeypatch.setitem(registry.REGISTRY, "cases.PartyAddress", registry.IMMUTABLE)

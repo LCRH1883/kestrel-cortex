@@ -1,17 +1,25 @@
 """Scope case mail and its attachment metadata to the exact versions being displayed."""
 
-from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models import CharField, Count, Exists, F, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Cast, Concat
 
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import FamilyLink
 
-from ..models import Correspondence, MimePart
+from ..models import AttachmentLetterChoice, Correspondence, MimePart
 from .ingest import AREA
 
 
 def mailbox(proceeding):
-    """Letters use item visibility. Parsed messages require the version that supplied the headers."""
-    return Correspondence.objects.filter(evidence_item__area=AREA).filter(
+    """The messages and letters filed in the case mailbox."""
+    return messages(proceeding).filter(evidence_item__area=AREA)
+
+
+def messages(proceeding):
+    """Every visible message, also those kept as evidence.
+
+    Letters use item visibility. Parsed messages require the version that supplied the headers."""
+    return Correspondence.objects.filter(
         Q(email__isnull=True, evidence_item__in=scope.visible_items(proceeding))
         | Q(email__native_version__in=scope.all_visible_versions(proceeding),
             email__native_version__evidence_item_id=F("evidence_item_id"))
@@ -26,13 +34,47 @@ def child_links(proceeding):
     )
 
 
-def linked_parts(proceeding):
-    links = child_links(proceeding).filter(
+def _part_links(proceeding):
+    return child_links(proceeding).filter(
         parent_version_id=OuterRef("message__native_version_id"),
         locator=OuterRef("path"),
         child_item_id=OuterRef("child_item_id"),
     )
-    return MimePart.objects.filter(Exists(links), child_item__isnull=False)
+
+
+def linked_parts(proceeding):
+    """Apply the same ancestor visibility to filenames, counts and letter results."""
+    hidden = MimePart.objects.filter(
+        message_id=OuterRef("message_id"), child_item__isnull=False,
+    ).exclude(Exists(_part_links(proceeding))).annotate(
+        candidate=Cast(OuterRef("path"), CharField()),
+    ).filter(candidate__startswith=Concat("path", Value(".")))
+    return MimePart.objects.filter(
+        Exists(_part_links(proceeding)), child_item__isnull=False,
+    ).exclude(Exists(hidden))
+
+
+def letter_parts(proceeding):
+    """Visible attachments explicitly marked or recognized by document filename."""
+    choice = AttachmentLetterChoice.objects.filter(proceeding=proceeding, part_id=OuterRef("pk"))
+    return linked_parts(proceeding).filter(role=MimePart.Role.ATTACHMENT).annotate(
+        manual_letter=Subquery(choice.values("is_letter")[:1]),
+    ).filter(
+        Q(manual_letter=True) | Q(manual_letter__isnull=True, filename__iregex=r"(^|[^a-z])(letters?|ltr|correspondence)([^a-z].*)?\.(pdf|docx?|rtf|odt|txt|tiff?|png|jpe?g)$")
+    )
+
+
+def attached_letters(proceeding, message_ids):
+    links = _part_links(proceeding)
+    parts = letter_parts(proceeding).filter(message_id__in=message_ids).annotate(
+        label=F("child_item__label"),
+        version=Subquery(links.values("child_version__number")[:1]),
+        kind=Subquery(links.values("child_version__kind")[:1]),
+    ).values("message_id", "path", "filename", "label", "version", "kind")
+    grouped = {}
+    for part in parts:
+        grouped.setdefault(part.pop("message_id"), []).append(part)
+    return grouped
 
 
 def attachment_counts(proceeding, message_ids):

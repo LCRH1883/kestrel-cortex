@@ -7,7 +7,6 @@ import json
 import os
 import shutil
 import stat
-import subprocess
 import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -18,7 +17,7 @@ from psycopg import sql
 
 from caseorg_core import audit
 from caseorg_core.audit import actions
-from caseorg_core.platform import tools, upgrade
+from caseorg_core.platform import backup_check, processes, rls, tools, upgrade
 from caseorg_core.platform.backups import BackupError
 
 REQUIRED_FILES = ("manifest.json", "db.dump", "vault.tar")
@@ -32,25 +31,26 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def safe_member(member: tarfile.TarInfo, resolved_root: Path) -> tarfile.TarInfo:
+    """Refuse an archive entry that is a link or a special file, or that would land outside ``resolved_root``."""
+    raw_name = member.name
+    if not raw_name or raw_name.startswith(("/", "\\")):
+        raise BackupError(f"Unsafe archive entry (absolute path): {raw_name!r}")
+    if member.issym() or member.islnk() or member.isdev() or member.isfifo():
+        raise BackupError(f"Unsafe archive entry (link or special file): {raw_name!r}")
+    posix = PurePosixPath(raw_name)
+    if posix.is_absolute() or ".." in posix.parts:
+        raise BackupError(f"Unsafe archive entry (path traversal): {raw_name!r}")
+    target = (resolved_root / raw_name).resolve()
+    if target != resolved_root and resolved_root not in target.parents:
+        raise BackupError(f"Unsafe archive entry (escapes target directory): {raw_name!r}")
+    return member
+
+
 def validate_tar_members(tf: tarfile.TarFile, dest_root: Path) -> list[tarfile.TarInfo]:
     """Validate every member of a tar archive against path traversal and unsafe file types."""
     resolved_root = dest_root.resolve()
-    members = tf.getmembers()
-    safe: list[tarfile.TarInfo] = []
-    for member in members:
-        raw_name = member.name
-        if not raw_name or raw_name.startswith(("/", "\\")):
-            raise BackupError(f"Unsafe archive entry (absolute path): {raw_name!r}")
-        if member.issym() or member.islnk() or member.isdev() or member.isfifo():
-            raise BackupError(f"Unsafe archive entry (link or special file): {raw_name!r}")
-        posix = PurePosixPath(raw_name)
-        if posix.is_absolute() or ".." in posix.parts:
-            raise BackupError(f"Unsafe archive entry (path traversal): {raw_name!r}")
-        target = (resolved_root / raw_name).resolve()
-        if target != resolved_root and resolved_root not in target.parents:
-            raise BackupError(f"Unsafe archive entry (escapes target directory): {raw_name!r}")
-        safe.append(member)
-    return safe
+    return [safe_member(member, resolved_root) for member in tf.getmembers()]
 
 
 def _extract_tar_safely(tar_path: Path, dest_root: Path, *, mode: str = "r:*") -> int:
@@ -122,20 +122,33 @@ def _parse_and_verify_manifest(backup_dir: Path) -> tuple[dict, int]:
     return manifest, vault_files
 
 
+def _vault_blob_dirs(vault_dir: Path) -> list[Path]:
+    dirs = []
+    for candidate in (vault_dir / "blobs", vault_dir / "inbox" / "blobs"):
+        if candidate.is_dir():
+            dirs.append(candidate)
+    cases_dir = vault_dir / "cases"
+    if cases_dir.is_dir():
+        for case_dir in sorted(cases_dir.iterdir()):
+            if case_dir.is_dir() and (case_dir / "blobs").is_dir():
+                dirs.append(case_dir / "blobs")
+    return dirs
+
+
 def _target_state() -> tuple[int, int]:
     """Return ``(public_table_count, vault_blob_file_count)`` for the current target."""
     with connection.cursor() as cur:
         tables = len(upgrade.table_names(cur))
-    blobs_dir = Path(settings.VAULT_DIR) / "blobs"
-    vault_files = sum(1 for p in blobs_dir.rglob("*") if p.is_file()) if blobs_dir.is_dir() else 0
+    vault_files = sum(
+        1 for d in _vault_blob_dirs(Path(settings.VAULT_DIR)) for p in d.rglob("*") if p.is_file()
+    )
     return tables, vault_files
 
 
-def _clear_vault_blobs(vault_dir: Path) -> None:
-    blobs_dir = vault_dir / "blobs"
-    if not blobs_dir.is_dir():
+def _clear_tree(target: Path) -> None:
+    if not target.is_dir():
         return
-    for root, dirs, files in os.walk(blobs_dir, topdown=False):
+    for root, dirs, files in os.walk(target, topdown=False):
         root_path = Path(root)
         for name in files:
             p = root_path / name
@@ -151,7 +164,12 @@ def _clear_vault_blobs(vault_dir: Path) -> None:
             except OSError:
                 pass
             shutil.rmtree(d, ignore_errors=True)
-    shutil.rmtree(blobs_dir, ignore_errors=True)
+    shutil.rmtree(target, ignore_errors=True)
+
+
+def _clear_vault_blobs(vault_dir: Path) -> None:
+    for sub in ("blobs", "inbox", "cases"):
+        _clear_tree(vault_dir / sub)
 
 
 def _restore_database(db_dump: Path, *, wipe_schema: bool) -> None:
@@ -190,7 +208,7 @@ def _restore_database(db_dump: Path, *, wipe_schema: bool) -> None:
         dbname,
         str(db_dump),
     ]
-    proc = subprocess.run(
+    proc = processes.run(
         cmd,
         env=upgrade._pg_env(),
         capture_output=True,
@@ -203,18 +221,19 @@ def _restore_database(db_dump: Path, *, wipe_schema: bool) -> None:
 
 
 def _verify_row_counts(manifest: dict) -> dict[str, int]:
-    expected = manifest.get("counts") or manifest.get("row_counts")
-    if not isinstance(expected, dict) or not expected:
+    """Compare the restored database with the counts in the manifest. The background worker's own tables are left out:
+    it may already be at work in the restored copy."""
+    expected = {t: n for t, n in backup_check.expected_counts(manifest).items()
+                if not t.startswith(upgrade.VOLATILE_PREFIXES)}
+    if not expected:
         return {}
-    actual = upgrade.row_counts()
-    mismatches = [
-        f"{table}: expected {count}, got {actual.get(table)}"
-        for table, count in expected.items()
-        if isinstance(count, int) and count >= 0 and actual.get(table) != count
-    ]
+    with rls.rls_context(bypass=True):
+        actual = upgrade.row_counts()
+    mismatches = [f"{table}: expected {count}, got {actual.get(table)}"
+                  for table, count in expected.items() if actual.get(table) != count]
     if mismatches:
         raise BackupError("Restored row counts differ from manifest: " + ", ".join(mismatches[:5]))
-    return {k: actual[k] for k in expected if k in actual}
+    return {k: actual[k] for k in expected}
 
 
 def restore_backup(
@@ -244,6 +263,15 @@ def restore_backup(
             raise BackupError(f"Backup source must be a .tar.gz file or directory: {src}")
 
         manifest, vault_files = _parse_and_verify_manifest(work_dir)
+        # Read the database part to the end before anything here is replaced.
+        try:
+            facts = backup_check.dump_facts(work_dir / "db.dump")
+        except tools.ToolMissing as exc:
+            raise BackupError(f"Cannot restore the database: {exc}") from exc
+        except backup_check.NotGood as exc:
+            raise BackupError(str(exc)) from exc
+        if backup_check.newer_than_this_app(manifest, facts):
+            raise BackupError(backup_check.NEWER)
         tables, existing_vault_files = _target_state()
 
         summary = {
@@ -254,6 +282,7 @@ def restore_backup(
             "created_at": manifest.get("created_at"),
             "version": manifest.get("version"),
             "vault_files": vault_files,
+            "records": sum(facts["counts"].values()),
             "target_tables": tables,
             "target_vault_files": existing_vault_files,
         }
@@ -269,6 +298,10 @@ def restore_backup(
             )
 
         _restore_database(work_dir / "db.dump", wipe_schema=target_non_empty and force)
+
+        from caseorg_core.sync import restored
+
+        restored.mark_restored()  # desktops syncing with this copy must notice that it went back in time
 
         vault_dir = Path(settings.VAULT_DIR)
         if target_non_empty and force:

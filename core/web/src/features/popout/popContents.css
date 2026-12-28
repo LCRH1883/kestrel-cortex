@@ -1,0 +1,11 @@
+/* What a popped-out item shows inside its window (shared/ui popout/). */
+.pop-pad { padding: 16px; }
+.pop-file { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--c-ground); }
+.pop-file-flags { flex: none; padding: 8px 16px; border-bottom: 1px solid var(--c-line-soft); background: var(--c-raised); }
+.pop-file .ev-preview { --preview-height: none; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pop-file .ev-preview .inbox-pdf { flex: 1; padding-inline: 20px; border: 0; border-radius: 0; background: var(--c-ground); }
+.pop-file .ev-preview .react-pdf__Page { width: max-content; margin: 16px auto; box-shadow: var(--c-shadow-paper); }
+.pop-file .ev-preview .inbox-read-actions { margin-inline: -20px; }
+.pop-file .ev-preview > img { margin: auto; }
+.pop-file .ev-preview-content { flex: 1; border: 0; border-radius: 0; }
+.pop-note-bar { flex: none; padding: 8px 16px 0; }

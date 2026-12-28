@@ -81,7 +81,7 @@ export function ProcessingStatus({
     <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 }}>
       <StatusDot tone={RUN_TONE[run.status] ?? "neutral"}>{run.status_label}</StatusDot>
       {detail && (
-        <span style={{ fontSize: 12, color: run.status === "ready" ? "var(--c-text-3)" : "#8a5a00" }}>
+        <span style={{ fontSize: 12, color: run.status === "ready" ? "var(--c-text-3)" : "var(--c-warn)" }}>
           {run.failed_step && run.status !== "ready" ? `${run.failed_step}: ` : ""}
           {detail}
         </span>

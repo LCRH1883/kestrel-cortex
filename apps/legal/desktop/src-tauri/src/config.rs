@@ -5,6 +5,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub const PRODUCT_DIR_NAME: &str = "Cortex Case";
+/// The Windows installer puts the program itself in `%LOCALAPPDATA%/Cortex Case`.
+pub const WINDOWS_DIR_NAME: &str = "Cortex Case Data";
 pub const LINUX_DIR_NAME: &str = "cortex-case";
 pub const SECRETS_FILENAME: &str = "desktop-secrets.json";
 pub const RELEASES_URL: &str = "https://github.com/lcrh1883/kestrel-cortex/releases";
@@ -28,9 +30,23 @@ pub struct DesktopConfig {
     pub postgres_user: String,
     pub postgres_host: String,
     pub postgres_port: u16,
+    /// The program that keeps AI provider keys in this computer's password store: this app itself. Set only by the
+    /// running app.
+    pub key_store_helper: Option<PathBuf>,
 }
 
 impl DesktopConfig {
+    // The synthetic QA bundle must ignore production database and dev URL overrides.
+    pub fn synthetic(resource_dir: Option<&Path>) -> std::io::Result<Self> {
+        let base = dirs::data_dir().ok_or_else(|| std::io::Error::other("Missing user data directory"))?;
+        let mut cfg = Self::from_env_map(&HashMap::new(), resource_dir);
+        cfg.data_dir = base.join("Cortex Case Synthetic 1797839314");
+        cfg.postgres_db = "test_cc1797839314".into();
+        cfg.postgres_user = "synthetic1797839314".into();
+        cfg.postgres_port = 59281;
+        Ok(cfg)
+    }
+
     pub fn from_env(resource_dir: Option<&Path>) -> Self {
         let env_map: HashMap<String, String> = std::env::vars().collect();
         Self::from_env_map(&env_map, resource_dir)
@@ -55,7 +71,7 @@ impl DesktopConfig {
             .or_else(|| bundled_dir(resource_dir, "web-dist"));
 
         let pg_bin_dir = env_path(env, "CASEORG_DESKTOP_PG_BIN")
-            .or_else(|| bundled_dir(resource_dir, "postgres").map(|p| p.join("bin")).filter(|p| p.is_dir()));
+            .or_else(|| bundled_dir(resource_dir, "postgres").and_then(|p| bundled_pg_bin(&p)));
 
         let tools_dir = env_path(env, "CASEORG_TOOLS_DIR")
             .or_else(|| bundled_dir(resource_dir, "tools"));
@@ -79,6 +95,7 @@ impl DesktopConfig {
             postgres_user,
             postgres_host,
             postgres_port,
+            key_store_helper: None,
         }
     }
 
@@ -133,9 +150,16 @@ fn bundled_python(resource_dir: Option<&Path>) -> Option<PathBuf> {
     candidate.is_file().then_some(candidate)
 }
 
+/// The database programs: `bin`, or on Linux the folder layout PostgreSQL was built with. It finds its own data
+/// files relative to the program, and only from that layout.
+fn bundled_pg_bin(postgres: &Path) -> Option<PathBuf> {
+    ["bin", "lib/postgresql/16/bin"].iter().map(|rel| postgres.join(rel)).find(|p| p.is_dir())
+}
+
 /// Resolve the OS-native data directory, overridable via `CASEORG_DATA_DIR`.
 /// - macOS:   `~/Library/Application Support/Cortex Case`
-/// - Windows: `%APPDATA%/Cortex Case`
+/// - Windows: `%LOCALAPPDATA%/Cortex Case Data` (company networks copy `%APPDATA%` between computers at sign-out,
+///   which would damage a database and fill the network with evidence files)
 /// - Linux:   `~/.local/share/cortex-case`
 pub fn resolve_data_dir(override_dir: Option<&str>) -> PathBuf {
     if let Some(raw) = override_dir {
@@ -145,9 +169,12 @@ pub fn resolve_data_dir(override_dir: Option<&str>) -> PathBuf {
         }
     }
 
-    if let Some(base) = dirs::data_dir() {
+    // The same folder as data_dir() except on Windows.
+    if let Some(base) = dirs::data_local_dir() {
         let leaf = if cfg!(target_os = "linux") {
             LINUX_DIR_NAME
+        } else if cfg!(target_os = "windows") {
+            WINDOWS_DIR_NAME
         } else {
             PRODUCT_DIR_NAME
         };
@@ -244,6 +271,17 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn synthetic_bundle_has_an_independent_database_and_profile() {
+        let cfg = DesktopConfig::synthetic(None).unwrap();
+        let normal = DesktopConfig::from_env_map(&HashMap::new(), None);
+        assert_ne!(cfg.data_dir, normal.data_dir);
+        assert_ne!(cfg.postgres_port, normal.postgres_port);
+        assert_ne!(cfg.postgres_db, normal.postgres_db);
+        assert_ne!(cfg.postgres_user, normal.postgres_user);
+        assert!(cfg.dev_url.is_none());
+    }
+
+    #[test]
     fn resolve_data_dir_honors_override() {
         let p = resolve_data_dir(Some("/tmp/custom-cortex-data"));
         assert_eq!(p, PathBuf::from("/tmp/custom-cortex-data"));
@@ -255,6 +293,8 @@ mod tests {
         let leaf = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
         if cfg!(target_os = "linux") {
             assert_eq!(leaf, LINUX_DIR_NAME);
+        } else if cfg!(target_os = "windows") {
+            assert_eq!(leaf, WINDOWS_DIR_NAME);
         } else {
             assert_eq!(leaf, PRODUCT_DIR_NAME);
         }

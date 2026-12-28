@@ -1,0 +1,11 @@
+/* "My own order": the grip that drags a row, and the line where it will land. */
+.row-grip {
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  cursor: grab;
+}
+
+tr.row-drop-before > td { box-shadow: inset 0 2px 0 var(--c-accent); }
+tr.row-drop-after > td { box-shadow: inset 0 -2px 0 var(--c-accent); }

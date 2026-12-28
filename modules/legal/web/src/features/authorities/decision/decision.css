@@ -1,0 +1,377 @@
+/* The Decision tab: the court's numbers in the margin, its words beside them. Uses .au-para and .au-read-* from ../authorities.css. */
+
+.dt {
+  max-width: 820px;
+}
+
+.dt-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 16px 28px 10px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.dt-head-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dt-head-row > h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-goto.ant-input {
+  flex: none;
+  width: 150px;
+}
+
+.dt-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.dt-note:empty {
+  display: none;
+}
+
+.dt-body {
+  padding: 16px 28px 48px;
+}
+
+.dt-line {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.dt-line > .anticon,
+.dt-line > svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* ---------------------------------------------------------------- paragraphs */
+
+.dt-text {
+  position: relative; /* the bar beside selected words is placed in here */
+}
+
+.dt-piece {
+  margin-bottom: 14px;
+  scroll-margin: 110px 0 40px;
+}
+
+.dt-piece[data-numbered] {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 14px;
+}
+
+.dt-margin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  user-select: none;
+}
+
+.dt-margin .au-para {
+  align-self: flex-end;
+}
+
+.dt-words {
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
+  overflow-wrap: break-word;
+}
+
+.dt-piece[data-chosen] .au-para {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  text-decoration: none;
+}
+
+.dt-piece:not([data-chosen]) .au-para.dt-unsure {
+  color: var(--c-text-2);
+  text-decoration-style: dotted;
+}
+
+.dt-typed {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.dt-pin {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-ok);
+  cursor: pointer;
+}
+
+.dt-pin:hover {
+  background: var(--c-hover);
+}
+
+.dt-pin:focus-visible,
+.dt-chip:focus-visible {
+  outline: 2px solid var(--c-focus);
+}
+
+.dt-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+  font: 500 12px/18px var(--font-sans);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* A part of a web page or Word file is a block with its own lines; printed pages are joined into running text. */
+.dt-section {
+  display: block;
+  white-space: pre-line;
+}
+
+.dt-section + .dt-section {
+  margin-top: 10px;
+}
+
+.dt-quoted {
+  margin-left: 20px;
+  padding-left: 14px;
+  border-left: 2px solid var(--c-line-strong);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.dt-heading {
+  font-weight: 600;
+}
+
+.dt-lines {
+  white-space: pre-line;
+}
+
+.dt-page,
+.dt-turn {
+  font: 400 12px/18px var(--font-sans);
+  color: var(--c-text-3);
+  user-select: none;
+}
+
+.dt-page {
+  margin: 0 0 6px;
+}
+
+.dt-piece[data-numbered] ~ .dt-page,
+.dt-page:has(+ .dt-piece[data-numbered]) {
+  margin-left: 58px;
+}
+
+.dt-turn {
+  margin: 0 4px;
+  white-space: nowrap;
+}
+
+.dt-before {
+  margin-bottom: 16px;
+}
+
+.dt-before > summary {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.dt-more {
+  padding: 8px 0 0 58px;
+}
+
+/* ---------------------------------------------------------------- selected words, the quotation box, check a number */
+
+.dt-bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+  user-select: none;
+}
+
+.dt-quote-box {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  background: var(--c-centre);
+  color: var(--c-text);
+  font: 400 16px/26px var(--font-serif);
+  resize: vertical;
+}
+
+.dt-quote-box:focus-visible {
+  outline: 2px solid var(--c-focus);
+}
+
+.dt-check-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.dt-check-words {
+  margin: 0 0 12px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--c-line-strong);
+  font: 400 14px/22px var(--font-serif);
+}
+
+/* ---------------------------------------------------------------- cite, and an earlier copy */
+
+.dt-already {
+  margin-bottom: 16px;
+  padding-left: 14px;
+  border-left: 2px solid var(--c-accent);
+}
+
+.dt-already > p {
+  margin: 0 0 6px;
+}
+
+.dt-quote-check {
+  margin: -8px 0 16px;
+}
+
+.dt-quote-check:empty {
+  margin: 0;
+}
+
+.dt-quote-state {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.dt-quote-diff dl {
+  margin: 4px 0 8px;
+}
+
+.dt-quote-diff dt {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+.dt-quote-diff dd {
+  margin: 0 0 6px;
+  font: 400 14px/22px var(--font-serif);
+}
+
+.dt-differs {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.dt-older {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--c-warn-bg);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.dt-older > .anticon,
+.dt-older > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--c-warn);
+}
+
+.dt-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.dt-compare h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.dt-compare-text {
+  max-height: 40vh;
+  margin: 0 0 8px;
+  padding: 2px 0 2px 14px;
+  overflow: auto;
+  border-left: 2px solid var(--c-line-strong);
+  font: 400 15px/24px var(--font-serif);
+  white-space: pre-line;
+}
+
+.dt-compare-number {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.dt-compare-quote {
+  margin-top: 16px;
+}
+
+@media (max-width: 720px) {
+  .dt-compare {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1100px) {
+  .dt-head,
+  .dt-body {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}

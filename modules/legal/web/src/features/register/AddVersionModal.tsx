@@ -1,6 +1,6 @@
-import { UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Checkbox, Input, Modal, Radio, Segmented, Select, Upload } from "antd";
+import { Alert, Checkbox, Input, Modal, Radio, Select, Upload } from "antd";
 import type { UploadFile } from "antd";
 import { useEffect, useState } from "react";
 import { api, type EvidenceRow } from "@caseorg/api-client/api";
@@ -23,12 +23,12 @@ const ROLES = [
   {
     value: "correction",
     label: "Add a corrected version",
-    hint: "Fixes a mistake in a filed version. The filed one stays on the record as it was.",
+    hint: "The whole document again with a mistake fixed. The filed one stays on the record as it was.",
   },
   {
     value: "supplement",
-    label: "Add a supplement or correction",
-    hint: "Particulars, supplementary schedule, errata, or corrected page.",
+    label: "Add a supplement",
+    hint: "Particulars, a further schedule or a list of corrections. It is read together with the current version, which stays in force.",
   },
   {
     value: "proposed",
@@ -84,7 +84,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
     setMeaningfulDate("");
     setDateKind("filed");
     setStatus("active");
-    setMakeCurrent(start !== "proposed" && start !== "stamped_copy");
+    setMakeCurrent(!["proposed", "stamped_copy", "supplement"].includes(start));
     setSummary("");
     setTitle(titleFor(start, family.display_label));
     setError(null);
@@ -142,7 +142,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
         meaningful_date: meaningfulDate || null,
         date_kind: meaningfulDate ? dateKind : "unknown",
         status: role === "proposed" ? "proposed" : status,
-        make_current: role === "proposed" ? false : makeCurrent,
+        make_current: role === "proposed" || role === "supplement" ? false : makeCurrent,
         summary,
         display_label: title.trim() || undefined,
       });
@@ -181,7 +181,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
             onChange={(e) => {
               const r = e.target.value;
               setRole(r);
-              setMakeCurrent(r === "amended" || r === "supplement" || r === "correction");
+              setMakeCurrent(r === "amended" || r === "correction");
               // Keep a title the user typed; otherwise follow the kind ("Amended …" only for an amendment).
               if (title === titleFor(role, family.display_label)) setTitle(titleFor(r, family.display_label));
             }}
@@ -196,12 +196,10 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
           </Radio.Group>
         </div>
 
-        <Segmented
+        <Radio.Group
           aria-label="Document source"
-          block
-          size="small"
           value={sourceMode}
-          onChange={(v) => setSourceMode(v as "upload" | "existing" | "draft" | "paper")}
+          onChange={(e) => setSourceMode(e.target.value)}
           options={[
             { value: "upload", label: "Upload file" },
             { value: "existing", label: "Existing / attachment" },
@@ -240,7 +238,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
         )}
 
         {sourceMode === "existing" && (
-          <Select
+          <Select aria-label="Evidence item or correspondence attachment"
             showSearch
             value={evidenceLabel || undefined}
             onChange={setEvidenceLabel}
@@ -253,11 +251,11 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
         <div className="reg-form-row2">
           <div className="reg-field">
             <span className="reg-field-label">Date (optional)</span>
-            <Input type="date" value={meaningfulDate} onChange={(e) => setMeaningfulDate(e.target.value)} />
+            <Input aria-label="Date (optional)" type="date" value={meaningfulDate} onChange={(e) => setMeaningfulDate(e.target.value)} />
           </div>
           <div className="reg-field">
             <span className="reg-field-label">Date kind</span>
-            <Select
+            <Select aria-label="Date kind"
               value={dateKind}
               onChange={setDateKind}
               options={[
@@ -273,7 +271,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
         <div className="reg-form-row2">
           <div className="reg-field">
             <span className="reg-field-label">Status</span>
-            <Select
+            <Select aria-label="Status"
               value={status}
               onChange={setStatus}
               options={[
@@ -286,11 +284,11 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
           </div>
           <div className="reg-field">
             <span className="reg-field-label">Received in correspondence (optional)</span>
-            <Input value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
+            <Input aria-label="Received in correspondence (optional)" value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
           </div>
         </div>
 
-        {role !== "proposed" && (
+        {role !== "proposed" && role !== "supplement" && (
           <Checkbox checked={makeCurrent} onChange={(e) => setMakeCurrent(e.target.checked)}>
             Make this the current governing version in the register
           </Checkbox>
@@ -321,7 +319,7 @@ export function AddVersionModal({ code, family, open, onClose, onSaved, droppedF
 
         <div className="reg-field">
           <span className="reg-field-label">What changed / summary</span>
-          <Input.TextArea
+          <Input.TextArea aria-label="What changed / summary"
             autoSize={{ minRows: 2, maxRows: 4 }}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}

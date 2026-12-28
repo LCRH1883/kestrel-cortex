@@ -8,10 +8,12 @@ export type ProofNodeKind =
   | "prop" // factual proposition
   | "inference" // reasoning step
   | "element" // legal element / issue
-  | "claim" // allegation / cause of action (stands in for the relief claimed)
+  | "claim" // allegation / cause of action
   | "argument" // an argument (ours or opposing)
   | "challenge" // a challenge to a step, premise or conclusion
-  | "pin"; // authority pinpoint use
+  | "pin" // authority pinpoint use
+  | "relief" // relief sought (an existing relief record)
+  | "ruling"; // a finding or ruling the court made, with its document, pinpoint and scope
 
 export type ProofEdgeKind =
   | "SUPPORTS" | "CONTRADICTS" | "QUALIFIES" // evidence use → proposition / claim
@@ -25,7 +27,10 @@ export type ProofEdgeKind =
   | "REBUTS" // challenge → conclusion node of the target step
   | "UNDERCUTS" // challenge → the target inference itself (also competing_cause)
   | "CHALLENGES_PREMISE" // challenge → the disputed premise's node (contrary_premise, credibility)
-  | "GOVERNED_BY"; // pin → element | inference | claim | argument
+  | "GOVERNED_BY" // pin → element | inference | claim | argument
+  | "RELIEF_CLAIM" // claim → relief that rests on it
+  | "RELIEF_BASIS" // element | prop → relief (role: legal | factual)
+  | "RULING_ON"; // ruling → what somebody linked it to (review_status is the link's, never the ruling's)
 
 export type ReviewStatus = "proposed" | "reviewed" | "rejected" | "draft" | "final";
 export type GroupKind = "joint" | "alternative" | "context";
@@ -56,7 +61,7 @@ export interface ProofNode {
   flags: ProofFlag[];
   href?: string | null; // canonical record elsewhere in the app
   /** Reader deep link pieces for source-like nodes (use, anchor), to open the Source tab. */
-  source?: { label: string; version: number; page: number | null; anchor: number } | null;
+  source?: { label: string; version: number; page: number | null; anchor: number | null } | null;
   record: { type: string; id: number; local_id?: string | null };
   detail?: Record<string, unknown>;
 }
@@ -130,8 +135,13 @@ export interface ProofInspectorProps {
   /** A connection the user drew on the canvas (source → target node ids), to turn into a domain change via a form. */
   connectRequest: { source: string; target: string } | null;
   onConnectHandled: () => void;
+  /** Counts the clicks on the header's "Add reasoning step". */
+  newStep?: number;
+  /** Shows only one element, argument or step and what it touches. */
+  onScope: (kind: "element" | "argument" | "inference", id: string) => void;
+  action?: { kind: "premise" | "rebuttal"; target: string };
   /** Opens a passage in the Source tab (writes ?source=&v=&page=&anchor=). */
-  onOpenSource: (s: { label: string; version: number; page: number | null; anchor: number }) => void;
+  onOpenSource: (s: { label: string; version: number; page: number | null; anchor: number | null }) => void;
   /** Called after any successful write so the page re-fetches the projection. */
   onChanged: () => void;
 }

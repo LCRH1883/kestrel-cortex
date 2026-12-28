@@ -97,3 +97,29 @@ def test_real_classifier_and_system_health(tmp_path):
                           ("csv", "날짜,금액\n2025-02-02,4\n".encode())):
         path.write_bytes(payload)
         assert detect(path, "sample." + kind)[0] == kind
+
+
+def test_a_bundled_file_command_is_used_with_its_own_data(monkeypatch, tmp_path):
+    """The Windows and Linux apps carry the command, because those computers may have no libmagic."""
+    monkeypatch.setattr(media_type, "USE_FILE_COMMAND", False)
+    monkeypatch.setitem(sys.modules, "magic", None)
+    program = tmp_path / "bin" / "file"
+    program.parent.mkdir()
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    monkeypatch.setenv(tools.TOOLS_DIR_ENV, str(tmp_path))
+    tools.refresh()
+    calls = []
+
+    def classify(command, **options):
+        calls.append(command)
+        return SimpleNamespace(stdout=b"application/pdf\n")
+
+    monkeypatch.setattr(media_type.subprocess, "run", classify)
+    try:
+        assert media_type.from_bytes(b"%PDF-1.4\n") == "application/pdf"
+        assert tool_health._file_check()["ok"]
+    finally:
+        tools.refresh()
+    assert calls[0] == [str(program), "--magic-file", str(tmp_path / "share" / "misc" / "magic.mgc"),
+                        "--brief", "--mime-type", "-"]

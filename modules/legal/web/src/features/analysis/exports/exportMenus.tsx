@@ -1,9 +1,10 @@
-import { DeleteOutlined, DownloadOutlined, FileTextOutlined } from "@ant-design/icons";
+import { DeleteOutlined, DownloadOutlined, FileTextOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { copyItem, copyLinkItem, newTabItem, tidy, useMenuKit } from "../../claims/menuKit";
 import { exApi, exKeys, exportUrl } from "./api";
 import type { ExportSummary } from "./types";
+import { saveFile } from "@caseorg/core-web/features/downloads/saveFile";
 
 /** The menu of an export row: show it, download its files, copy, delete (the right panel's own actions). */
 export function useExportMenu(
@@ -31,12 +32,7 @@ export function useExportMenu(
         key: `file-${i}`,
         label: `Download ${f.name}`,
         icon: <DownloadOutlined />,
-        onSelect: () => {
-          const a = document.createElement("a");
-          a.href = f.href;
-          a.download = f.name;
-          a.click();
-        },
+        onSelect: () => saveFile(f.href),
       })),
       { type: "divider" },
       copyLinkItem(kit, path),

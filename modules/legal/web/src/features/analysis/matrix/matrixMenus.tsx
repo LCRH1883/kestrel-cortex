@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, SwapOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, SwapOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp } from "antd";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";

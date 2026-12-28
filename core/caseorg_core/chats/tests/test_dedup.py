@@ -15,7 +15,7 @@ ALEX = "alex.doe@example.test"
 
 def _chat(client, text, name, proceeding="C1"):
     result = upload(client, text, name=name, proceeding=proceeding)
-    parsed = process(source_for(result["label"]))
+    parsed = process(source_for(result["label"], proceeding=proceeding))
     assert parsed.status == ExtractionRun.Status.READY, (parsed.failed_step, parsed.error)
     return result["label"]
 
@@ -154,7 +154,14 @@ def test_single_chat_says_how_many_messages_are_also_elsewhere(client, two):
 
 
 def test_a_chat_the_proceeding_cannot_see_is_never_named_counted_or_used(client):
+    from caseorg_core.cases.models import Proceeding
+    from caseorg_core.documents import numbering
+
     a = _chat(client, S.TEAMS_TRANSCRIPT, "Chat 1.html")
+    # Advance C2's per-case counter past C1's labels so `hidden` has a label absent from C1.
+    c2 = Proceeding.objects.get(code="C2")
+    for _ in range(3):
+        numbering.next_label("", proceeding=c2)
     hidden = _chat(client, S.TEAMS_TRANSCRIPT_LATER, "Chat 2.html", proceeding="C2")
     assert client.get(chat_base(hidden)).status_code == 404
     client.put(f"{chat_base(hidden, 'C2')}/people", {"name": "Alexandra Doe-Roy", "display_name": "Named in C2"},

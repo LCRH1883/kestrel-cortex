@@ -1,0 +1,187 @@
+/* Search and go to (CommandBox.tsx): its button in the sidebar and the box it opens. */
+
+.cmd-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--s-ctl);
+  margin-top: 6px;
+  padding: 0 7px 0 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-ctl);
+  background: var(--c-centre);
+  color: var(--c-text-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--c-ease);
+}
+
+.cmd-open:hover {
+  border-color: var(--c-line-strong);
+}
+
+.rail--collapsed .cmd-open {
+  align-self: center;
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+.rail--collapsed .cmd-open:hover {
+  background: var(--c-hover);
+}
+
+.cmd-open-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ant-modal.cmd {
+  top: 12vh;
+}
+
+.ant-modal.cmd .ant-modal-container {
+  max-height: 76vh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ant-modal.cmd .ant-modal-header {
+  margin: 0;
+}
+
+.ant-modal.cmd .ant-modal-body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.cmd .ant-input-affix-wrapper {
+  flex: none;
+  height: 52px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--c-line);
+  border-radius: 0;
+  gap: 8px;
+}
+
+.cmd .ant-input-suffix {
+  gap: 8px;
+}
+
+.cmd-where {
+  padding: 0 8px;
+  border-radius: var(--c-radius-tag);
+  background: var(--c-hover);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.cmd-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 8px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cmd-section {
+  padding: 10px 10px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+
+.cmd-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  line-height: 20px;
+  border-radius: 6px;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.cmd-row[aria-selected="true"] {
+  background: var(--c-selected);
+}
+
+.cmd-row[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+
+.cmd-kind {
+  flex: none;
+  min-width: 92px;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.cmd-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-detail {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.cmd-hint {
+  margin: 0;
+  padding: 0 20px 10px;
+  color: var(--c-text-3);
+}
+
+.cmd-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--c-line);
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.cmd-tips {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-link);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}

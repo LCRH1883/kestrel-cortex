@@ -14,8 +14,16 @@ EV0042_PAGE = 5
 EV0042_SENTENCE = "The approval request is still pending."
 
 
-def _ready_version(label: str) -> DocumentVersion | None:
-    version = DocumentVersion.objects.filter(evidence_item__label=label, evidence_item__is_synthetic=True).order_by("number").first()
+def _ready_version(label: str, proceeding_code: str = "C1") -> DocumentVersion | None:
+    version = (
+        DocumentVersion.objects.filter(
+            evidence_item__label=label,
+            evidence_item__proceeding__code=proceeding_code,
+            evidence_item__is_synthetic=True,
+        )
+        .order_by("number")
+        .first()
+    )
     if version is None:
         return None
     if services.current_run(version) is None:
@@ -27,11 +35,13 @@ def _ready_version(label: str) -> DocumentVersion | None:
     return version if services.current_run(version) else None
 
 
-def ev0042_anchor() -> Anchor | None:
-    """The shared EV-0042 p.5 anchor (other seeders may reuse it)."""
+def ev0042_anchor(proceeding_code: str = "C1") -> Anchor | None:
+    """The EV-0042 p.5 anchor for a synthetic proceeding (each case owns its own copy)."""
     return (
         Anchor.objects.filter(
-            version__evidence_item__label="EV-0042", version__evidence_item__is_synthetic=True,
+            version__evidence_item__label="EV-0042",
+            version__evidence_item__proceeding__code=proceeding_code,
+            version__evidence_item__is_synthetic=True,
             kind=Anchor.Kind.TEXT, page_start=EV0042_PAGE, quote=EV0042_SENTENCE,
         )
         .order_by("id")
@@ -40,21 +50,27 @@ def ev0042_anchor() -> Anchor | None:
 
 
 def seed(user) -> list[str]:
-    if ev0042_anchor():
-        return ["EV-0042 p.5 anchor already present"]
-    version = _ready_version("EV-0042")
-    if version is None:
-        return ["EV-0042 text not ready; anchor not seeded (re-run seed_demo after extraction)"]
-    block = services.current_run(version).blocks.get(page=EV0042_PAGE)
-    start = block.text.find(EV0042_SENTENCE)
-    if start < 0:
-        return ["EV-0042 p.5 sentence not found in extracted text; anchor not seeded"]
-    anchor = services.create_text_anchor(
-        version=version,
-        segments=[services.Segment(page=EV0042_PAGE, start=start, end=start + len(EV0042_SENTENCE))],
-        user=user,
-    )
-    return [f"EV-0042 p.5 anchor {anchor.id}: {anchor.quote!r}"]
+    out = []
+    for code in ("C1", "C2", "C3"):
+        if ev0042_anchor(code):
+            out.append(f"{code} EV-0042 p.5 anchor already present")
+            continue
+        version = _ready_version("EV-0042", code)
+        if version is None:
+            out.append(f"{code} EV-0042 text not ready; anchor not seeded (re-run seed_demo after extraction)")
+            continue
+        block = services.current_run(version).blocks.get(page=EV0042_PAGE)
+        start = block.text.find(EV0042_SENTENCE)
+        if start < 0:
+            out.append(f"{code} EV-0042 p.5 sentence not found in extracted text; anchor not seeded")
+            continue
+        anchor = services.create_text_anchor(
+            version=version,
+            segments=[services.Segment(page=EV0042_PAGE, start=start, end=start + len(EV0042_SENTENCE))],
+            user=user,
+        )
+        out.append(f"{code} EV-0042 p.5 anchor {anchor.id}: {anchor.quote!r}")
+    return out
 
 
 @transaction.atomic

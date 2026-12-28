@@ -1,0 +1,229 @@
+# Entirely synthetic. Independently written and checked without the answer key.
+
+= s9004 holdout cross
+T | The riverside café approved the matte menu design.
+P | report | synthetic author | 2026-02-11 | At the riverside café the owner gave final approval to the second of the two menu samples shown at lunch. She returned the first to the designer.
+P | letter | synthetic author | 2026-02-11 | 점심때 강변 카페에 먼저 보여 준 메뉴판은 광택지로 만들었다. 이어서 보여 준 견본은 빛이 반사되지 않는 무광지로 인쇄했다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 점심때 강변 카페에 먼저 보여 준 메뉴판은 무광지로 만들었다. 이어서 보여 준 견본은 표면이 반짝이는 광택지로 인쇄했다.
+
+= s9006 holdout cross
+T | The east wing lost hot water during the pipe test.
+P | report | synthetic author | 2026-02-11 | 배관 시험 동안 파란 손잡이가 달린 밸브를 잠가 그 밸브가 담당하는 구역의 온수가 끊겼다. 빨간 손잡이 쪽은 계속 온수가 나왔다.
+P | letter | synthetic author | 2026-02-11 | The blue-handled valve serves the east wing's hot water taps. The red-handled one serves only the west wing.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The blue-handled valve serves the west wing's hot water taps. The red-handled one serves only the east wing.
+
+= s9012 holdout cross
+T | The bookbinder sent the atlas proofs to the translator.
+P | report | synthetic author | 2026-02-11 | The bookbinder sent the atlas proofs to whoever had written the last handwritten note on the title page. The map proofs went to the illustrator.
+P | letter | synthetic author | 2026-02-11 | 지도책 표제지에는 손으로 쓴 메모가 두 개뿐이다. 편집자가 아침에 첫 메모를 남겼고 번역자가 오후에 두 번째 메모를 덧붙였다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The bookbinder sent the atlas proofs to whoever had written the first handwritten note on the title page. The map proofs went to the translator.
+
+= s9015 holdout cross
+T | The tile supplier waived the delivery fee for the courtyard order.
+P | report | synthetic author | 2026-02-11 | 타일 공급업체는 중정 바닥용 타일 8상자를 한 번에 같은 주소로 배송했다. 추가로 산 현관용 2상자는 직원이 직접 찾아갔다.
+P | letter | synthetic author | 2026-02-11 | The tile supplier waived the delivery fee on every order shipped to a single address in lots of at least eight boxes. It charged the usual fee on smaller shipments.
+N:other | 1 | report | synthetic author | 2026-02-11 | 타일 공급업체가 받은 중정 바닥용 타일 주문은 모두 8상자였다. 같은 주소로 5상자를 먼저 보내고 사흘 뒤 나머지 3상자를 따로 배송했다.
+
+= s9018 holdout cross
+T | The archive received the brass compass from the sailing club.
+P | report | synthetic author | 2026-02-11 | The brass compass reached the archive as part of the collection donated by the group that had restored the pier.
+P | letter | synthetic author | 2026-02-11 | 부두를 복원한 단체는 요트 동호회였다. 낚시 동호회는 그해 부두 옆에 있는 창고 지붕만 고쳤다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The brass compass reached the archive as part of the collection donated by the group that had repaired only the roof of the shed next to the pier.
+
+= s9019 holdout cross
+T | The last chick hatched on Friday.
+P | report | synthetic author | 2026-02-11 | The first chick broke out of its shell on Wednesday morning. All the eggs in this nest eventually hatched.
+P | letter | synthetic author | 2026-02-11 | 이 둥지에서는 첫 새끼가 태어난 날로부터 이틀 뒤에 마지막 새끼가 알을 깨고 나왔다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 이 둥지에서는 첫 새끼가 태어난 바로 다음 날에 마지막 새끼가 알을 깨고 나왔다.
+
+= s9020 holdout cross
+T | A broken pump forced the garden club to cancel its seedling sale.
+P | report | synthetic author | 2026-02-11 | 텃밭 모임은 모종 판매에 쓸 온실에 물이 끊겨 판매 행사를 취소했다. 전날 내린 우박에는 모종이 상하지 않았다.
+P | letter | synthetic author | 2026-02-11 | The gardener traced the greenhouse water outage to a broken pump. The supply pipe was intact.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The gardener traced the greenhouse water outage to a split supply pipe. The pump was working normally.
+
+= s9023 holdout cross
+T | The express parcel contained the repaired flute.
+P | report | synthetic author | 2026-02-11 | The repair bench wrapped the flute it had just fixed in plain brown paper and the new piccolo in silver paper. Those were the only parcels sent out that afternoon.
+P | letter | synthetic author | 2026-02-11 | 그날 오후 악기 수리점에서 맡긴 두 꾸러미 중 은색 포장은 보통편으로, 갈색 포장은 특급으로 부쳤다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 그날 오후 악기 수리점에서 맡긴 두 꾸러미 중 갈색 포장은 보통편으로, 은색 포장은 특급으로 부쳤다.
+
+= s9025 holdout cross
+T | The flower market paid the van hire bill in May.
+P | report | synthetic author | 2026-02-11 | The flower market held its annual growers' dinner on 2 June. The stallholders' breakfast was held on 5 June.
+P | letter | synthetic author | 2026-02-11 | 꽃시장 경리 담당자는 연례 재배농가 만찬 사흘 전에 승합차 대여료를 전액 지급했다. 영수증은 만찬 당일 따로 받았다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 꽃시장 경리 담당자는 연례 재배농가 만찬 사흘 뒤에 승합차 대여료를 전액 지급했다. 청구서는 만찬 사흘 전에 받았다.
+
+= s9027 holdout cross
+T | The museum building closed its doors before the tower clock struck six.
+P | report | synthetic author | 2026-02-11 | The museum's last visitor walked out just as the tower clock struck six. The staff had let that visitor leave by a side gate.
+P | letter | synthetic author | 2026-02-11 | 박물관 건물의 출입문은 모두 마지막 관람객이 옆마당 철문으로 나가기 십 분 전에 닫혔다. 옆마당 철문은 그 뒤에 잠갔다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The museum's last visitor walked out half an hour after the tower clock struck six. The staff had let that visitor leave by a side gate.
+
+= s9031 holdout cross
+T | The crew set aside 14 intact glass panels for the conservatory.
+P | report | synthetic author | 2026-02-11 | 온실용 유리판은 한 묶음에 5장씩 세 묶음이 도착했다. 한 장은 모서리가 깨졌고 나머지는 모두 온전했다.
+P | letter | synthetic author | 2026-02-11 | The site crew set aside every intact panel in the conservatory delivery for that job. They sent the damaged glass straight back to the supplier.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The site crew lent two intact panels from the conservatory delivery to a nearby stall. They set aside all the remaining intact panels for the conservatory.
+
+= s9034 holdout cross
+T | The tenants stored the folding tables directly below the laundry room.
+P | report | synthetic author | 2026-02-11 | The tenants put all the folding tables in the former bike room. Only the benches went to the boiler room.
+P | letter | synthetic author | 2026-02-11 | 공동 세탁실 바로 아래에는 옛 자전거 보관실이 있다. 보일러실은 옛 자전거 보관실과 복도를 사이에 두고 마주 본다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The tenants put all the folding tables in the boiler room. Only the benches went to the former bike room.
+
+= s9035 holdout cross
+T | The harbour office sent the tide chart to the night dispatcher.
+P | report | synthetic author | 2026-02-11 | The harbour office sent the tide chart only to the address listed for the person taking over the radio desk at midnight. The day clerk kept the paper copy.
+P | letter | synthetic author | 2026-02-11 | 항만 무전실의 자정 교대 근무자는 야간 배차원이었다. 당직표에는 본인 전용 전자우편 주소가 실려 있었다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 항만 무전실의 자정 교대 근무자는 야간 배차원 대신 나온 부두 감독이었다. 당직표에는 감독의 전용 전자우편 주소가 실려 있었다.
+
+= s9036 holdout cross
+T | The school choir kept seven of its new music stands.
+P | report | synthetic author | 2026-02-11 | The school choir unpacked twelve new music stands and kept all but the ones it passed on to the string ensemble.
+P | letter | synthetic author | 2026-02-11 | 교내 현악 합주단이 이번에 합창부에서 넘겨받은 새 악보대는 다섯 개였다. 작년에 빌린 악보대는 이미 돌려줬다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The school choir unpacked twelve new music stands. It passed some to the string ensemble, sent two back to the supplier and kept the rest.
+
+= s9048 holdout cross
+T | The kiln inspection took place on 18 April.
+P | report | synthetic author | 2026-02-11 | For the ceramics studio, the first firing of the season fell on 20 April. The crew had loaded the shelves on 19 April.
+P | letter | synthetic author | 2026-02-11 | 도예 공방의 가마 검사는 올 시즌 첫 소성 이틀 전에만 실시했다. 점검 기사는 소성 당일에는 오지 않았다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 도예 공방의 가마 검사는 올 시즌 첫 소성 전날에만 실시했다. 이틀 전에는 점검 기사가 방문 시간만 알려 왔다.
+
+= s9049 holdout cross
+T | The book swap paid for the children's clay.
+P | report | synthetic author | 2026-02-11 | All proceeds from the book swap went to cover the entire cost of the children's art supply that ran out first at the festival.
+P | letter | synthetic author | 2026-02-11 | 축제에서 어린이용 미술 재료 가운데 가장 먼저 동난 것은 찰흙이었다. 색종이는 폐장 직전까지 남아 있었다.
+N:other | 1 | report | synthetic author | 2026-02-11 | All proceeds from the book swap went to cover the entire cost of the children's art supply that ran out last at the festival.
+
+= s9051 holdout cross
+T | The greenhouse crew used 36 litres of primer on the north wall.
+P | report | synthetic author | 2026-02-11 | The greenhouse crew opened three full tins of primer for the north wall. They used every drop from those tins on that wall and needed no more.
+P | letter | synthetic author | 2026-02-11 | 온실 공사에 납품한 하도제는 한 통에 12리터씩 담았다. 같은 날 보낸 마감재는 통당 9리터다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The greenhouse crew opened three full tins of primer for the north wall. They left half of the last tin for the door frames and needed no more for the wall.
+
+= s9059 holdout cross
+T | The caterer handed the pantry key to the sound engineer.
+P | report | synthetic author | 2026-02-11 | 공연장 음향 기사는 리허설 내내 노란 조끼를 입었다. 그날 무대 뒤에서 노란 조끼를 입은 사람은 그 기사뿐이었다.
+P | letter | synthetic author | 2026-02-11 | Halfway through rehearsal the caterer went backstage and handed the pantry key to the person in the yellow vest. The usher witnessed the exchange.
+N:other | 1 | report | synthetic author | 2026-02-11 | 공연장 음향 기사는 리허설 내내 노란 조끼를 입었다. 그날 무대 뒤에서는 안내원 두 명도 같은 색 조끼를 입었다.
+
+= s9068 holdout cross
+T | The fossil with a forked tip came from the riverbank.
+P | report | synthetic author | 2026-02-11 | The field team found the fern fossil on the riverbank and the reed fossil in a disused quarry. These were the day's only finds.
+P | letter | synthetic author | 2026-02-11 | 채집품 사진에서 끝이 두 갈래로 갈라진 표본은 양치식물 화석이고, 갈대 화석의 끝은 둥글다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 채집품 사진에서 끝이 두 갈래로 갈라진 표본은 갈대 화석이고, 양치식물 화석의 끝은 둥글다.
+
+= s9070 holdout cross
+T | The survey team waited 35 minutes for access to the roof.
+P | report | synthetic author | 2026-02-11 | 측량팀 전원이 오전 8시 40분에 옥상 문 앞에 도착했다. 그때부터 관리인이 문을 열어 줄 때까지 모두 그 자리에서 기다렸다.
+P | letter | synthetic author | 2026-02-11 | The caretaker unlocked the roof door for the surveyors at 9:15 that morning. The lobby had been open since eight.
+N:other | 1 | report | synthetic author | 2026-02-11 | 측량팀 전원이 오전 8시 40분에 로비에 도착해 장비를 조립했다. 옥상 문 앞에는 9시에 도착해 그때부터 관리인이 문을 열어 줄 때까지 기다렸다.
+
+= s9072 holdout cross
+T | The red canoe carried the relay baton to the island.
+P | report | synthetic author | 2026-02-11 | 섬에 도착한 계주 봉은 선착장을 떠날 때부터 줄곧 뱃머리에 제비 그림이 있는 카누에 실려 있었다.
+P | letter | synthetic author | 2026-02-11 | The club's two canoes had distinct markings. A swallow was painted on the bow of the red one and a gull on the bow of the blue one.
+N:other | 1 | report | synthetic author | 2026-02-11 | 섬에 도착한 계주 봉은 선착장을 떠날 때부터 줄곧 뱃머리에 갈매기 그림이 있는 카누에 실려 있었다.
+
+= s9073 holdout cross
+T | The first weaving workshop used wool from the valley farm.
+P | report | synthetic author | 2026-02-11 | 첫 직조 수업 때는 염색하지 않은 양모만 썼다. 쪽빛으로 물들인 양모는 두 번째 수업까지 포장을 뜯지 않았다.
+P | letter | synthetic author | 2026-02-11 | The studio bought its entire stock of undyed wool from the valley farm and all its indigo wool from the hillside farm.
+N:other | 1 | report | synthetic author | 2026-02-11 | 첫 직조 수업 때는 쪽빛으로 물들인 양모만 썼다. 염색하지 않은 양모는 두 번째 수업까지 포장을 뜯지 않았다.
+
+= s9078 holdout cross
+T | The lift technician signed for the replacement motor.
+P | report | synthetic author | 2026-02-11 | 화물 승강기 수리용으로 주문한 물건은 모터와 제어판 하나씩이다. 새 모터만 나무 상자에 넣고 제어판은 골판지로 포장했다.
+P | letter | synthetic author | 2026-02-11 | The lift technician signed for the wooden crate from the lift parts supplier. The building manager signed for the cardboard carton.
+N:other | 1 | report | synthetic author | 2026-02-11 | 화물 승강기 수리용으로 주문한 물건은 모터와 제어판 하나씩이다. 새 제어판만 나무 상자에 넣고 모터는 골판지로 포장했다.
+
+= s9084 holdout cross
+T | The bird survey counted more herons than ducks in the marsh.
+P | report | synthetic author | 2026-02-11 | On the marsh survey the observers counted exactly as many herons as swans, including the birds along the far shore.
+P | letter | synthetic author | 2026-02-11 | 습지 조사에서 멀리 있는 물가까지 합친 최종 집계로는 고니가 오리보다 네 마리 많았다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 습지 조사에서 멀리 있는 물가까지 합친 최종 집계로는 오리가 고니보다 네 마리 많았다.
+
+= s9085 holdout cross
+T | The camera crew received permission to enter the orchard after sunset.
+P | report | synthetic author | 2026-02-11 | The orchard manager's reply read, “Both requests in your follow-up email are approved. The requests in your earlier email are still under review.”
+P | letter | synthetic author | 2026-02-11 | 촬영팀은 과수원 관리인에게 처음 보낸 메일에서 사다리 대여를 문의했다. 두 번째 메일로는 일몰 후 출입과 창고 사용 허가를 요청했다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 촬영팀은 과수원 관리인에게 처음 보낸 메일에서 일몰 후 출입 허가를 요청했다. 두 번째 메일로는 사다리 대여와 창고 사용 허가를 요청했다.
+
+= s9086 holdout cross
+T | The theatre's closing announcement was recorded in Korean.
+P | report | synthetic author | 2026-02-11 | For the theatre's two recorded announcements, the same actor used English for the welcome and Korean for the safety reminder. The actor made no other recordings.
+P | letter | synthetic author | 2026-02-11 | 극장은 안전 수칙 안내 녹음본을 그대로 영업 종료 안내 방송으로 썼다. 환영 인사 녹음본은 입장 시간에만 틀었다.
+N:other | 1 | report | synthetic author | 2026-02-11 | For the theatre's two recorded announcements, the same actor used Korean for the welcome and English for the safety reminder. The actor made no other recordings.
+
+= s9090 holdout cross
+T | A bench player scored the winning goal for the hill team.
+P | report | synthetic author | 2026-02-11 | 언덕 마을 팀의 결승골은 흰 축구화를 신은 유일한 선수가 넣었다. 노란 축구화를 신은 선수는 그 골을 도왔다.
+P | letter | synthetic author | 2026-02-11 | The hill team had just one player in white boots, a forward who came off the bench at half time. The player in yellow boots started the match.
+N:other | 1 | report | synthetic author | 2026-02-11 | 언덕 마을 팀의 결승골은 노란 축구화를 신은 유일한 선수가 넣었다. 흰 축구화를 신은 선수는 그 골을 도왔다.
+
+= s9091 holdout cross
+T | The wool coat was on loan when the gallery opened.
+P | report | synthetic author | 2026-02-11 | 개관 당시 전시관은 대여품 전부를 입구 유리장에 모아 두었다. 입구 유리장에는 대여품만 진열했고, 자체 소장품은 모두 밖에 전시했다.
+P | letter | synthetic author | 2026-02-11 | The opening-day photographs show the wool coat inside the entrance display case. The linen jacket hung on a stand farther down the hall.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The opening-day photographs show the linen jacket inside the entrance display case. The wool coat hung on a stand farther down the hall.
+
+= s9095 holdout cross
+T | The potter used walnut ash on the bowl that won the audience prize.
+P | report | synthetic author | 2026-02-11 | 관객상을 받은 그릇은 가장자리에 물결무늬가 있는 사발이었다. 별무늬 사발은 심사위원상을 받았다.
+P | letter | synthetic author | 2026-02-11 | The potter's glaze notes distinguish the two bowls. The wave border went with walnut ash and the star border with pine ash.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The potter's glaze notes distinguish the two bowls. The wave border went with pine ash and the star border with walnut ash.
+
+= s9097 holdout cross
+T | The neighbourhood kitchen served squash soup at the evening meal.
+P | report | synthetic author | 2026-02-11 | The neighbourhood kitchen served its thinner soup at lunch and the thicker one at the evening meal. It made just two soups that day.
+P | letter | synthetic author | 2026-02-11 | 조리 일지에는 그날 끓인 단호박 수프가 감자 수프보다 걸쭉했다고 적혀 있다. 두 수프 모두 남김없이 나갔다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 조리 일지에는 그날 끓인 감자 수프가 단호박 수프보다 걸쭉했다고 적혀 있다. 두 수프 모두 남김없이 나갔다.
+
+= s9100 holdout cross
+T | The tailor collected the burgundy curtains on Thursday.
+P | report | synthetic author | 2026-02-11 | The tailor picked up the curtains from the upstairs dining room on Thursday. The ground-floor set stayed in the laundry until Friday.
+P | letter | synthetic author | 2026-02-11 | 연회장 위층 식당의 커튼은 버건디색이고 아래층 커튼은 짙은 회색이다. 두 벌은 세탁할 때도 따로 묶었다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The tailor picked up the curtains from the ground-floor dining room on Thursday. The upstairs set stayed in the laundry until Friday.
+
+= s9101 holdout cross
+T | The upstairs flat received a smaller rent rebate than the courtyard flat.
+P | report | synthetic author | 2026-02-11 | The housing cooperative gave every flat with a draughty window the same rent rebate. Flats with a leaking roof got twice that amount.
+P | letter | synthetic author | 2026-02-11 | 위층 집은 창문 틈새로 바람이 들어오는 문제만, 안뜰 집은 지붕에서 비가 새는 문제만 인정받아 각각 임대료를 돌려받았다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The housing cooperative gave every flat with a leaking roof the same rent rebate. Flats with a draughty window got twice that amount.
+
+= s9102 holdout cross
+T | The walnut reception counter went to the east lobby.
+P | report | synthetic author | 2026-02-11 | 목공팀이 이번에 만든 안내대 두 개 중 호두나무로 짠 건 긴 쪽이다. 짧은 쪽은 물푸레나무로 만들었다.
+P | letter | synthetic author | 2026-02-11 | The installers put the shorter reception counter beside the west stairs. The longer one went to the east lobby.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The installers put the longer reception counter beside the west stairs. The shorter one went to the east lobby.
+
+= s9104 holdout cross
+T | The upholstery workshop returned the bench to the pharmacy.
+P | report | synthetic author | 2026-02-11 | 약국과 안경점에서 긴 의자를 하나씩 맡겼다. 약국에서 가져온 것만 등받이에 작은 황동 장식이 달려 있었다.
+P | letter | synthetic author | 2026-02-11 | The upholstery workshop returned the bench with brass trim to the shop that had sent it in. The other bench was still waiting for fabric.
+N:other | 1 | report | synthetic author | 2026-02-11 | 약국과 안경점에서 긴 의자를 하나씩 맡겼다. 안경점에서 가져온 것만 등받이에 작은 황동 장식이 달려 있었다.
+
+= s9105 holdout cross
+T | The shadow play took place in the old bakery.
+P | report | synthetic author | 2026-02-11 | 장터 공연이 끝난 뒤 연출진이 남긴 기록을 보면, 그림자극은 빗줄기가 거세지자 야외 무대에서 예비 공연장으로 옮겨 진행했다.
+P | letter | synthetic author | 2026-02-11 | The fair used the old bakery as its only backup venue for performances. The mill housed the first aid desk.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The fair used the mill as its only backup venue for performances. The old bakery housed the first aid desk.
+
+= s9119 holdout cross
+T | The print shop charged the school for 480 programmes.
+P | report | synthetic author | 2026-02-11 | 인쇄소는 학교에 공연 순서지 500부를 보냈다. 그중 20부에는 표지에 분홍색 점을 찍었고 나머지에는 아무 표시도 하지 않았다.
+P | letter | synthetic author | 2026-02-11 | On the school's programme order the printer billed every copy delivered except the ones marked with a pink dot on the cover. Those were complimentary.
+N:other | 1 | report | synthetic author | 2026-02-11 | 인쇄소는 학교에 공연 순서지 500부를 보냈다. 그중 20부에는 표지에 파란색 점을 찍었고 다른 30부에는 분홍색 점을 찍었다. 다른 순서지는 표시가 없었다.
+
+= s9122 holdout cross
+T | The mural was finished before the community orchard opened.
+P | report | synthetic author | 2026-02-11 | 마을 벽화의 마지막 붓질은 새 보행교가 개통된 날 저녁에 끝났다. 다음 날에는 작업 발판만 치웠다.
+P | letter | synthetic author | 2026-02-11 | Visitors first entered the community orchard at its opening ceremony the morning after the new footbridge opened.
+N:other | 2 | letter | synthetic author | 2026-02-11 | Visitors first entered the community orchard at its opening ceremony the morning the new footbridge opened.
+
+= s9123 holdout cross
+T | The runner in the striped vest finished immediately behind the winner.
+P | report | synthetic author | 2026-02-11 | 빨간 모자를 쓴 선수가 결승선을 통과한 직후 줄무늬 조끼를 입은 선수가 들어왔고, 그 바로 뒤에 노란 손목띠를 맨 선수가 들어왔다.
+P | letter | synthetic author | 2026-02-11 | The red-capped runner won the race. No penalties changed the order at the finish line.
+N:other | 1 | report | synthetic author | 2026-02-11 | 빨간 모자를 쓴 선수가 결승선을 통과한 직후 노란 손목띠를 맨 선수가 들어왔고, 그 바로 뒤에 줄무늬 조끼를 입은 선수가 들어왔다.

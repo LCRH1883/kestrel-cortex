@@ -192,7 +192,8 @@ def test_download_409_when_a_shareable_source_is_no_longer_cleared(w, api, djang
     assert resp.json()["detail"] == ("A source in this export is no longer cleared for this audience; "
                                      "prepare a new export.")
     # The frozen data itself is unchanged.
-    assert detail(api, "EX1")["data"] == d["data"]
+    assert api.get(f"{BASE.format(code='C1')}/EX1").status_code == 409
+    assert GraphSnapshot.objects.get(local_id="EX1").data == d["data"]
 
 
 # ------------------------------------------------------------------ validation and 404s
@@ -342,3 +343,87 @@ def test_request_formats_are_those_the_kind_produces(w, api, django_capture_on_c
                                              "formats": ["svg"]}, format="json")
     assert resp.status_code == 400 and "PDF, HTML, JSON, ZIP" in resp.json()["detail"]
     assert GraphSnapshot.objects.count() == 4
+
+
+def test_revoked_exact_use_blocks_frozen_private_export(w, api, django_capture_on_commit_callbacks, json_only):
+    from caseorg_core.documents.models import Acquisition, UseGrant
+    from caseorg_legal.arguments.models import EvidenceUse
+
+    use = EvidenceUse.objects.get(proceeding=w["c1"], proposition__local_id="P1")
+    copy = Acquisition.objects.create(
+        evidence_item=use.evidence_item, blob=w["v42"].blob, original_filename="second-copy.pdf",
+        request_id="second-copy", created_by=w["user"],
+    )
+    UseGrant.objects.create(acquisition=copy, proceeding=w["c1"], status=UseGrant.Status.APPROVED)
+    prepare(api, django_capture_on_commit_callbacks, {
+        "kind": "matrix", "audience": "private", "scope": {"kind": "claim", "id": "A12"},
+    })
+    href = detail(api, "EX1")["files"][0]["href"]
+    download(api, href)
+    UseGrant.objects.filter(acquisition=use.acquisition, proceeding=w["c1"]).update(status=UseGrant.Status.REVOKED)
+
+    for _ in range(2):
+        assert api.get(f"{BASE.format(code='C1')}/EX1").status_code == 409
+        assert api.get(BASE.format(code="C1")).json() == []
+        download(api, href, status=409)
+
+
+def test_worker_withholds_files_when_source_is_revoked_during_render(
+    w, api, monkeypatch, django_capture_on_commit_callbacks,
+):
+    from caseorg_core.documents.models import UseGrant
+
+    def revoke_during_render(data, formats=None):
+        assert any(source["evidence_label"] == "EV-0042" for source in data["sources"])
+        UseGrant.objects.filter(
+            proceeding=w["c1"], acquisition__evidence_item=w["v42"].evidence_item,
+        ).update(status=UseGrant.Status.REVOKED)
+        return [("snapshot.json", "application/json", snapshots.canonical(data))]
+
+    monkeypatch.setattr(export_jobs, "_render", revoke_during_render)
+    prepare(api, django_capture_on_commit_callbacks, {
+        "kind": "chronology", "audience": "private", "scope": {"kind": "claim", "id": "A12"},
+    })
+    snap = GraphSnapshot.objects.get(local_id="EX1")
+    assert snap.status == GraphSnapshot.Status.FAILED
+    assert snap.data is None and not snap.files.exists()
+
+
+def test_frozen_shareable_matrix_rechecks_position_pleading(w, api, django_capture_on_commit_callbacks, json_only):
+    from .models import FactualProposition, PropositionPosition
+    from .test_snapshots import _paragraph_source
+
+    PropositionPosition.objects.create(
+        proposition=FactualProposition.objects.get(proceeding=w["c1"], local_id="P1"),
+        party=w["a12"].advanced_by, paragraph=_paragraph_source(w), stance="admit", created_by=w["user"],
+    )
+    prepare(api, django_capture_on_commit_callbacks, {
+        "kind": "matrix", "audience": "shareable", "scope": {"kind": "claim", "id": "A12"},
+    })
+    frozen = detail(api, "EX1")
+    assert "Pat Lee" in json.dumps(frozen["data"])
+    assert all(source["evidence_label"] == "EV-0042" for source in frozen["data"]["sources"])
+    PrivilegeAssessment.objects.create(
+        item=w["a43"].version.evidence_item, state="asserted", reviewer=w["user"], reviewed_at=timezone.now(),
+    )
+    assert api.get(f"{BASE.format(code='C1')}/EX1").status_code == 409
+    download(api, frozen["files"][0]["href"], status=409)
+    assert GraphSnapshot.objects.get(local_id="EX1").data == frozen["data"]
+
+
+def test_unverifiable_export_does_not_displace_visible_export(
+    api, json_only, django_capture_on_commit_callbacks, monkeypatch,
+):
+    from . import api_exports
+
+    body = {"kind": "matrix", "audience": "private", "scope": {"kind": "claim", "id": "A12"}}
+    for _ in range(2):
+        prepare(api, django_capture_on_commit_callbacks, body)
+    url = BASE.format(code="C1")
+    monkeypatch.setattr(api_exports, "LIST_LIMIT", 1)
+    assert [s["local_id"] for s in api.get(url).json()] == ["EX2"]
+    latest = GraphSnapshot.objects.filter(local_id="EX2")
+    for data in ({}, {"revisions": {"records": [None]}}):
+        latest.update(data=data, data_sha256=snapshots.sha256(snapshots.canonical(data)))
+        assert api.get(f"{url}/EX2").status_code == 409
+        assert [s["local_id"] for s in api.get(url).json()] == ["EX1"]

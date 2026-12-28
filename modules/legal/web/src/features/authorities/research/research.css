@@ -1,11 +1,11 @@
 /* Find case law (Arguments & law, ?view=research): search form, result rows, reader, save panel. */
 
 .rs-pad {
-  padding: 8px 16px;
+  padding: 8px 20px;
 }
 
 .rs-form {
-  padding: 12px 16px 8px;
+  padding: 12px 20px 10px;
   border-bottom: 1px solid var(--c-line-strong);
 }
 
@@ -102,17 +102,8 @@ mark.rs-hit {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  font-size: 13px;
   white-space: nowrap;
-}
-
-.rs-title {
-  margin-left: 8px;
-}
-
-.rs-off-link.ant-btn {
-  height: 20px;
-  padding: 0 4px;
-  font-size: 12px;
 }
 
 /* Off: the explanation shown instead of results. */
@@ -380,10 +371,6 @@ mark.rs-hit {
   font-weight: 600;
 }
 
-.tr-actions {
-  margin: 8px 0;
-}
-
 .tr-check {
   display: flex;
   flex-direction: column;
@@ -527,4 +514,43 @@ mark.rs-hit {
 .tr-warn .dot {
   align-self: flex-start;
   margin-top: 4px;
+}
+
+.rs-block {
+  padding: 16px 20px;
+}
+
+.rs-gap-top {
+  margin-top: 12px;
+}
+
+.rs-reason {
+  width: 260px;
+}
+
+.rs-ai-mark {
+  margin-right: 6px;
+  color: var(--c-ai);
+}
+
+/* "Still good law?": the answer first, then the list. */
+.tr-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+
+.ws-inspector .tr-check {
+  margin-top: 12px;
+}
+
+.ws-inspector .tr-check > .ant-btn {
+  width: 100%;
+}
+
+.tr-year-from {
+  width: 80px;
 }

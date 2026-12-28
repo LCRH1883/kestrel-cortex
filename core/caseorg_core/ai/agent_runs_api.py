@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from django.db.models import Count
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
@@ -11,12 +12,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core import audit
-from caseorg_core.ai.api import can_manage_ai_settings
-from caseorg_core.ai.models import AgentEvent, AgentPrivilegeOverride, AgentRun, AgentRuntimeConfig
-from caseorg_core.ai.services import agent_installer, agent_launch, agent_registry, agent_runner, model_catalog
+from caseorg_core.ai.api import can_manage_ai_settings, change_saved_key
+from caseorg_core.ai.models import AgentEvent, AgentPrivilegeOverride, AgentRun, AgentRuntimeConfig, Proposal
+from caseorg_core.ai.services import (
+    agent_continue,
+    agent_installer,
+    agent_launch,
+    agent_registry,
+    agent_runner,
+    key_store,
+    left_out_tools,
+    model_catalog,
+)
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
-from caseorg_core.documents.models import EvidenceItem
+from caseorg_core.documents import scope as doc_scope
 
 
 class PrivilegeOverrideIn(serializers.Serializer):
@@ -51,13 +61,23 @@ class AgentRunIn(serializers.Serializer):
     privilege_override = PrivilegeOverrideIn(required=False, allow_null=True, default=None)
 
 
-def _serialize_override(override: AgentPrivilegeOverride | None) -> dict | None:
+class AgentRunContinueIn(serializers.Serializer):
+    prompt = serializers.CharField(max_length=12000)
+    auth_method = serializers.ChoiceField(choices=AgentRun.AuthMethod.choices, required=False, default=None,
+                                          allow_null=True)
+
+
+def _override_labels(proceeding, overrides):
+    ids = {pk for row in overrides if row for pk in row.evidence_item_ids or []}
+    return dict(doc_scope.visible_items(proceeding).filter(pk__in=ids).values_list("id", "label")) if ids else {}
+
+
+def _serialize_override(override: AgentPrivilegeOverride | None, labels_by_id=None) -> dict | None:
     if override is None:
         return None
     item_ids = list(override.evidence_item_ids or [])
-    labels_by_id = dict(
-        EvidenceItem.objects.filter(id__in=item_ids).values_list("id", "label")
-    ) if item_ids else {}
+    if labels_by_id is None:
+        labels_by_id = _override_labels(override.proceeding, [override])
     return {
         "id": override.id,
         "proceeding": override.proceeding.code,
@@ -78,12 +98,13 @@ def _serialize_event(ev: AgentEvent) -> dict:
         "seq": ev.seq,
         "kind": ev.kind,
         "summary": ev.summary,
-        "payload": ev.payload,
+        # The places are named with the run, and only to a person who may see them.
+        "payload": {} if ev.summary == left_out_tools.EVENT else ev.payload,
         "created_at": ev.created_at.isoformat(),
     }
 
 
-def _serialize_run(run: AgentRun, *, include_events: bool = False) -> dict:
+def _serialize_run(run: AgentRun, *, include_events: bool = False, labels=None, user=None) -> dict:
     entry = agent_registry.get_agent_entry(run.agent_id)
     event_count = getattr(run, "event_count", None)
     if event_count is None:
@@ -110,7 +131,8 @@ def _serialize_run(run: AgentRun, *, include_events: bool = False) -> dict:
         "persist_session": run.persist_session,
         "enforced_by": run.enforced_by,
         "has_privilege_override": run.privilege_override_id is not None,
-        "privilege_override": _serialize_override(run.privilege_override),
+        "privilege_override": _serialize_override(run.privilege_override, labels),
+        "continues": run.continues.run_id if run.continues_id else None,
         "cli_session_id": run.cli_session_id,
         "final_answer": run.final_answer,
         "error_detail": run.error_detail,
@@ -124,7 +146,8 @@ def _serialize_run(run: AgentRun, *, include_events: bool = False) -> dict:
         "created_at": run.created_at.isoformat(),
     }
     if include_events:
-        out["events"] = [_serialize_event(e) for e in run.events.all().order_by("seq", "id")]
+        out["events"] = [_serialize_event(e) for e in run.events.all()]
+        out.update(left_out_tools.of_run(user, run))
     return out
 
 
@@ -149,15 +172,21 @@ def agents_registry(request: Request) -> Response:
 def agent_runs(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "GET":
+        # Separate aggregates avoid multiplying every event by every proposal on each poll.
+        def count_for_run(model):
+            counts = model.objects.filter(run_id=OuterRef("pk")).order_by().values("run_id").annotate(n=Count("*"))
+            return Coalesce(Subquery(counts.values("n")), 0)
+
         qs = (
             AgentRun.objects.filter(proceeding=proceeding)
-            .select_related("proceeding", "user", "privilege_override__proceeding", "privilege_override__user")
+            .select_related("proceeding", "user", "continues", "privilege_override__proceeding", "privilege_override__user")
             .annotate(
-                event_count=Count("events", distinct=True),
-                proposal_count=Count("proposals", distinct=True),
+                event_count=count_for_run(AgentEvent),
+                proposal_count=count_for_run(Proposal),
             )[:50]
         )
-        return Response([_serialize_run(r, include_events=False) for r in qs])
+        labels = _override_labels(proceeding, (r.privilege_override for r in qs))
+        return Response([_serialize_run(r, labels=labels) for r in qs])
 
     form = AgentRunIn(data=request.data)
     form.is_valid(raise_exception=True)
@@ -186,12 +215,12 @@ def agent_runs(request: Request, code: str) -> Response:
 
     run = (
         AgentRun.objects.select_related(
-            "proceeding", "user", "privilege_override__proceeding", "privilege_override__user"
+            "proceeding", "user", "continues", "privilege_override__proceeding", "privilege_override__user"
         )
         .prefetch_related("events")
         .get(pk=run.pk)
     )
-    return Response(_serialize_run(run, include_events=True), status=202)
+    return Response(_serialize_run(run, include_events=True, user=request.user), status=202)
 
 
 @api_view(["GET"])
@@ -200,12 +229,12 @@ def agent_run_detail(request: Request, code: str, run_id: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     run = get_object_or_404(
         AgentRun.objects.select_related(
-            "proceeding", "user", "privilege_override__proceeding", "privilege_override__user"
+            "proceeding", "user", "continues", "privilege_override__proceeding", "privilege_override__user"
         ).prefetch_related("events"),
         proceeding=proceeding,
         run_id=run_id,
     )
-    return Response(_serialize_run(run, include_events=True))
+    return Response(_serialize_run(run, include_events=True, user=request.user))
 
 
 @api_view(["POST"])
@@ -214,14 +243,37 @@ def agent_run_cancel(request: Request, code: str, run_id: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     run = get_object_or_404(
         AgentRun.objects.select_related(
-            "proceeding", "user", "privilege_override__proceeding", "privilege_override__user"
+            "proceeding", "user", "continues", "privilege_override__proceeding", "privilege_override__user"
         ).prefetch_related("events"),
         proceeding=proceeding,
         run_id=run_id,
     )
     agent_runner.cancel_agent_run(run, request.user)
     run.refresh_from_db()
-    return Response(_serialize_run(run, include_events=True))
+    return Response(_serialize_run(run, include_events=True, user=request.user))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def agent_run_continue(request: Request, code: str, run_id: str) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    earlier = get_object_or_404(
+        AgentRun.objects.select_related("proceeding", "continues"), proceeding=proceeding, run_id=run_id
+    )
+    form = AgentRunContinueIn(data=request.data)
+    form.is_valid(raise_exception=True)
+    try:
+        run = agent_runner.continue_agent_run(
+            request.user, earlier, prompt=form.validated_data["prompt"],
+            auth_method=form.validated_data["auth_method"],
+        )
+    except agent_continue.ContinueRefused as exc:
+        return Response({"detail": str(exc)}, status=409)
+    except agent_launch.AgentLaunchRefused as exc:
+        return Response({"detail": str(exc)}, status=400)
+    except agent_runner.AgentRunError as exc:
+        return Response({"detail": str(exc)}, status=exc.status)
+    return Response(_serialize_run(run, include_events=True, user=request.user), status=202)
 
 
 @api_view(["GET"])
@@ -232,7 +284,8 @@ def privilege_overrides(request: Request, code: str) -> Response:
         AgentPrivilegeOverride.objects.filter(proceeding=proceeding)
         .select_related("proceeding", "user")[:100]
     )
-    return Response([_serialize_override(o) for o in qs])
+    labels = _override_labels(proceeding, qs)
+    return Response([_serialize_override(o, labels) for o in qs])
 
 
 def _require_agent_manage(request: Request, agent_id: str) -> tuple[agent_registry.AgentRegistryEntry | None, Response | None]:
@@ -275,12 +328,40 @@ def agent_install(request: Request, agent_id: str) -> Response:
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+def agent_version(request: Request, agent_id: str) -> Response:
+    """Use another version of the agent that is still on this computer."""
+    entry, err = _require_agent_manage(request, agent_id)
+    if err is not None:
+        return err
+    assert entry is not None
+    version = request.data.get("version")
+    try:
+        state = agent_installer.use_version(entry.id, version if isinstance(version, str) else "")
+    except (agent_installer.AgentInstallError, agent_launch.AgentLaunchRefused) as exc:
+        return Response({"detail": str(exc)}, status=400)
+    audit.record(
+        request.user,
+        actions.SETTINGS_AI,
+        target=("agent", entry.id, entry.display_name),
+        detail={"action": "use_version", "version": version},
+    )
+    return Response(
+        {"agent_id": entry.id, "install_state": state, "kept_versions": agent_installer.kept_versions(entry.id)}
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def agent_login(request: Request, agent_id: str) -> Response:
     entry, err = _require_agent_manage(request, agent_id)
     if err is not None:
         return err
     assert entry is not None
     api_key = str((request.data or {}).get("api_key") or "").strip() or None
+    if api_key and key_store.available():
+        # This sign-in writes the key into the agent's own folder; this computer's password store keeps it instead.
+        return Response({"detail": f"Save the key with the API key button. It is kept in {key_store.place()}."},
+                        status=409)
     try:
         session = agent_installer.start_login(entry.id, api_key=api_key)
     except (agent_installer.AgentInstallError, agent_launch.AgentLaunchRefused) as exc:
@@ -298,6 +379,26 @@ def agent_login(request: Request, agent_id: str) -> Response:
             "auth": agent_installer.check_auth_status(entry.id, force=bool(api_key)),
         }
     )
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def agent_key(request: Request, agent_id: str) -> Response:
+    """Save, replace or remove an agent's API key in this computer's keychain. The key is never returned."""
+    entry, err = _require_agent_manage(request, agent_id)
+    if err is not None:
+        return err
+    assert entry is not None
+    refused = change_saved_key(request, key_store.agent_slot(entry.id))
+    if refused is not None:
+        return refused
+    audit.record(
+        request.user,
+        actions.SETTINGS_AI,
+        target=("agent", entry.id, entry.display_name),
+        detail={"change": "key_removed" if request.method == "DELETE" else "key_saved"},
+    )
+    return Response({"agent_id": entry.id, "key": agent_registry.key_state(entry)})
 
 
 @api_view(["POST"])

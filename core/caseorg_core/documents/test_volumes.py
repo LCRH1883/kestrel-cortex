@@ -65,7 +65,10 @@ def make_backup(settings, tmp_path, tamper: bool = False) -> BackupRecord:
     stamp = uuid.uuid4().hex[:12]
     inner = tmp_path / f"vault-{stamp}.tar"
     with tarfile.open(inner, "w") as tf:
-        tf.add(settings.VAULT_DIR / "blobs", arcname="blobs")
+        for rel in ("blobs", "inbox/blobs", "cases"):
+            target = settings.VAULT_DIR / rel
+            if target.exists():
+                tf.add(target, arcname=rel)
     archive = folder / f"cortex-case-backup-{stamp}.tar.gz"
     with tarfile.open(archive, "w:gz") as gz:
         gz.add(inner, arcname="vault.tar")

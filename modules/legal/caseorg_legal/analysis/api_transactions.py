@@ -16,6 +16,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from caseorg_core import audit
+from caseorg_core.cases.merge_models import with_merged
 from caseorg_core.cases.models import Party, Proceeding
 from caseorg_core.citations import services as citations
 from caseorg_core.documents import scope
@@ -63,7 +64,7 @@ def _filtered(query, proceeding, data):
     if "person" in data:
         # A reviewed name must occur inside the cited row, not merely on its page or elsewhere in the document.
         mentions = MentionDecision.objects.filter(
-            proceeding=proceeding, party_id=data["person"], outcome__in=MentionDecision.WITH_PERSON,
+            proceeding=proceeding, party_id__in=with_merged([data["person"]]), outcome__in=MentionDecision.WITH_PERSON,
             anchor__run_id=OuterRef("anchor__run_id"), anchor__version_id=OuterRef("anchor__version_id"),
             anchor__segments__0__block_id=OuterRef("anchor__segments__0__block_id"),
             anchor__segments__0__start__gte=OuterRef("anchor__segments__0__start"),
@@ -119,7 +120,7 @@ def _balance(value):
         raise Changed from exc
 
 
-def _records(query, sources):
+def _records(query, sources, *, on_changed=None, include_source_key=False):
     """Validate pinned text in small batches. Never dereference a block outside an authorized reading."""
     query = query.select_related("anchor__version", "anchor__run").order_by("-pk")
     for group in batched(query.iterator(chunk_size=100), 100):
@@ -142,26 +143,40 @@ def _records(query, sources):
                     or decision.date is None or decision.amount is None or not decision.amount.is_finite()
                     or a.run_id not in identities or meta.get("reading") != str(identities[a.run_id])
                     or not valid_position(a, blocks=blocks)):
+                if on_changed is not None:
+                    on_changed(decision.pk)
+                    continue
                 raise Changed
             position = (f"PDF p. {a.page_start}" if a.page_start is not None
                         else citations.spreadsheet_label(a, blocks=blocks))
             if not position:
+                if on_changed is not None:
+                    on_changed(decision.pk)
+                    continue
                 raise Changed
             if a.page_start is None and any(
                 attr.get("hidden") for segment in a.segments
                 for attr in blocks[segment["block_id"]].geometry.get("attributes", {}).values()
             ):
                 flags = [*flags, "Includes hidden workbook cells"]
+            try:
+                balance = _balance(meta.get("balance", ""))
+            except Changed:
+                if on_changed is None:
+                    raise
+                on_changed(decision.pk)
+                continue
             yield {
                 "id": decision.pk, "date": decision.date.isoformat(), "posting_date": meta.get("posting_date", ""),
                 "description": decision.description, "account": meta.get("account", ""),
                 "amount": str(decision.amount), "currency": decision.currency, "direction": decision.direction,
-                "balance": _balance(meta.get("balance", "")), "source": version.evidence_item.label,
+                "balance": balance, "source": version.evidence_item.label,
                 "version": version.number,
                 "generation": a.run.generation, "position": position, "quote": a.quote, "page": a.page_start,
                 "anchor": a.pk, "reviewed_at": decision.created_at.isoformat(), "flags": flags,
                 "reviewer": recorded_reviewer(meta),
                 "source_hash": version.blob.sha256, "quote_hash": a.quote_sha256,
+                **({"source_key": meta.get("source_key", ""), "locator": decision.locator} if include_source_key else {}),
             }
 
 
@@ -273,3 +288,17 @@ def export_transactions(request, code):
     response = HttpResponse(payload, content_type="text/csv; charset=utf-8", headers=NO_STORE)
     response["Content-Disposition"] = 'attachment; filename="private-transactions.csv"'
     return response
+
+
+
+@api_view(["GET"])
+def transaction_summary(request, code):
+    from .services.transaction_summary import summarize
+
+    proceeding = get_object_or_404(Proceeding, code=code)
+    form = Filters(data=request.query_params)
+    form.is_valid(raise_exception=True)
+    try:
+        return Response(summarize(request.user, proceeding, form.validated_data), headers=NO_STORE)
+    except Changed:
+        return _changed()

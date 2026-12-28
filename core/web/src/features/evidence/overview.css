@@ -1,41 +1,36 @@
-.ev-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
+/* Where a file is used: one row per record, under the name of its group. */
+.ev-places { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 
-.ev-overview-heading {
-  color: var(--ink-muted);
+.ev-place { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.ev-place > svg, .ev-place > .anticon { flex: none; margin-top: 3px; color: var(--c-text-2); }
+.ev-place-text { flex: 1; display: grid; min-width: 0; }
+.ev-place .ref-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-self: start; max-width: 100%; }
+.ev-place .ref-link:focus-visible { white-space: normal; overflow-wrap: anywhere; }
+.ev-place-detail { color: var(--c-text-2); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.ev-place-locked {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 7px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  line-height: 20px;
+  font-weight: 500;
 }
 
-.ev-overview ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* The same list in "Move to Trash?": words only, scrolled when long. */
+.trash-uses { margin-block: 12px; }
+.trash-uses-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+.trash-uses-list:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.trash-uses-list h3 { margin: 8px 0 2px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--c-text-2); }
+.trash-uses-list .ev-places { gap: 2px; }
+.trash-uses-list .ev-places > li { display: flex; align-items: flex-start; gap: 8px; min-height: 0; padding-block: 2px; }
+.trash-uses-list .ev-places > li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-.ev-overview .ref-link {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 2px 0;
-}
-
-.ev-overview .ref-link:focus-visible {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.ev-overview summary {
-  color: var(--c-accent);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.ev-overview details[open] summary span:first-child,
-.ev-overview details:not([open]) summary span:last-child {
-  display: none;
-}
+.ev-places-more { margin-top: 10px; }
+.ev-places-more[open] { display: grid; gap: 10px; }
+.ev-places-more summary { color: var(--c-link); font-size: 12px; cursor: pointer; }
+.ev-places-more[open] summary span:first-child,
+.ev-places-more:not([open]) summary span:last-child { display: none; }

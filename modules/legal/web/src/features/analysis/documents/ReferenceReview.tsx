@@ -6,7 +6,8 @@ import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatUrl, readerUrl } from "@caseorg/ui/links/urls";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
-import { Toolbar } from "@caseorg/ui/shell/parts";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { FoundHeader } from "./FoundHeader";
 
 type Reference = {
   key: string; name: string; kind: string; task: number | null; more: boolean;
@@ -35,7 +36,7 @@ function ReferenceRow({ code, path, row, refresh }: {
     onSuccess: async () => { setConfirm(false); await refresh(); },
   });
   return <li>
-    <h4>{row.name} <small>· {row.kind}</small></h4>
+    <h3>{row.name} <small>· {row.kind}</small></h3>
     {row.matches.length ? <>
       <p>{row.task ? "A named match is now available. Check it before completing the search task." :
         "Named matches. Check whether they are the material referred to."}</p>
@@ -87,30 +88,33 @@ export function ReferenceReview({ code }: { code: string }) {
   });
   const review = !query.isError && !query.isFetching ? query.data : undefined;
   return <Workspace id="material-references">
-    <Toolbar><Button size="small" onClick={() => setParams({})}>Document runs</Button>
-      <strong>Referenced material</strong>
-      {anchor && <Button size="small" loading={query.isFetching} onClick={() => void query.refetch()}>Recheck after import</Button>}
-    </Toolbar>
-    <div className="an-body an-pad">
-      <p>Check named attachments, reports, photos, or earlier messages from one cited passage. Use a Reader passage link.</p>
-      <Input.Search aria-label="Source passage link" placeholder="Reader passage link or anchor ID" value={input}
-        onChange={(event) => setInput(event.target.value)} enterButton="Review references"
-        disabled={query.isFetching} onSearch={() => {
-          if (!match) return;
-          if (match[1] === anchor) void query.refetch();
-          else setParams({ view: "references", anchor: match[1] });
-        }} />
+    <FoundHeader code={code} tab="references" actions={anchor &&
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>Recheck after import</Button>} />
+    <div className="an-body di-references" id="found-content">
+      <p className="muted">Check named attachments, reports, photos, or earlier messages from one cited passage. Use a Reader passage link.</p>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (!match || query.isFetching) return;
+        if (match[1] === anchor) void query.refetch();
+        else setParams({ view: "references", anchor: match[1] });
+      }}>
+        <Space.Compact block>
+          <Input aria-label="Source passage link" placeholder="Reader passage link or anchor ID" value={input} allowClear
+            onChange={(event) => setInput(event.target.value)} disabled={query.isFetching} />
+          <Button htmlType="submit" disabled={query.isFetching}>Review references</Button>
+        </Space.Compact>
+      </form>
       {input && !match && <p>Use a passage link with an anchor, not a document-only link.</p>}
       {query.isFetching && <Spin />}
       {query.error && <Alert type="error" title={query.error.message} />}
       {review && <>
-        <blockquote><RefLink to={readerUrl(code, review.source.source, review.source.version, review.source.page,
+        <blockquote className="di-snippet"><RefLink to={readerUrl(code, review.source.source, review.source.version, review.source.page,
           { anchor: review.source.anchor })}>{review.source.source} · v{review.source.version}</RefLink>: {review.source.quote}</blockquote>
         <p>Selection: versions currently visible in this case.
-          {review.coverage.first && review.coverage.last && ` Import dates: ${review.coverage.first.slice(0, 10)} to ${review.coverage.last.slice(0, 10)}.`}
+          {review.coverage.first && review.coverage.last && ` Import dates: ${formatDate(review.coverage.first)} to ${formatDate(review.coverage.last)}.`}
           {" "}Only explicitly named references are checked. An unresolved result does not establish absence.</p>
         {review.limited && <Alert type="warning" title="This passage exceeded the reference review limits." />}
-        {review.references.length ? <ol>{review.references.map((row) =>
+        {review.references.length ? <ol className="di-refs">{review.references.map((row) =>
           <ReferenceRow key={row.key} code={code} path={path} row={row} refresh={query.refetch} />)}</ol>
           : <p>No explicitly named reference found in this passage.</p>}
       </>}

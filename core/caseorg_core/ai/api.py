@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
@@ -17,10 +15,11 @@ from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.review import policy
+from caseorg_core.transcripts import shown_words
 
 from .models import AiProfile, AiQuestion, McpToken
 from .services import embeddings as embedding_service
-from .services import model_catalog
+from .services import key_store, left_out, model_catalog
 from .services import providers as provider_service
 from .services import scope as ai_scope
 from .services import snippets as snippet_service
@@ -50,6 +49,23 @@ class AiProfileIn(serializers.Serializer):
     timeout_s = serializers.IntegerField(min_value=1, max_value=600, required=False, default=60)
     is_default = serializers.BooleanField(required=False, default=False)
 
+    def validate(self, attrs):
+        current = self.instance
+        profile = AiProfile(**{
+            field: attrs.get(field, getattr(current, field, ""))
+            for field in ("kind", "destination", "base_url", "model_id")
+        })
+        current_model = model_catalog.current_model_id(profile.kind, profile.model_id)
+        if current_model != profile.model_id:
+            attrs["model_id"] = profile.model_id = current_model
+        profile.enforce_destination()
+        if profile.destination == policy.LOCAL_AI and profile.base_url:
+            try:
+                provider_service.chat_base(profile)
+            except provider_service.ProviderError as exc:
+                raise serializers.ValidationError({"base_url": str(exc)}) from exc
+        return attrs
+
     def validate_api_key_env(self, value: str) -> str:
         val = value.strip()
         if val and not val.replace("_", "").isalnum():
@@ -77,6 +93,16 @@ class QuestionIn(serializers.Serializer):
         default="",
     )
     fast_mode = serializers.BooleanField(required=False, default=False)
+    destination = serializers.ChoiceField(choices=AiProfile.Destination.choices, required=False)
+    # Ask about these evidence items only (the selection); omitted or empty = the whole case.
+    labels = serializers.ListField(
+        child=serializers.CharField(max_length=64, allow_blank=True), required=False, default=list, max_length=200
+    )
+
+    def validate_labels(self, labels):
+        if labels and not any(labels):
+            raise serializers.ValidationError("Select a valid item or explicitly choose the whole case.")
+        return labels
 
 
 class ProposeSnippetIn(serializers.Serializer):
@@ -107,12 +133,8 @@ class McpTokenIn(serializers.Serializer):
 
 
 def _profile_payload(p: AiProfile) -> dict:
-    env_name = (p.api_key_env or "").strip()
-    if not env_name:
-        if p.kind == AiProfile.Kind.OPENAI:
-            env_name = "OPENAI_API_KEY"
-        elif p.kind == AiProfile.Kind.ANTHROPIC:
-            env_name = "ANTHROPIC_API_KEY"
+    key_name = provider_service.key_name(p)
+    key = key_store.state(key_store.provider_slot(key_name), key_name)
     catalog = model_catalog.PROVIDER_MODEL_CATALOG.get(p.kind, {})
     return {
         "id": p.id,
@@ -131,7 +153,8 @@ def _profile_payload(p: AiProfile) -> dict:
         "embedding_base_url": p.embedding_base_url,
         "embedding_model_id": p.embedding_model_id,
         "api_key_env": p.api_key_env,
-        "has_api_key": bool(env_name and os.environ.get(env_name, "").strip()),
+        "has_api_key": key["source"] is not None,
+        "key": key,
         "enabled": p.enabled,
         "supports_tools": p.supports_tools,
         "supports_embeddings": p.supports_embeddings,
@@ -161,9 +184,19 @@ def _require_ai_settings_permission(request: Request) -> Response | None:
     return None
 
 
-def _question_payload(q: AiQuestion, *, user, proceeding: Proceeding) -> dict:
+def _question_payload(q: AiQuestion, *, user, proceeding: Proceeding, citations=None) -> dict:
     # Re-filter citations at read time so revoked grants take effect immediately.
-    citations = ai_scope.filter_citations(user, proceeding, q.citations or [], destination=policy.UI)
+    if citations is None:
+        citations = ai_scope.filter_citations(user, proceeding, q.citations or [], destination=policy.UI)
+    # Whole-case answers saved before tool tracking may contain text from unrecorded reads.
+    tracked = citations and all(c.get("sources_complete") for c in citations)
+    legacy = q.answer and not q.scope_labels and not tracked
+    unavailable = len(citations) != len(q.citations or [])
+    answer = q.answer
+    if unavailable:
+        answer = "Cited source no longer available."
+    elif legacy:
+        answer = "This older answer has an incomplete source history. Ask the question again."
     return {
         "id": q.id,
         "proceeding": proceeding.code,
@@ -172,10 +205,15 @@ def _question_payload(q: AiQuestion, *, user, proceeding: Proceeding) -> dict:
         "model_id": q.model_id or (q.profile.model_id if q.profile_id else ""),
         "reasoning_effort": q.reasoning_effort or (q.profile.reasoning_effort if q.profile_id else ""),
         "fast_mode": bool(q.fast_mode),
-        "destination": q.profile.destination if q.profile_id else None,
+        "destination": q.requested_destination,
         "question": q.question,
-        "answer": q.answer,
-        "citations": citations,
+        "scope_labels": [] if unavailable else list(q.scope_labels or []),
+        "answer": answer,
+        "citations": [] if unavailable or legacy else [
+            {key: value for key, value in c.items() if key != "sources_complete"}
+            for c in citations if c.get("cited", True)
+        ],
+        "left_out": [] if unavailable or legacy else left_out.shown(user, proceeding, q.left_out),
         "status": q.status,
         "error_detail": q.error_detail,
         "started_at": q.started_at.isoformat() if q.started_at else None,
@@ -237,11 +275,13 @@ def profile_detail(request: Request, profile_id: int) -> Response:
     if request.method == "DELETE":
         _audit_settings(request, "profile_deleted", profile, {})
         profile.delete()
+        _remove_unused_key(provider_service.key_name(profile))
         return Response({"deleted": profile_id})
 
-    form = AiProfileIn(data=request.data, partial=True)
+    form = AiProfileIn(profile, data=request.data, partial=True)
     form.is_valid(raise_exception=True)
     data = dict(form.validated_data)
+    old_key_name = provider_service.key_name(profile)
     try:
         with transaction.atomic():
             if data.get("is_default"):
@@ -252,6 +292,51 @@ def profile_detail(request: Request, profile_id: int) -> Response:
     except IntegrityError:
         return Response({"detail": "An AI profile with that name already exists."}, status=409)
     _audit_settings(request, "profile_changed", profile, data)
+    if provider_service.key_name(profile) != old_key_name:
+        _remove_unused_key(old_key_name)
+    return Response(_profile_payload(profile))
+
+
+def _remove_unused_key(name: str) -> None:
+    """Do not leave a saved key behind that no provider uses any more. The profile change stands either way."""
+    slot = key_store.provider_slot(name)
+    if any(provider_service.key_name(p) == name for p in AiProfile.objects.all()):
+        return
+    if key_store.state(slot, name)["saved"]:
+        try:
+            key_store.remove(slot)
+        except key_store.KeyStoreError:
+            pass  # Logged by the key store.
+
+
+def change_saved_key(request: Request, slot: str) -> Response | None:
+    """PUT saves the key in ``{"key": …}``, DELETE removes it. The answer to a refusal, or None when it is done."""
+    if not key_store.available():
+        return Response({"detail": key_store.why_not()}, status=409)
+    if not slot:
+        return Response({"detail": "Give the key a name in this provider's settings first."}, status=400)
+    try:
+        if request.method == "DELETE":
+            key_store.remove(slot)
+        else:
+            value = request.data.get("key") if isinstance(request.data, dict) else None
+            key_store.save(slot, value if isinstance(value, str) else "")
+    except key_store.KeyStoreError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return None
+
+
+@api_view(["PUT", "DELETE"])
+def profile_key(request: Request, profile_id: int) -> Response:
+    """Save, replace or remove a provider's key in this computer's keychain. The key is never returned."""
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
+    profile = get_object_or_404(AiProfile, id=profile_id)
+    refused = change_saved_key(request, key_store.provider_slot(provider_service.key_name(profile)))
+    if refused is not None:
+        return refused
+    _audit_settings(request, "key_removed" if request.method == "DELETE" else "key_saved", profile, {})
     return Response(_profile_payload(profile))
 
 
@@ -279,13 +364,18 @@ def questions(request: Request, code: str) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "GET":
         qs = AiQuestion.objects.filter(proceeding=proceeding).select_related("profile")[:50]
-        return Response([_question_payload(q, user=request.user, proceeding=proceeding) for q in qs])
+        citations = ai_scope.ui_citations(request.user, proceeding, qs)
+        return Response(shown_words.cited(proceeding, [
+            _question_payload(q, user=request.user, proceeding=proceeding, citations=citations[q.pk]) for q in qs]))
 
     form = QuestionIn(data=request.data)
     form.is_valid(raise_exception=True)
     profile = None
     if form.validated_data.get("profile_id"):
         profile = get_object_or_404(AiProfile, id=form.validated_data["profile_id"])
+    expected = form.validated_data.get("destination")
+    if expected and (not profile or profile.destination != expected):
+        return Response({"detail": "The AI service changed. Select a service again."}, status=409)
     q = provider_service.enqueue_question(
         request.user,
         proceeding,
@@ -294,16 +384,37 @@ def questions(request: Request, code: str) -> Response:
         model_id=form.validated_data.get("model_id", ""),
         reasoning_effort=form.validated_data.get("reasoning_effort", ""),
         fast_mode=bool(form.validated_data.get("fast_mode", False)),
+        scope_labels=form.validated_data.get("labels") or [],
     )
     http_status = 202 if q.status == AiQuestion.Status.QUEUED else 201
-    return Response(_question_payload(q, user=request.user, proceeding=proceeding), status=http_status)
+    return Response(shown_words.cited(proceeding, [_question_payload(q, user=request.user, proceeding=proceeding)])[0], status=http_status)
 
 
 @api_view(["GET"])
 def question_detail(request: Request, code: str, question_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     q = get_object_or_404(AiQuestion.objects.select_related("profile"), id=question_id, proceeding=proceeding)
-    return Response(_question_payload(q, user=request.user, proceeding=proceeding))
+    return Response(shown_words.cited(proceeding, [_question_payload(q, user=request.user, proceeding=proceeding)])[0])
+
+
+@api_view(["POST"])
+def question_cancel(request: Request, code: str, question_id: int) -> Response:
+    """Stop a question that is still waiting for the background worker (AI activity → Stop).
+
+    A question the worker has already claimed cannot be interrupted; the worker only claims queued questions,
+    so a stopped one is never run.
+    """
+    proceeding = get_object_or_404(Proceeding, code=code)
+    q = get_object_or_404(AiQuestion, id=question_id, proceeding=proceeding)
+    stopped = AiQuestion.objects.filter(id=q.id, status=AiQuestion.Status.QUEUED).update(
+        status=AiQuestion.Status.CANCELLED,
+        error_detail="Stopped before it started.",
+        finished_at=timezone.now(),
+    )
+    if not stopped:
+        return Response({"detail": "Only a question still waiting to start can be stopped."}, status=409)
+    q.refresh_from_db()
+    return Response(shown_words.cited(proceeding, [_question_payload(q, user=request.user, proceeding=proceeding)])[0])
 
 
 # ------------------------------------------------------------------ snippets
@@ -453,3 +564,26 @@ def revoke_mcp_token(request: Request, token_id: int) -> Response:
         audit.record(request.user, actions.SETTINGS_AI, target=("access token", token.id, token.name),
                      proceeding=token.proceeding, detail={"change": "token_revoked"})
     return Response(_token_payload(token))
+
+
+@api_view(["GET", "PATCH"])
+def embedded_models(request: Request) -> Response:
+    from .services import local_settings
+
+    if not local_settings.desktop():
+        return Response({"desktop": False})
+    denied = _require_ai_settings_permission(request)
+    if denied is not None:
+        return denied
+    if request.method == "PATCH":
+        data = request.data
+        if (not isinstance(data, dict) or not isinstance(data.get("key"), str)
+                or not isinstance(data.get("enabled"), bool)):
+            return Response({"detail": "Choose a model and a switch setting."}, status=400)
+        try:
+            local_settings.update(data["key"], data["enabled"])
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        except OSError:
+            return Response({"detail": "Could not save this computer’s settings."}, status=503)
+    return Response({"desktop": True, **local_settings.options()})

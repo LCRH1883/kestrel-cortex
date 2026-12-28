@@ -44,7 +44,7 @@ curl() {
       fingerprint=s-181-cb41c5
       if [[ -f switched ]]; then
         commit=$sha v=$version
-        if [[ $problem != old_schema ]]; then fingerprint=s-203-1eab82; fi
+        if [[ $problem != old_schema ]]; then fingerprint=s-294-66e156; fi
       else commit=$old v=0.9.21; fi
       printf '{"version":"%s","commit":"%s","schema":{"status":"up_to_date","fingerprint":"%s"},"sync_protocol":2}\n' "$v" "$commit" "$fingerprint" ;;
     *) return 0 ;;
@@ -122,7 +122,7 @@ class Nas(unittest.TestCase):
         self.initial = 'PRESERVE=synthetic-private\nSERVER_IMAGE=server:old\nWEB_IMAGE=web:old\n'
         self.env.write_text(self.initial)
 
-    def execute(self, action='deploy-registry', *, problem='', version='0.10.0', server=SERVER, bad_id=False, ok=True):
+    def execute(self, action='deploy-registry', *, problem='', version='0.18.0', server=SERVER, bad_id=False, ok=True):
         (self.config / 'state').write_text('RUNNING\n')
         ops = self.config / 'ops'
         ops.write_text('')
@@ -193,7 +193,7 @@ class Nas(unittest.TestCase):
         self.assertEqual(self.env.read_text(), self.initial)
 
     def test_preflight_fails_closed(self):
-        for options in [dict(version='0.9.21'), dict(version='0.9.23'), dict(version='0.9.24'), dict(version='0.9.25'), dict(version='0.9.9'), dict(server='untrusted:latest'),
+        for options in [dict(version='0.9.21'), dict(version='0.9.23'), dict(version='0.9.24'), dict(version='0.9.25'), dict(version='0.9.26'), dict(version='0.10.1'), dict(version='0.10.2'), dict(version='0.10.3'), dict(version='0.10.6'), dict(version='0.10.9'), dict(version='0.9.9'), dict(server='untrusted:latest'),
                         *(dict(problem=p) for p in ['busy', 'lock', 'dump', 'pairing'])]:
             with self.subTest(options=options):
                 self.assertNotIn('stop', self.execute(ok=False, **options))

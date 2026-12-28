@@ -1,9 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Popconfirm, Select } from "antd";
+import { App, Button, Popconfirm } from "antd";
 import { useEffect, useState } from "react";
+import { FolderOpenOutlined } from "@caseorg/ui/icons";
 import { api, type Proceeding } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { correspondenceUrl } from "@caseorg/ui/links/urls";
+import { MAX_CASES } from "../inbox/caseHintWords";
+import { CasePick } from "../inbox/CasePick";
+import { Disclosure } from "../inbox/Disclosure";
+import "../inbox/inboxMailWorkspace.css";
 import type { AssignResponse, InboxRow } from "../inbox/types";
 
 /** The cases a row is in (approved), each once. */
@@ -11,12 +16,17 @@ export const casesOf = (row: InboxRow) => [
   ...new Set(row.proceedings.filter((g) => g.status === "approved").map((g) => g.code)),
 ];
 
-/** Take an item (and its attachments) out of one case. It goes back to Unsorted unless another case has it. */
-export async function removeFromCase(code: string, label: string): Promise<void> {
-  await api(`proceedings/${encodeURIComponent(code)}/evidence/${encodeURIComponent(label)}/move`, {
+/** Take an item (and its attachments) out of one case. It goes back to To file unless another case has it.
+ * `not_released`: why it can't be filed in another case yet. */
+export function takeOutOfCase(code: string, label: string, reason: string) {
+  return api<{ not_released?: string[] }>(`proceedings/${encodeURIComponent(code)}/evidence/${encodeURIComponent(label)}/move`, {
     method: "POST",
-    body: JSON.stringify({ to: "inbox", reason: "Removed from this case" }),
+    body: JSON.stringify({ to: "inbox", reason }),
   });
+}
+
+export async function removeFromCase(code: string, label: string): Promise<void> {
+  await takeOutOfCase(code, label, "Removed from this case");
 }
 
 export function useRemoveFromCase() {
@@ -34,7 +44,7 @@ export function useRemoveFromCase() {
 }
 
 /**
- * Sort correspondence: the cases an email or letter is in (each can be removed), and "Move to case" for one or more
+ * Sort correspondence: the cases an email or letter is in (each can be removed), and "File in a case" for one or more
  * selected rows. An email's attachments always go with it. Nothing else to choose.
  */
 export function MoveToCase({ rows, onDone }: { rows: InboxRow[]; onDone?: () => void }) {
@@ -69,67 +79,46 @@ export function MoveToCase({ rows, onDone }: { rows: InboxRow[]; onDone?: () => 
     onError: (e: Error) => message.error(e.message),
   });
 
-  return (
-    <div className="form-rows" style={{ padding: "8px 12px", display: "grid", gap: 8 }}>
-      {single && (
-        <div>
-          <div className="muted" style={{ fontSize: 12 }}>In</div>
-          {inCases.length === 0 ? (
-            <div className="muted">No case yet (Unsorted)</div>
-          ) : (
-            inCases.map((c) => (
-              <div key={c} style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
-                <RefLink to={correspondenceUrl(c, single.label)} title={`Open ${single.label} in ${c}`}>
-                  <span className="mono">{c}</span>
-                </RefLink>
-                <Popconfirm
-                  title={`Remove ${single.label} from ${c}?`}
-                  description={
-                    inCases.length > 1
-                      ? "It stays in the other cases. Its attachments leave with it."
-                      : "It goes back to Unsorted. Its attachments go with it."
-                  }
-                  okText="Remove"
-                  onConfirm={() => remove.mutate({ code: c, label: single.label })}
-                >
-                  <Button size="small" type="link" style={{ padding: 0, height: 20 }} loading={remove.isPending}>
-                    Remove from case
-                  </Button>
-                </Popconfirm>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-      <Select
-        size="small"
-        mode="multiple"
-        aria-label="Cases to move to"
-        placeholder={rows.length > 1 ? `Move ${rows.length} items to…` : "Move to case…"}
-        style={{ width: "100%" }}
-        showSearch={{ optionFilterProp: "label" }}
+  const form = (
+    <div className="move-cases">
+      <CasePick
+        multiple
+        ids={ids}
+        label={rows.length > 1 ? `File ${rows.length} items in` : "File in"}
         value={chosen}
-        onChange={setChosen}
+        onChange={(codes) => setChosen(codes.slice(0, MAX_CASES))}
         disabled={move.isPending}
-        options={(proceedings.data ?? [])
-          .filter((p) => !inAll.has(p.code))
-          .map((p) => ({ value: p.code, label: `${p.code} · ${p.title}` }))}
+        empty={proceedings.isPending ? "Loading cases…" : "It is already in every case."}
+        cases={(proceedings.data ?? []).filter((p) => !inAll.has(p.code))}
       />
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <Button
-          size="small"
-          type="primary"
-          disabled={!chosen.length}
-          loading={move.isPending}
-          onClick={() => move.mutate()}
-        >
-          {chosen.length > 1 ? `Move to ${chosen.length} cases` : chosen.length ? `Move to ${chosen[0]}` : "Move to case"}
-        </Button>
-      </div>
-      <p className="note" style={{ margin: 0 }}>
-        Attachments always go with their email. It stays correspondence: use Convert to evidence in the case to make
-        an evidence copy.
-      </p>
+      <Button block type="primary" icon={<FolderOpenOutlined aria-hidden />} disabled={!chosen.length} loading={move.isPending}
+        onClick={() => move.mutate()}>
+        {chosen.length > 1 ? `File in ${chosen.length} cases` : chosen.length ? `File in ${chosen[0]}` : "File in a case"}
+      </Button>
+      <p className="note">Attachments go with their email. It stays correspondence, not evidence.</p>
+    </div>
+  );
+  return (
+    <div className="move-cases">
+      {single && inCases.map((c) => (
+        <div key={c} className="move-case-in">
+          <span className="muted">In</span>
+          <RefLink className="id" to={correspondenceUrl(c, single.label)} title={`Open ${single.label} in ${c}`}>{c}</RefLink>
+          <Popconfirm
+            title={`Remove ${single.label} from ${c}?`}
+            description={
+              inCases.length > 1
+                ? "It stays in the other cases. Its attachments leave with it."
+                : "It goes back to Inbox → Mail (To file). Its attachments go with it."
+            }
+            okText="Remove"
+            onConfirm={() => remove.mutate({ code: c, label: single.label })}
+          >
+            <Button size="small" type="link" loading={remove.isPending}>Remove from case</Button>
+          </Popconfirm>
+        </div>
+      ))}
+      {inCases.length ? <Disclosure label="File in another case">{form}</Disclosure> : form}
     </div>
   );
 }

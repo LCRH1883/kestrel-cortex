@@ -1,0 +1,211 @@
+/* The rich note editor's "/" menu, choosing an item to link, links from a block, and the printed page. */
+
+/* Slash command floating menu */
+.rn-slash-menu {
+  position: absolute;
+  z-index: 40;
+  width: 280px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--c-centre);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  box-shadow: var(--c-shadow-pop);
+  padding: 4px;
+}
+
+.rn-slash-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rn-slash-item:hover,
+.rn-slash-item.is-active {
+  background: var(--c-selected);
+}
+
+.rn-slash-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.rn-slash-hint {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+/* Reference / block-link picker modal */
+.rn-picker-excerpt {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.rn-picker-list {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+}
+
+.rn-picker-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-centre);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rn-picker-item:last-child {
+  border-bottom: 0;
+}
+
+.rn-picker-item:hover {
+  background: var(--c-row-hover);
+}
+
+.rn-picker-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--c-text);
+}
+
+.rn-picker-ref {
+  flex: none;
+  font-size: 12px;
+}
+
+.rn-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rn-picker-search > .ant-input-affix-wrapper {
+  flex: 1;
+}
+
+.rn-picker-kind {
+  flex: none;
+  width: 84px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--c-text-3);
+}
+
+.rn-block-link-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* Block links in right panel */
+.rn-block-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rn-block-link-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rn-block-link-target {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rn-block-link-excerpt {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Print header hidden on screen, shown on print */
+.rn-print-header {
+  display: none;
+}
+
+@media print {
+  header,
+  nav,
+  aside,
+  .tb,
+  .rn-toolbar,
+  .rn-slash-menu,
+  .u4-line,
+  .u4-alert,
+  .ws-left,
+  .ws-right {
+    display: none !important;
+  }
+
+  .draft-editor,
+  .draft-body,
+  .rn-wrap,
+  .rn-scroll {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .rn-print-header {
+    display: block !important;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #999;
+  }
+
+  .rn-print-code {
+    font-size: 12px;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .rn-print-title {
+    margin: 4px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #000;
+  }
+
+  .rn-editor-host {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .rn-prosemirror a.rn-link[href^="/c/"],
+  .rn-prosemirror a.rn-link[href^="caseorg://"] {
+    border: 1px solid #999 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

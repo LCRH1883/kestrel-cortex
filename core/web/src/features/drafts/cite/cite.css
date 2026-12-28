@@ -100,6 +100,22 @@
   align-items: center;
   gap: 6px;
 }
+.cite-short > span {
+  white-space: nowrap;
+}
+.cite-short > input {
+  width: 96px;
+}
+.cite-para-note a {
+  margin-inline: 4px 8px;
+}
+.cite-para-note {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.cite-para-note:empty {
+  display: none;
+}
 .cite-preview {
   border-top: 1px solid var(--c-line);
   padding-top: 6px;

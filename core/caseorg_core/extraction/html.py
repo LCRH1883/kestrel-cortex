@@ -15,7 +15,6 @@ served with a CSP that blocks all network loads and rendered in an
 `<iframe sandbox="">`, so even a sanitizer miss cannot run or load anything.
 """
 
-import codecs
 import hashlib
 import re
 from dataclasses import dataclass, field
@@ -26,48 +25,20 @@ from django.utils.html import escape
 from lxml import etree
 
 from . import pdf
+from .html_encoding import decode as decode, decoded_markup
+from .html_layout import hidden as _hidden, positions_in, remove_hidden
 from .models import Rendition
 from .pdf import DerivedFile, Extracted, SectionText, StepFailed
 
-PIPELINE = "html-v1"
+PIPELINE = "html-v3"
 MAX_BLOCK_KEY = 200
 MAX_DATA_IMAGE = 2 * 1024 * 1024
 PREVIEW_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
 
 # ------------------------------------------------------------------ decoding
 
-META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_\-:.]+)""", re.I)
-XML_DECL = re.compile(r"^\s*<\?xml[^>]*\?>", re.I)
-# WHATWG encoding labels that Python spells differently or treats more narrowly.
-WHATWG = {"euc-kr": "cp949", "ks_c_5601-1987": "cp949", "iso-8859-1": "cp1252", "latin1": "cp1252",
-          "ascii": "cp1252", "us-ascii": "cp1252", "windows-874": "cp874", "x-user-defined": "cp1252"}
-
-
-def decode(raw: bytes) -> tuple[str, dict]:
-    """Decode like a browser would, without guessing wildly. Returns (text, facts)."""
-    for bom, enc in ((codecs.BOM_UTF8, "utf-8-sig"), (codecs.BOM_UTF16_LE, "utf-16"), (codecs.BOM_UTF16_BE, "utf-16")):
-        if raw.startswith(bom):
-            return raw.decode(enc, errors="replace"), {"encoding": enc, "encoding_source": "bom"}
-    m = META_CHARSET.search(raw[:4096])
-    if m:
-        label = m.group(1).decode("ascii", "ignore").lower()
-        enc = WHATWG.get(label, label)
-        try:
-            codecs.lookup(enc)
-        except LookupError:
-            enc = None
-        if enc:
-            text = raw.decode(enc, errors="replace")
-            return text, {"encoding": enc, "encoding_source": "meta", "declared": label,
-                          "replacement_chars": text.count("�")}
-    try:
-        return raw.decode("utf-8"), {"encoding": "utf-8", "encoding_source": "default"}
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace"), {"encoding": "cp1252", "encoding_source": "fallback"}
-
-
 def parse(text: str):
-    text = XML_DECL.sub("", text, count=1)
+    text = decoded_markup(text)
     parser = lxml.html.HTMLParser(remove_comments=True, remove_pis=True, no_network=True)
     try:
         return lxml.html.document_fromstring(text or "<html></html>", parser=parser)
@@ -101,13 +72,6 @@ def _tag(el) -> str:
     return el.tag.lower() if isinstance(el.tag, str) else ""
 
 
-def _hidden(el) -> bool:
-    if el.get("hidden") is not None:
-        return True
-    style = (el.get("style") or "").replace(" ", "").lower()
-    return "display:none" in style or "visibility:hidden" in style
-
-
 def _clean(text: str, pre: bool) -> str:
     if pre:
         return text.replace(BR, "\n").strip("\n")
@@ -118,6 +82,7 @@ def _clean(text: str, pre: bool) -> str:
 @dataclass
 class _Walker:
     root: object
+    cells: dict
     sections: list[SectionText] = field(default_factory=list)
     headings: list[tuple[int, str]] = field(default_factory=list)
     keys: set = field(default_factory=set)
@@ -135,7 +100,8 @@ class _Walker:
         text = _clean(text, pre)
         if not text:
             return
-        kind = TYPE_OF.get(tag, "paragraph")
+        quoted = tag == "blockquote" or any(_tag(parent) == "blockquote" for parent in container.iterancestors())
+        kind = "quote" if quoted else TYPE_OF.get(tag, "paragraph")
         key = self.key_for(container, n)
         while key in self.keys:  # defensive: never two blocks with one key
             n += 1
@@ -147,7 +113,8 @@ class _Walker:
             self.headings[:] = [h for h in self.headings if h[0] < level]
             path = [t for _, t in self.headings]
             self.headings.append((level, text[:200]))
-        self.sections.append(SectionText(key=key, type=kind, text=text, heading_path=path))
+        geometry = {"html_cell": self.cells.get(container)} if kind == "table_cell" else {}
+        self.sections.append(SectionText(key=key, type=kind, text=text, heading_path=path, geometry=geometry))
 
     def inline(self, el, out: list[str]):
         """Text of an inline element (and any inline descendants)."""
@@ -183,6 +150,13 @@ class _Walker:
     def block(self, el):
         if _tag(el) in SKIP_TAGS or _hidden(el):
             return
+        if _tag(el) in ("td", "th"):
+            # A paragraph in a cell is still in that column. Nested tables and quoted replies
+            # keep separate blocks, so neither can stand in for the parent cell.
+            if not any(_tag(node) in ("table", "blockquote") for node in el.iterdescendants()):
+                self.emit(el, 0, "".join(self._text_of(el)))
+                return
+            self.cells.pop(el, None)
         buf: list[str] = [el.text or ""]
         runs = 0
 
@@ -209,7 +183,9 @@ class _Walker:
 
 def blocks_of(doc) -> list[SectionText]:
     body = doc.find("body")
-    walker = _Walker(root=doc)
+    if _hidden(doc):
+        return []
+    walker = _Walker(root=doc, cells=positions_in(doc))
     walker.block(body if body is not None else doc)
     return walker.sections
 
@@ -315,6 +291,7 @@ def sanitize(doc) -> tuple[str, dict]:
             el = el.getparent()
         return False
 
+    remove_hidden(doc)
     css_parts: list[str] = []
     for el in list(doc.iter()):
         if not isinstance(el.tag, str) or not attached(el):

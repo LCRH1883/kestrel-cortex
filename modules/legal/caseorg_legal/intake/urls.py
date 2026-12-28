@@ -15,4 +15,6 @@ urlpatterns = [
     ),
     path("proceedings/<slug:code>/pleadings", api.pleadings),
     path("proceedings/<slug:code>/pleadings/<int:family_id>/suggestions", api.pleading_suggestions),
+    path("proceedings/<slug:code>/pleadings/<int:family_id>/suggestions/local", api.local_pleading_suggestions),
+    path("proceedings/<slug:code>/pleadings/<int:family_id>/suggestions/local/confirm", api.confirm_local_pleading_suggestion),
 ]

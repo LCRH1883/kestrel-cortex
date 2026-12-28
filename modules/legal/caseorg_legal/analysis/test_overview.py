@@ -13,7 +13,7 @@ from caseorg_core.citations.models import Anchor
 from caseorg_core.chronology.models import ClaimEvent, Event, EventAccount, EventLink, EventRelation
 from caseorg_core.tasks.models import Task
 
-from .models import KeyEventReview, SourceOriginGroup, SourceOriginMember
+from .models import ElementProposition, KeyEventReview, SourceOriginGroup, SourceOriginMember
 from .services import overview as overview_services
 from .test_gaps import GENERIC, _source, _step, get as get_gaps, keys, post, w  # noqa: F401 - pytest fixture
 
@@ -61,6 +61,18 @@ def test_sections_shape_and_no_compare_note(w):
     assert ov(w, code="NOPE", status=404) == GENERIC
     assert ov(w, "compare=NOPE", status=404) == GENERIC
     ov(w, "mode=bogus", status=400)
+
+
+def test_background_does_not_count_as_support_in_overview(w):
+    ElementProposition.objects.create(
+        claim=w["a1"], element=w["l2"], proposition=w["P1"], role="background", created_by=w["user"],
+    )
+    unsupported = section(ov(w), "unsupported_elements")
+    row, = unsupported["rows"]
+    assert row["label"] == "A1: Quantum"
+    assert row["detail"] == "No active link marked Supports or Necessary"
+    gap, = [g for g in get_gaps(w)["rows"] if g["type"] == "unsupported_element"]
+    assert gap["type_label"] == "Element has no supporting proposition"
 
 
 def test_compare_union_and_strict(w):

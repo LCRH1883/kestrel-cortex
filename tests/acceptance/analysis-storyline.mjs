@@ -81,8 +81,8 @@ await page.goto(`${base}/c/C1/analysis/storyline?focus=pattern:PAT-1`);
 await page.locator(".sl-canvas .vis-item").first().waitFor({ timeout: 20000 });
 await page.waitForTimeout(1000);
 await page.screenshot({ path: `${out}/storyline-1-pattern.png` });
-check("analysis tab bar shows Timeline as current on the storyline",
-  (await page.locator('.an-tabbar .an-tab[aria-current="page"]', { hasText: /^Timeline$/ }).count()) === 1);
+check("sidebar shows Timeline as current on the storyline",
+  (await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]', { hasText: /^Timeline$/ }).count()) === 1);
 const laneTexts = await page.locator(".sl-canvas .vis-labelset .sl-lane").allInnerTexts();
 check("four lanes shown", laneTexts.length === 4 && S.lanes.every((l) => laneTexts.some((t) => t.includes(l.label))), laneTexts.join(" | "));
 let drawn = 0;
@@ -98,9 +98,9 @@ check("storyline notice shown as a warning line", (await page.locator(".sl-notic
 check("Links table lists every recorded link", (await page.locator(".sl-table tbody tr").count()) === S.links.length, `${S.links.length}`);
 check("link overlay drawn", (await page.locator(".sl-overlay .sl-link").count()) > 0);
 check("Changes over time listed", (await page.locator(".sl-changes li").count()) === S.changes.length);
-check("Pattern tab opens by default for a pattern focus", (await page.locator(".sl-pattern").count()) === 1);
+check("Patterns tab opens by default for a pattern focus", (await page.locator(".sl-pattern").count()) === 1);
 check("pattern notice present", (await page.locator(".sl-pattern .warn-line", { hasText: "not a finding" }).count()) === 1);
-check("pattern row in the left panel shows status in words",
+check("pattern row in the Patterns tab shows status in words",
   (await page.locator(".sl-patterns .lr", { hasText: pat.label }).innerText()).includes(`Status: ${pat.status_label}`));
 const memberRows = page.locator(".sl-members tbody tr[data-member]");
 check("members table lists the seeded members", (await memberRows.count()) === (await getJson(`${A}/patterns/PAT-1`)).body.members.length);
@@ -118,20 +118,19 @@ await page.locator(".chr-head").waitFor({ timeout: 15000 });
 check("Event tab shows the selected event", (await page.locator(".chr-head-desc").innerText()).length > 0);
 check("selected link drawn bold", (await page.locator(".sl-overlay .sl-link--active").count()) >= 0);
 await page.screenshot({ path: `${out}/storyline-3-selected.png` });
-await page.locator(".tb").getByRole("link", { name: "Timeline", exact: true }).click();
+await page.getByRole("tab", { name: "Timeline", exact: true }).click();
 await page.waitForURL(/\/analysis\/timeline/, { timeout: 10000 });
 check("switching to the Timeline keeps ?event=", new URL(page.url()).searchParams.get("event") === String(reviewed.event_id), page.url());
 await page.locator(".tl-canvas .vis-item").first().waitFor({ timeout: 20000 });
 await page.waitForTimeout(600);
-// The Storyline button sits on the toolbar's first row (same top as the analysis switch).
-const tops = await page.locator(".tb").first().evaluate((el) => {
-  const btn = el.querySelector('button[aria-label="Storyline"]');
-  return [el.firstElementChild.getBoundingClientRect().top, btn?.getBoundingClientRect().top ?? -1];
-});
-check("Storyline button on the timeline toolbar's first row", Math.abs(tops[0] - tops[1]) < 12, tops.join(" / "));
-await page.getByRole("button", { name: "Storyline", exact: true }).click();
+// Timeline, Table, Compare and Storyline are the one row of tabs.
+const views = await page.locator(".page-tabs").getByRole("tab").allInnerTexts();
+check("tabs are Timeline, Table, Compare and Storyline", views.map((v) => v.trim()).join("|") === "Timeline|Table|Compare|Storyline", views.join(" / "));
+check("no separate Fit or Zoom buttons in the page header", (await page.locator(".page-head").getByRole("button", { name: /^(Fit|Zoom)/ }).count()) === 0);
+await page.getByRole("toolbar", { name: "Timeline controls" }).getByRole("button", { name: "Fit to the screen" }).waitFor();
+await page.getByRole("tab", { name: "Storyline", exact: true }).click();
 await page.waitForURL(/\/analysis\/storyline/, { timeout: 10000 });
-check("Storyline button keeps ?event=", new URL(page.url()).searchParams.get("event") === String(reviewed.event_id), page.url());
+check("Storyline view keeps ?event=", new URL(page.url()).searchParams.get("event") === String(reviewed.event_id), page.url());
 
 // ---- 3. party focus (Jordan Lee): lanes per incident and a changes list
 const chron = await getJson("proceedings/C1/chronology");
@@ -145,7 +144,7 @@ check("party focus: one lane per incident", partyLanes.filter((t) => /INC-\d/.te
   partyLanes.length === partyStory.body.lanes.length, partyLanes.join(" | "));
 check("party focus: changes list", (await page.locator(".sl-changes li").count()) === partyStory.body.changes.length &&
   partyStory.body.changes.length > 0, `${partyStory.body.changes.length}`);
-check("party focus: no Pattern tab", (await page.getByRole("tab", { name: "Pattern" }).count()) === 0);
+check("party focus: no pattern open", (await page.locator(".sl-pattern").count()) === 0);
 check("party focus: no 'coordinated'/'proved' wording", !forbidden(await page.locator("body").innerText()));
 await page.screenshot({ path: `${out}/storyline-4-party.png` });
 
@@ -172,7 +171,7 @@ try {
   const added = after.members.find((m) => m.explanation === MARK);
   check("member added with its relation and explanation", added?.relation === "context" && added?.target.id === candidate.id);
   await page.waitForTimeout(1200);
-  await page.getByRole("button", { name: "Fit" }).click(); // the new member may sit outside the fitted window
+  await page.getByRole("toolbar", { name: "Storyline controls" }).getByRole("button", { name: "Fit to the screen" }).click(); // the new member may sit outside the fitted window
   await page.waitForTimeout(600);
   check("added member drawn on the storyline", (await box(`event:${candidate.id}`).count()) === 1);
   await page.screenshot({ path: `${out}/storyline-5-member-added.png` });

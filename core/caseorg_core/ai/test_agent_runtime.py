@@ -232,7 +232,7 @@ def test_per_run_temp_and_caches_protected_while_active_and_cleaned_on_finish(se
     active_spec = agent_runtime.build_cli_launch_spec("gemini", "active-gemini", scratch_dir=active_scratch)
     active_tmp = Path(active_spec["env"]["TMPDIR"]) / "work.tmp"
     active_cache = Path(active_spec["env"]["XDG_CACHE_HOME"]) / "pip" / "pkg.whl"
-    active_settings = Path(active_spec["env"]["GEMINI_CLI_SYSTEM_SETTINGS_PATH"])
+    active_settings = Path(active_spec["env"]["GEMINI_CLI_HOME"]) / ".gemini/settings.json"
     _write(active_tmp, b"active-tmp")
     _write(active_cache, b"active-cache")
     assert active_settings.exists()
@@ -345,8 +345,9 @@ def test_profile_with_overrides_and_adapter_reasoning(monkeypatch):
     )
     monkeypatch.setattr(providers.AnthropicAdapter, "_make_client", lambda self, p: fake_anth_client)
     assert providers.AnthropicAdapter().complete(anth, "sys", "hi", max_tokens=200) == "done"
-    assert captured_anth["thinking"] == {"type": "enabled", "budget_tokens": 8192}
-    assert captured_anth["max_tokens"] > 8192
+    assert captured_anth["thinking"] == {"type": "adaptive"}
+    assert captured_anth["output_config"] == {"effort": "medium"}
+    assert captured_anth["max_tokens"] >= 16000
 
 
 def test_registry_and_profile_endpoints_expose_model_catalog_and_reasoning(settings, tmp_path):

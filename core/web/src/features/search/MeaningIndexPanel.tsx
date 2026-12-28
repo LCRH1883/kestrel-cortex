@@ -34,22 +34,22 @@ export function MeaningIndexPanel({ code }: { code: string }) {
   });
   const info = status.data;
   return (
-    <PanelSection title="Meaning search index">
-      {status.isPending && <p className="muted srch-hint">Checking local model and coverage…</p>}
+    <PanelSection title="Prepared passages">
+      {status.isPending && <p className="muted srch-hint">Checking the model and this case’s passages…</p>}
       {status.error && <Alert type="warning" title={status.error.message} />}
       {info && !info.available && <p className="muted srch-hint">{info.detail} Ordinary search still works.</p>}
       {info?.available && (
         <>
           <p role="status" className="muted srch-hint">
-            {info.indexed} of {info.eligible} eligible text windows indexed.
-            {info.capped && " This proceeding exceeds the local pilot limit."}
+            {info.indexed} of {info.eligible} passages prepared for meaning search.
+            {info.capped && " Some long passages are indexed only in part."}
           </p>
           {info.indexed < info.eligible && !build.isPending && (
-            <Button size="small" onClick={() => build.mutate()}>Index permitted passages</Button>
+            <Button size="small" onClick={() => build.mutate()}>Prepare the rest</Button>
           )}
         </>
       )}
-      {build.isPending && <Button size="small" onClick={() => running.current?.abort()}>Stop indexing</Button>}
+      {build.isPending && <Button size="small" onClick={() => running.current?.abort()}>Stop</Button>}
       {build.error && <Alert type="warning" title={build.error.message} />}
     </PanelSection>
   );

@@ -1,0 +1,114 @@
+/* The page header (PageHeader.tsx): 52px, one line under it, title 18/26. */
+
+.page {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--c-centre);
+}
+
+.page-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--s-head);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--c-line-pane);
+}
+
+/* A page with a row of tabs has its line under the tabs. */
+.page-head:has(+ .page-tabs:not(:empty)) {
+  border-bottom-color: transparent;
+}
+
+.page-title,
+.page-title-default {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-title:not(:empty) + .page-title-default,
+.page-title:empty {
+  display: none;
+}
+
+.page-title h1,
+.page-title-default h1 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+
+.page-lead {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* When room is short the grey line gives way before the title does. */
+.page-sub {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.page-title h1:has(+ .page-sub) {
+  flex: 0 1 auto;
+}
+
+.page-actions,
+.page-panels {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-panels {
+  gap: 2px;
+}
+
+.page-actions:empty,
+.page-panels:empty,
+.page-tabs:empty {
+  display: none;
+}
+
+/* Everything the header offers fits a narrow window: buttons go under the title rather than off the edge. */
+@media (max-width: 720px) {
+  .page-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--s-head);
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .page-actions {
+    order: 1;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+.panel-toggle.ant-btn[aria-expanded="true"] {
+  background: var(--c-active);
+  color: var(--c-text);
+}

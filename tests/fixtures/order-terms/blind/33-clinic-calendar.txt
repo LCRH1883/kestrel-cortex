@@ -1,0 +1,39 @@
+parties
+Jocasta Nwosu-Hart | Dr. Nwosu-Hart | plaintiff
+Emberly Clinics Inc. | Emberly | defendant
+page
+COURT OF KING'S BENCH OF ALDERSHAW
+
+Citation: Nwosu-Hart v Emberly Clinics Inc, 2028 AKB 31
+Date: 20280125
+Docket: 2701 11802
+
+Reasons for Decision of Applications Judge T. Quennell
+
+[1] Dr. Nwosu-Hart left Emberly's clinic on 30 June 2027. She wants copies of the
+appointment calendar. Emberly says that the calendar contains private information
+about patients.
+
+[2] A party must produce relevant and material records in its control. Privacy is not
+a privilege, although it may affect how production is made.
+
+[3] In an email of 8 July 2027 Emberly's manager said that the calendar "will be sent
+over by 1 August". It was not.
+
+[4] Emberly also says that Dr. Nwosu-Hart should pay for the redactions. I disagree.
+The task is a small one.
+
+[5] I direct Emberly to produce the calendar for January to June 2027, with patients'
+names replaced by initials, by February 29, 2028.
+page
+[6] Until trial, Dr. Nwosu-Hart may use the calendar only for this action. She is not
+to give it, or any copy of it, to anyone other than her lawyer and her accountant.
+
+[7] I would not give effect to the request that Emberly's manager be questioned a
+second time. That part of the application is dismissed.
+
+[8] Success was mostly with the applicant. Emberly shall pay costs of $900 forthwith.
+expect
+5 | 2028-02-29 | Emberly Clinics Inc.
+6 | - | Jocasta Nwosu-Hart
+8 | - | Emberly Clinics Inc.

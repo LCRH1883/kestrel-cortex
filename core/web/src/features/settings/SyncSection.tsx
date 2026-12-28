@@ -1,16 +1,8 @@
-import {
-  CheckCircleFilled,
-  CloseCircleFilled,
-  DisconnectOutlined,
-  ExclamationCircleFilled,
-  LinkOutlined,
-  MinusCircleOutlined,
-  SyncOutlined,
-} from "@ant-design/icons";
+import { LinkOutlined, SyncOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Checkbox, Input, Radio, Select, Skeleton, Tag } from "antd";
+import { Alert, App as AntApp, Button, Checkbox, Input, Radio, Select, Skeleton } from "antd";
 import { useState } from "react";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 import {
   casesLine,
@@ -22,35 +14,30 @@ import {
   serverUrlWarning,
   statusLabel,
   statusTone,
-  toneColor,
   type PeerStatus,
   type SyncPeer,
 } from "./sync";
-import { disconnect, getSyncCases, pairWithServer, SYNC_STATUS_KEY, syncNow, updatePeer, useSyncStatus } from "./syncApi";
+import {
+  disconnect, getSyncCases, pairWithServer, rejoinServer, resumeSync, SYNC_STATUS_KEY, syncNow, updatePeer, useSyncStatus,
+} from "./syncApi";
+import { pauseLine, waitingKinds, waitingLine, type SyncWaiting } from "./syncPause";
+import { SyncPauseDialog } from "./SyncPauseDialog";
+import { SyncConflictsBlock } from "./SyncConflicts";
 import { SyncHubBlocks } from "./SyncHubSection";
+import { Block, SectionHead, SettingRow, StatusBand } from "./SettingsParts";
 
-const TONE_ICON = {
-  ok: <CheckCircleFilled />,
-  busy: <SyncOutlined spin />,
-  warning: <ExclamationCircleFilled />,
-  error: <CloseCircleFilled />,
-  neutral: <MinusCircleOutlined />,
-};
+const BAND = { ok: "ok", busy: "info", warning: "warn", error: "bad", neutral: "info" } as const;
 
-/** A status word with an icon; colour is never the only signal. */
+/** A status word with a mark; colour is never the only signal. */
 export function SyncStatusTag({ status }: { status: PeerStatus }) {
-  const tone = statusTone(status);
-  return (
-    <Tag color={toneColor(tone)} icon={TONE_ICON[tone]} style={{ margin: 0 }}>
-      {statusLabel(status)}
-    </Tag>
-  );
+  return <StatusChip tone={BAND[statusTone(status)]}>{statusLabel(status)}</StatusChip>;
 }
 
-function ConnectForm() {
+/** `again`: this copy was restored or copied, so the server no longer knows it. */
+function ConnectForm({ again }: { again?: SyncPeer }) {
   const { message } = AntApp.useApp();
   const queryClient = useQueryClient();
-  const [serverUrl, setServerUrl] = useState("");
+  const [serverUrl, setServerUrl] = useState(again?.server_url ?? "");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const urlProblem = serverUrl ? serverUrlProblem(serverUrl) : null;
@@ -64,17 +51,19 @@ function ConnectForm() {
   });
 
   return (
-    <div className="settings-block">
-      <h2>Connect to a server</h2>
-      <p className="settings-lead">
-        Connecting sends existing local cases and changes to the server and downloads cases for offline work.
-        Disconnecting keeps downloaded data. Use a fresh desktop profile for each separate site. On the server, open
-        Settings › Sync and choose <strong>Create pairing code</strong>, then enter it here.
+    <Block
+      title={again ? "Pair again" : "Connect to a server"}
+      hint="On the server, open Settings › Sync and choose Create pairing code, then enter it here."
+    >
+      <p className="settings-note">
+        {again
+          ? "Sync then goes on from where this copy was, and brings back what changed on the server since. Afterwards, remove this computer’s earlier entry on the server."
+          : "Connecting sends the cases and changes on this computer to the server, and downloads its cases for work offline. Use a fresh desktop profile for each separate site."}
       </p>
       {pair.error && (
-        <Alert type="error" showIcon style={{ marginBottom: 12 }} message="Could not connect" description={pair.error.message} />
+        <Alert type="error" showIcon title="Could not connect" description={pair.error.message} />
       )}
-      <div className="settings-backup-controls">
+      <div className="settings-backup-controls set-gap">
         <div>
           <label className="settings-field-label" htmlFor="sync-server-url">Server URL</label>
           <Input
@@ -86,7 +75,7 @@ function ConnectForm() {
           />
           {urlProblem && <div className="settings-proc-meta" role="alert">{urlProblem}</div>}
           {urlWarning && (
-            <Alert type="warning" showIcon style={{ marginTop: 8 }} message={urlWarning} />
+            <Alert type="warning" showIcon title={urlWarning} />
           )}
         </div>
         <div>
@@ -103,7 +92,7 @@ function ConnectForm() {
           <label className="settings-field-label" htmlFor="sync-name">This computer's name (optional)</label>
           <Input id="sync-name" placeholder="Device name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="settings-actions" style={{ marginTop: 4 }}>
+        <div className="settings-actions">
           <Button
             type="primary"
             icon={<LinkOutlined />}
@@ -115,14 +104,42 @@ function ConnectForm() {
           </Button>
         </div>
       </div>
-    </div>
+    </Block>
   );
 }
 
-function PairedView({ peer }: { peer: SyncPeer }) {
+/** Sync paused by a person: until when, what waits, and Resume. */
+function PausedBand({ peer, waiting }: { peer: SyncPeer; waiting?: SyncWaiting | null }) {
+  const { message } = AntApp.useApp();
+  const queryClient = useQueryClient();
+  const resume = useMutation({
+    mutationFn: resumeSync,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: SYNC_STATUS_KEY });
+      message.success("Sync has resumed. Your changes go to the server first.");
+    },
+    onError: (err: Error) => message.error(err.message || "Could not resume sync."),
+  });
+  if (!peer.pause) return null;
+  const kinds = waitingKinds(waiting);
+  return (
+    <StatusBand
+      tone="warn"
+      role="status"
+      title={pauseLine(peer.pause, (iso) => formatDateTime(iso))}
+      actions={<Button type="primary" icon={<SyncOutlined />} loading={resume.isPending} onClick={() => resume.mutate()}>Resume</Button>}
+    >
+      {[waitingLine(waiting) + (kinds ? ` (${kinds})` : ""), lastSyncedLine(peer.last_synced_at, (iso) => formatDateTime(iso))]
+        .filter(Boolean).map((line) => `${line}.`).join(" ")}
+    </StatusBand>
+  );
+}
+
+function PairedView({ peer, waiting }: { peer: SyncPeer; waiting?: SyncWaiting | null }) {
   const { message, modal } = AntApp.useApp();
   const queryClient = useQueryClient();
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [pausing, setPausing] = useState(false);
   const cases = useQuery({ queryKey: ["sync-cases"], queryFn: getSyncCases, retry: false });
   const refresh = () => queryClient.invalidateQueries({ queryKey: SYNC_STATUS_KEY });
 
@@ -148,6 +165,37 @@ function PairedView({ peer }: { peer: SyncPeer }) {
     },
   });
 
+  const rejoin = useMutation({
+    mutationFn: rejoinServer,
+    onSuccess: () => {
+      refresh();
+      message.success("Sync has started again. It sends back what the server is missing, then receives what is new.");
+    },
+    onError: (err: Error) => message.error(err.message || "Could not start. Nothing was changed."),
+  });
+
+  function confirmRejoin() {
+    modal.confirm({
+      title: "Compare with the restored server?",
+      content: (
+        <>
+          <p>
+            This computer sends the server what it is missing, then receives everything new. Nothing on this computer is
+            deleted. It can take a while.
+          </p>
+          <p>
+            What was changed on both sides is listed on the server under sync conflicts, for someone to choose. Something
+            deleted since the backup may come back; delete it again if you do not need it.
+          </p>
+          <p>If the server was restored to remove something on purpose, ask its operator first: this can bring it back.</p>
+        </>
+      ),
+      okText: "Compare and continue",
+      cancelText: "Cancel",
+      onOk: () => rejoin.mutateAsync().catch(() => undefined),
+    });
+  }
+
   function confirmDisconnect() {
     modal.confirm({
       title: "Disconnect from the server?",
@@ -164,28 +212,34 @@ function PairedView({ peer }: { peer: SyncPeer }) {
   const pairedWarning = serverUrlWarning(peer.server_url);
 
   return (
-    <div className="settings-block">
-      <h2>Connected to a server</h2>
-      {pairedWarning && (
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={pairedWarning} />
-      )}
-      <PropertyList labelWidth={140}>
-        <Prop label="Server">
-          {peer.hub_name ? <strong>{peer.hub_name}</strong> : null} <code>{peer.server_url}</code>
-        </Prop>
-        <Prop label="Status">
-          <SyncStatusTag status={peer.status} />
-          {peer.status_detail && <div className="settings-proc-meta">{peer.status_detail}</div>}
-        </Prop>
-        <Prop label="Last synced">
-          {lastSyncedLine(peer.last_synced_at, (iso) => formatDateTime(iso))}
-          <div className="settings-proc-meta">
-            Syncs by itself every 2 minutes. If the server is restarting or being updated, it waits and tries again;
-            it stays connected.
-          </div>
-        </Prop>
-        <Prop label="Files">
+    <>
+      {peer.pause ? <PausedBand peer={peer} waiting={waiting} /> : <StatusBand
+        tone={BAND[statusTone(peer.status)]}
+        title={`${statusLabel(peer.status)} · ${lastSyncedLine(peer.last_synced_at, (iso) => formatDateTime(iso))}`}
+        actions={peer.status === "server_restored" ? (
+          <Button type="primary" icon={<SyncOutlined />} loading={rejoin.isPending} onClick={confirmRejoin}>
+            Compare and continue…
+          </Button>
+        ) : peer.token_prefix === "" ? undefined : (
+          <>
+            <Button onClick={() => setPausing(true)}>Pause sync…</Button>
+            <Button type="primary" icon={<SyncOutlined />} loading={pull.isPending} onClick={() => pull.mutate()}>
+              Sync now
+            </Button>
+          </>
+        )}
+      >
+        {peer.status_detail || "Syncs by itself every 2 minutes. If the server is restarting, it waits and tries again."}
+      </StatusBand>}
+      {peer.token_prefix === "" && <ConnectForm again={peer} />}
+      <SyncPauseDialog open={pausing} onClose={() => setPausing(false)} />
+      {!peer.pause && lastResult && <p className="settings-note set-gap" role="status">{lastResult}</p>}
+      {pairedWarning && <Alert type="warning" showIcon title={pairedWarning} />}
+      <Block title="This computer">
+        <SettingRow label="Files">
           <Radio.Group
+            className="set-radios"
+            aria-label="Files"
             value={peer.file_mode}
             disabled={save.isPending}
             onChange={(e) => save.mutate({ file_mode: e.target.value })}
@@ -194,8 +248,8 @@ function PairedView({ peer }: { peer: SyncPeer }) {
               { value: "on_demand", label: "Download files when opened" },
             ]}
           />
-        </Prop>
-        <Prop label="Cases on this computer">
+        </SettingRow>
+        <SettingRow label="Cases on this computer" hint={casesLine(peer)}>
           <Checkbox
             checked={peer.sync_all_cases}
             disabled={save.isPending}
@@ -203,71 +257,73 @@ function PairedView({ peer }: { peer: SyncPeer }) {
           >
             All cases
           </Checkbox>
-          {!peer.sync_all_cases && (
-            <Select
-              mode="multiple"
-              aria-label="Cases to sync"
-              style={{ width: "100%", marginTop: 6 }}
-              placeholder="Choose cases"
-              value={peer.selected_proceeding_uuids}
-              loading={cases.isPending}
-              onChange={(uuids: string[]) => save.mutate({ selected_proceeding_uuids: uuids })}
-              options={(cases.data?.cases ?? []).map((c) => ({ value: c.uuid, label: `${c.code} — ${c.name}` }))}
-            />
-          )}
-          <div className="settings-proc-meta">{casesLine(peer)}</div>
-        </Prop>
-      </PropertyList>
-      <div className="settings-actions">
-        <Button type="primary" icon={<SyncOutlined />} loading={pull.isPending} onClick={() => pull.mutate()}>
-          Sync now
-        </Button>
-        <Button danger icon={<DisconnectOutlined />} loading={leave.isPending} onClick={confirmDisconnect}>
-          Disconnect
-        </Button>
-      </div>
-      {lastResult && <p className="settings-status-line" role="status">{lastResult}</p>}
-    </div>
+        </SettingRow>
+        {!peer.sync_all_cases && (
+          <Select
+            mode="multiple"
+            aria-label="Cases to sync"
+            className="set-languages"
+            placeholder="Choose cases"
+            value={peer.selected_proceeding_uuids}
+            loading={cases.isPending}
+            onChange={(uuids: string[]) => save.mutate({ selected_proceeding_uuids: uuids })}
+            options={(cases.data?.cases ?? []).map((c) => ({ value: c.uuid, label: `${c.code} · ${c.name}` }))}
+          />
+        )}
+      </Block>
+      <Block
+        title="Office server"
+        hint={<>{peer.hub_name ? <strong>{peer.hub_name} </strong> : null}<code>{peer.server_url}</code></>}
+        action={<Button danger loading={leave.isPending} onClick={confirmDisconnect}>Disconnect</Button>}
+      />
+    </>
   );
 }
 
 export function SyncCentre() {
   const status = useSyncStatus();
-  if (status.isPending) return <Skeleton active paragraph={{ rows: 4 }} />;
+  const head = <SectionHead title="Sync" lead="Keeps this computer and the office server the same." how={<SyncHow />} />;
+  if (status.isPending) return <>{head}<Skeleton active paragraph={{ rows: 4 }} /></>;
   if (status.error || !status.data) {
-    return <Alert type="warning" showIcon message="Could not load sync status" description={status.error?.message} />;
+    return <>{head}<Alert type="warning" showIcon title="Could not load sync status" description={status.error?.message} /></>;
   }
   const { peer, replica, edition } = status.data;
+  const hub = replica.role === "hub";
   return (
     <>
-      {peer ? <PairedView peer={peer} /> : edition !== "server" && <ConnectForm />}
-      {replica.role === "hub" && <SyncHubBlocks />}
+      {head}
+      {/* A choice that waits for you comes before everything else. */}
+      <SyncConflictsBlock />
+      {peer ? <PairedView peer={peer} waiting={status.data.waiting} /> : edition !== "server" && <ConnectForm />}
+      {hub && <SyncHubBlocks />}
     </>
   );
 }
 
-export function SyncRight() {
+function SyncHow() {
   return (
-    <PanelSection title="How sync works">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
-        <p style={{ margin: "0 0 10px" }}>
+    <>
+        <p>
           A desktop connected to a server syncs both ways. It first sends what you changed on this computer (records and
           new files), then receives what changed on the server, so you can keep working offline. Every file is checked
           against its fingerprint (SHA-256) before it is stored.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           If an item was changed both here and on the server since the last sync, the server keeps its version and
           someone there chooses which one to keep. Evidence files are never overwritten.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           Privileged (“not for court”) items stay on the computer that holds them unless their case allows them to sync.
           Sealed items never sync, in either direction.
         </p>
-        <p className="settings-note">
+        <p>
+          Pausing keeps this computer connected and sends nothing until you resume or the pause ends. Updates can still be
+          installed. New files use the numbers already reserved here; when those run out they get a longer number, and keep it.
+        </p>
+        <p>
           Disconnecting never deletes anything from this computer. The server can remove a computer's access at any
           time.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

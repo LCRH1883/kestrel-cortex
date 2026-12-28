@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from caseorg_core.cases.models import Proceeding
 
-from ..models import FactualProposition, PremiseGroup
+from ..models import PremiseGroup
 from . import reasoning_flags
+from .propositions import visible_propositions
 from .common import AnalysisError
 
 MAX_DEPTH = 6
@@ -49,7 +50,7 @@ def impact(proceeding: Proceeding, kind: str, value) -> dict:
     """``ImpactResponse`` for ``prop`` (local id), ``use`` (id) or ``inference`` (local id)."""
     r = reasoning_flags.load(proceeding)
     if kind == "prop":
-        prop = FactualProposition.objects.filter(proceeding=proceeding, local_id=str(value)).first()
+        prop = visible_propositions(proceeding).filter(local_id=str(value)).first()
         if prop is None:
             raise AnalysisError(NOT_FOUND, 404, "not_found")
         target = {"kind": "prop", "id": prop.id, "label": prop.local_id}

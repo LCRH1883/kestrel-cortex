@@ -1,15 +1,18 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Alert, Button } from "antd";
+import { Alert, Button, Spin } from "antd";
+import type { ReactNode } from "react";
 import { api } from "@caseorg/api-client/api";
 import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
+import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 interface HistoryPage {
   runs: { id: string; created: string; count: number }[];
   next: string | null;
 }
 
-export function DocumentHistory({ code, operation, selected, onOpen }: {
-  code: string; operation: "statements" | "mentions"; selected: string; onOpen: (id: string) => void;
+/** The runs of one kind, newest first; choosing one opens its rows. `empty` shows when there are none. */
+export function DocumentHistory({ code, operation, title, empty, onOpen }: {
+  code: string; operation: "statements" | "mentions"; title: string; empty: ReactNode; onOpen: (id: string) => void;
 }) {
   const isScan = operation === "mentions";
   const history = useInfiniteQuery({
@@ -23,12 +26,11 @@ export function DocumentHistory({ code, operation, selected, onOpen }: {
     getNextPageParam: (page) => page.next ?? undefined,
   });
   const runs = history.data?.pages.flatMap((page) => page.runs) ?? [];
-  return <PanelSection title={isScan ? "Recent scans" : "Recent runs"}>
-    {runs.map((run) => <ListRow key={run.id} selected={run.id === selected}
-      title={new Date(run.created).toLocaleString()}
-      secondary={`${run.count} ${run.count === 1 ? "document" : "documents"}`}
-      onClick={() => onOpen(run.id)} />)}
-    {isScan && history.isSuccess && !runs.length && <div className="an-pad muted">No name and date scans yet.</div>}
+  return <PanelSection title={title}>
+    {history.isPending && <Spin />}
+    {runs.map((run) => <ListRow key={run.id} title={formatDateTime(run.created)}
+      meta={`${run.count} ${run.count === 1 ? "document" : "documents"}`} onClick={() => onOpen(run.id)} />)}
+    {history.isSuccess && !runs.length && <div className="di-empty">{empty}</div>}
     {history.error && <Alert type="error" title={history.error.message} action={
       <Button size="small" onClick={() => void history.refetch()}>Refresh</Button>
     } />}

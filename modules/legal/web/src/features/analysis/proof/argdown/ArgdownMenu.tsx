@@ -1,9 +1,10 @@
-import { FileTextOutlined, InfoCircleOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Dropdown, Input, Modal, Table } from "antd";
+import { Alert, App as AntApp, Button, Input, Modal, Table } from "antd";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { readImportText } from "../../../readImportText";
 import type { ScopeKind } from "../api";
 import {
   downloadArgdown,
@@ -18,10 +19,10 @@ import "./argdown.css";
 const KIND_WORDS: Record<string, string> = { inference: "Reasoning step", proposition: "Proposition" };
 
 /**
- * "Argdown" toolbar menu on the proof map. Export writes the visible scope as Argdown text; import only
+ * Argdown on the proof map (its ⋯ menu). Export writes the visible scope as Argdown text; import only
  * proposes suggestions (origin "import") for the review queue — the database stays the one authority.
  */
-export function ArgdownMenu({ code, scope }: { code: string; scope: { kind: ScopeKind; id: string } | null }) {
+export function useArgdown(code: string, scope: { kind: ScopeKind; id: string } | null) {
   const { message } = AntApp.useApp();
   const [open, setOpen] = useState(false);
   const exporting = useMutation({
@@ -29,40 +30,19 @@ export function ArgdownMenu({ code, scope }: { code: string; scope: { kind: Scop
     onSuccess: (name) => message.success(`Downloaded ${name}.`),
     onError: (e: Error) => message.error(e.message || "The export could not be prepared."),
   });
-  return (
-    <>
-      <Dropdown
-        trigger={["click"]}
-        menu={{
-          items: [
-            {
-              key: "export",
-              label: "Export as Argdown",
-              disabled: !scope || exporting.isPending,
-              title: scope ? "Download the reasoning shown for this scope as an .argdown text file" : "Choose a scope first",
-            },
-            { key: "import", label: "Import Argdown…" },
-          ],
-          onClick: ({ key }) => (key === "export" ? exporting.mutate() : setOpen(true)),
-        }}
-      >
-        <Button
-          size="small"
-          icon={<FileTextOutlined aria-hidden />}
-          aria-haspopup="menu"
-          aria-label="Argdown: export or import"
-          title="Argdown: export or import"
-        />
-      </Dropdown>
-      {open && <ImportDialog code={code} onClose={() => setOpen(false)} />}
-    </>
-  );
+  return {
+    canExport: !!scope && !exporting.isPending,
+    exportNow: () => exporting.mutate(),
+    openImport: () => setOpen(true),
+    dialog: open ? <ImportDialog code={code} onClose={() => setOpen(false)} /> : null,
+  };
 }
 
 function ImportDialog({ code, onClose }: { code: string; onClose: () => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [text, setText] = useState("");
+  const [reading, setReading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ text: string; result: ArgdownImportResult } | null>(null);
   const [done, setDone] = useState<ArgdownImportResult | null>(null);
@@ -70,8 +50,8 @@ function ImportDialog({ code, onClose }: { code: string; onClose: () => void }) 
   const tooLarge = new Blob([text]).size > MAX_BYTES;
 
   const run = useMutation({
-    mutationFn: ({ dryRun }: { dryRun: boolean }) => importArgdown(code, text, dryRun),
-    onSuccess: (result, { dryRun }) => {
+    mutationFn: ({ dryRun, text }: { dryRun: boolean; text: string }) => importArgdown(code, text, dryRun),
+    onSuccess: (result, { dryRun, text }) => {
       if (dryRun) setPreview({ text, result });
       else {
         setDone(result);
@@ -83,14 +63,19 @@ function ImportDialog({ code, onClose }: { code: string; onClose: () => void }) 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
-    if (!f) return;
-    if (f.size > MAX_BYTES) {
-      setFileError(`${f.name} is larger than 200 KB. Import it in parts.`);
-      return;
-    }
-    setFileError(null);
-    setText(await f.text());
+    if (!f || reading || run.isPending) return;
+    run.reset();
     setPreview(null);
+    setFileError(null);
+    setReading(true);
+    try {
+      if (f.size > 2 * MAX_BYTES + 2) throw new Error(`${f.name} is larger than 200 KB. Import it in parts.`);
+      setText(await readImportText(f));
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : "The file could not be read.");
+    } finally {
+      setReading(false);
+    }
   };
 
   const current = preview && preview.text === text ? preview.result : null;
@@ -119,19 +104,23 @@ function ImportDialog({ code, onClose }: { code: string; onClose: () => void }) 
         </Button>,
         <Button
           key="preview"
-          disabled={!text.trim() || tooLarge || run.isPending}
+          aria-label="Preview"
+          aria-busy={run.isPending && run.variables?.dryRun}
+          disabled={!text.trim() || tooLarge || run.isPending || reading || !!fileError}
           loading={run.isPending && run.variables?.dryRun}
-          onClick={() => run.mutate({ dryRun: true })}
+          onClick={() => run.mutate({ dryRun: true, text })}
         >
           Preview
         </Button>,
         <Button
           key="submit"
           type="primary"
-          disabled={!current || toPropose === 0 || run.isPending}
+          aria-label={`Propose ${toPropose || ""} suggestion${toPropose === 1 ? "" : "s"}`}
+          aria-busy={run.isPending && run.variables?.dryRun === false}
+          disabled={!current || toPropose === 0 || run.isPending || reading || !!fileError}
           loading={run.isPending && run.variables?.dryRun === false}
           title={!current ? "Preview first" : toPropose === 0 ? "Nothing new to propose" : undefined}
-          onClick={() => run.mutate({ dryRun: false })}
+          onClick={() => run.mutate({ dryRun: false, text })}
         >
           Propose {toPropose || ""} suggestion{toPropose === 1 ? "" : "s"}
         </Button>,
@@ -154,14 +143,16 @@ function ImportDialog({ code, onClose }: { code: string; onClose: () => void }) 
             <Input.TextArea
               id="ad-text"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              disabled={reading || run.isPending}
+              onChange={(e) => { setText(e.target.value); setFileError(null); }}
               autoSize={{ minRows: 8, maxRows: 16 }}
               spellCheck={false}
               className="ad-text"
               placeholder={"<Argument title>: what the step says\n\n(1) [P1]\n(2) [New statement]: its text\n----\n(3) [A12]"}
             />
             <div className="ad-row">
-              <Button size="small" onClick={() => fileInput.current?.click()}>
+              <Button size="small" aria-label="Choose a file…" aria-busy={reading}
+                loading={reading} disabled={run.isPending} onClick={() => fileInput.current?.click()}>
                 Choose a file…
               </Button>
               <input ref={fileInput} type="file" accept=".argdown,.ad,.txt,.md,text/plain" hidden onChange={onFile} />

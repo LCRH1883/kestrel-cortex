@@ -44,12 +44,25 @@ export function SheetViewer({ code, model, focus, rowId, cell, uses, defaultClai
     if (index >= 0) setOffset(Math.floor(index / PAGE) * PAGE);
   }, [target, focus?.id, cell, model.blocks]);
   useEffect(() => {
-    if (grid && target) {
-      const row = pane.current?.querySelector(`[data-block-id="${target}"]`);
-      (row?.querySelector("mark") ?? row)?.scrollIntoView({ block: "center", inline: "nearest" });
-    }
     setSelection(null);
     setError(undefined);
+    const container = pane.current;
+    if (!grid || !target || !container) return;
+    const row = container.querySelector(`[data-block-id="${target}"]`);
+    if (!row) return;
+    const mark = row.querySelector("mark");
+    (mark ?? row).scrollIntoView({ block: "center", inline: "nearest" });
+    if (!mark) return;
+    // The side panels and narrow layout can change the grid width after the link first opens.
+    const observer = new ResizeObserver(() => {
+      const cell = mark.getBoundingClientRect();
+      const view = container.getBoundingClientRect();
+      if (cell.left < view.left || cell.right > view.right) {
+        mark.scrollIntoView({ block: "nearest", inline: "center" });
+      }
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
   }, [grid, offset, target, focus?.id, cell, citable]);
   const hidden = Number(details?.hidden_rows || 0) + Number(details?.hidden_columns || 0) + Number(details?.hidden_sheets || 0);
   return (

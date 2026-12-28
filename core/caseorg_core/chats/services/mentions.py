@@ -15,6 +15,7 @@ from django.db.models import Count
 from django.utils import timezone
 
 from caseorg_core.cases import case_people
+from caseorg_core.cases.merge_models import with_merged
 from caseorg_core.cases.models import Party, PartyIdentifier, Proceeding
 
 from ..models import ChatMention, ChatMentionDecision, ChatMessage, ChatSource
@@ -91,7 +92,7 @@ def listing(proceeding: Proceeding, *, status: str = "", party: int | None = Non
     if status:
         qs = qs.filter(status=status)
     if party is not None:
-        qs = qs.filter(party_id=party or None)
+        qs = qs.filter(party_id__in=with_merged([party])) if party else qs.filter(party=None)
     qs = qs.select_related("source__version__evidence_item", "source__current_run").order_by("party_id", "source_id", "seq", "start")
     grouped: dict[tuple[str, str], list[ChatMention]] = defaultdict(list)
     for m in qs:

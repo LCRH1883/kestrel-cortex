@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +9,7 @@ from typing import Any
 
 from caseorg_core.ai.models import AgentRuntimeConfig
 
-from . import agent_installer, agent_launch, model_catalog
+from . import agent_installer, agent_launch, gemini_cli, key_store, model_catalog
 
 
 @dataclass(frozen=True)
@@ -49,7 +48,7 @@ AGENT_REGISTRY: dict[str, AgentRegistryEntry] = {
         binary_name="gemini",
         provider_name="Google",
         docs_url="https://github.com/google-gemini/gemini-cli",
-        pinned_version="0.4.0",
+        pinned_version=gemini_cli.VERSION,
         env_api_key_name="GEMINI_API_KEY",
     ),
 }
@@ -71,16 +70,23 @@ def detect_agent_binary(agent_id: str) -> Path | None:
     if managed is not None:
         return managed
 
-    found = shutil.which(entry.binary_name)
+    return system_binary(entry)
+
+
+def system_binary(entry: AgentRegistryEntry) -> Path | None:
+    """A copy the person installed outside the app."""
+    found = gemini_cli.system_copy() if entry.id == gemini_cli.AGENT_ID else shutil.which(entry.binary_name)
     return Path(found).resolve() if found else None
 
 
 def has_api_key(agent_id: str) -> bool:
-    """Return True if the agent's configured API key environment variable is non-empty (never returns the value)."""
+    """True if the agent has a key in its environment variable or in the keychain (never returns the value)."""
     entry = get_agent_entry(agent_id)
-    if entry is None:
-        return False
-    return bool((os.environ.get(entry.env_api_key_name) or "").strip())
+    return entry is not None and key_state(entry)["source"] is not None
+
+
+def key_state(entry: AgentRegistryEntry) -> dict[str, Any]:
+    return key_store.state(key_store.agent_slot(entry.id), entry.env_api_key_name)
 
 
 def agent_registry_status(cfg: AgentRuntimeConfig | None = None) -> list[dict[str, Any]]:
@@ -93,12 +99,12 @@ def agent_registry_status(cfg: AgentRuntimeConfig | None = None) -> list[dict[st
             binary = managed_bin
             binary_source = "managed"
         else:
-            found = shutil.which(entry.binary_name)
-            binary = Path(found).resolve() if found else None
+            binary = system_binary(entry)
             binary_source = "system" if binary is not None else None
         case_only = agent_launch.enforcement(entry.id, file_tools=False)
         files = agent_launch.enforcement(entry.id, file_tools=True) if policy.allow_scratch_file_tools else None
         auth = agent_installer.check_auth_status(entry.id)
+        key = key_state(entry)
         catalog = model_catalog.AGENT_MODEL_CATALOG.get(entry.id, {})
         rows.append(
             {
@@ -120,9 +126,17 @@ def agent_registry_status(cfg: AgentRuntimeConfig | None = None) -> list[dict[st
                 "binary_source": binary_source,
                 "managed_installed": managed_bin is not None,
                 "installed_version": installed_version,
+                "system_version": gemini_cli.system_version(binary)
+                if binary_source == "system" and entry.id == gemini_cli.AGENT_ID else None,
+                # Gemini CLI comes at the one version this release of the app was tested with; the others follow
+                # their maker's latest release, which is only known after asking.
+                "up_to_date": installed_version == entry.pinned_version if entry.id == gemini_cli.AGENT_ID else None,
+                "can_sign_in": agent_installer.can_install_in_app(entry.id) and entry.id != gemini_cli.AGENT_ID,
+                "kept_versions": agent_installer.kept_versions(entry.id),
                 "can_install_in_app": agent_installer.can_install_in_app(entry.id),
                 "install_state": agent_installer.get_install_state(entry.id),
-                "has_api_key": has_api_key(entry.id),
+                "has_api_key": key["source"] is not None,
+                "key": key,
                 "auth": auth,
                 "login_session": agent_installer.get_login_session(entry.id),
                 "enforcement": {

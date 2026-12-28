@@ -25,7 +25,7 @@ from .services.decision_input import Review, recorded_reviewer
 from .services.document_layouts import Layout, template
 from .services.mention_scan import names_digest, progress as mention_progress
 from .services.document_reviews import balances_for, completed_rows, missing_periods_for, review_progress, reviewed_rows
-from .services.transactions import RULE, parse_money, requires_check, suggest, warnings
+from .services.transactions import parse_money, requires_check, suggest, warnings
 
 HISTORY_SIZE = 20
 HISTORY_SALT = "analysis.document-job-history"
@@ -316,7 +316,7 @@ def review_row(request, code, pk, row_id):
         actor=request.user, proceeding=job.proceeding, anchor=anchor, accepted=action == "accept",
         fingerprint=row.fingerprint, locator=row.locator,
         provenance={**extra, "confirmed": confirmed, "source_key": row.source_key, "options": item.options,
-                    "rule": RULE, "reading": str(uuid_for(item.run)), "column": column,
+                    "rule": item.rule, "reading": str(uuid_for(item.run)), "column": column,
                     "original": suggest(row), "source_hash": version.blob.sha256, "headers": row.headers,
                     "reviewer": request.user.get_username()[:150]},
         **values)

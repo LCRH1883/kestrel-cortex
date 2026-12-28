@@ -1,0 +1,11 @@
+.journal-page .page-heading { flex-wrap: wrap; }
+.journal-filter { max-width: 19em; }
+.journal-summary { margin-top: 4px; font-size: 12px; }
+.journal-fields .applied-citation { overflow-wrap: anywhere; }
+.journal-work { margin-block: 10px 16px; }
+@media (max-width: 720px) {
+  .journal-page .index-list .ref-link { flex-wrap: wrap; gap: 4px 10px; }
+  .journal-page .row-main { flex-basis: 100%; }
+  .journal-page .row-main > .journal-summary { white-space: normal; }
+  .journal-page .row-meta { margin-right: auto; }
+}

@@ -1,4 +1,4 @@
-import { PaperClipOutlined } from "@ant-design/icons";
+import { PaperClipOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, App as AntApp, Skeleton } from "antd";
 import { Fragment, type ReactNode } from "react";
@@ -8,6 +8,7 @@ import { RefLink } from "@caseorg/ui/links/RefLink";
 import { correspondenceUrl } from "@caseorg/ui/links/urls";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { messageMenuItems } from "./corrMenus";
 import { useCorrActions } from "./useCorrActions";
 import { useSendTo } from "./sendTo";
@@ -26,8 +27,8 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
     queryKey: ["correspondence", code, label, "conversation"],
     queryFn: () => api<ConversationView>(`proceedings/${code}/correspondence/${label}/conversation`),
   });
-  if (conv.isPending) return <Skeleton active style={{ padding: 12 }} />;
-  if (conv.isError) return <Alert style={{ margin: 12 }} type="error" showIcon title={conv.error.message} />;
+  if (conv.isPending) return <Skeleton active className="corr-pad" />;
+  if (conv.isError) return <Alert className="corr-notice" type="error" showIcon title={conv.error.message} />;
   const c = conv.data;
 
   const threadLinks = c.links.filter((e) => e.type !== "related");
@@ -42,7 +43,8 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
 
   return (
     <>
-      <PanelSection title={`Thread in ${code}`} count={c.messages.length}>
+      <PanelSection title="Messages in this thread" count={c.messages.length}>
+        {c.conversation_id && <div className="corr-side-pad">Search this thread with <code>thread:{c.conversation_id}</code>.</div>}
         <div className="corr-thread" role="list" aria-label="Messages in this thread">
           {menu}
           {c.messages.map((m) => {
@@ -50,8 +52,6 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
             const reps = replies(m.label);
             const related = c.links.filter((e) => e.type === "related" && (e.source === m.label || e.target === m.label));
             const missing = out.filter((e) => !e.target);
-            // The row holds links, so its title is the button: indent the title and the second line.
-            const indent = Math.min(depth(m.label), 4) * 12;
             const secondary = joined([
               ...out.map((e, i) => <Relation key={i} code={code} e={e} />),
               reps.length > 0 && (
@@ -101,17 +101,13 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
                   data-thread-label={m.label}
                   selected={m.current}
                   withLinks
-                  style={{ paddingLeft: indent }}
+                  className={`corr-depth-${Math.min(depth(m.label), 4)}`}
                   onClick={() => !m.current && navigate(`/c/${code}/correspondence/${m.label}`)}
                   aria-label={`${m.label}, ${m.from.map((p) => p.name || p.address).join(", ")}${missing.length ? ", missing parent" : ""}`}
                   title={m.from.map((p) => p.name || p.address).join(", ") || "(no sender)"}
-                  meta={<span className="num">{m.sent_at_reported ? m.sent_at_reported.slice(0, 10) : "No date"}</span>}
+                  meta={<span className="num">{formatDate(m.sent_at_reported.slice(0, 10), "No date")}</span>}
                   trailing={<span className="mono">{m.label}</span>}
-                  secondary={
-                    <span style={{ display: "block", paddingLeft: indent }}>
-                      {secondary ?? <span className="muted">{m.subject || "(no subject)"}</span>}
-                    </span>
-                  }
+                  secondary={secondary ?? <span className="muted">{m.subject || "(no subject)"}</span>}
                 />
               </div>
             );
@@ -120,11 +116,11 @@ export function MessageThread({ code, label }: { code: string; label: string }) 
       </PanelSection>
       {send.node}
       {c.missing.length > 0 && (
-        <PanelSection title="Missing from this proceeding" count={c.missing.length}>
+        <PanelSection title="Not in this case" count={c.missing.length}>
           {c.missing.map((m) => (
-            <div key={m.reference} style={{ padding: "2px 0" }}>
-              <span className="dot warn" /> <span className="mono" style={{ wordBreak: "break-all" }}>{m.reference}</span>
-              {m.note && <div className="muted" style={{ fontSize: 12 }}>{m.note}</div>}
+            <div key={m.reference} className="corr-missing">
+              <span className="dot warn" /> <span className="mono corr-break">{m.reference}</span>
+              {m.note && <div className="corr-note">{m.note}</div>}
             </div>
           ))}
         </PanelSection>

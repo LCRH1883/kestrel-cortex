@@ -1,0 +1,56 @@
+.csv-export .csv-filters {
+  display: grid;
+  grid-template-columns: minmax(162px, 1fr) minmax(200px, 2fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.csv-export .csv-filters label,
+.csv-export .compact-actions { margin: 0; min-width: 0; }
+.csv-export .csv-filters input,
+.csv-export .csv-filters select { min-width: 0; }
+.csv-export .csv-filters button { min-height: 38px; }
+.csv-export .csv-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+.csv-export .csv-detail,
+.csv-export .csv-hint { color: var(--c-text-2); font-size: 13px; }
+.csv-export .csv-hint { margin: 5px 0 16px; }
+.csv-export .csv-download {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  border-color: transparent;
+  gap: 6px;
+}
+.csv-export .csv-download:hover { background: var(--c-accent-hover); }
+.csv-export .csv-options { list-style: none; margin: 6px 0 14px; padding: 0; border-top: 1px solid var(--c-line-pane); }
+.csv-export .csv-options > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.csv-export .csv-options input { width: 16px; height: 16px; margin: 2px 0 0; }
+.csv-export .csv-picked { background: var(--c-selected); }
+.csv-export .csv-blocked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; margin-top: 5px; font-size: 13px; }
+.csv-export .csv-blocked strong { font-weight: 590; }
+.csv-export .records-scroll { margin-block: 16px; border: 1px solid var(--c-line-pane); }
+.csv-export .records-table { width: max-content; min-width: 100%; font-size: 13px; }
+.csv-export .records-table th { position: sticky; top: 0; white-space: nowrap; }
+.csv-export .records-table td { max-width: min(31ch, 63vw); }
+@media (max-width: 865px) {
+  .csv-export .csv-filters { grid-template-columns: 1fr auto; }
+  .csv-export .csv-filters label:first-child { grid-column: 1/-1; }
+}
+@media (max-width: 470px) {
+  .csv-export .csv-filters { grid-template-columns: minmax(0, 1fr); }
+  .csv-export .csv-controls .compact-actions strong { width: 100%; }
+}

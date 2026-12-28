@@ -19,10 +19,16 @@ export function connectionQuery(code: string, source?: string) {
   };
 }
 
-export function ManageLinks({ code, source, close }: { code: string; source: string; close: () => void }) {
+export function ManageLinks({ code, source, startWith, close }: {
+  code: string;
+  source: string;
+  /** The type of record offered first, e.g. "claim". */
+  startWith?: string;
+  close: () => void;
+}) {
   const client = useQueryClient();
   const records = useQuery(connectionQuery(code, source));
-  const [kind, setKind] = useState(source.startsWith("evidence:") ? "person" : "evidence");
+  const [kind, setKind] = useState(startWith ?? (source.startsWith("evidence:") ? "person" : "evidence"));
   const [input, setInput] = useState("");
   const [term, setTerm] = useState("");
   useEffect(() => {
@@ -37,7 +43,10 @@ export function ManageLinks({ code, source, close }: { code: string; source: str
   const change = useMutation({
     mutationFn: ({ target, method }: { target: string; method: "POST" | "DELETE" }) =>
       api(path(code, source), { method, body: JSON.stringify({ target }) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["record-links", code] }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["notes", code] });
+      return client.invalidateQueries({ queryKey: ["record-links", code] });
+    },
   });
   const manual = records.data?.links.filter(d => d.manual) ?? [];
   return <Modal open title="Manage links" width={560} onCancel={close} closable={!change.isPending}

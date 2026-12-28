@@ -70,7 +70,9 @@ docs/              Architecture, guides, and operations docs (index: docs/README
 ## Licences
 
 Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE).
-SuperDoc (the Word editor) is AGPL-3.0, extract-msg (Outlook `.msg` import) is GPL-3.0, elkjs is EPL-2.0, and
+The SuperDoc editor shell lists AGPL-3.0. Its existing `@superdoc/docx-engine` dependency ships under a
+[separate proprietary licence](https://docs.superdoc.dev/resources/docx-engine-license/).
+Extract-msg (Outlook `.msg` import) is GPL-3.0, elkjs is EPL-2.0, and
 Ghostscript (through ocrmypdf) is AGPL. Every new dependency must be AGPL-compatible. The bundled fonts in
 `core/caseorg_core/platform/fonts/` are DejaVu (Bitstream Vera licence) and a subset of Noto Sans CJK KR (SIL Open
 Font License 1.1); their licence files are beside them.

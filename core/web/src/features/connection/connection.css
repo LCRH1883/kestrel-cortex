@@ -11,13 +11,13 @@
   gap: 8px 12px;
   max-width: calc(100vw - 32px);
   padding: 8px 14px;
-  border: 1px solid var(--ant-color-warning-border, #ffd666);
-  border-radius: 6px;
-  background: var(--ant-color-warning-bg, #fffbe6);
-  color: var(--ant-color-text, #222);
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-raised);
+  color: var(--c-text);
   font-size: 14px;
   line-height: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--c-shadow-pop);
 }
 .conn-banner-actions {
   display: inline-flex;
@@ -26,4 +26,8 @@
 .conn-banner-note {
   flex-basis: 100%;
   font-size: 12px;
+}
+.conn-banner > .anticon,
+.conn-banner > svg {
+  color: var(--c-warn);
 }

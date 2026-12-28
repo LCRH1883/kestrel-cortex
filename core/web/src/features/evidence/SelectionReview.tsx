@@ -1,4 +1,4 @@
-import { CloseOutlined, DownOutlined } from "@ant-design/icons";
+import { CloseOutlined, DownOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Modal, Radio } from "antd";
 import { useId, useState } from "react";
 import type { EvidenceRelationship, EvidenceRow } from "@caseorg/api-client/api";

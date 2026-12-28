@@ -119,7 +119,7 @@ def test_create_proceeding_with_parties_and_uniqueness(client):
         {
             "code": "SC-2026-1",
             "title": "Smith v. Acme Holdings Ltd.",
-            "court_file_number": "S-000002",
+            "court_file_number": "S-261234",
             "court": "Supreme Court of British Columbia",
             "registry": "Vancouver",
             "parties": [
@@ -155,7 +155,7 @@ def test_create_proceeding_with_parties_and_uniqueness(client):
         {
             "code": "SC-2026-1",
             "title": "Other matter",
-            "court_file_number": "S-000003",
+            "court_file_number": "S-999999",
             "court": "Supreme Court of British Columbia",
         },
         format="json",
@@ -169,7 +169,7 @@ def test_create_proceeding_with_parties_and_uniqueness(client):
         {
             "code": "SC-2026-2",
             "title": "Duplicate file number",
-            "court_file_number": "S-000002",
+            "court_file_number": "S-261234",
             "court": "Supreme Court of British Columbia",
         },
         format="json",

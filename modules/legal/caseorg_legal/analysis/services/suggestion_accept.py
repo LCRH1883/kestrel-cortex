@@ -23,7 +23,8 @@ from django.http import Http404
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 
 from ..models import GraphSuggestion, Incident, KeyEventReview, LegalElement, SuggestionCitation
-from .common import AnalysisError
+from . import claim_events
+from .common import AnalysisError, text_place
 
 CHANGED = "Something this suggestion refers to has changed; reopen it to edit."
 QUOTE_WORDING = 500
@@ -104,7 +105,14 @@ def _int(ref, *kinds: str) -> int:
 def _event(ctx: _Ctx, ref):
     from caseorg_core.chronology.services import visible_events
 
-    event = visible_events(ctx.proceeding).filter(id=_int(ref, "event")).first()
+    key = _split(ref, "event")
+    if key.isdigit():
+        event_id = int(key)
+    else:
+        from .claim_events import local_pk
+
+        event_id = local_pk("event", key)
+    event = visible_events(ctx.proceeding).filter(id=event_id).first()
     if event is None:
         raise _changed()
     return event
@@ -164,7 +172,7 @@ def _dates(value) -> dict:
         out["time"] = time.fromisoformat(t) if isinstance(t, str) and t else (t or None)
     except ValueError as exc:
         raise AnalysisError("The suggested date is not a valid date.") from exc
-    for key in ("range_meaning", "timezone", "date_text"):
+    for key in ("range_meaning", "timezone", "date_text", "date_qualifier"):
         if value.get(key):
             out[key] = value[key]
     return out
@@ -172,9 +180,16 @@ def _dates(value) -> dict:
 
 def _locator(anchor) -> str:
     label = anchor.version.evidence_item.label
+    if place := text_place(anchor):
+        return f"{label} {place}"
     if anchor.page_start and anchor.page_end and anchor.page_end != anchor.page_start:
         return f"{label} pp. {anchor.page_start}–{anchor.page_end}"
-    return f"{label} p. {anchor.page_start}" if anchor.page_start else label
+    if anchor.page_start:
+        return f"{label} p. {anchor.page_start}"
+    from caseorg_core.citations.services import anchor_locator, locator_label
+
+    where = locator_label(anchor.version, anchor, anchor_locator(anchor))
+    return f"{label} · {where}"[:300] if where else label
 
 
 def _wording(anchor) -> str:
@@ -207,16 +222,29 @@ def _accept_event(ctx: _Ctx):
     p = ctx.payload
     claim = _claim(ctx, p.get("claim"))
     incident = _incident(ctx, p.get("incident"))
+    from . import link_timeline, timeline_discovery, timeline_titles
+    description = str(p.get("description") or "")
+    if ctx.sg.rule == timeline_discovery.RULE:
+        description = timeline_titles.event_description(p)
     event = chronology.create_event(
-        proceeding=ctx.proceeding, user=ctx.user, description=str(p.get("description") or ""),
+        proceeding=ctx.proceeding, user=ctx.user, description=description,
         kind=p.get("event_kind") or "core", dates=_dates(p.get("date")), claim=claim,
         claim_role=p.get("claim_role") or ClaimEvent.Role.CORE, is_synthetic=ctx.proceeding.is_synthetic,
     )
+    ledger = ctx.sg.rule == link_timeline.RULE
+    use = link_timeline.source_for(ctx.sg, ctx.user, lock=True) if ledger else None
+    if ledger and not use:
+        raise _changed()
     for c, anchor in ctx.citations:
+        if ctx.sg.rule in (link_timeline.RULE, timeline_discovery.RULE) and c.role == Role.CONTEXT:
+            # A locator for the date's basis is retained on the proposal.
+            continue
         chronology.add_account(event=event, proceeding=ctx.proceeding, user=ctx.user, data={
-            "anchor_id": anchor.id, "relation": ACCOUNT_RELATION.get(c.role, "original"),
+            **({"use_id": use.pk} if use else {"anchor_id": anchor.id}),
+            "relation": ACCOUNT_RELATION.get(c.role, "original"),
             "source_text": _locator(anchor), "wording": _wording(anchor), "notes": ctx.provenance,
             "this_case_only": True,
+            **({"date_text": (p.get("date") or {}).get("date_text", "")} if ctx.sg.rule == timeline_discovery.RULE else {}),
         })
     if incident is not None:
         incidents.add_member(incident=incident, data={"event_id": event.id, "role": p.get("incident_role"),
@@ -244,7 +272,7 @@ def _accept_date_assertion(ctx: _Ctx):
 
 
 def _accept_event_relation(ctx: _Ctx):
-    from . import relations
+    from . import relations, timeline_discovery
 
     p = ctx.payload
     from_event, to_event = _event(ctx, p.get("from_event")), _event(ctx, p.get("to_event"))
@@ -256,6 +284,7 @@ def _accept_event_relation(ctx: _Ctx):
         "sources": [{"anchor_id": a.id, "direction": RELATION_DIRECTION.get(c.role, "supports"),
                      "explanation": ctx.provenance} for c, a in ctx.citations],
         "this_case_only": True,
+        **({"review_status": "reviewed"} if ctx.sg.rule == timeline_discovery.RULE else {}),
     })
     label = f"{rel.get_kind_display()}: {from_event.description[:60]} → {to_event.description[:60]}"
     return "relation", rel.id, label, f"/c/{ctx.code}/analysis/map?root=event:{from_event.id}&sel=event:{from_event.id}"
@@ -279,7 +308,8 @@ def _accept_proposition(ctx: _Ctx):
         data["link"] = {"claim": claim.local_id, "element_id": element.id if element else None,
                         "role": p.get("role") or "supports"}
     prop = propositions.create_proposition(proceeding=ctx.proceeding, user=ctx.user, data=data)
-    for c, anchor in ctx.cited(Role.SUPPORTS, Role.DESCRIBES):
+    # Reviewing an extracted assertion does not decide the source's evidentiary direction.
+    for c, anchor in ([] if p.get("fact") else ctx.cited(Role.SUPPORTS, Role.DESCRIBES)):
         try:
             create_use(proceeding=ctx.proceeding, anchor=anchor, direction=EvidenceUse.Direction.SUPPORTS,
                        explanation=ctx.provenance, user=ctx.user, proposition=prop)
@@ -348,6 +378,7 @@ def _accept_inference(ctx: _Ctx):
 
 
 def _accept_common_origin(ctx: _Ctx):
+    from caseorg_core.documents import scope
     from caseorg_core.documents.models import EvidenceItem
 
     from ..api_origins import _visible_items
@@ -362,8 +393,10 @@ def _accept_common_origin(ctx: _Ctx):
     ids = []
     for ref in p.get("items") or []:
         value = _split(ref, "item")
-        item = EvidenceItem.objects.filter(label=value).first() or (
-            EvidenceItem.objects.filter(id=int(value)).first() if value.isdigit() else None)
+        item = (
+            scope.find_item(ctx.proceeding, value)
+            or (EvidenceItem.objects.filter(id=int(value)).first() if value.isdigit() else None)
+        )
         if item is None:
             raise _changed()
         ids.append(item.id)
@@ -389,6 +422,10 @@ def _accept_inconsistency(ctx: _Ctx):
     from caseorg_core.tasks.services import infer_source_fields
 
     p = ctx.payload
+    if "answer" in p:
+        from . import statement_ai_answer
+
+        return statement_ai_answer.accept(ctx)
     Proceeding.objects.select_for_update().get(pk=ctx.proceeding.pk)
     a, b = _anchor(ctx, p.get("a")), _anchor(ctx, p.get("b"))
     if a.pk == b.pk:
@@ -450,6 +487,7 @@ def _accept_search_term(ctx: _Ctx):
 
 
 HANDLERS = {
+    K.CLAIM_EVENT: claim_events.accept,
     K.EVENT: _accept_event,
     K.DATE_ASSERTION: _accept_date_assertion,
     K.EVENT_RELATION: _accept_event_relation,

@@ -1,6 +1,6 @@
-import { DeleteOutlined } from "@ant-design/icons";
+import { DeleteOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Input, Popconfirm, Segmented, Select, Skeleton } from "antd";
+import { App as AntApp, Button, Input, Popconfirm, Radio, Select, Skeleton } from "antd";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefLink } from "@caseorg/ui/links/RefLink";
@@ -33,26 +33,26 @@ export function SearchTermsPane({ code, ready }: { code: string; ready: boolean 
   const list = terms.data ?? [];
   return (
     <div className="sg-pane">
-      <p className="an-pad an-note">
+      <p className="sg-lead">
         Search terms let ordinary search find a record by another name (for example “site meeting” for an event). They are
         kept in this case and work without AI. Try them in <Link to={`/c/${encodeURIComponent(code)}/search`}>Search</Link>.
       </p>
       <PanelSection title="Terms" count={list.length}>
         {terms.isPending ? (
-          <Skeleton active style={{ padding: 12 }} />
+          <Skeleton active />
         ) : terms.isError ? (
-          <p className="an-pad sg-error">{errorText(terms.error, "search terms")}</p>
+          <p className="sg-error">{errorText(terms.error, "search terms")}</p>
         ) : list.length === 0 ? (
-          <p className="an-pad an-none">No search terms yet.</p>
+          <p className="sg-quiet">No search terms yet.</p>
         ) : (
-          <div className="mp-table sg-terms">
+          <div className="sg-terms">
             <table aria-label="Search terms">
               <thead>
                 <tr>
                   <th scope="col">Term</th>
                   <th scope="col">Finds</th>
                   <th scope="col">
-                    <span className="sg-sr">Actions</span>
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -60,12 +60,12 @@ export function SearchTermsPane({ code, ready }: { code: string; ready: boolean 
                 {list.map((t) => (
                   <tr key={t.id} data-term={t.term}>
                     <td>
-                      <div className="mp-cell-title">{t.term}</div>
-                      <div className="cl-meta">
+                      <div className="sg-term">{t.term}</div>
+                      <div className="sg-quiet">
                         {TERM_KINDS.find((k) => k.value === t.kind)?.label ?? t.kind}
                         {t.suggestion ? ` · from ${t.suggestion}` : ""}
                       </div>
-                      {t.note && <div className="cl-meta">{t.note}</div>}
+                      {t.note && <div className="sg-quiet">{t.note}</div>}
                     </td>
                     <td>
                       {t.target.href ? <RefLink to={t.target.href}>{t.target.label}</RefLink> : t.target.label}
@@ -77,7 +77,7 @@ export function SearchTermsPane({ code, ready }: { code: string; ready: boolean 
                         okText="Remove"
                         onConfirm={() => remove.mutate(t.id)}
                       >
-                        <Button size="small" type="text" icon={<DeleteOutlined aria-hidden />} aria-label={`Remove search term ${t.term}`} />
+                        <Button type="text" icon={<DeleteOutlined aria-hidden />} aria-label={`Remove search term ${t.term}`} />
                       </Popconfirm>
                     </td>
                   </tr>
@@ -132,26 +132,24 @@ function AddTermForm({ code, ready }: { code: string; ready: boolean }) {
   }
 
   return (
-    <div className="an-form sg-review" role="form" aria-label="Add a search term">
+    <div className="sg-ask" role="form" aria-label="Add a search term">
       <label className="sg-field">
         <span id={ids.term}>Term</span>
-        <Input size="small" aria-labelledby={ids.term} value={term} maxLength={200} onChange={(e) => setTerm(e.target.value)} />
+        <Input aria-labelledby={ids.term} value={term} maxLength={200} onChange={(e) => setTerm(e.target.value)} />
       </label>
-      <Segmented size="small" aria-label="Kind of term" value={kind} onChange={(v) => setKind(v as TermKind)} options={TERM_KINDS} />
+      <Radio.Group aria-label="Kind of term" value={kind} onChange={({ target: { value: v } }) => setKind(v as TermKind)} options={TERM_KINDS} />
       <div className="sg-field">
         <span id={ids.target}>Finds</span>
-        <Segmented
-          size="small"
+        <Radio.Group
           aria-label="Kind of record"
           value={targetKind}
-          onChange={(v) => {
+          onChange={({ target: { value: v } }) => {
             setTargetKind(v as TargetKind);
             setTarget(undefined);
           }}
           options={TARGET_KINDS}
         />
         <Select
-          size="small"
           showSearch
           optionFilterProp="label"
           aria-label="Record the term finds"
@@ -161,20 +159,19 @@ function AddTermForm({ code, ready }: { code: string; ready: boolean }) {
           onChange={(v: string) => setTarget(v)}
           options={options.data ?? []}
           popupMatchSelectWidth
-          style={{ width: "100%" }}
         />
       </div>
       <label className="sg-field">
         <span id={ids.note}>Note (optional)</span>
-        <Input size="small" aria-labelledby={ids.note} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <Input aria-labelledby={ids.note} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
       {error && (
         <p className="sg-error" role="alert">
           {error}
         </p>
       )}
-      <div className="an-actions">
-        <Button size="small" type="primary" loading={add.isPending} onClick={submit}>
+      <div className="sg-find-row">
+        <Button type="primary" loading={add.isPending} onClick={submit}>
           Add term
         </Button>
       </div>

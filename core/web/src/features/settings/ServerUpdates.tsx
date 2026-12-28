@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Progress } from "antd";
-import { UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@caseorg/ui/icons";
 import { api, ApiError } from "@caseorg/api-client/api";
+import { StatusBand } from "./SettingsParts";
 
 const endpoint = "settings/updates/server";
 const key = ["server-package"] as const;
@@ -26,15 +27,19 @@ export function ServerUpdates({ current }: { current?: string }) {
   const [percent, setPercent] = useState<number>();
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // Only the server owner may install updates: ask the update service only then, so others see no 403.
+  const session = useQuery({ queryKey: ["session"], queryFn: () => api<{ server_owner?: boolean }>("auth/session") });
+  const owner = session.data?.server_owner === true;
   const status = useQuery({
     queryKey: key,
     queryFn: () => api<Status>(endpoint),
+    enabled: owner,
     retry: false,
     refetchInterval: (q) => ["verifying", "installing", "receiving"].includes(q.state.data?.phase ?? "") ? 2500 : false,
   });
   const state = status.data;
   const busy = confirming || percent !== undefined || state?.phase === "installing" || state?.phase === "verifying";
-  const denied = status.error instanceof ApiError && status.error.status === 403;
+  const denied = (session.isSuccess && !owner) || (status.error instanceof ApiError && status.error.status === 403);
 
   async function upload(file: File) {
     setError("");
@@ -79,14 +84,29 @@ export function ServerUpdates({ current }: { current?: string }) {
   }
 
   return (
-    <div className="settings-block">
-      <h2>Server updates</h2>
+    <>
       <input hidden ref={input} type="file" accept=".cortex" onChange={(event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (file) void upload(file);
       }} />
-      <p className="settings-lead" role="status">
+      <StatusBand
+        tone={state?.phase === "done" ? "ok" : state?.phase === "failed" ? "bad" : "info"}
+        role="status"
+        title={current ? `Version ${current}` : "This server"}
+        actions={!denied && <>
+        {status.isError ? <Button onClick={() => void status.refetch()}>Retry</Button> : <>
+          {state?.phase === "ready" && state.package_id && !error && percent === undefined &&
+            <Button type="primary" loading={confirming} onClick={install}>Install update</Button>}
+          {state?.phase === "done" && current !== state.version &&
+            <Button type="primary" onClick={() => window.location.reload()}>Reload application</Button>}
+          {!busy && <Button type={state?.phase === "ready" ? "default" : "primary"}
+            disabled={!state} icon={<UploadOutlined />} onClick={() => input.current?.click()}>
+            {state?.phase === "ready" ? "Choose another file" : "Upload update"}
+          </Button>}
+        </>}
+        </>}
+      >
         {denied ? "Sign in as the server owner to install updates."
           : percent !== undefined ? "Uploading server update…"
           : status.isError && busy ? "Waiting for the server to reconnect. Keep this page open."
@@ -98,21 +118,9 @@ export function ServerUpdates({ current }: { current?: string }) {
           : state?.phase === "receiving" ? "An upload is incomplete. Choose the file again to restart."
           : state && state.phase !== "idle" ? state.message
           : "Choose a .cortex file to check it before installation."}
-      </p>
+      </StatusBand>
       {percent !== undefined && <Progress percent={percent} />}
       {error && <div className="warn-line" role="alert">{error}</div>}
-      {!denied && <div className="settings-actions">
-        {status.isError ? <Button onClick={() => void status.refetch()}>Retry</Button> : <>
-          {state?.phase === "ready" && state.package_id && !error && percent === undefined &&
-            <Button type="primary" loading={confirming} onClick={install}>Install update</Button>}
-          {state?.phase === "done" && current !== state.version &&
-            <Button type="primary" onClick={() => window.location.reload()}>Reload application</Button>}
-          {!busy && <Button type={state?.phase === "ready" ? "default" : "primary"}
-            disabled={!state} icon={<UploadOutlined />} onClick={() => input.current?.click()}>
-            {state?.phase === "ready" ? "Choose another file" : "Upload update"}
-          </Button>}
-        </>}
-      </div>}
-    </div>
+    </>
   );
 }

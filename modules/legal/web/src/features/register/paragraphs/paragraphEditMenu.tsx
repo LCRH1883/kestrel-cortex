@@ -3,6 +3,9 @@ import {
   ArrowUpOutlined,
   DeleteOutlined,
   EditOutlined,
+  EllipsisOutlined,
+  EyeInvisibleOutlined,
+  EyeOutlined,
   FileSearchOutlined,
   FontSizeOutlined,
   MenuFoldOutlined,
@@ -10,7 +13,8 @@ import {
   MergeCellsOutlined,
   NumberOutlined,
   ScissorOutlined,
-} from "@ant-design/icons";
+  StrikethroughOutlined,
+} from "@caseorg/ui/icons";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { tidy } from "../../claims/menuKit";
 import type { RegisterParagraphRow } from "../types";
@@ -28,43 +32,72 @@ export interface ParagraphEditActions {
   setKind: (kind: "paragraph" | "heading") => void;
   changePart: () => void;
   remove: () => void;
+  /** Strike out the selected text by hand, or take a strike-out off it. */
+  strike: (range: [number, number], struck: boolean) => void;
+  /** Back to what the PDF prints struck out and underlined. */
+  resetMarks: () => void;
+  /** Keep the row but take it out of the pleading's content, or put it back. */
+  leaveOut: (leftOut: boolean) => void;
 }
 
-/** Splitting items for a right-click on the paragraph text: at the click, or around the selected passage. */
-export function splitItems(
-  caret: { offset: number | null; selection: [number, number] | null } | null,
-  textLength: number,
-  a: ParagraphEditActions,
-): ContextMenuItem[] {
-  const out: ContextMenuItem[] = [];
-  const sel = caret?.selection;
-  if (sel && sel[1] > sel[0]) {
-    out.push({
-      key: "split-selection",
-      label: "Make the selected text its own paragraph",
-      icon: <ScissorOutlined />,
-      onSelect: () => a.splitAt([sel[0], sel[1]]),
-    });
-  }
-  const at = caret?.offset;
-  if (at != null && at > 0 && at < textLength) {
-    out.push({ key: "split-here", label: "Split paragraph here", icon: <ScissorOutlined />, onSelect: () => a.splitAt([at]) });
-  }
-  return out;
+/** A selection that covers at least one character. */
+export const picked = (sel: [number, number] | null | undefined): sel is [number, number] => !!sel && sel[1] > sel[0];
+
+/** What can be done with words selected in a paragraph: strike them out (or take that off), or cut them out as a paragraph. */
+export function selectionItems(sel: [number, number], a: ParagraphEditActions, struck: [number, number][] = []): ContextMenuItem[] {
+  const covered = struck.reduce((n, [s, e]) => n + Math.max(0, Math.min(e, sel[1]) - Math.max(s, sel[0])), 0);
+  return tidy([
+    covered < sel[1] - sel[0] && { key: "strike", label: "Strike out", icon: <StrikethroughOutlined />, onSelect: () => a.strike(sel, true) },
+    covered > 0 && { key: "unstrike", label: "Remove the strike-out", icon: <StrikethroughOutlined />, onSelect: () => a.strike(sel, false) },
+    { key: "split-selection", label: "Make this its own paragraph", icon: <ScissorOutlined />, onSelect: () => a.splitAt([sel[0], sel[1]]) },
+  ]);
 }
 
-/** Structure corrections for one paragraph: split, merge, level, order, label, page, Part, delete. */
-export function paragraphEditItems(
+/** The menu for a paragraph struck out whole that the PDF prints after another one. */
+export function removedItems(range: [number, number], a: ParagraphEditActions): ContextMenuItem[] {
+  return [
+    {
+      key: "unstrike",
+      label: "Remove the strike-out (it joins the paragraph above)",
+      icon: <StrikethroughOutlined />,
+      onSelect: () => a.strike(range, false),
+    },
+  ];
+}
+
+/**
+ * Structure corrections for one paragraph. `main` are the ones done often (split, join, leave out);
+ * `more` holds the rest (order, level, number, page, Part); `remove` deletes it.
+ * `at` is where in the wording the right-click landed, when it landed in the wording.
+ */
+export function paragraphEditParts(
   p: RegisterParagraphRow,
   pos: { first: boolean; last: boolean; canIndent: boolean },
   a: ParagraphEditActions,
-): ContextMenuItem[] {
+  at: number | null = null,
+): { main: ContextMenuItem[]; more: ContextMenuItem[]; remove: ContextMenuItem } {
   const heading = p.kind === "heading";
-  const children = tidy([
+  const leftOut: ContextMenuItem = p.left_out
+    ? { key: "left-out", label: "Put back in the pleading", icon: <EyeOutlined />, onSelect: () => a.leaveOut(false) }
+    : { key: "left-out", label: "Leave out of the pleading", icon: <EyeInvisibleOutlined />, onSelect: () => a.leaveOut(true) };
+  const kind: ContextMenuItem = heading
+    ? { key: "kind", label: "Make this a paragraph", icon: <FontSizeOutlined />, onSelect: () => a.setKind("paragraph") }
+    : { key: "kind", label: "Make this a heading (no number)", icon: <FontSizeOutlined />, onSelect: () => a.setKind("heading") };
+  const main = tidy([
+    !heading && at != null && at > 0 && at < p.text.length && {
+      key: "split-here", label: "Split here", icon: <ScissorOutlined />, onSelect: () => a.splitAt([at]),
+    },
     !heading && { key: "split", label: "Split…  (Enter)", icon: <ScissorOutlined />, onSelect: a.openSplit },
-    !pos.first && { key: "merge-prev", label: "Join with the paragraph above", icon: <MergeCellsOutlined />, onSelect: () => a.merge("previous") },
-    !pos.last && { key: "merge-next", label: "Join with the paragraph below", icon: <MergeCellsOutlined />, onSelect: () => a.merge("next") },
-    { type: "divider", key: "d-level" },
+    !heading && !pos.first && {
+      key: "merge-prev", label: "Join with the paragraph above", icon: <MergeCellsOutlined />, onSelect: () => a.merge("previous"),
+    },
+    heading && kind,
+    leftOut,
+  ]);
+  const more = tidy([
+    !heading && !pos.last && { key: "merge-next", label: "Join with the paragraph below", icon: <MergeCellsOutlined />, onSelect: () => a.merge("next") },
+    !pos.first && { key: "up", label: "Move up  (Alt+↑)", icon: <ArrowUpOutlined />, onSelect: () => a.move("up") },
+    !pos.last && { key: "down", label: "Move down  (Alt+↓)", icon: <ArrowDownOutlined />, onSelect: () => a.move("down") },
     !heading && {
       key: "indent",
       label: p.level === 0 ? "Make a sub-paragraph  (Alt+→)" : "Indent one level  (Alt+→)",
@@ -73,32 +106,28 @@ export function paragraphEditItems(
       reason: pos.canIndent ? undefined : "Only one level below the paragraph above",
       onSelect: () => a.indent(1),
     },
-    !heading &&
-      p.level > 0 && {
-        key: "outdent",
-        label: p.level === 1 ? "Back to a main paragraph  (Alt+←)" : "Outdent one level  (Alt+←)",
-        icon: <MenuFoldOutlined />,
-        onSelect: () => a.indent(-1),
-      },
-    !pos.first && { key: "up", label: "Move up  (Alt+↑)", icon: <ArrowUpOutlined />, onSelect: () => a.move("up") },
-    !pos.last && { key: "down", label: "Move down  (Alt+↓)", icon: <ArrowDownOutlined />, onSelect: () => a.move("down") },
+    !heading && p.level > 0 && {
+      key: "outdent",
+      label: p.level === 1 ? "Back to a main paragraph  (Alt+←)" : "Outdent one level  (Alt+←)",
+      icon: <MenuFoldOutlined />,
+      onSelect: () => a.indent(-1),
+    },
     { type: "divider", key: "d-label" },
-    !heading && { key: "label", label: "Type a label…", icon: <NumberOutlined />, onSelect: a.editLabel },
+    !heading && { key: "label", label: "Change the number…", icon: <NumberOutlined />, onSelect: a.editLabel },
     !heading && p.label_pinned && { key: "auto", label: "Number automatically", icon: <NumberOutlined />, onSelect: a.autoLabel },
     { key: "page", label: "Correct the page…", icon: <FileSearchOutlined />, onSelect: a.editPage },
     p.page_manual && { key: "page-auto", label: "Reset to the PDF page", icon: <FileSearchOutlined />, onSelect: a.resetPage },
-    heading
-      ? { key: "kind", label: "Treat as a paragraph", icon: <FontSizeOutlined />, onSelect: () => a.setKind("paragraph") }
-      : { key: "kind", label: "Treat as a heading (no number)", icon: <FontSizeOutlined />, onSelect: () => a.setKind("heading") },
-    { key: "part", label: "Change Part…", icon: <EditOutlined />, onSelect: a.changePart },
-    { type: "divider", key: "d-delete" },
-    {
-      key: "delete",
-      label: "Delete paragraph  (Del)",
-      icon: <DeleteOutlined />,
-      danger: true,
-      onSelect: a.remove,
-    },
+    !heading && kind,
+    { key: "part", label: "Move to another Part…", icon: <EditOutlined />, onSelect: a.changePart },
+    p.marks?.manual && { key: "marks-auto", label: "Reset strike-outs to the PDF", icon: <StrikethroughOutlined />, onSelect: a.resetMarks },
   ]);
-  return [{ key: "edit", label: "Edit paragraph", icon: <EditOutlined />, children }];
+  return {
+    main,
+    more,
+    remove: { key: "delete", label: heading ? "Delete heading  (Del)" : "Delete paragraph  (Del)", icon: <DeleteOutlined />, danger: true, onSelect: a.remove },
+  };
 }
+
+/** The "More" sub-menu: the less-used actions, one level down and no deeper. */
+export const moreItem = (children: ContextMenuItem[]): ContextMenuItem[] =>
+  children.some((c) => !("type" in c)) ? [{ key: "more", label: "More", icon: <EllipsisOutlined />, children }] : [];

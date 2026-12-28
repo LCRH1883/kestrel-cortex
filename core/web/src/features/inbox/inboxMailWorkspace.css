@@ -1,45 +1,76 @@
-.inbox-mail-centre {
-  container-type: inline-size;
-  flex: 1;
-  min-height: 0;
-}
-
-.inbox-mail-layout {
-  display: grid;
-  height: 100%;
-  grid-template: "reader" minmax(0, 3fr) "list" minmax(0, 2fr) / minmax(0, 1fr);
-}
-
-.inbox-mail-list {
-  grid-area: list;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  border-top: 1px solid var(--c-line);
-}
-
+/* Reading mail: in the details panel with filing at its foot, or above the list. */
 .inbox-mail-reader {
-  grid-area: reader;
   min-width: 0;
   min-height: 0;
   overflow: auto;
 }
 
 .inbox-mail-reader:focus-visible {
-  outline: 2px solid var(--c-accent);
+  outline: 2px solid var(--c-focus);
   outline-offset: -2px;
 }
 
-@container (min-width: 550px) {
-  .inbox-mail-layout[data-reader-layout="right"] {
-    grid-template: "list reader" minmax(0, 1fr) / clamp(232px, 34%, 360px) minmax(0, 1fr);
-  }
+.inbox-mail-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 
-  .inbox-mail-layout[data-reader-layout="right"] .inbox-mail-list {
-    border-top: 0;
-    border-inline-end: 1px solid var(--c-line);
-  }
+.inbox-mail-panel > .inbox-mail-reader {
+  flex: 1 1 60%;
+}
+
+.inbox-mail-filing {
+  flex: 0 1 auto;
+  display: grid;
+  gap: 8px;
+  max-height: 50%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px var(--inspector-gutter, 16px);
+  border-top: 1px solid var(--c-line-pane);
+  background: var(--c-paper);
+}
+
+.inbox-mail-filing > h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.inbox-mail-filing .case-choice-items {
+  max-height: 150px;
+  background: none;
+}
+
+.inbox-panel--plain {
+  padding-top: 14px;
+}
+
+.inbox-list--above > .inbox-mail-reader {
+  flex: 3 1 0;
+  border-bottom: 1px solid var(--c-line-pane);
+}
+
+.inbox-list--above > .inbox-table {
+  flex: 2 1 0;
+}
+
+.move-cases {
+  display: grid;
+  gap: 10px;
+}
+
+.move-case-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.move-case-in .ant-btn-link {
+  height: 20px;
+  padding: 0;
 }
 
 .inbox-mail-empty {
@@ -55,7 +86,7 @@
 
 .inbox-mail-empty .anticon { font-size: 28px; }
 
-.inbox-mail-list .inbox-mail-compact .ant-table-wrapper .ant-table-small .ant-table-tbody > tr > td {
+.inbox-mail-compact .ant-table-wrapper .ant-table-small .ant-table-tbody > tr > td {
   padding-block: 0;
 }
 
@@ -111,21 +142,4 @@
 .inbox-mail-row-line strong { font-weight: 600; }
 .inbox-mail-row-line time { flex: none; }
 .inbox-mail-row-line time,
-.inbox-mail-row-line:last-child { color: var(--c-text-2); font-size: 12px; }
-
-.inbox-mail-details { gap: 12px; overflow-wrap: anywhere; }
-
-.inbox-mail-details-sender {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 8px;
-  font-size: 12px;
-}
-
-.inbox-mail-details-sender strong { font-size: 14px; }
-.inbox-mail-details-sender > div { grid-column: 1 / -1; }
-.inbox-mail-selected { overflow-wrap: anywhere; }
-
-.inbox-mail-toolbar-end { margin-inline-start: auto; }
-.inbox-mail-list .inbox-mail-date { font-size: 12px; }
+.inbox-mail-row-line:nth-child(n + 2) { color: var(--c-text-2); font-size: 12px; }

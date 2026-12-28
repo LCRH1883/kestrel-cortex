@@ -306,8 +306,12 @@ def _old_version_dirs(agent_id: str, keep_previous: int) -> list[Path]:
     versions_dir = agent_data_root() / agent_id / "versions"
     if not versions_dir.is_dir():
         return []
-    entries = [p for p in versions_dir.iterdir() if p.is_dir()]
-    entries.sort(key=_path_mtime, reverse=True)
+    # "current" is a link to the version in use: it is not a version itself, and what it points at always stays,
+    # even when someone went back to an older one.
+    current = versions_dir / "current"
+    active = current.resolve().name if current.is_symlink() else None
+    entries = [p for p in versions_dir.iterdir() if p.is_dir() and not p.is_symlink()]
+    entries.sort(key=lambda p: (p.name == active, _path_mtime(p)), reverse=True)
     keep_total = max(1, 1 + max(0, keep_previous))
     return entries[keep_total:]
 

@@ -6,13 +6,13 @@ import uuid
 
 from django.db import transaction
 
-from caseorg_core.ai.services import sent
+from caseorg_core.ai.services import left_out, sent
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations.services import AnchorError, Segment, create_text_anchor
 from caseorg_core.review import policy
 
 from ..models import GraphSuggestion, SuggestionRun
-from . import fact_grounding as grounding, fact_model, fact_sources, suggestions
+from . import fact_fields, fact_grounding as grounding, fact_model, fact_sources, suggestions
 from .common import AnalysisError
 
 SCOPE = "document_facts"
@@ -22,7 +22,7 @@ MAX_WINDOWS = 4
 def start(proceeding: Proceeding, user, *, label="", version=None, continue_run="") -> SuggestionRun:
     from .suggestion_runs import enqueue
 
-    if fact_model.port() is None:
+    if fact_model.configured_model() is None:
         raise AnalysisError("Local fact extraction is not enabled.", 503, "fact_disabled")
     if continue_run:
         existing = SuggestionRun.objects.filter(proceeding=proceeding, run_id=continue_run,
@@ -34,7 +34,7 @@ def start(proceeding: Proceeding, user, *, label="", version=None, continue_run=
         cursor = existing.scope["next"]
     else:
         chosen, reading = fact_sources.reading(user, proceeding, label=label, number=version)
-        first = fact_sources.source_blocks(chosen, reading).order_by("order").values_list("pk", flat=True).first()
+        first = fact_sources.source_blocks(chosen, reading, proceeding).order_by("order").values_list("pk", flat=True).first()
         if first is None:
             raise AnalysisError("There is no citable text for local fact extraction.", 409, "empty_source")
         cursor = {"block": first, "start": 0}
@@ -46,11 +46,11 @@ def start(proceeding: Proceeding, user, *, label="", version=None, continue_run=
     return run
 
 
-def _next(version, reading, source: fact_sources.FactSource) -> dict | None:
+def _next(proceeding, version, reading, source: fact_sources.FactSource) -> dict | None:
     if source.next_start is not None:
         return {"block": source.window.block_id, "start": source.next_start}
     order = reading.blocks.values_list("order", flat=True).get(pk=source.window.block_id)
-    next_id = (fact_sources.source_blocks(version, reading).filter(order__gt=order).order_by("order", "pk")
+    next_id = (fact_sources.source_blocks(version, reading, proceeding).filter(order__gt=order).order_by("order", "pk")
                .values_list("pk", flat=True).first())
     return {"block": next_id, "start": 0} if next_id is not None else None
 
@@ -79,7 +79,7 @@ def _key(source, claim: grounding.GroundedClaim) -> str:
     return f"{grounding.SCHEMA}:{hashlib.sha256(json.dumps(bits).encode()).hexdigest()}"
 
 
-def _propose(run, version, reading, source, claim, anchors):
+def _propose(run, version, reading, source, claim, anchors, model):
     key = _key(source, claim)
     if GraphSuggestion.objects.filter(proceeding=run.proceeding, idempotency_key=key).exists():
         return
@@ -91,45 +91,79 @@ def _propose(run, version, reading, source, claim, anchors):
     fact = {"kind": claim.kind, "stance": claim.stance, "fields": {
         name: [field.start - span.start, field.end - span.start] for name, field in claim.fields.items()
     }}
+    literal = fact_fields.literal_event(source.window.text) is not None
+    if claim.quote_check != grounding.quote_check.MATCHES:
+        fact.update(quote_check=claim.quote_check, ai_quote=claim.ai_quote[:500])
     proposal, created = suggestions.propose(
         run.proceeding, run.created_by, {
             "kind": GraphSuggestion.Kind.PROPOSITION, "payload": {"text": grounding.review_label(fact)},
             "rationale": "Check the source wording and attribution. A proposed fact is not an established event.",
             "idempotency_key": key, "citations": [{"ref": f"anchor:{anchor.pk}", "role": "describes"}],
         },
-        origin=GraphSuggestion.Origin.AI, destination=policy.LOCAL_AI, rule=grounding.SCHEMA,
-        provider_name=fact_model.LocalFactModel.name, model_id=fact_model.LocalFactModel.model_id, run_id=run.run_id,
+        origin=GraphSuggestion.Origin.RULE if literal else GraphSuggestion.Origin.AI,
+        destination=policy.LOCAL_AI, rule=grounding.SCHEMA,
+        provider_name="" if literal else model.name,
+        model_id="" if literal else model.model_id, run_id=run.run_id,
         fact=fact,
     )
     if created and not proposal.citations_ok:
         raise fact_sources.changed()
 
 
+def _context(source) -> tuple:
+    """The words around a window that are sent with it, without any that give orders to an AI."""
+    rows = source.context
+    if source.kind == fact_sources.Kind.CHAT:
+        # Messages are read in order, so nothing before one that was left out is kept either.
+        after = max((i + 1 for i, row in enumerate(rows) if _orders(row)), default=0)
+        return rows[after:] if after < len(rows) else ()
+    return tuple(row for row in rows if not _orders(row))
+
+
+def _orders(row) -> bool:
+    return any(left_out.spans(text) for text in row if text)
+
+
 def execute(run: SuggestionRun) -> dict:
     """Keep the entire bounded batch off the queue if any output, reading or grant changes."""
-    local_port = fact_model.port()
-    if local_port is None or run.destination != policy.LOCAL_AI:
+    model = fact_model.configured_model()
+    if model is None or run.destination != policy.LOCAL_AI:
         raise AnalysisError("Local fact extraction is not enabled.", 503, "fact_disabled")
-    model = fact_model.LocalFactModel(local_port)
     model.check_model()
     user, proceeding = run.created_by, run.proceeding
     selection = {"version_id": run.scope["id"], "expected_run_id": run.scope["reading"]}
     cursor = run.scope["cursor"]
     replies = []
+    logged = False
+    unread = []
     try:
         for _ in range(MAX_WINDOWS):
             version, reading = fact_sources.reading(user, proceeding, **selection)
-            if not replies:
-                sent.record(user, model, "document_fact_extraction", proceeding=proceeding, run_id=run.run_id)
             source = fact_sources.read_window(user, proceeding, block_id=cursor["block"], start=cursor["start"],
                                               **selection)
-            output = model.extract(source.window.text) if source.window.text.strip() else {
-                "schema": grounding.SCHEMA, "claims": [],
-            }
+            output = {"schema": grounding.SCHEMA, "claims": []}
+            text = source.window.text
+            page = reading.blocks.values_list("page", flat=True).get(pk=cursor["block"])
+            place = {"label": version.evidence_item.label, "version": version.number, "page": page}
+            literal = fact_fields.literal_event(text) is not None  # read by a rule, without AI
+            left = [] if literal else left_out.split([{**place, "quote": text, "block_id": cursor["block"],
+                                                       "offset": source.window.start}])[1]
+            unread += left
+            if text.strip() and not left:
+                if not logged and not fact_fields.literal_event(source.window.text):
+                    sent.record(user, model, "document_fact_extraction", proceeding=proceeding, run_id=run.run_id)
+                    logged = True
+                context = _context(source)
+                if len(context) < len(source.context) and not literal:
+                    unread.append(place)
+                options = {"context": context} if context else {}
+                if source.kind in fact_sources.SPREADSHEET_KINDS:
+                    options["exact"] = True
+                output = model.extract(source.window.text, **options)
             # Stop at the first invalid reply instead of sending more evidence.
             fact_sources.validate_reply(user, proceeding, source, output, example_passages=fact_model.EXAMPLE_PASSAGES)
             replies.append((source, output))
-            cursor = _next(version, reading, source)
+            cursor = _next(proceeding, version, reading, source)
             if cursor is None:
                 break
         model.check_model()
@@ -140,8 +174,8 @@ def execute(run: SuggestionRun) -> dict:
                 claims = fact_sources.validate_reply(user, proceeding, source, output,
                                                      example_passages=fact_model.EXAMPLE_PASSAGES)
                 for claim in claims:
-                    _propose(run, version, reading, source, claim, anchors)
+                    _propose(run, version, reading, source, claim, anchors, model)
     except grounding.GroundingError as exc:
         raise AnalysisError("The local model returned an ungrounded result; no proposals were saved.",
                             422, "fact_invalid_output") from exc
-    return {**run.scope, "next": cursor}
+    return {**run.scope, "next": cursor, **({"left_out": pages} if (pages := left_out.listed(unread)) else {})}

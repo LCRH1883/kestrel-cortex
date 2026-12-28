@@ -332,3 +332,34 @@ def test_chain_counts_each_inference_towards_the_limit(aw):
     r = _import(aw["client"], "\n".join(lines))
     assert r.status_code == 400 and r.json()["code"] == "too_many" and "reasoning steps" in r.json()["detail"]
     assert GraphSuggestion.objects.filter(origin="import").count() == 0
+
+
+@pytest.mark.parametrize("metadata", [
+    "{uses: [-1]}", "{uses: [1, 1]}", "{uses: [1.2]}", "{uses: [1, two]}",
+    "{uses: [1], uses: [2]}", "{uses: [1}", "{uses: 1 or 2}", "{uses: []}", "{uses: [1] surprise}",
+    "{uses: [" + "1" * 5000 + "]}",
+], ids=["negative", "duplicate", "fraction", "word", "repeated field", "unclosed", "choice", "empty",
+        "garbage", "oversized"])
+def test_malformed_premise_selection_never_turns_into_a_different_link(metadata):
+    result = argdown.parse(f"<Step>\n(1) [P1]\n(2) [P2]\n-- link {metadata} --\n(3) [A12]\n")
+    assert result.arguments == []
+    assert result.not_understood[0]["line"] == 4
+
+
+def test_argdown_distinguishes_unclosed_comments_numbers_and_unnamed_statements():
+    for value in ["(0) [P1]", "(1) [  ]", "(1) [P1", "(" + "1" * 5000 + ") [P1]"]:
+        parsed = argdown.parse(f"<Proof>\r{value}\r----\r(2) [A12]\r")
+        assert parsed.arguments == [] and parsed.not_understood[0]["line"] == 2
+    parsed = argdown.parse("\ufeff<Proof>\n(1) [P1]\n----\n(2) [A12]\n<!-- unclosed\nmore")
+    assert parsed.arguments[0].title == "Proof"
+    assert [p["line"] for p in parsed.not_understood] == [5]
+
+
+def test_conflicting_text_for_one_title_is_not_guessed(aw):
+    text = ("[New]: Paid in January\n[New]: Paid in June\n<Step>\n(1) [New]\n----\n(2) [A12]\n"
+            "<Safe>\n(1) [P1]\n----\n(2) [A12]\n")
+    result = _import(aw["client"], text, dry_run=True).json()
+    assert [r["line"] for r in result["proposed"]] == [7]
+    assert any(r["line"] == 2 for r in result["not_understood"])
+    r = _import(aw["client"], text + "\x00")
+    assert r.status_code == 400 and r.json()["detail"]

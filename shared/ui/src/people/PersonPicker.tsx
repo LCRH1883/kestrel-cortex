@@ -139,7 +139,7 @@ export function PersonPicker({
           Include people from other cases
         </Checkbox>
       )}
-      {error && <Alert type="error" showIcon message={error} style={{ marginTop: 6 }} />}
+      {error && <Alert type="error" showIcon title={error} style={{ marginTop: 6 }} />}
       {candidates && candidates.length > 0 && (
         <div className="people-similar" role="status" style={{ marginTop: 6 }}>
           <strong>Already recorded with a similar name</strong>

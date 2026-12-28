@@ -100,8 +100,11 @@ def wipe_synced_rows() -> None:
         cur.execute("DELETE FROM sync_identity")
         cur.execute("DELETE FROM sync_syncchange")
         cur.execute("SET CONSTRAINTS ALL DEFERRED")
-    for root, _, files in os.walk(settings.VAULT_DIR / "blobs"):
-        for name in files:
-            path = os.path.join(root, name)
-            os.chmod(path, 0o644)
-            os.unlink(path)
+    for base in (settings.VAULT_DIR / "blobs", settings.VAULT_DIR / "inbox", settings.VAULT_DIR / "cases"):
+        if not base.exists():
+            continue
+        for root, _, files in os.walk(base):
+            for name in files:
+                path = os.path.join(root, name)
+                os.chmod(path, 0o644)
+                os.unlink(path)

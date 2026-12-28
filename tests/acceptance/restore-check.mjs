@@ -88,7 +88,7 @@ if (firstDraft) {
   await page.screenshot({ path: `${out}/${tag}-draft.png` });
 }
 await page.goto(`${base}/c/C1/binders`);
-await page.waitForSelector("text=Find by paper location");
+await page.locator("#bl-text").waitFor();
 await page.locator("#bl-text").fill("vol 2 tab 7 leaf 143");
 await page.locator("#bl-text").press("Enter");
 await page.waitForSelector("text=/binder leaf 143 is EV-0042 v1, PDF page 5/", { timeout: 15000 });

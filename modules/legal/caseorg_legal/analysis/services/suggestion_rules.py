@@ -25,8 +25,10 @@ from collections import defaultdict
 from itertools import combinations, islice
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.transcripts import places
 
 from . import receipt_review
+from .common import text_place
 
 RULES = (
     ("shared_passage", "Shared passage"),
@@ -48,6 +50,8 @@ def _account_anchor(acc):
 
 def _locator(anchor) -> str:
     label = anchor.version.evidence_item.label
+    if place := text_place(anchor):
+        return f"{label} {place}"
     return f"{label} p. {anchor.page_start}" if anchor.page_start else label
 
 
@@ -82,6 +86,7 @@ def shared_passage(proceeding: Proceeding) -> list[dict]:
             pairs[(a, b)].add(anchor_id)
     if not pairs:
         return []
+    places.prime(anchors.values())
     ids = {i for pair in pairs for i in pair}
     related = set()
     for f, t in EventRelation.objects.filter(

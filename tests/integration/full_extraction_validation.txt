@@ -1,0 +1,185 @@
+# doc en orchard
+Orchard cooperative — handover of the packing shed
+Property covered by this record
+The packing shed stands to the east of the sorting room. The numbered racks and the wheeled scales belong to the cooperative. The blue bins come from the fruit suppliers. The lists in the annex use the location of a rack as its reference. A reference to a rack is not a reference to the contents of an individual bin.
+The outgoing tenant vacated the shed on 9 September 2025.|date:9 September 2025
+On 10 September 2025 the secretary received the keys. The chair signed the register on 11 September 2025.|date:10 September 2025|date:11 September 2025
+When questioned about the cooling unit, the technician reported that the fan was damaged.|alleged:the technician reported
+The tenant denied removing the fan.|denied:denied removing the fan
+We did not receive the files.|denied:did not receive the files
+Repairs and outstanding records
+The handwritten notes in the maintenance folder refer to the previous season. Please use the printed page numbers when identifying a page for the committee. The small number above each box identifies a part on the maintenance diagram. A blank box is not evidence of a fault.
+The engineer tested the motor on 12 September 2025.|date:12 September 2025
+Payment entry: The cooperative paid CAD 608.40 for repairs.|amount:CAD 608.40
+The contractor refunded USD 38 for travel.|amount:USD 38
+The inspector stated that the motor was safe.|alleged:The inspector stated
+When asked about the replacement parts, Jules said that the shipment was late.|alleged:Jules said
+If the temperature rises, we might move the fruit to the main store.|hypothetical:If the temperature rises
+On 14 September I promised to send the service record by 19 September.|promisedate:14 September|deadline:19 September
+The storage register has space for the signature of either a committee member or the duty manager. Which member is available to check the equipment next week?
+Copies of this record are for the cooperative office and the incoming tenant. Please retain the diagram and schedule together. A separate report covers the loading area and the public footpath.
+Secretary — equipment committee
+
+# doc ko archive
+문화 자료 보관실 인수인계 보고서
+인계 대상과 보관 위치
+이 보고서는 기록 보관실에서 새 전시관으로 이동하는 사진첩과 필름의 수량과 상태를 확인하기 위한 자료입니다. 각 상자에는 소장품 번호와 선반 위치가 표시되어 있습니다. 사진첩 번호는 상자 번호와 다릅니다.
+2025년 2월 11일에 전시관으로 사진첩을 보냈습니다.|date:2025년 2월 11일
+담당자는 봉투가 열려 있었다고 진술했다.|alleged:담당자
+저는 필름을 꺼내지 않았습니다.|denied:필름을 꺼내지 않았습니다
+2월 14일에 보관실로 열쇠를 반납했습니다.|date:2월 14일
+자료실 출입구는 화물용 승강기 옆에 있습니다. 잠금장치에 관한 문의는 당직자에게 부탁드립니다. 비상 연락처는 안내 데스크에 별도로 표시되어 있습니다.
+비용 및 인수 절차
+운송비로 13만 원을 지불했습니다.|amount:13만 원
+업체는 4만원을 반환했습니다.|amount:4만원
+2025년 2월 17일에 사무실로 영수증을 제출했습니다.|date:2025년 2월 17일
+운전자는 상자를 받았다고 말했습니다.|alleged:운전자
+회원이 직접 소장한 자료는 이번 검토의 대상이 아닙니다. 촬영 자료의 저작권 여부는 별도의 확인이 필요한 사항입니다. 이 기록에는 사진 원본이나 공개용 이미지가 포함되지 않습니다.
+확인이 끝나면, 다음 주에 자료를 공개할 수도 있습니다.|hypothetical:확인이 끝나면
+수빈은 2월 18일에 2월 24일까지 목록을 제출하겠다고 약속했다.|promise:목록을 제출하겠다고 약속했다|deadline:2월 24일
+추가 문의는 전시 담당자에게 서면으로 보내 주세요. 필름 보관 관련 질문에는 사진첩 번호와 상자 번호가 모두 필요합니다.
+전시관 기록 담당자
+
+# doc ko uniform
+청소년 합창단 공연복 대여 정산서
+대여 범위와 수령 기록
+이 정산서는 봄 공연의 단체 대여 비용과 반납 내역을 검토하기 위한 문서입니다. 개인이 준비하는 신발과 검은색 양말은 단체 대여 항목에 포함되지 않습니다. 사이즈 표에서 각 줄은 같은 규격의 옷을 나타냅니다.
+4월 2일에 대여점에서 의상을 받았어요.|date:4월 2일
+총무는 영수증을 받았다고 말했습니다.|alleged:총무
+저는 단추를 교체하지 않았습니다.|denied:단추를 교체하지 않았습니다
+4월 9일에 업체로 공연복을 돌려줬습니다.|date:4월 9일
+단원 개인의 이름과 연락처는 보호자 동의서에서만 확인할 수 있습니다. 의상표에는 옷걸이의 번호만 기재되어 있습니다. 같은 번호의 옷걸이라도 보관 장소에 따라 색상이 다릅니다.
+세탁비와 보증금 정산
+총무는 세탁비로 18만 원을 지급했습니다.|amount:18만 원
+대여점은 40만원을 반환했어요.|amount:40만원
+4월 10일에 사무국으로 명세서를 보냈습니다.|date:4월 10일
+직원은 가방이 닫혀 있었다고 말했습니다.|alleged:직원
+옷걸이 하나의 가격과 보관용 가방의 가격은 서로 다릅니다. 가방 비용은 계약서의 마지막 항목에 표시되어 있습니다. 공연장 보관함의 이용료는 이 정산서와 관계가 없습니다.
+검토가 끝나면, 이번 달에 차액을 반환할 수도 있습니다.|hypothetical:검토가 끝나면
+은지는 4월 12일에 4월 18일까지 자료를 보내겠다고 약속했습니다.|promise:자료를 보내겠다고 약속했습니다|deadline:4월 18일
+이 내용과 다른 영수증을 가지고 계신 분은 개별적으로 사무국에 문의해 주세요. 관련 자료는 정산이 끝날 때까지 보관해 주세요.
+붙임 — 규격별 목록 및 세탁비 기준표
+
+# chat en pottery
+Hi! Is the workshop line open?
+Yes, I'm here.
+Can we go through the shared kiln booking?
+Sure.
+I've got the reference number if that helps.
+Which room was it for?
+The small one behind the gallery.
+Do you remember when the group booked it?
+We reserved the kiln on 7 January 2025.|date:7 January 2025
+Was there a separate charge for the shelves?
+I paid £60 for shelves.|amount:£60
+Thanks, that helps.
+Good morning.
+Morning!
+Is there a packing list?
+When asked about the shelves, the tutor said that the list was incomplete.|alleged:the tutor said
+How many boxes should there be?
+Four in total, I think.
+Do you still have the delivery note?
+I did not get the documents.|denied:did not get the documents
+Can you check with the studio?
+I promise to email the office by Thursday.|promise:promise to email the office|deadline:Thursday
+Thank you.
+You're welcome.
+Any luck with the studio?
+The assistant said that the store was closed.|alleged:The assistant said
+What about the keys?
+I didn't receive the keys.|denied:didn't receive the keys
+Could another member let us in?
+If the tutor agrees, we might use the main entrance.|hypothetical:If the tutor agrees
+Would the side door work?
+Probably not.
+Who knows about the lock?
+The manager, usually.
+When asked about the cylinder, the manager confirmed that the lock was faulty.|alleged:the manager confirmed
+OK, thanks.
+About the cracked shelf, do you have the photos?
+Yes, which angle do you need?
+The left side please.
+Is a phone photo okay?
+Yes.
+Who signed the handover form?
+The driver denied signing the receipt.|denied:denied signing the receipt
+Did you sign anything?
+No, I didn't sign the contract.|denied:didn't sign the contract
+What about the other group?
+I don't know.
+Please keep the packaging for now.
+Could you help with the new cost breakdown?
+Of course.
+What was the cost of the glaze?
+The studio charged EUR 73.20 for glaze.|amount:EUR 73.20
+And transportation?
+We paid CAD 145 for transport.|amount:CAD 145
+Do we get any money back for the unused clay?
+The supplier refunded £24 for clay.|amount:£24
+Can I have the statement for our records?
+I promise to send the final statement by Monday.|promise:promise to send the final statement|deadline:Monday
+Thanks for sorting this out.
+Any time.
+
+# chat ko camping
+안녕하세요. 캠핑 장비 대여 관련 문의입니다.
+안녕하세요. 어떤 내용인가요?
+친구들과 함께 빌린 물품에 관한 질문이에요.
+네, 말씀하세요.
+예약자 이름 대신 번호도 괜찮을까요?
+네.
+수령일을 먼저 확인해 주시겠어요?
+8월 11일에 장비를 받았어요.|date:8월 11일
+어느 지점인가요?
+호수 앞 지점이에요.
+텐트 두 동이 맞나요?
+네, 맞아요.
+처음 결제한 금액도 알려 주세요.
+제가 28만 원을 보냈어요.|amount:28만 원
+그 안에 배송비도 포함됐나요?
+별도예요.
+배송비가 얼마였죠?
+운송비로 2만원을 냈어요.|amount:2만원
+영수증은 어디에 있나요?
+직원은 영수증을 보냈다고 했어요.|alleged:직원
+문자로요?
+아니요, 이메일로요.
+확인 부탁드려요.
+네, 감사합니다.
+반납 당시의 상황도 궁금합니다.
+어느 부분이요?
+가방 안에 부속품이 모두 있었나요?
+관리인은 가방이 열려 있었다고 진술했어요.|alleged:관리인
+끈은 따로 정리하셨나요?
+저는 끈을 풀지 않았어요.|denied:끈을 풀지 않았어요
+처음부터 그 상태였나요?
+그건 잘 모르겠어요.
+반납한 날짜가 언제예요?
+8월 16일에 지점으로 텐트를 돌려줬어요.|date:8월 16일
+사진이 있나요?
+8월 17일에 매장으로 사진을 보냈습니다.|date:8월 17일
+안녕하세요. 어제 문의한 건에 대한 추가 질문입니다.
+네, 괜찮습니다.
+보증금은 얼마나 남아 있나요?
+업체는 10만 원을 반환했어요.|amount:10만 원
+추가 환불 가능성도 있나요?
+확인이 끝나면, 이번 주에 차액을 보낼 수도 있어요.|hypothetical:확인이 끝나면
+확인 담당자가 누구죠?
+점장님입니다.
+정산표도 받을 수 있을까요?
+점장은 8월 18일에 8월 25일까지 정산표를 보내겠다고 약속했어요.|promise:정산표를 보내겠다고 약속했어요|deadline:8월 25일
+감사합니다.
+좋은 하루 보내세요.
+남은 물품에 대해 이야기해도 될까요?
+네.
+랜턴에 붙어 있는 번호가 필요하세요?
+가능하면 부탁드려요.
+상자 번호로 대신해도 되나요?
+아니요, 랜턴 번호만 부탁해요.
+보관 장소가 어디인가요?
+본사 창고입니다.
+알겠습니다.
+또 궁금한 점 있으세요?
+아니요, 감사합니다.
+감사합니다.

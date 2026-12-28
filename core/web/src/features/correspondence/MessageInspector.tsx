@@ -1,6 +1,6 @@
 import { RecordLinks, personLink } from "../links/RecordLinks";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Skeleton, Typography } from "antd";
+import { Alert, Button, Skeleton, Typography } from "antd";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { correspondenceUrl, evidenceUrl } from "@caseorg/ui/links/urls";
@@ -18,7 +18,7 @@ function ordered(parts: MimePartRow[], parent: string | null = null, depth = 0):
 
 function MimePart({ code, p, depth }: { code: string; p: MimePartRow; depth: number }) {
   return (
-    <div className="corr-part" style={{ paddingLeft: Math.min(depth, 5) * 12 }}>
+    <div className={`corr-part corr-depth-${Math.min(depth, 4)}`}>
       <div>
         <span className="mono muted">{p.path}</span> <span className="mono">{p.content_type}</span>
       </div>
@@ -56,16 +56,18 @@ function MimePart({ code, p, depth }: { code: string; p: MimePartRow; depth: num
 }
 
 /** Right panel, Details tab (was the Inspector drawer): hashes, copies, MIME structure, parser problems, raw headers. */
-export function MessageInspector({ code, label, active }: { code: string; label: string; active: boolean }) {
+export function MessageInspector({ code, label, active, onFilingHistory }: {
+  code: string; label: string; active: boolean; onFilingHistory?: () => void;
+}) {
   const detail = useMessage(code, label);
   const raw = useQuery({
     queryKey: ["correspondence", code, label, "headers"],
     queryFn: () => api<{ raw: string }>(`proceedings/${code}/correspondence/${label}/headers`),
     enabled: active,
   });
-  if (detail.isPending) return <Skeleton active style={{ padding: 12 }} />;
+  if (detail.isPending) return <Skeleton active className="corr-pad" />;
   if (detail.isError)
-    return <Alert style={{ margin: 12 }} type="error" showIcon title={messageError(detail.error, code, label)} />;
+    return <Alert className="corr-notice" type="error" showIcon title={messageError(detail.error, code, label)} />;
   const d = detail.data;
 
   return (
@@ -73,13 +75,14 @@ export function MessageInspector({ code, label, active }: { code: string; label:
       <PanelSection title="Original" extra={<RecordLinks code={code} source={`mail:${label}`} links={
         d.participants.flatMap(p => p.party_verified && p.party ? [personLink(code, p.party.id, p.party.name)] : [])
       } />}>
+        {onFilingHistory && <Button size="small" className="corr-history-button" onClick={onFilingHistory}>Open filing history</Button>}
         <PropertyList labelWidth={96}>
           <Prop label="File">{d.native.original_name}</Prop>
           <Prop label="Stored as">
             {d.native.media_type} · <span className="num">{bytes(d.native.size)}</span> · version {d.native.version}
           </Prop>
           <Prop label="SHA-256">
-            <Typography.Text copyable={{ text: d.native.sha256 }} className="mono" style={{ wordBreak: "break-all" }}>
+            <Typography.Text copyable={{ text: d.native.sha256 }} className="mono corr-break">
               {d.native.sha256}
             </Typography.Text>
           </Prop>
@@ -102,18 +105,18 @@ export function MessageInspector({ code, label, active }: { code: string; label:
           </Prop>
           <Prop label="Date as sent">{d.sent_at_raw || null}</Prop>
           <Prop label="Received">
-            <span className="num">{d.received_at ? new Date(d.received_at).toISOString() : "not recorded"}</span>
+            <span className="num">{formatDateTime(d.received_at, { fallback: "Not recorded" })}</span>
           </Prop>
         </PropertyList>
       </PanelSection>
 
-      <PanelSection title={`Source and derivation in ${code}`} count={d.occurrences.length}>
+      <PanelSection title="Where it came from" count={d.occurrences.length}>
         {d.occurrences.map((o) => (
           <div key={o.acquisition_id} className="corr-occ">
             <div>
-              <span className={`dot ${o.native ? "ok" : "warn"}`} /> {o.native ? "native" : "derived"} · {o.derivation_label}
+              <span className={`dot ${o.native ? "ok" : "warn"}`} /> {o.native ? "Original" : "Derived copy"} · {o.derivation_label}
             </div>
-            <div className="muted" style={{ fontSize: 12 }}>
+            <div className="corr-note">
               {o.container_label ? (
                 <>
                   <RefLink to={evidenceUrl(code, o.container_label)} title="Open the container's evidence details">
@@ -125,13 +128,13 @@ export function MessageInspector({ code, label, active }: { code: string; label:
                 o.original_filename
               )}
               {o.received_from && ` · from ${o.received_from}`}
-              <div className="num">imported {formatDateTime(o.imported_at)}</div>
+              <div className="num">Imported {formatDateTime(o.imported_at)}</div>
             </div>
           </div>
         ))}
       </PanelSection>
 
-      <PanelSection title="MIME structure" count={d.parts.length}>
+      <PanelSection title="Parts of the message" count={d.parts.length}>
         {d.parts.length ? (
           <div role="list" aria-label="MIME parts">
             {ordered(d.parts).map(([p, depth]) => (
@@ -145,20 +148,20 @@ export function MessageInspector({ code, label, active }: { code: string; label:
         )}
       </PanelSection>
 
-      <PanelSection title="Parser warnings" count={d.defects.length}>
+      <PanelSection title="Reading problems" count={d.defects.length}>
         {d.defects.length === 0 ? (
           <span className="muted">None recorded.</span>
         ) : (
           d.defects.map((x) => (
             <div key={`${x.path}-${x.defect}-${x.detail}`} className="corr-defect">
               <span className="dot warn" /> <span className="mono">{x.path}</span> {x.defect}
-              {x.detail && <div className="muted" style={{ fontSize: 12 }}>{x.detail}</div>}
+              {x.detail && <div className="corr-note">{x.detail}</div>}
             </div>
           ))
         )}
       </PanelSection>
 
-      <PanelSection title="Raw header block" defaultOpen={false}>
+      <PanelSection title="Headers as received" defaultOpen={false}>
         <pre className="corr-raw">{raw.data?.raw ?? (raw.isError ? raw.error.message : "Loading…")}</pre>
       </PanelSection>
     </>

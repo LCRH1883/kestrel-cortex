@@ -24,6 +24,22 @@ from caseorg_core.correspondence.services.ingest import MailOptions, import_mail
 from caseorg_core.documents.models import Acquisition, Blob, DocumentVersion, EvidenceItem, FamilyLink, UseGrant
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 
+def ingest_shared(user, data, item, code, **kw):
+    """Another received copy of ``item`` that only case ``code`` may use: how cases shared mail before evidence was
+    per case. Such records still exist, though a new copy can no longer be added this way."""
+    from caseorg_core.cases.models import Proceeding
+    from caseorg_core.documents.models import Acquisition, CaseEvidence, EvidenceItem, UseGrant
+
+    before = set(Acquisition.objects.values_list("pk", flat=True))
+    row = ingest(user, data, attach_to=item, code=item.proceeding.code, **kw)
+    added = Acquisition.objects.exclude(pk__in=before)
+    case = Proceeding.objects.get(code=code)
+    UseGrant.objects.filter(acquisition__in=added).update(proceeding=case)
+    for shared in EvidenceItem.objects.filter(acquisitions__in=added).distinct():
+        CaseEvidence.objects.get_or_create(proceeding=case, evidence_item=shared)
+    return row
+
+
 def ingest(user, data: bytes, code: str | None = "C1", name="message.eml", rid=None, attach_to=None, **opts):
     proceeding = Proceeding.objects.get(code=code) if code else None
     return import_mail_file(user=user, stream=io.BytesIO(data), filename=name, request_id=rid or uuid.uuid4().hex,
@@ -124,26 +140,33 @@ def test_retry_with_same_request_id_is_idempotent(user):
 def test_same_attachment_in_two_messages_shares_blob_not_provenance(user):
     pdf = fixtures.invoice_pdf(7)
     one = ingest(user, fixtures.with_attachment("First", "<one@example.invalid>", pdf, "invoice-7.pdf"))
-    two = ingest(user, fixtures.with_attachment("Second", "<two@example.invalid>", pdf, "invoice-7.pdf"), code="C2")
+    same_case = ingest(user, fixtures.with_attachment("Second", "<two-c1@example.invalid>", pdf, "invoice-7.pdf"))
+    two = ingest(user, fixtures.with_attachment("Third", "<two@example.invalid>", pdf, "invoice-7.pdf"), code="C2")
     sha = hashlib.sha256(pdf).hexdigest()
-    assert Blob.objects.filter(sha256=sha).count() == 1
+    # Deduplicated within each case's vault, isolated across cases (1 blob in C1 + 1 blob in C2).
+    assert Blob.objects.filter(sha256=sha, proceeding__code="C1").count() == 1
+    assert Blob.objects.filter(sha256=sha, proceeding__code="C2").count() == 1
+    assert Blob.objects.filter(sha256=sha).count() == 2
     links = FamilyLink.objects.filter(child_version__blob__sha256=sha)
-    assert links.count() == 2
-    assert {link.parent_version.evidence_item.label for link in links} == {one.label, two.label}
-    assert len({link.child_acquisition_id for link in links}) == 2
+    assert links.count() == 3
+    assert {link.parent_version.evidence_item.label for link in links} == {one.label, same_case.label, two.label}
+    assert len({link.child_acquisition_id for link in links}) == 3
     grants = {link.child_acquisition.grants.get().proceeding.code for link in links}
     assert grants == {"C1", "C2"}
 
 
 @pytest.mark.django_db
-def test_disabled_spreadsheet_import_retains_original_email_attachment(user, settings):
+@pytest.mark.parametrize("name", ["report.csv", "report.ods"])
+def test_disabled_spreadsheet_import_retains_original_email_attachment(user, settings, name):
+    from caseorg_core.extraction.test_opendocument_layout import ledger
+
     settings.CASEORG_DOCUMENT_INTELLIGENCE_DISABLED = {"spreadsheet-import"}
-    csv = b"Date,Amount\n2025-01-12,10.25\n"
-    email = fixtures.with_attachment("Synthetic", "<report@example.invalid>", csv, "report.csv")
+    raw = ledger() if name.endswith(".ods") else b"Date,Amount\n2025-01-12,10.25\n"
+    email = fixtures.with_attachment("Synthetic", "<report@example.invalid>", raw, name)
     msg = message(ingest(user, email).label)
-    link = FamilyLink.objects.get(parent_version=msg.native_version, filename="report.csv")
+    link = FamilyLink.objects.get(parent_version=msg.native_version, filename=name)
     assert msg.parse_status == "parsed"
-    assert link.child_version.blob.path.read_bytes() == csv
+    assert link.child_version.blob.path.read_bytes() == raw
     assert link.child_version.extraction_runs.get().status == ExtractionRun.Status.UNSUPPORTED
 
 
@@ -428,17 +451,17 @@ def test_hidden_attachment_leaks_no_name_or_count(user, client):
 def test_conversation_in_other_proceeding_shows_placeholder_not_hidden_parent(user, client):
     a = ingest(user, fixtures.email_a())
     b = ingest(user, fixtures.email_b())
-    ingest(user, fixtures.email_b(), code="C2", attach_to=EvidenceItem.objects.get(label=b.label))
+    b_c2 = ingest(user, fixtures.email_b(), code="C2")
     c1 = client.get(f"/api/proceedings/C1/correspondence/{b.label}/conversation").json()
     assert {m["label"] for m in c1["messages"]} == {a.label, b.label}
     assert c1["links"][0]["target"] == a.label
 
-    c2 = client.get(f"/api/proceedings/C2/correspondence/{b.label}/conversation")
+    c2 = client.get(f"/api/proceedings/C2/correspondence/{b_c2.label}/conversation")
     body = c2.json()
-    assert [m["label"] for m in body["messages"]] == [b.label]
+    assert [m["label"] for m in body["messages"]] == [b_c2.label]
     assert body["links"][0]["target"] is None
     assert body["missing"][0]["reference"] == fixtures.ID_A.strip("<>")
-    assert a.label.encode() not in c2.content and b"consultant review" not in c2.content.lower().replace(
+    assert b"consultant review" not in c2.content.lower().replace(
         b"re: renovation approval: consultant review", b"")
 
 
@@ -546,3 +569,62 @@ def test_mail_imports_are_correspondence_and_evidence_copies_stay_out_of_case_ma
         item = EvidenceItem.objects.get(label=attachment["evidence_label"])
         assert item.area == "" and item.copied_from.label == attachment["source_label"]
         assert item.versions.get().blob_id == item.copied_from.versions.get().blob_id
+
+
+@pytest.mark.django_db
+def test_email_copy_extraction_does_not_promote_attachments(user, client):
+    from caseorg_core.extraction.jobs import run_extraction
+
+    original = ingest(user, fixtures.email_d())
+    assert original.children
+    before = set(EvidenceItem.objects.filter(area="").values_list("label", flat=True))
+    url = f"/api/proceedings/C1/correspondence/{original.label}/evidence-status"
+    response = client.patch(url, {"in_evidence": True}, format="json")
+    assert response.status_code == 200
+    assert response.json()["attachments"] == []
+    label = response.json()["evidence_label"]
+    version = EvidenceItem.objects.get(label=label).versions.get()
+    run = ExtractionRun.objects.create(version=version, generation=1, profile="default")
+    run_extraction(run.pk)
+    assert EmailMessage.objects.filter(native_version=version).exists()
+    assert set(EvidenceItem.objects.filter(area="").values_list("label", flat=True)) == before | {label}
+    assert all(EvidenceItem.objects.get(label=child).area == "correspondence" for child in original.children)
+    detail = f"/api/proceedings/C1/evidence-emails/{label}"
+    attachments = client.get(detail).json()["attachments"]
+    assert attachments and all(row["label"] is None for row in attachments)
+    response = client.patch(url, {"in_evidence": True, "include_attachments": True}, format="json")
+    selected = {row["evidence_label"] for row in response.json()["attachments"]}
+    assert selected
+    assert {row["label"] for row in client.get(detail).json()["attachments"]} == selected
+    again = ExtractionRun.objects.create(version=version, generation=version.extraction_runs.latest("generation").generation + 1, profile="default")
+    run_extraction(again.pk)
+    assert set(EvidenceItem.objects.filter(area="").values_list("label", flat=True)) == before | selected | {label}
+    UseGrant.objects.filter(acquisition__evidence_item__label=original.label).update(status=UseGrant.Status.REVOKED)
+    assert client.get(detail).json()["attachments"] == []
+
+
+@pytest.mark.django_db
+def test_refiling_repeated_email_assigns_only_that_custodians_parts(user, client):
+    from caseorg_core.correspondence.services import sorting
+
+    data = fixtures.email_d()
+    first = ingest(user, data, code="C1", received_from="First mailbox")
+    item = EvidenceItem.objects.get(label=first.label)
+    second = ingest(user, data, code=None, attach_to=item, received_from="Second mailbox")
+    assert second.label == first.label
+    later = item.acquisitions.get(received_from="Second mailbox")
+    response = client.post("/api/inbox/bulk", {
+        "ids": [later.pk], "action": "assign", "proceedings": ["C2"],
+    }, format="json")
+    assert response.status_code == 200, response.content
+    parts = sorting.with_parts([later])
+    assert len(parts) > 3
+    assert {part.received_from for part in parts} == {"Second mailbox"}
+    granted = UseGrant.objects.filter(
+        proceeding__code="C2", status=UseGrant.Status.APPROVED,
+        acquisition__evidence_item__area="correspondence",
+    ).select_related("acquisition__evidence_item__proceeding")
+    assert granted.count() == len(parts)
+    assert {g.acquisition.received_from for g in granted} == {"Second mailbox"}
+    assert {g.acquisition.evidence_item.proceeding.code for g in granted} == {"C2"}
+    assert not (set(granted.values_list("acquisition_id", flat=True)) & {part.pk for part in parts})

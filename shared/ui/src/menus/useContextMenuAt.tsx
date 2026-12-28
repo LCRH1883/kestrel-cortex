@@ -1,8 +1,11 @@
 import { Dropdown, type MenuProps } from "antd";
 import { useCallback, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { focusWhenShown, openPopup } from "./menuKeys";
 import { findMenuItem, TEXT_FIELDS, toMenuItems, type ContextMenuItem } from "./ContextMenu";
 
-type Opened = { x: number; y: number; items: ContextMenuItem[]; returnTo: HTMLElement | null };
+/** `byKey`: opened from the keyboard, so the keyboard goes into the menu and comes back when it closes. */
+type Opened = { x: number; y: number; items: ContextMenuItem[]; returnTo: HTMLElement | null; byKey: boolean };
+const POPUP = "cm-popup";
 
 /**
  * A context menu opened at a point, for places where wrapping each item is not possible
@@ -10,7 +13,8 @@ type Opened = { x: number; y: number; items: ContextMenuItem[]; returnTo: HTMLEl
  * (or return it from Table `onRow`) and render `menu` once.
  *
  * Opens on right-click at the pointer, and on the ContextMenu key or Shift+F10 when anything
- * inside the row has focus (at the row's top-left). Escape closes it and returns focus.
+ * inside the row has focus (at the row's top-left). Opened from the keyboard, its first item has focus.
+ * Escape closes it and returns focus.
  */
 export function useContextMenuAt() {
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -40,7 +44,11 @@ export function useContextMenuAt() {
     };
     // A scroll still settling just after opening (a row scrolled into view) must not close the menu.
     const openedAt = performance.now();
-    const onScroll = () => performance.now() - openedAt > 250 && close(false);
+    // Nor must a long menu scrolling to the item the arrow keys reached.
+    const onScroll = (e: Event) => {
+      const inside = e.target instanceof Element && e.target.closest(`.${POPUP}`);
+      if (!inside && performance.now() - openedAt > 250) close(opened.byKey);
+    };
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("scroll", onScroll, true);
     return () => {
@@ -48,6 +56,8 @@ export function useContextMenuAt() {
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [opened, close]);
+
+  useEffect(() => (opened?.byKey ? focusWhenShown(() => openPopup(document, POPUP), "first") : undefined), [opened]);
 
   const bind = useCallback(
     (itemsFor: () => ContextMenuItem[]) => ({
@@ -59,7 +69,7 @@ export function useContextMenuAt() {
         if (!items.length) return;
         e.preventDefault();
         e.stopPropagation(); // a nested row's menu wins over its parent row's
-        setOpened({ x: e.clientX, y: e.clientY, items, returnTo: document.activeElement as HTMLElement | null });
+        setOpened({ x: e.clientX, y: e.clientY, items, returnTo: document.activeElement as HTMLElement | null, byKey: false });
       },
       onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
@@ -68,7 +78,7 @@ export function useContextMenuAt() {
         e.preventDefault();
         e.stopPropagation();
         const r = e.currentTarget.getBoundingClientRect();
-        setOpened({ x: r.left + 16, y: r.top + 8, items, returnTo: document.activeElement as HTMLElement | null });
+        setOpened({ x: r.left + 16, y: r.top + 8, items, returnTo: document.activeElement as HTMLElement | null, byKey: true });
       },
     }),
     [],
@@ -79,6 +89,8 @@ export function useContextMenuAt() {
         items: toMenuItems(opened.items),
         onClick: ({ key, domEvent }) => {
           domEvent.stopPropagation();
+          // The same Enter must not also type a line into the box an item puts the focus in.
+          if ("key" in domEvent) domEvent.preventDefault();
           const item = findMenuItem(opened.items, key);
           close(true);
           if (item && !("type" in item) && !item.disabled) item.onSelect?.();
@@ -87,7 +99,9 @@ export function useContextMenuAt() {
     : undefined;
 
   const menu: ReactNode = opened ? (
-    <Dropdown open menu={menuProps} onOpenChange={(o) => !o && close(false)} destroyOnHidden>
+    // A long menu near the middle of the screen fits neither below nor above the pointer: slide it so all of it shows.
+    <Dropdown open menu={menuProps} onOpenChange={(o) => !o && close(opened.byKey)} destroyOnHidden
+      align={{ overflow: { adjustX: true, adjustY: true, shiftY: true } }} classNames={{ root: POPUP }}>
       <span
         aria-hidden
         style={{ position: "fixed", left: opened.x, top: opened.y, width: 1, height: 1, pointerEvents: "none" }}
@@ -97,7 +111,7 @@ export function useContextMenuAt() {
 
   function openAtButton(button: HTMLElement, items: ContextMenuItem[]) {
     const rect = button.getBoundingClientRect();
-    setOpened({ x: rect.left, y: rect.bottom, items, returnTo: button });
+    setOpened({ x: rect.left, y: rect.bottom, items, returnTo: button, byKey: button.matches(":focus-visible") });
   }
 
   return { bind, openAtButton, menu, close: () => close(false) };

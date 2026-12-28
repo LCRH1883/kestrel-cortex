@@ -6,7 +6,7 @@ read files (Codex's ``--sandbox read-only`` stops writes, not reads). So on Linu
 Landlock sandbox (``landlock_exec.py``) that can open only system program folders, the agent's own home, the
 shared temp and cache folders, the run's scratch folder and its installed CLI versions. ``/vault``, ``/backups``,
 ``/imports``, the app's code and other processes' ``/proc`` entries cannot be read by the agent or by any command
-it runs. Without Landlock, Claude Code in case-tools-only mode still runs (``cli-flags``); everything else is
+it runs. On Windows no agent is started. Without Landlock, Claude Code in case-tools-only mode still runs (``cli-flags``); everything else is
 refused, never reported as enforced.
 """
 
@@ -21,9 +21,9 @@ from pathlib import Path
 from typing import Any
 
 from caseorg_core.ai.models import AgentRuntimeConfig
-from caseorg_core.ai.services import model_catalog
+from caseorg_core.ai.services import key_store, model_catalog
 
-from . import landlock_exec
+from . import gemini_cli, landlock_exec
 from .agent_data_dir import data_dir_problem, protected_locations
 
 LAUNCHER = Path(landlock_exec.__file__).resolve()
@@ -33,11 +33,10 @@ PROC_RO = ("/proc/self", "/proc/cpuinfo", "/proc/meminfo", "/proc/stat", "/proc/
            "/proc/version", "/sys/fs/cgroup")
 DEV_RW = ("/dev/null", "/dev/zero", "/dev/full", "/dev/tty", "/dev/ptmx", "/dev/pts", "/dev/urandom", "/dev/random")
 
-# Gemini CLI built-in tools. Excluded through a per-run system settings file (defence in depth; the
-# Landlock sandbox is what is relied on).
-GEMINI_SHELL_AND_WEB = ("run_shell_command", "web_fetch", "save_memory")
-GEMINI_FILE_TOOLS = ("read_file", "read_many_files", "write_file", "replace", "glob", "search_file_content",
-                     "list_directory")
+WINDOWS_REFUSED = (
+    "AI agent programs do not run in the Windows app: Windows has no sandbox here that would keep them away from your "
+    "evidence. AI providers with a key and local AI still work."
+)
 
 
 class AgentLaunchRefused(Exception):
@@ -71,6 +70,8 @@ def enforcement(
     seatbelt: bool | None = None,
 ) -> Enforcement:
     """How (and whether) the confinement for this agent and mode is enforced on this machine."""
+    if sys.platform == "win32":
+        return Enforcement("refused", WINDOWS_REFUSED)
     abi = landlock_abi() if abi is None else abi
     use_seatbelt = macos_seatbelt_available() if seatbelt is None else seatbelt
     problem = data_dir_problem()
@@ -108,6 +109,12 @@ def enforcement(
 
 def _seatbelt_escape(path: Path) -> str:
     return str(path.resolve()).replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _deny_key_store_lines() -> list[str]:
+    """An agent may not run the app's own program, which hands out saved AI keys to the app's processes."""
+    helper = os.environ.get(key_store.HELPER_VAR)
+    return [f'(deny process-exec (literal "{_seatbelt_escape(Path(helper))}"))'] if helper else []
 
 
 def _write_macos_seatbelt_profile(
@@ -166,6 +173,7 @@ def _write_macos_seatbelt_profile(
         *readonly_bin_lines,
         ")",
         '(deny file-write* (subpath "/"))',
+        *_deny_key_store_lines(),
         "(allow file-write*",
         *allow_lines,
         '  (literal "/dev/null")',
@@ -318,17 +326,16 @@ def build_spec(
         if prompt is not None:
             flags.append(prompt)
     elif agent_id == "gemini":
-        # Gemini's own --sandbox needs docker or podman, which the container does not have; Landlock replaces it.
-        env["GEMINI_SANDBOX"] = "false"
-        gemini_settings = _write_gemini_settings(
+        gemini_settings = gemini_cli.prepare_run(
+            env,
             run_tmp,
-            run_id,
-            eff_file_tools,
-            eff_web_search,
+            file_tools=eff_file_tools,
+            web_search=eff_web_search,
             mcp_url=clean_mcp_url,
             mcp_token_env_var=mcp_token_env_var,
+            max_turns=max_turns,
         )
-        env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = str(gemini_settings)
+        env["PATH"] = gemini_cli.path_with_system_copy(env["PATH"])
         if clean_mcp_url:
             mcp_config_path = gemini_settings
             flags.extend(["--output-format", "stream-json"])
@@ -385,37 +392,6 @@ def _write_claude_mcp_config(tmp_dir: Path, run_id: str, mcp_url: str, token_env
             }
         }
     }
-    return _write_private_json(path, body)
-
-
-def _write_gemini_settings(
-    tmp_dir: Path,
-    run_id: str,
-    file_tools: bool,
-    web_search: bool,
-    *,
-    mcp_url: str | None = None,
-    mcp_token_env_var: str = "CASEORG_MCP_TOKEN",
-) -> Path:
-    exclude = list(GEMINI_SHELL_AND_WEB)
-    if not file_tools:
-        exclude += GEMINI_FILE_TOOLS
-    if not web_search:
-        exclude.append("google_web_search")
-    path = tmp_dir / f"gemini-system-settings-{run_id}.json"
-    body: dict[str, Any] = {
-        "tools": {"exclude": exclude, "sandbox": False},
-        "security": {"folderTrust": {"enabled": False}},
-    }
-    if mcp_url:
-        body["mcpServers"] = {
-            "cortex": {
-                "httpUrl": mcp_url,
-                "headers": {
-                    "Authorization": f"Bearer ${{{mcp_token_env_var}}}",
-                },
-            }
-        }
     return _write_private_json(path, body)
 
 

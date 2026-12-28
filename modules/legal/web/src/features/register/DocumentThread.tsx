@@ -1,4 +1,6 @@
-import { EllipsisOutlined } from "@ant-design/icons";
+import { EllipsisOutlined } from "@caseorg/ui/icons";
+import { StatusChip } from "@caseorg/ui/shell/parts";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { Button } from "antd";
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { RegisterDraft, RegisterVersion, RegisterVersionFile } from "./types";
@@ -24,6 +26,8 @@ interface Props {
   onMenu?: (line: ThreadLine, button: HTMLElement) => void;
   /** Leave out the current version (the row above already shows it). */
   hideCurrent?: boolean;
+  /** The document is no longer in force, so its current version is only its last one. */
+  ended?: boolean;
 }
 
 /** Lines of the thread, newest first: drafts not beside a version, then each version with its files and drafts. */
@@ -47,7 +51,7 @@ function lineKey(l: ThreadLine) {
 }
 
 /** A court document's versions, drafts and files as one thread, like an email chain: newest first. */
-export function DocumentThread({ versions, drafts, files, onOpen, bindMenu, onMenu, hideCurrent }: Props) {
+export function DocumentThread({ versions, drafts, files, onOpen, bindMenu, onMenu, hideCurrent, ended }: Props) {
   const lines = threadLines(versions, drafts, files, hideCurrent);
   if (!lines.length) return <div className="reg-thread muted">No other versions.</div>;
   return (
@@ -61,7 +65,7 @@ export function DocumentThread({ versions, drafts, files, onOpen, bindMenu, onMe
             key={lineKey(l)}
             role="listitem"
             tabIndex={0}
-            className={`reg-thread-line reg-thread-${l.kind}`}
+            className={"reg-thread-line"}
             onClick={(e) => {
               e.stopPropagation();
               onOpen(l);
@@ -74,37 +78,35 @@ export function DocumentThread({ versions, drafts, files, onOpen, bindMenu, onMe
           >
             {l.kind === "version" ? (
               <>
-                <span className="reg-thread-main">
-                  <span className={`reg-pill${l.version.is_current ? " reg-pill-strong" : ""}`}>
-                    {l.version.is_current ? "Current" : `v${l.version.version_number}`}
-                  </span>{" "}
-                  <strong>{l.version.title || l.version.role_label}</strong>
-                  {l.version.title && <span className="muted"> · {l.version.role_label}</span>}
-                </span>
-                <span className="reg-thread-side">
-                  {l.version.evidence?.label && <span className="mono muted">{l.version.evidence.label}</span>}
-                  <span className="num muted">
-                    {l.version.meaningful_date ? `${l.version.date_kind_label} ${l.version.meaningful_date}` : "Undated"}
+                <StatusChip tone={l.version.is_current && !ended ? "info" : "neutral"}>
+                  {l.version.is_current ? (ended ? "Last version" : "Current") : `v${l.version.version_number}`}
+                </StatusChip>
+                <span className="cell2">
+                  <span className="cell2-plain">{l.version.title || l.version.role_label}</span>
+                  <span className="cell2-sub">
+                    <span>{l.version.meaningful_date ? `${l.version.date_kind_label} ${formatDate(l.version.meaningful_date)}` : "Undated"}</span>
+                    {l.version.title && <span>{l.version.role_label}</span>}
+                    {l.version.evidence?.label && <span className="mono">{l.version.evidence.label}</span>}
                   </span>
                 </span>
               </>
             ) : l.kind === "file" ? (
               <>
-                <span className="reg-thread-main reg-thread-indent">
-                  {l.file.kind_label} · {l.file.file.original_name}
-                </span>
-                <span className="reg-thread-side">
-                  <span className="mono muted">{l.file.file.label}</span>
+                <span className="chip chip--tag">File</span>
+                <span className="cell2">
+                  <span className="cell2-plain">{l.file.file.original_name}</span>
+                  <span className="cell2-sub"><span>{l.file.kind_label}</span><span className="mono">{l.file.file.label}</span></span>
                 </span>
               </>
             ) : (
               <>
-                <span className="reg-thread-main reg-thread-indent">
-                  <span className="reg-pill reg-pill-outline">Draft</span> {l.draft.title}
-                </span>
-                <span className="reg-thread-side">
-                  <span className="mono muted">{l.draft.file.label}</span>
-                  <span className="num muted">{(l.draft.file.updated_at ?? "").slice(0, 10)}</span>
+                <span className="chip chip--tag">Draft</span>
+                <span className="cell2">
+                  <span className="cell2-plain">{l.draft.title}</span>
+                  <span className="cell2-sub">
+                    {l.draft.file.updated_at && <span>{formatDate(l.draft.file.updated_at)}</span>}
+                    <span className="mono">{l.draft.file.label}</span>
+                  </span>
                 </span>
               </>
             )}

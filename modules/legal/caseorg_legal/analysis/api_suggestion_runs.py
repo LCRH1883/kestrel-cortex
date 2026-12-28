@@ -24,7 +24,7 @@ def runs(request: Request, code: str) -> Response:
     if proceeding is None:
         return _not_found()
     if request.method == "GET":
-        return Response({"results": suggestion_runs.list_runs(proceeding)})
+        return Response({"results": suggestion_runs.list_runs(proceeding, request.user)})
     data = request.data if isinstance(request.data, dict) else {}
     try:
         with transaction.atomic():
@@ -49,4 +49,4 @@ def run_detail(request: Request, code: str, run_id: str) -> Response:
         run = suggestion_runs.run_or_404(proceeding, run_id)
     except AnalysisError as exc:
         return _error(exc)
-    return Response(suggestion_runs.run_payload(run))
+    return Response(suggestion_runs.run_payload(run, request.user))

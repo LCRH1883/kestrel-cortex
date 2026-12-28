@@ -1,0 +1,9 @@
+parties
+Leni Crowthorpe | Crowthorpe | applicant
+Arlen Rillward | Rillward | respondent
+page
+1. The court has read the correspondence concerning the family archive.
+2. In one letter Leni Crowthorpe wrote, “You must let me see the album before 28 February 2027.”
+3. The letter was a private demand. The court declines to order inspection.
+4. Leave to appeal is refused.
+expect

@@ -8,6 +8,7 @@ from django.db import transaction
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents.models import UseGrant
 from caseorg_core.extraction.fixtures import statement_xlsx
+from caseorg_core.extraction.test_opendocument_layout import ledger
 from caseorg_core.extraction.tests import anchor, client, ingest, process, user  # noqa: F401
 from caseorg_core.sync import applier, hooks, serializer
 from caseorg_core.sync.identity import uuid_for
@@ -26,8 +27,9 @@ def multi_row(client, version):
     return response.json()
 
 
-def test_new_device_remaps_both_rows_and_replays_without_a_duplicate(user, client):
-    version = ingest(user, statement_xlsx(), "fresh.xlsx")
+@pytest.mark.parametrize("kind", ["xlsx", "ods"])
+def test_new_device_remaps_both_rows_and_replays_without_a_duplicate(user, client, kind):
+    version = ingest(user, ledger() if kind == "ods" else statement_xlsx(), "fresh." + kind)
     since = serializer.latest_cursor()
     with transaction.atomic():
         process(version)
@@ -35,10 +37,14 @@ def test_new_device_remaps_both_rows_and_replays_without_a_duplicate(user, clien
         changes = serializer.export_local_changes(user, since=since)["changes"]
         changes = [c for c in changes if c["model"] in {
             "extraction.ExtractionRun", "extraction.SourceBlock", "citations.Anchor"}]
-        change, = [c for c in changes if c.get("sheet_anchor")]
+        change, = [c for c in changes if c.get("sheet_anchor") or c.get("reading_anchor")]
         assert all(s["block_id"] is None for s in change["fields"]["segments"])
         assert not hooks.supports_batch(changes, set())
-        assert hooks.supports_batch(changes, {sheet_sync.CAPABILITY})
+        supported = {sheet_sync.CAPABILITY}
+        if kind == "ods":
+            assert not hooks.supports_batch(changes, supported)
+            supported = {sheet_sync.READING_CAPABILITY}
+        assert hooks.supports_batch(changes, supported)
         transaction.set_rollback(True)
     for _ in range(2):
         result = applier.apply_batch(changes, default_user=user)

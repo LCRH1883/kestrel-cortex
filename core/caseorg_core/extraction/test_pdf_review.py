@@ -126,6 +126,36 @@ def test_unpublished_then_publish_and_restore(
     assert pinned["historical"] and pinned["blocks"][0]["text"] == LINE
 
 
+def test_confirmed_vision_preview_keeps_the_digest_used_for_inference(client, reading, ocr, monkeypatch, settings):
+    version, run, original = reading
+    digest = "a" * 64
+
+    def recognize(engine, data):
+        output = ocr(engine, data)
+        output["vision_sha256"] = digest
+        output["note_model"] = "c" * 64
+        output["lines"][0].update(confidence=1, disagreement=True, alternative="승인 CAD 707.25")
+        return output
+
+    monkeypatch.setattr(pdf_review_runtime, "infer", recognize)
+    pk, endpoint = submit(client, version, run)
+    assert pdf_review.run_preview(pk) == "ready"
+    proposed = client.get(endpoint).json()["proposed"]
+    assert proposed["lines"][0]["uncertain"]
+    assert proposed["alternatives"] == {"0": "승인 CAD 707.25"}
+    assert pdf_review.parent_for(version).pk == run.pk
+    settings.CASEORG_PDF_VISION_SHA256 = "b" * 64
+    assert client.post(endpoint, {"confirmed": True}, format="json").status_code == 200
+    published = pdf_review.parent_for(version)
+    assert published.tool_versions["vision_ocr"] == digest
+    assert "paddleocr" not in published.tool_versions
+    block = published.blocks.get(page=1)
+    assert block.text == LINE
+    assert "707.25" not in block.search_text
+    assert "707.25" not in str(block.geometry)
+    assert version.blob.path.read_bytes() == original
+
+
 def test_optional_pack_unavailable(client, reading, monkeypatch):
     version, run, _ = reading
     monkeypatch.setattr(pdf_review_runtime, "pack_for", lambda engine: None)
@@ -232,8 +262,12 @@ def test_image_only_baseline_can_be_reviewed_and_restored(client, reading, ocr):
     assert not pdf_review.parent_for(version).blocks.get(page=1).text
 
 
-def test_opted_in_failed_standard_ocr_leaves_original_geometry(user, ocr, settings, monkeypatch):
-    settings.CASEORG_PDF_OCR_PACK = "/synthetic-pack"
+@pytest.mark.parametrize("engine", ["ocr", "scan"])
+def test_opted_in_failed_standard_ocr_leaves_original_geometry(user, ocr, settings, monkeypatch, engine):
+    settings.CASEORG_PDF_OCR_PACK = "/synthetic-pack" if engine == "ocr" else ""
+    if engine == "scan":
+        monkeypatch.setenv("CASEORG_PAGE_OCR", "/synthetic-reader")
+        monkeypatch.setattr(pdf_review_runtime, "pack_for", lambda name: True if name == "scan" else None)
     monkeypatch.setattr(pdf, "scanned_pages", lambda _: [1])
 
     def fail(*args, **kwargs):
@@ -393,3 +427,203 @@ def test_layout_preserves_tokens_and_merged_cell_spans():
     result["regions"].pop(1)
     unmatched = pdf_review_geometry.translate("layout", block, result)
     assert unmatched["unmatched"] == 3 and not unmatched["promotable"]
+
+
+def test_reviewed_ocr_line_requires_confirmation_and_preserves_source(client, reading, ocr):
+    version, run, original = reading
+    pk, endpoint = submit(client, version, run)
+    assert pdf_review.run_preview(pk) == "ready"
+    correction = {"0": "승인 CAD 701.35"}
+    assert client.post(endpoint, {"corrections": correction}, format="json").status_code == 400
+    for invalid in [{"1": "other"}, {"0": "two\nlines"}, {"0": " "}, {"0": 34}, ["line"]]:
+        assert client.post(endpoint, {"confirmed": True, "corrections": invalid}, format="json").status_code == 422
+    assert pdf_review.parent_for(version).pk == run.pk
+    assert client.post(endpoint, {"confirmed": True, "corrections": correction}, format="json").status_code == 200
+    published = pdf_review.parent_for(version)
+    block = published.blocks.get(page=1)
+    assert block.text == correction["0"]
+    assert block.geometry["pdf_review"]["lines"][0]["reviewed_from"] == LINE
+    assert published.details["pdf_review"]["corrected_lines"] == 1
+    assert passages(find(client, "C1", "701.35"))
+    assert version.blob.path.read_bytes() == original
+
+
+def test_whole_page_review_with_no_lines(client, reading, ocr, monkeypatch):
+    version, run, original = reading
+
+    def recognize(engine, data):
+        return dict(ocr(engine, data), lines=[], fullPage=True, cursive="a misreading",
+                    vision_sha256="a" * 64, note_model="b" * 64)
+
+    monkeypatch.setattr(pdf_review_runtime, "infer", recognize)
+    pk, endpoint = submit(client, version, run)
+    assert pdf_review.run_preview(pk) == "ready"
+    proposal = client.get(endpoint).json()["proposed"]
+    assert proposal["cursive"] == "a misreading" and not proposal["promotable"]
+    transcript = "Expenses\nCobalt receipt"
+    assert client.post(endpoint, {"transcript": transcript}, format="json").status_code == 400
+    for data in [{}, {"transcript": transcript, "corrections": {}},
+                 {"transcript": " "}, {"transcript": "a\x00b"}, {"transcript": "x" * 12001}]:
+        assert client.post(endpoint, {"confirmed": True, **data}, format="json").status_code == 422
+    assert pdf_review.parent_for(version).pk == run.pk
+    assert client.post(endpoint, {"confirmed": True, "transcript": transcript}, format="json").status_code == 200
+    published = pdf_review.parent_for(version)
+    block = published.blocks.get(page=1)
+    assert block.geometry["pdf_review"] == {"page_level": True, "reviewed_from": "a misreading"}
+    assert block.words == [[0, len(transcript), 0, 0, 1, 1]]
+    assert published.tool_versions["note_model"] == "b" * 64
+    assert passages(find(client, "C1", "Cobalt receipt"))
+    assert version.blob.path.read_bytes() == original
+
+
+def test_plain_ocr_cannot_accept_page_transcript(client, reading, ocr):
+    version, run, _ = reading
+    pk, endpoint = submit(client, version, run)
+    assert pdf_review.run_preview(pk) == "ready"
+    assert client.post(endpoint, {"confirmed": True, "transcript": "other"}, format="json").status_code == 422
+
+
+def test_heading_correction_keeps_strike_on_original_digit(client, reading, ocr):
+    version, run, _ = reading
+    block = run.blocks.get(page=1)
+    block.text = "Orders\n6.7. The order was shipped."
+    block.geometry = {"marks": {"struck": [[7, 9]], "underlined": [[9, 11]]}}
+    block.save()
+    pk, endpoint = submit(client, version, run)
+    assert pdf_review.run_preview(pk) == "ready"
+    preview = PdfReadingPreview.objects.get(pk=pk)
+    end = len(block.text)
+    preview.result.update(text=block.text, lines=[dict(start=0, end=6), dict(start=7, end=end)],
+                          words=[[0, 6, 0, 0, .3, .1], [7, end, 0, .1, .9, .2]])
+    preview.save()
+    assert client.get(endpoint).json()["stored"]["marks"] == block.geometry["marks"]
+    payload = {"confirmed": True, "corrections": {"0": "Sale", "1": "6.8. The order was delivered."}}
+    invalid = client.post(endpoint, {**payload, "preview_marks": True}, format="json")
+    assert invalid.status_code == 422 and "underlined" in invalid.json()["detail"]
+    assert invalid.json()["review_line"] == 1
+    assert "delivered" not in invalid.json()["detail"]
+    rejected = client.post(endpoint, payload, format="json")
+    assert rejected.status_code == 422 and rejected.json() == invalid.json()
+    assert pdf_review.parent_for(version).pk == run.pk
+    payload["corrections"]["1"] = "6.7. The order was delivered."
+    check = client.post(endpoint, {"preview_marks": True, "corrections": payload["corrections"]}, format="json")
+    assert check.json() == {"text": "Sale\n6.7. The order was delivered.",
+                            "marks": {"struck": [[5, 7]], "underlined": [[7, 9]]}}
+    assert pdf_review.parent_for(version).pk == run.pk
+    assert PdfReadingPreview.objects.get(pk=pk).result == preview.result
+    assert client.post(endpoint, payload, format="json").status_code == 200
+    new = pdf_review.parent_for(version).blocks.get(page=1)
+    assert new.geometry["marks"] == {"struck": [[5, 7]], "underlined": [[7, 9]]}
+    block.refresh_from_db()
+    assert block.geometry["marks"]["struck"] == [[7, 9]]
+
+
+@pytest.mark.parametrize("changed", ["Title\n6.8. Words", "Title\n6.7. Words\n6.7. Words"])
+def test_changed_or_ambiguous_marks_cannot_move(changed):
+    with pytest.raises(pdf_review_runtime.ReviewUnavailable, match="underlined"):
+        pdf_review_geometry.remap_marks({"marks": {"struck": [[6, 8]]}}, "Title\n6.7. Words", changed)
+
+
+@pytest.mark.parametrize("verify", [False, True])
+def test_scan_review_only_publishes_selected_marks_and_can_restore(client, reading, monkeypatch, verify):
+    version, run, original = reading
+    monkeypatch.setattr(pdf_review_runtime, "pack_for", lambda engine: True if engine == "scan" else None)
+    data = {"width": 595.28, "height": 841.89, "regions": [], "fields": [], "reader": {"page_ocr": "test"},
+            "lines": [{"text": "6- 7. The order", "confidence": .45, "polygon": POLYGON}],
+            "tokens": [[{"text": word, "mark": mark, "box": [i * .1, .1, i * .1 + .09, .2]}
+                        for i, (word, mark) in enumerate([("6-", "struck"), ("7.", "underlined"),
+                                                          ("The", None), ("order", None)])]]}
+
+    def read_scan(page, **kwargs):
+        if kwargs.get("region"):
+            return {"suggestion": "주문" if kwargs["language"] == "ko" else "6- 7. The order"}
+        return data
+
+    monkeypatch.setattr(pdf_review.pdf_scan, "read", read_scan)
+    root = f"{base(version)}/pdf-reviews"
+    response = client.post(root, {"engine": "scan", "page": 1, "parent": run.pk}, format="json")
+    assert response.status_code == 202, response.content
+    pk = response.json()["id"]
+    assert pdf_review.run_preview(pk) == "ready"
+    url = f"{root}/{pk}"
+    assert len(client.get(url).json()["proposed"]["suggestions"]) == 2
+    assert client.post(url, {"reread": 0}, format="json").json() == {"text": "6- 7. The order"}
+    assert client.post(url, {"reread": 0, "language": "ko"}, format="json").json() == {
+        "text": "주문", "language": "ko"}
+    assert client.post(url, {"reread": 0, "language": "unknown"}, format="json").status_code == 400
+    assert client.post(url, {"confirmed": True, "marks": [4]}, format="json").status_code == 422
+    assert pdf_review.parent_for(version).pk == run.pk
+    payload = {"confirmed": True, "marks": [0], "corrections": {"0": "6. 7. The order"}}
+    if verify:
+        payload.update(corrections={"0": "6- 7. The orders"}, verified_words={"0": 2})
+        assert client.post(url, payload, format="json").status_code == 422
+        assert pdf_review.parent_for(version).pk == run.pk
+        payload["verified_words"] = {"0": 3}
+    check = client.post(url, {**payload, "preview_marks": True}, format="json")
+    assert check.status_code == 200, check.content
+    assert pdf_review.parent_for(version).pk == run.pk
+    result = client.post(url, payload, format="json")
+    assert result.status_code == 200, result.content
+    latest = pdf_review.parent_for(version)
+    published = latest.blocks.get(page=1)
+    assert check.json() == {"text": published.text, "marks": published.geometry["marks"]}
+    assert latest.blocks.get(page=1).geometry["marks"] == {"struck": [[0, 2]], "underlined": []}
+    if verify:
+        block = latest.blocks.get(page=1)
+        assert block.geometry["pdf_review"]["lines"][0]["verified_word"] == 3
+        assert block.words[-1] == [10, 16, *data["tokens"][0][3]["box"]]
+        # The new scan proposes an underline over a previously confirmed strike.
+        data["tokens"][0][0]["mark"] = "underlined"
+        again = client.post(root, {"engine": "scan", "page": 1, "parent": latest.pk}, format="json")
+        review = again.json()["id"]
+        assert pdf_review.run_preview(review) == "ready"
+        proposed = client.get(f"{root}/{review}").json()["proposed"]
+        assert proposed["previously_verified"] == {"0": 3}
+        assert "verified_word" not in proposed["lines"][0]
+        url = f"{root}/{review}"
+        for operation in ("preview_marks", "confirmed"):
+            conflict = client.post(url, {operation: True, "marks": [1, 0]}, format="json")
+            assert conflict.status_code == 422
+            assert conflict.json()["review_line"] == conflict.json()["review_suggestion"] == 0
+            assert conflict.json()["review_conflicts"] == [0]
+            assert "orders" not in conflict.json()["detail"]
+        combined = client.post(url, {"preview_marks": True, "marks": [1]}, format="json")
+        assert combined.json()["marks"] == {"struck": [[0, 2]], "underlined": [[3, 5]]}
+        assert client.post(url, {"preview_marks": False, "confirmed": True}, format="json").status_code == 400
+        assert pdf_review.parent_for(version).pk == latest.pk
+    assert latest.tool_versions["page_ocr"] == "test"
+    assert client.post(root + "/restore", {"confirmed": True, "parent": latest.pk, "prior": run.pk},
+                       format="json").status_code == 200
+    assert pdf_review.parent_for(version).blocks.get(page=1).text == "Stored quote"
+    assert version.blob.path.read_bytes() == original
+
+
+def test_multiple_conflicts_keep_valid_selections_and_original_marks(client, reading, monkeypatch):
+    version, run, _ = reading
+    block = run.blocks.get(page=1)
+    block.text = "6. 7. Order"
+    block.geometry = {"marks": {"struck": [[0, 2]], "underlined": [[3, 5]]}}
+    block.save()
+    monkeypatch.setattr(pdf_review_runtime, "pack_for", lambda engine: engine == "scan" or None)
+    data = {"width": 595.28, "height": 841.89, "regions": [], "fields": [], "reader": {"page_ocr": "test"},
+            "lines": [{"text": block.text, "confidence": .45, "polygon": POLYGON}],
+            "tokens": [[{"text": word, "mark": kind, "box": [i * .2, .1, i * .2 + .1, .2]}
+                        for i, (word, kind) in enumerate(zip(block.text.split(), ["underlined", "struck", "struck"]))]]}
+    monkeypatch.setattr(pdf_review.pdf_scan, "read", lambda page, **kw: data)
+    root = f"{base(version)}/pdf-reviews"
+    pk = client.post(root, {"engine": "scan", "page": 1, "parent": run.pk}, format="json").json()["id"]
+    assert pdf_review.run_preview(pk) == "ready"
+    url = f"{root}/{pk}"
+    for action in ("preview_marks", "confirmed"):
+        response = client.post(url, {action: True, "marks": [2, 1, 0]}, format="json")
+        assert response.status_code == 422
+        issue = response.json()
+        assert issue["review_conflicts"] == [0, 1]
+        assert issue["review_line"] == issue["review_suggestion"] == 0
+        assert "Order" not in issue["detail"]
+        assert pdf_review.parent_for(version).pk == run.pk
+    remaining = client.post(url, {"preview_marks": True, "marks": [2, 1]}, format="json")
+    assert remaining.json()["review_conflicts"] == [1]
+    assert client.post(url, {"confirmed": True, "marks": [2]}, format="json").status_code == 200
+    assert pdf_review.parent_for(version).blocks.get(page=1).geometry["marks"] == {
+        "struck": [[0, 2], [6, 11]], "underlined": [[3, 5]]}

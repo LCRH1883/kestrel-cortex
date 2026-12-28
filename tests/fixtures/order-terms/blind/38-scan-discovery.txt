@@ -1,0 +1,34 @@
+parties
+Gwendolyn Tarrow | Ms. Tarrow | plaintiff
+Pinnock Elevators Ltd. | Pinnock | defendant
+page
+SUPERIOR COURT OF MARROWFIELD
+
+Court File No. CV-21-05513
+
+GWENDOLYN TARROW Plaintiff
+and
+
+PINNOCK ELEVATORS LTD. Defendant
+ORDER
+
+THIS MOTION, made by the plaintiff, was heard this day at the court house, 12 Bell
+Street, Port Ellery.
+
+1. THIS COURT ORDERS that the defendant shall produce the inspection
+certificates for elevator no. 3 by March 18, 2026.
+
+2, THIS COURT ORDERS that the plaintiff shall attend a medical examination by
+Dr. Leith Osborne on April 9, 2026.
+
+3. THIS COURT ORDERS that Dr. Osborne shall deliver his report to both parties
+within 45-days after the examination,
+
+4. THIS COURT ORDERS that the request for a second examination is dismissed.
+5. THIS COURT ORDERS that the costs of the motion are reserved.
+
+Associate Justice Benedek.
+expect
+1 | 2026-03-18 | Pinnock Elevators Ltd.
+2 | 2026-04-09 | Gwendolyn Tarrow
+3 | - | -

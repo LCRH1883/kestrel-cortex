@@ -7,8 +7,10 @@ from django.utils import timezone
 
 from caseorg_core.documents.volumes import VolumeOffline
 from caseorg_core.extraction import jobs as extraction
+from caseorg_core.extraction.fixtures import statement_pdf
 from caseorg_core.extraction.tests import client, ingest, process, user  # noqa: F401 (fixtures)
 
+from .document_models import TransactionDecision
 from .services import document_jobs as jobs
 from .test_document_jobs import CSV, start
 
@@ -107,6 +109,51 @@ def test_old_checkpoint_cannot_mix_statement_rules(user, client):
     source, = client.get(url).json()["sources"]
     assert source["state"] == "failed" and source["reason_code"] == "source_changed"
     assert not source["can_retry"] and not items.get().rows.exists()
+
+
+def test_legacy_pdf_checkpoint_restarts_while_complete_pdf_rows_remain_reviewable(user, client):
+    complete = ingest(user, statement_pdf(), "complete.pdf")
+    partial = ingest(user, statement_pdf(pages=6), "partial.pdf")
+    worksheet = ingest(user, CSV, "statement.csv")
+    for version in (complete, partial, worksheet):
+        assert process(version).status == "ready"
+
+    complete_url, complete_items = start(client, complete)
+    partial_url, partial_items = start(client, partial)
+    _, worksheet_items = start(client, worksheet)
+    assert worksheet_items.get().rule == jobs.RULE
+    assert complete_items.get().rule == partial_items.get().rule == jobs.PDF_RULE
+    jobs.execute(complete_items.get().pk)
+    jobs.execute(partial_items.get().pk)
+    assert complete_items.get().state == "completed"
+    before = partial_items.get()
+    assert before.state == "queued" and before.cursor > 0
+    old_rows = list(before.rows.values_list("fingerprint", flat=True))
+    assert old_rows
+    reviews = client.get(f"{complete_url}/results").json()["rows"]
+    first, second = reviews[:2]
+    response = client.post(f"{complete_url}/results/{first['id']}/review", {
+        "action": "accept", "values": {**first["values"], "currency": "CAD"},
+    }, format="json")
+    assert response.status_code == 200
+    current = TransactionDecision.objects.get(anchor_id=response.json()["anchor"])
+    assert current.provenance["rule"] == jobs.PDF_RULE
+    complete_items.update(rule=jobs.RULE)
+    partial_items.update(rule=jobs.RULE)
+
+    jobs.execute(before.pk)
+    after = partial_items.get()
+    source, = client.get(partial_url).json()["sources"]
+    assert (after.state, after.cursor, source["reason_code"]) == ("failed", before.cursor, "source_changed")
+    assert not source["can_retry"]
+    assert list(after.rows.values_list("fingerprint", flat=True)) == old_rows
+
+    response = client.post(f"{complete_url}/results/{second['id']}/review", {
+        "action": "accept", "values": {**second["values"], "currency": "CAD"},
+    }, format="json")
+    assert response.status_code == 200
+    saved = TransactionDecision.objects.get(anchor_id=response.json()["anchor"])
+    assert saved.anchor.quote and saved.provenance["rule"] == jobs.RULE
 
 
 def test_late_analysis_cannot_publish_after_recovery(user, client, monkeypatch):

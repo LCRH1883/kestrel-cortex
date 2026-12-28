@@ -2,7 +2,12 @@
 
 import ipaddress
 
+from django.conf import settings
 from django.http import HttpRequest
+
+
+def is_shared() -> bool:
+    return bool(getattr(settings, "CASEORG_NETWORK_SHARE", False))
 
 
 def _is_loopback_ip(raw_addr: str) -> bool:
@@ -22,7 +27,11 @@ def _is_loopback_ip(raw_addr: str) -> bool:
 
 
 def is_loopback_request(request: HttpRequest) -> bool:
-    """Return True only when the peer (and any forwarded client IP) is loopback."""
+    """Return True only when the peer (and any forwarded client IP) is loopback.
+
+    Never in the share process, where every request comes from another computer."""
+    if is_shared():
+        return False
     remote = request.META.get("REMOTE_ADDR", "")
     if not _is_loopback_ip(remote):
         return False

@@ -1,0 +1,4 @@
+# Exact bytes matter here: some exports use CRLF line endings, and the test compares every byte.
+*.txt -text
+*.html -text
+*.zip binary

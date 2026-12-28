@@ -1,0 +1,41 @@
+parties
+Saoirse Whitcombe | the Mother | petitioner
+Dashiell Whitcombe | the Father | respondent
+Edith Whitcombe | the Grandmother | respondent
+page
+PROVINCIAL COURT OF SOUTH TARRANT
+FAMILY DIVISION
+File F-11407
+
+Interim consent order, 21 August 2028
+
+By consent the Court orders:
+
+1. The Office of the Children's Representative is requested to consider
+appointing a lawyer for the child.
+
+2. The Mother shall enrol the child at Coldwell Elementary by 1 September
+2028. The Father shall pay half of the registration fee within 14 days of
+being shown the receipt.
+
+3. The Father shall not consume alcohol during his parenting time or in the 12
+hours before it.
+
+4. The Grandmother shall supervise every exchange of the child until the next
+court date.
+
+5. The Mother and the Father shall each complete the course "Parenting After
+Separation" by 31 October 2028 and file proof of having done so.
+
+6. The Father may telephone the child each evening between 6:30 and 7:00 p.m.
+
+7. The Mother shall make the child available for those calls.
+
+8. Next court date: 6 November 2028, 9:30 a.m.
+expect
+2 | 2028-09-01 | Saoirse Whitcombe
+2 | - | Dashiell Whitcombe
+3 | - | Dashiell Whitcombe
+4 | - | Edith Whitcombe
+5 | 2028-10-31 | -
+7 | - | Saoirse Whitcombe

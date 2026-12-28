@@ -2,6 +2,7 @@
 
 import io
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -143,7 +144,50 @@ def test_stricter_safety_state_wins(user):
                                        active=False, lifted_at=timezone.now())
     applier.apply_batch([_change(other, active=True, lifted_at=None)], default_user=user)
     other.refresh_from_db()
-    assert other.active and other.lifted_at is None  # re-imposed on the server: active wins
+    assert other.active and other.lifted_at is None  # nobody is named as having lifted it: active wins
+
+
+def _seal(user, code, **fields):
+    item = _import(user, _case(code)).acquisition.evidence_item
+    return Restriction.objects.create(item=item, category=Restriction.Category.SEALED, created_by=user, **fields)
+
+
+def test_a_lift_by_staff_reaches_this_copy_and_is_final(user):
+    sealed = _seal(user, "LF1")
+    at = timezone.now()
+    lift = _change(sealed, active=False, lifted_at=at.isoformat(), lifted_by={"username": user.username},
+                   lift_reason="Order varied", category="private")
+    applier.apply_batch([lift], default_user=user)
+    sealed.refresh_from_db()
+    assert not sealed.active and sealed.lifted_at == at and sealed.lifted_by == user
+    assert sealed.lift_reason == "Order varied" and sealed.category == Restriction.Category.SEALED
+
+    applier.apply_batch([_change(sealed, active=True, lifted_at=None, lifted_by=None, lift_reason="")],
+                        default_user=user)
+    sealed.refresh_from_db()
+    assert not sealed.active and sealed.lift_reason == "Order varied"  # an older copy cannot bring it back
+
+    later = _change(sealed, lifted_at=(at + timedelta(hours=1)).isoformat(), lift_reason="Second")
+    earlier = _change(sealed, lifted_at=(at - timedelta(hours=1)).isoformat(), lift_reason="First")
+    applier.apply_batch([later], default_user=user)
+    sealed.refresh_from_db()
+    assert sealed.lift_reason == "Order varied"
+    applier.apply_batch([earlier], default_user=user)
+    sealed.refresh_from_db()
+    assert sealed.lift_reason == "First"  # of two lifts, every copy keeps the earlier
+
+
+@pytest.mark.parametrize("who", ["not staff", "left", "paired by someone who is not staff", "nobody", "no time"])
+def test_any_other_lift_does_not_loosen_this_copy(user, who):
+    sealed = _seal(user, "LF2")
+    plain = get_user_model().objects.create_user("plain", password="a-long-test-password")
+    left = get_user_model().objects.create_superuser("left", password="a-long-test-password", is_active=False)
+    by = {"not staff": plain, "left": left}.get(who, user)
+    lift = _change(sealed, active=False, lifted_at=None if who == "no time" else timezone.now().isoformat(),
+                   lifted_by=None if who == "nobody" else {"username": by.username}, lift_reason="Try")
+    applier.apply_batch([lift], default_user=plain if who.startswith("paired") else user)
+    sealed.refresh_from_db()
+    assert sealed.active and sealed.lifted_at is None and sealed.lift_reason == ""
 
 
 def test_privilege_marks_and_inbox_merge_rules():
@@ -161,16 +205,20 @@ def test_deletes_remove_mutable_rows_only(user):
     blob, _ = vault.commit(vault.receive(io.BytesIO(b"kept forever")), "text/plain")
     delete = [{"seq": 1, "op": "D", "table": o._meta.db_table, "uuid": str(uuid_for(o))} for o in (claim, blob)]
     summary = applier.apply_batch(delete)
-    assert summary == {"applied": 1, "skipped": 1, "bookkeeping": 0, "integrity_alarms": [], "errors": []}
+    assert summary == {"applied": 1, "skipped": 1, "held": 0, "bookkeeping": 0, "integrity_alarms": [], "errors": []}
     assert not ClaimIssue.objects.filter(pk=claim.pk).exists() and blob.__class__.objects.filter(pk=blob.pk).exists()
     assert not SyncChange.objects.filter(table_name="cases_claimissue", op="D").exists()  # not echoed
 
 
-def test_a_missing_required_parent_skips_the_row(user):
+def test_a_missing_required_parent_holds_the_row(user):
+    from caseorg_core.sync.models import SyncConflict
+
     claim = ClaimIssue.objects.create(proceeding=_case("MP1"), local_id="A1", title="Orphan")
     change = {**_change(claim, proceeding=str(uuid.uuid4())), "uuid": str(uuid.uuid4())}
     summary = applier.apply_batch([change])
-    assert summary["skipped"] == 1 and summary["applied"] == 0 and ClaimIssue.objects.count() == 1
+    assert summary["held"] == 1 and summary["applied"] == 0 and ClaimIssue.objects.count() == 1
+    held = SyncConflict.objects.filter(device__isnull=True, status=SyncConflict.Status.PENDING)
+    assert any(str(f).startswith(applier.WAITS) for h in held for f in h.changed_fields)
 
 
 def test_typed_links_require_a_receiver_that_preserves_the_relationship():

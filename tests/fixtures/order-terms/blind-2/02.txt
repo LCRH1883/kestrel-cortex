@@ -1,0 +1,44 @@
+parties
+Halvard Pennistone | Pennistone | plaintiff
+Copsewick Joinery Limited | Copsewick | defendant
+page
+In the County Court at Wexmoor
+Claim No. K4QX7719
+
+Halvard Pennistone (Claimant)
+and
+Copsewick Joinery Limited (Defendant)
+
+GENERAL FORM OF JUDGMENT OR ORDER
+
+Before District Judge Amberley sitting at the County Court at Wexmoor, 14 Assize Row, Wexmoor on 18 January 2027.
+
+Upon reading the directions questionnaires
+
+IT IS ORDERED THAT
+
+1. The claim is allocated to the fast track.
+
+2. The Claimant must by 4.00pm on 15 February 2027 send to the Defendant a list of the documents on which the Claimant relies.
+
+3. The Defendant must do the same by 4.00pm on 1 March 2027.
+
+4. Each party must exchange signed statements of witnesses of fact by 4.00pm on 12 April 2027.
+
+5. No party may call or rely on expert evidence at trial.
+
+6. The trial window is 5 July 2027 to 23 July 2027. The time estimate is one day.
+
+7. The Claimant must lodge an indexed and paginated bundle at court not more than seven and not less than three days before the trial.
+
+8. Costs in the case.
+
+Dated 18 January 2027
+
+The court office at the County Court at Wexmoor is open between 10 am and 2 pm Monday to Friday. When corresponding with the court, please address forms or letters to the Court Manager and quote the claim number.
+expect
+2 | 2027-02-15 | Halvard Pennistone
+3 | 2027-03-01 | Copsewick Joinery Limited
+4 | 2027-04-12 | -
+5 | - | -
+7 | - | Halvard Pennistone

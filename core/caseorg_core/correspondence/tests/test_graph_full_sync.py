@@ -13,7 +13,7 @@ from django.apps import apps
 
 from caseorg_core.correspondence.models import MailAccount, MailArchivedMessage, MailSyncState
 
-from .test_mail_accounts import FakeHTTPResponse
+from .mail_fakes import FakeHTTPResponse
 
 pytestmark = pytest.mark.django_db
 

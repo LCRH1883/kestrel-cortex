@@ -16,8 +16,9 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 
 from caseorg_core.cases.models import Proceeding
-from caseorg_core.citations import services as citations
 from caseorg_core.chronology.models import EventAccount
+from caseorg_core.chronology.services import View as ChronologyView
+from caseorg_core.citations import services as citations
 from caseorg_core.citations.models import Anchor, AnchorTag, SourceComment
 from caseorg_core.extraction.models import ExtractionRun
 
@@ -35,8 +36,8 @@ def _trim(text: str) -> tuple[int, int]:
     return start, end
 
 
-def _same_segments(anchor: Anchor, wanted: list[tuple[int, int, int]]) -> bool:
-    got = [(s.get("block_id"), s.get("start"), s.get("end")) for s in anchor.segments or []]
+def _same_segments(anchor: Anchor, wanted: list[tuple[str, int, int]]) -> bool:
+    got = [(s.get("block_key"), s.get("start"), s.get("end")) for s in anchor.segments or []]
     return got == wanted
 
 
@@ -60,7 +61,7 @@ def message_anchor(*, source: ChatSource, run: ExtractionRun, from_seq: int, to_
         if not cited:
             raise citations.AnchorError("These messages have no text to cite.")
         quote = "\n".join(m.block.text[s:e] for m, s, e in cited)
-        wanted = [(m.block_id, s, e) for m, s, e in cited]
+        wanted = [(m.block.block_key, s, e) for m, s, e in cited]
         sha = hashlib.sha256(quote.encode("utf-8")).hexdigest()
         for existing in Anchor.objects.filter(version=source.version, run=run, kind=Anchor.Kind.TEXT,
                                               quote_sha256=sha).order_by("id"):
@@ -73,9 +74,12 @@ def message_anchor(*, source: ChatSource, run: ExtractionRun, from_seq: int, to_
         return anchor, True
 
 
-def seq_range(anchor: Anchor, seq_by_block: dict[int, int]) -> tuple[int, int] | None:
-    seqs = [seq_by_block[s["block_id"]] for s in anchor.segments or [] if s.get("block_id") in seq_by_block]
-    return (min(seqs), max(seqs)) if seqs else None
+def seq_range(anchor: Anchor, seq_by_block: dict[str, int]) -> tuple[int, int] | None:
+    keys = [segment.get("block_key") for segment in anchor.segments or []]
+    if not keys or any(key not in seq_by_block for key in keys):
+        return None
+    seqs = [seq_by_block[key] for key in keys]
+    return min(seqs), max(seqs)
 
 
 def annotations(*, proceeding: Proceeding, source: ChatSource, run: ExtractionRun,
@@ -83,20 +87,35 @@ def annotations(*, proceeding: Proceeding, source: ChatSource, run: ExtractionRu
     """Anchors on ``run`` of this chat that touch message blocks and carry a note, a tag or a chronology event in
     ``proceeding`` (plus any anchors named in ``include``, e.g. ones this proceeding uses as evidence). Only this
     proceeding's notes, tags and events are listed; an anchor noted only in another proceeding never appears."""
+    view = ChronologyView(proceeding)
+    if run.version_id != source.version_id or not view.sc.version_visible(source.version):
+        return []
+
+    source_anchors = Anchor.objects.filter(version_id=source.version_id, run=run, kind=Anchor.Kind.TEXT)
+    accounts = (
+        EventAccount.objects.filter(event__links__proceeding=proceeding)
+        .filter(Q(proceeding__isnull=True) | Q(proceeding=proceeding))
+        .filter(Q(anchor__in=source_anchors) | Q(evidence_use__anchor__in=source_anchors))
+        .select_related("event", "anchor__version", "evidence_use__anchor__version")
+        .order_by("event_id", "id")
+    )
+    events: dict[int, dict[int, dict]] = defaultdict(dict)
+    for acc in accounts:
+        if not view.account_visible(acc):
+            continue
+        anchor_id = acc.evidence_use.anchor_id if acc.evidence_use_id else acc.anchor_id
+        events[anchor_id][acc.event_id] = {
+            "id": acc.event_id, "description": acc.event.description[:300], "date_label": acc.event.date_label,
+        }
+
     noted_here = SourceComment.objects.filter(anchor=OuterRef("pk"), proceeding=proceeding)
-    # An event account citing the anchor, on an event in this case, not kept to another case only.
-    accounts_here = EventAccount.objects.filter(event__links__proceeding=proceeding).filter(
-        Q(proceeding__isnull=True) | Q(proceeding=proceeding)
-    )
     tagged_here = AnchorTag.objects.filter(anchor=OuterRef("pk"), proceeding=proceeding)
-    wanted = Q(Exists(noted_here)) | Q(Exists(tagged_here)) | Q(Exists(accounts_here.filter(anchor=OuterRef("pk"))))
-    if include:
-        wanted |= Q(id__in=include)
-    anchors = list(
-        Anchor.objects.filter(version=source.version, run=run, kind=Anchor.Kind.TEXT).filter(wanted).order_by("id")
-    )
-    block_ids = {s.get("block_id") for a in anchors for s in a.segments or []} - {None}
-    seq_by_block = dict(ChatMessage.objects.filter(run=run, block_id__in=block_ids).values_list("block_id", "seq"))
+    wanted = Q(Exists(noted_here)) | Q(Exists(tagged_here)) | Q(id__in=set(events).union(include or ()))
+    anchors = list(source_anchors.filter(wanted).order_by("id"))
+    block_keys = {s.get("block_key") for a in anchors for s in a.segments or []} - {None}
+    seq_by_block = dict(ChatMessage.objects.filter(
+        run=run, block__run=run, block__block_key__in=block_keys,
+    ).values_list("block__block_key", "seq"))
     comments: dict[int, list[dict]] = defaultdict(list)
     for c in (SourceComment.objects.filter(proceeding=proceeding, anchor__in=anchors)
               .select_related("created_by").order_by("created_at", "id")):
@@ -107,11 +126,6 @@ def annotations(*, proceeding: Proceeding, source: ChatSource, run: ExtractionRu
     tags: dict[int, list[dict]] = defaultdict(list)
     for t in AnchorTag.objects.filter(proceeding=proceeding, anchor__in=anchors).select_related("tag"):
         tags[t.anchor_id].append({"id": t.id, "tag_id": t.tag_id, "name": t.tag.name, "color": t.tag.color})
-    events: dict[int, list[dict]] = defaultdict(list)
-    for acc in accounts_here.filter(anchor__in=anchors).select_related("event").order_by("event_id", "id").distinct():
-        if all(e["id"] != acc.event_id for e in events[acc.anchor_id]):
-            events[acc.anchor_id].append({"id": acc.event_id, "description": acc.event.description[:300],
-                                          "date_label": acc.event.date_label})
     out = []
     for anchor in anchors:
         span = seq_range(anchor, seq_by_block)
@@ -119,6 +133,6 @@ def annotations(*, proceeding: Proceeding, source: ChatSource, run: ExtractionRu
             continue
         out.append({"anchor_id": anchor.id, "from_seq": span[0], "to_seq": span[1], "quote": anchor.quote,
                     "comments": comments.get(anchor.id, []), "tags": tags.get(anchor.id, []),
-                    "events": events.get(anchor.id, [])})
+                    "events": list(events.get(anchor.id, {}).values())})
     out.sort(key=lambda a: (a["from_seq"], a["to_seq"], a["anchor_id"]))
     return out

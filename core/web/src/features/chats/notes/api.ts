@@ -86,7 +86,9 @@ const EMPTY: ChatNotes = { annotations: [], uses: [], index: new Map(), error: n
 /** Notes and evidence uses of several chats (one per timeline column), in the same order. */
 export function useManyChatNotes(chats: NoteChat[]): ChatNotes[] {
   const uses = useQueries({
-    queries: chats.map((c) => ({ queryKey: noteKeys.uses(c), queryFn: () => sourceUses(c.code, c.label, c.version) })),
+    // A column with no reading (a private import side by side) has no notes or uses to load.
+    queries: chats.map((c) => ({ queryKey: noteKeys.uses(c), queryFn: () => sourceUses(c.code, c.label, c.version),
+      enabled: c.generation != null })),
   });
   const ids = uses.map((u) => [...new Set((u.data ?? []).map((x) => x.anchor_id))].sort((a, b) => a - b).join(","));
   const anns = useQueries({
@@ -97,7 +99,7 @@ export function useManyChatNotes(chats: NoteChat[]): ChatNotes[] {
           `proceedings/${c.code}/chats/${enc(c.label)}/annotations${qs({ v: c.version, gen: c.generation, anchors })}`,
         ),
       ),
-      enabled: !uses[i].isPending,
+      enabled: c.generation != null && !uses[i].isPending,
     })),
   });
   const stamp = [...uses, ...anns].map((q) => q.dataUpdatedAt).join(",");

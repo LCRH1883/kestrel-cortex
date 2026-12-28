@@ -12,6 +12,8 @@ Design invariants (BC Supreme Court Civil Filings & Case Workflow):
   delivery email and appears in the Court Process Timeline.
 """
 
+import re
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -350,6 +352,11 @@ class ProceduralEvent(models.Model):
         PRONOUNCED = "pronounced", "Pronounced"
         ENTERED = "entered", "Order entered"
         AMENDED_ORALLY = "amended_orally", "Oral amendment granted"
+        STRUCK_IN_PART = "struck_in_part", "Struck out in part"
+        STRUCK_OUT = "struck_out", "Struck out"
+        WITHDRAWN = "withdrawn", "Withdrawn or discontinued"
+        REPLACED = "replaced", "Replaced by another document"
+        REINSTATED = "reinstated", "Put back in force"
         COMPLIED = "complied", "Compliance / production"
         DIRECTION = "direction", "Court direction"
         NOTE = "note", "Procedural note"
@@ -375,6 +382,14 @@ class ProceduralEvent(models.Model):
         related_name="events",
     )
     event_kind = models.CharField(max_length=20, choices=Kind.choices)
+    replaced_by = models.ForeignKey(
+        DocumentFamily,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="replacement_events",
+        help_text="The document that took this one's place, e.g. a consolidated claim",
+    )
     actor = models.ForeignKey(
         ProceedingParty, null=True, blank=True, on_delete=models.PROTECT, related_name="procedural_events"
     )
@@ -484,6 +499,19 @@ class ParagraphAnchor(models.Model):
     page_spans = models.JSONField(
         default=list, blank=True, help_text="[[offset in text, PDF page], …]: where each page's part of the text begins"
     )
+    marks = models.JSONField(
+        null=True, blank=True,
+        help_text=(
+            'Struck-out (removed) and underlined (added) text: {"struck": [[start, end], …], "underlined": […], '
+            '"old_label": "6", "label_added": true, "manual": true}. Offsets are code points into `text`. '
+            "Null: not worked out yet. Read from the PDF unless `manual` says a person set it."
+        ),
+    )
+    left_out = models.BooleanField(
+        default=False, db_default=False,
+        help_text="Kept in the list but not part of the pleading's content (a title page, a backsheet): "
+        "not searched, counted, compared or offered for answers",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -501,6 +529,23 @@ class ParagraphAnchor(models.Model):
         prefix = f"{self.part} " if self.part else ""
         return f"{prefix}¶{self.label}"
 
+    @property
+    def effective_text(self) -> str:
+        """What the paragraph says now: a correction if there is one, else the printed text without
+        what was struck out. Use this for meaning (search, comparison); `text` stays as printed."""
+        if self.corrected_text:
+            return self.corrected_text
+        struck = (self.marks or {}).get("struck") or []
+        if not struck:
+            return self.text
+        chars = list(self.text)
+        for start, end in struck:
+            for i in range(max(0, start), min(len(chars), end)):
+                if chars[i] != "\n":  # a wrapped strike must not join the remaining words
+                    chars[i] = ""
+        kept = "".join(chars)
+        return "\n".join(line for line in (re.sub(r"[ \t]+", " ", ln).strip() for ln in kept.split("\n")) if line)
+
 
 class ParagraphClaimLink(models.Model):
     """Many-to-many link between a pleading paragraph and a ClaimIssue (one paragraph may support multiple claims)."""
@@ -516,6 +561,10 @@ class ParagraphClaimLink(models.Model):
     claim = models.ForeignKey(ClaimIssue, on_delete=models.CASCADE, related_name="register_paragraph_links")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.MATERIAL_FACT)
     note = models.CharField(max_length=300, blank=True)
+    carried_by = models.ForeignKey(
+        "register.ParagraphMapping", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="The confirmed comparison that added this row, if one did",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -565,6 +614,10 @@ class ResponseMatch(models.Model):
     rule_reference = models.CharField(max_length=80, blank=True, help_text="e.g. Rule 3-3(8) or Rule 6-1(5)")
     qualification_text = models.TextField(blank=True)
     summary = models.TextField(blank=True)
+    carried_by = models.ForeignKey(
+        "register.ParagraphMapping", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="The confirmed comparison that copied this answer from the earlier version, if one did",
+    )
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     reviewed_at = models.DateTimeField(auto_now=True)
 
@@ -620,6 +673,10 @@ class ParagraphMapping(models.Model):
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.PROPOSED)
     carry_links = models.BooleanField(default=True)
     summary = models.TextField(blank=True)
+    outcome = models.JSONField(
+        default=dict, db_default={}, blank=True,
+        help_text="What confirming did, for undo: {undoable, removed_disposition, withdrawn: {claim ID: earlier status}}",
+    )
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -686,6 +743,7 @@ class ReviewQueueItem(models.Model):
         return f"[{self.category}] {self.title} ({self.status})"
 
 
+from .amendment_models import ParagraphFactLink  # noqa: E402, F401
 from .correspondence_models import (  # noqa: E402, F401
     CorrespondenceClassification,
     CorrespondenceEntry,
@@ -693,3 +751,5 @@ from .correspondence_models import (  # noqa: E402, F401
     DeliveryMethod,
     LetterTemplate,
 )
+
+from .request_models import CorrespondenceRequest, CorrespondenceRequestActivity, NotARequest  # noqa: E402, F401

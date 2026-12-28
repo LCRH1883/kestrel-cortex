@@ -1,10 +1,13 @@
+import { bundleBudget, engineLimitKB, timelineModule, workerAssetBudget } from "./bundleBudget.ts";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+const elkWorker = normalizePath(path.resolve(repoRoot, "modules/legal/web/src/features/analysis/proof/elk.worker.ts"));
+const workerLimits = new Map<string, number>();
 
 // pdf.js loads image decoders (JBIG2, JPEG 2000), colour profiles, the 14 standard
 // fonts and CJK character maps at runtime. Serve them from node_modules under
@@ -39,7 +42,8 @@ function pdfjsAssets(): Plugin {
 // The browser talks only to Vite; /api is proxied to Django so cookies and
 // CSRF stay same-origin. In Compose API_TARGET is http://app:8000.
 export default defineConfig({
-  plugins: [react(), pdfjsAssets()],
+  plugins: [react(), pdfjsAssets(), bundleBudget(workerLimits)],
+  worker: { plugins: () => [workerAssetBudget(elkWorker, workerLimits)] },
   resolve: {
     alias: {
       "@caseorg/api-client": path.resolve(repoRoot, "shared/api-client/src"),
@@ -47,6 +51,22 @@ export default defineConfig({
       "@caseorg/viewers": path.resolve(repoRoot, "shared/viewers/src"),
       "@caseorg/core-web": path.resolve(repoRoot, "core/web/src"),
       "@caseorg/legal-web": path.resolve(repoRoot, "modules/legal/web/src"),
+    },
+  },
+  build: {
+    // Vite has one global ceiling. The plugin enforces the smaller per-chunk and startup limits.
+    chunkSizeWarningLimit: engineLimitKB,
+    rolldownOptions: {
+      output: {
+        strictExecutionOrder: true,
+        codeSplitting: {
+          groups: [
+            { name: "startup", tags: ["$initial"], maxSize: 800_000 },
+            { name: "timeline-vendor", test: id => normalizePath(id).endsWith(timelineModule) },
+            { name: "writing", test: /node_modules\/(?:@tiptap|prosemirror-|@codemirror|@lezer)/, maxSize: 750_000 },
+          ],
+        },
+      },
     },
   },
   server: {

@@ -1,29 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Result, Skeleton } from "antd";
+import { Alert, Button, Result, Skeleton } from "antd";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FileTextOutlined } from "@ant-design/icons";
+import { FileTextOutlined, RightOutlined } from "@caseorg/ui/icons";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { copyItem, copyLinkItem, newTabItem, useMenuKit } from "../../claims/menuKit";
-import { RefLink } from "@caseorg/ui/links/RefLink";
 import { api, type Proceeding } from "@caseorg/api-client/api";
-import { ListRow, PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
 import "../analysis.css";
 import type { OverviewSection } from "../insights/types";
 import { overviewQuery } from "../keyEvents/api";
 import { useReportCoverage } from "../insights/CoverageNote";
 import { appPath } from "../keyEvents/ui";
-import "../keyEvents/keyEvents.css";
+import "@caseorg/core-web/features/things/itemTable.css";
+import "./overview.css";
+
+/** Shorter names for lists whose server title is long or technical. */
+const NAMES: Record<string, string> = {
+  bridges: "Events joining separate parts", unsupported_elements: "Elements with no support", contradictions: "Possible inconsistencies",
+  unreviewed: "Suggested links to review", missing_paper: "Cited pages not in a binder",
+};
+const nameOf = (s: OverviewSection) => NAMES[s.key] ?? s.title;
 
 /**
- * Analysis overview: one plain list of sections, each row a link into
- * the filtered key-events, gaps, map, matrix, timeline or incidents view. Counts come from rows this case may see.
+ * Case insights (opened from Home, "All case insights"): the lists at the left, the chosen one in the middle, each row a
+ * link into the filtered key-events, gaps, map, matrix, timeline or incidents view. Counts come from rows this case may see.
  * Nothing here is a finding or a score.
- * URL: /c/:code/analysis/overview?compare=C2&mode=strict
+ * URL: /c/:code/analysis/overview?list=gaps&compare=C2&mode=strict
  */
 export function OverviewPage() {
   const { code = "" } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const compare = params.getAll("compare").filter(Boolean);
   const mode = params.get("mode") === "strict" ? "strict" : "union";
 
@@ -36,6 +44,10 @@ export function OverviewPage() {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
   }
   const sections = overview.data?.sections ?? [];
+  // The list in the address, else the first that holds something.
+  const chosen = sections.find((s) => s.key === params.get("list")) ?? sections.find((s) => s.count > 0) ?? sections[0];
+  const choose = (key: string) => setParams((prev) => { const next = new URLSearchParams(prev); next.set("list", key); return next; }, { replace: true });
+  const compared = overview.data && overview.data.cases.length > 1 ? `${overview.data.cases.join(", ")} (${overview.data.mode})` : null;
 
   return (
     <Workspace
@@ -43,62 +55,31 @@ export function OverviewPage() {
       defaultCollapsed={{ right: true }}
       limits={{ left: { def: 280, max: 440 } }}
       left={{
-        label: "Sections",
-        title: "Overview",
-        content: (
-          <div className="mp-filters">
-            <PanelSection title="Sections" count={sections.length}>
-              {sections.map((s) => (
-                <ListRow
-                  key={s.key}
-                  title={s.title}
-                  meta={<span className="num">{s.count}</span>}
-                  onClick={() => document.getElementById(`ov-${s.key}`)?.scrollIntoView({ block: "start" })}
-                />
-              ))}
-            </PanelSection>
-          </div>
-        ),
+        label: "Lists",
+        title: <>Lists <span className="muted num">{sections.length || ""}</span></>,
+        content: sections.map((s) => (
+          <ListRow key={s.key} selected={s === chosen} title={s.count ? nameOf(s) : <span className="muted">{nameOf(s)}</span>}
+            trailing={<span className="muted num">{s.count}</span>} onClick={() => choose(s.key)} />
+        )),
       }}
       right={{
-        label: "About the overview",
+        label: "About case insights",
         title: "About",
         content: (
-          <PanelSection title="How to read the overview">
+          <PanelSection title="How to read case insights">
             <p className="an-pad an-note">
-              Each section lists up to eight records and how many there are in all. A row opens the filtered view where
-              you can review it. Counts describe what this case may see; they are review prompts, not findings, and no
-              section measures importance or strength.
+              Each list shows up to eight records and how many there are in all. A row opens the filtered view where you can
+              review it. Counts describe what this case may see; they are review prompts, not findings, and no list measures
+              importance or strength.
             </p>
           </PanelSection>
         ),
       }}
     >
-      <div className="an-centre">
-        <Toolbar>
-          <span className="an-tb-title">Overview</span>
-          {overview.data && overview.data.cases.length > 1 && (
-            <span className="cl-meta">
-              {overview.data.cases.join(", ")} ({overview.data.mode})
-            </span>
-          )}
-        </Toolbar>
-        <div className="an-body">
-          {overview.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
-          ) : overview.isError ? (
-            <Alert type="error" showIcon banner title={(overview.error as Error).message} />
-          ) : (
-            <>
-              <div className="ov-list">
-                {sections.map((s) => (
-                  <Section key={s.key} section={s} />
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader title="Case insights" sub={compared ?? "What stands out in this case, from links you have recorded"} />
+      {overview.isPending ? <div className="panel-pad"><Skeleton active /></div>
+        : overview.isError ? <Alert type="error" showIcon banner title={(overview.error as Error).message} />
+        : <div className="ov-list">{chosen && <Section key={chosen.key} section={chosen} />}</div>}
     </Workspace>
   );
 }
@@ -120,38 +101,24 @@ function Section({ section: s }: { section: OverviewSection }) {
   };
   return (
     <section className="ov-section" aria-labelledby={headingId} data-section={s.key}>
-      <h2 id={headingId}>
-        <span>{s.title}</span>
-        <span className="ov-count num">
-          {s.count}
-          {s.truncated ? ", first 8 shown" : ""}
-        </span>
-        {s.href && (
-          <>
-            <span className="ov-sep" aria-hidden>
-              ·
-            </span>
-            <Link className="ov-all" to={appPath(s.href)}>
-              Open the full list
-            </Link>
-          </>
-        )}
-      </h2>
-      {s.note && <p className="ov-note">{s.note}</p>}
-      {s.rows.length === 0 && !s.note ? (
-        <p className="ov-note">None.</p>
-      ) : (
+      <header>
+        <div>
+          <h2 id={headingId}>{nameOf(s)}</h2>
+          {(s.note || s.truncated) && <p>{[s.note, s.truncated && `The first ${s.rows.length} of ${s.count}`].filter(Boolean).join(" ")}</p>}
+        </div>
+        {s.href && <Button className="ov-all" onClick={() => navigate(appPath(s.href!))}>Open the full list</Button>}
+      </header>
+      {s.rows.length === 0 ? <p className="ov-none">Nothing on this list.</p> : (
         <ul className="ov-rows">
           {s.rows.map((r) => (
             <li key={r.id} {...rowMenu(r)}>
-              <RefLink to={appPath(r.href)} title={r.label}>
-                {r.label}
-              </RefLink>
-              {r.detail && (
-                <span className="ov-detail" title={r.detail}>
-                  {r.detail}
+              <Link to={appPath(r.href)} title={r.detail ? `${r.label}\n${r.detail}` : r.label}>
+                <span className="ov-text">
+                  <span className="ov-label">{r.label}</span>
+                  {r.detail && <span className="ov-detail">{r.detail}</span>}
                 </span>
-              )}
+                <RightOutlined aria-hidden />
+              </Link>
             </li>
           ))}
         </ul>

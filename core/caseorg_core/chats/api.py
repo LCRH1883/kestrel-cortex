@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Count, Max, Min, Q
@@ -20,6 +21,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_core.cases.merge_models import with_merged
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 from caseorg_core.documents.detect import UnsupportedFile
@@ -32,6 +34,7 @@ from caseorg_core.extraction.models import ExtractionRun, Rendition
 from .models import ChatMessage, ChatParticipant, ChatSource, DateOrder
 from .parsers import dates, engine
 from .parsers import spec as specs
+from .services import case_scope
 from .services import dedup, imports, languages, media_links, parse, people, visible
 from .services import profiles as user_profiles
 from .services.sources import ChatFileError
@@ -359,9 +362,14 @@ def chat_messages(request: Request, code: str, label: str) -> Response:
     qp = request.query_params
     limit = max(1, min(_int(qp.get("limit"), 200), PAGE_MAX))
     qs = ChatMessage.objects.filter(run=run)
+    # Case scope (services/case_scope): out-of-scope messages are shown marked, and never found by a search.
+    narrowed = case_scope.for_case(proceeding)
+    offset = timedelta(seconds=source.clock_offset_seconds)
     if qp.get("q"):
         q = qp["q"].strip()
         qs = qs.filter(Q(body_text__icontains=q) | Q(sender__icontains=q))
+        if narrowed:
+            qs = qs.exclude(narrowed.out_q(offset=offset))
     if qp.get("sender"):
         qs = qs.filter(sender=qp["sender"])
     if qp.get("person"):
@@ -372,6 +380,7 @@ def chat_messages(request: Request, code: str, label: str) -> Response:
         ids = {int(key[1:]) for key in keys if key.startswith("s")}
         parties = {int(key[1:]) for key in keys if key.startswith("p")}
         if parties:
+            parties = with_merged(parties)
             links = people.parties_for([source.id], visible.source_ids(proceeding), proceeding)[source.id]
             ids.update(p.id for p in ChatParticipant.objects.filter(run=run)
                        if links.get((p.name, p.phone), {}).get("party") in parties)
@@ -401,7 +410,10 @@ def chat_messages(request: Request, code: str, label: str) -> Response:
         "generation": run.generation, "total": total,
         "has_before": bool(rows) and qs.filter(seq__lt=first).exists(),
         "has_after": bool(rows) and qs.filter(seq__gt=last).exists(),
-        "messages": [_message(m, names, languages.by_seq(run.id, [m.seq for m in rows])) for m in rows],
+        "messages": [{**_message(m, names, languages.by_seq(run.id, [m.seq for m in rows])),
+                      **({"scope": {"key": f.key, "status": f.status, "name": f.scope.name if f.scope else ""}}
+                         if narrowed and m.sent_at and (f := narrowed.fold_at(m.sent_at + offset)) else {})}
+                     for m in rows],
     })
 
 

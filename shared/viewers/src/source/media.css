@@ -1,0 +1,430 @@
+/* Audio and video: the player, "cite a moment", and the transcript under it. */
+/* Has the keyboard after a click inside, for the player's keys; its controls show their own focus. */
+.media-viewer:focus {
+  outline: none;
+}
+
+.media-viewer__player {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--c-centre);
+  border-bottom: 1px solid var(--c-line);
+}
+
+/* A picture stays on black in both themes. */
+.media-viewer__player video {
+  width: 100%;
+  max-height: 48vh;
+  background: black;
+}
+
+/* The time, as one line that fills. The browser's own slider: only its looks are ours. */
+.media-slider {
+  --track: linear-gradient(to right, var(--c-accent) var(--at, 0%), var(--c-line-strong) var(--at, 0%));
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  margin: 4px 0 0;
+  background: none;
+  cursor: pointer;
+}
+
+.media-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.media-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--c-text);
+}
+
+.media-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.media-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c-text);
+}
+
+.media-slider:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.media-slider:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The drawn sound, with room above it for the signs of the linked moments. */
+.media-strip {
+  position: relative;
+  height: 72px;
+}
+
+.media-strip__drawing {
+  position: absolute;
+  inset: 20px 0 4px;
+}
+
+.media-bars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--c-line-strong);
+}
+
+.media-bars--played {
+  fill: var(--c-accent);
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+.media-strip__now {
+  position: absolute;
+  inset: -4px auto -4px var(--at);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--c-text);
+}
+
+.media-strip__now::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c-text);
+}
+
+.media-moment {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  min-width: 3px;
+  border: 1px solid var(--c-text-2);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c-text-2) 16%, transparent);
+}
+
+.media-moment > i {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.media-moment--marked {
+  border: 1px dashed var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 18%, transparent);
+}
+
+.media-slider.media-slider--over {
+  --track: transparent;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+}
+
+.media-slider--over::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.media-slider--over::-webkit-slider-thumb {
+  width: 2px;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.media-slider--over::-moz-range-track {
+  height: 100%;
+}
+
+.media-slider--over::-moz-range-thumb {
+  width: 2px;
+  height: 100%;
+  opacity: 0;
+}
+
+.media-times {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.media-times__note {
+  text-align: center;
+}
+
+.media-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.media-controls .muted {
+  white-space: nowrap;
+}
+
+.media-controls .media-play {
+  width: 40px;
+  border-radius: 20px;
+}
+
+.media-controls .media-time {
+  width: 84px;
+  margin-inline-start: 6px;
+}
+
+.media-mark {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+
+.media-wrong {
+  font-size: 13px;
+  color: var(--c-error);
+}
+
+.media-volume {
+  display: grid;
+  grid-template-columns: 140px 40px;
+  align-items: center;
+  gap: 12px;
+}
+
+.media-keys {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 10px 12px;
+  margin: 0;
+}
+
+.media-keys dt {
+  color: var(--c-text-2);
+}
+
+.media-keys dd {
+  margin: 0;
+}
+
+.media-viewer__transcript {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-centre);
+}
+
+.media-viewer__none {
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.media-lines {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Room at the end for the bar of a marked moment. */
+.media-lines__scroll {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 8px 0 72px;
+}
+
+.media-lines > .media-follow {
+  position: absolute;
+  top: 8px;
+  right: 24px;
+  z-index: 2;
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+}
+
+.media-viewer > .bulk-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  width: max-content;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.media-viewer__head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.media-viewer__head h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.media-viewer__head > .ai-icon-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.media-viewer__make,
+.media-review {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-inline-start: auto;
+}
+
+.media-viewer__make .ant-input {
+  width: 130px;
+}
+
+.media-review__acts {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.media-review__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* One line of the transcript: the sign of a linked passage, when it was said, then the words. */
+.media-line {
+  display: grid;
+  grid-template-columns: 16px 56px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 20px 7px 12px;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.media-line.is-now {
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.media-line__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.media-line__time {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 13px/24px var(--font-mono);
+  color: var(--c-link);
+  cursor: pointer;
+}
+
+.media-line__time:hover {
+  text-decoration: underline;
+}
+
+.media-word {
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+button.media-word {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.media-word:hover {
+  text-decoration: underline;
+}
+
+/* The word being spoken: filled and bold, not colour alone. */
+.media-word--now {
+  font-weight: 600;
+  background: var(--c-selected);
+  text-decoration: underline;
+}
+
+/* Words in the moment being marked. */
+.media-word--marked {
+  background: var(--c-accent-soft);
+  text-decoration: underline dashed var(--c-accent);
+  text-underline-offset: 3px;
+}
+
+/* Words inside an opened citation: a dotted underline. */
+.media-word--cited {
+  text-decoration: underline dotted;
+}
+
+/* Correcting a transcript: corrected words carry a pencil. */
+.media-word--edited {
+  text-decoration: underline dashed;
+}
+.media-word__mark {
+  font-size: 12px;
+  margin-left: 1px;
+  color: var(--c-text-2);
+}
+.media-viewer__words--editing .media-word {
+  cursor: text;
+  outline: 1px dashed var(--c-line-strong);
+  outline-offset: 1px;
+}
+.media-word-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

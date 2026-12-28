@@ -1,0 +1,243 @@
+# Chronology test set, English. Everything here is made up: people, companies, places, amounts and references.
+# Final check only. Do not tune on it and do not print its misses.
+# Each line: document | written on | expected | passage
+
+= wc01 holdout
+email | 2025-03-14 | repair=2025-03-11 | The plumber finally came on Tuesday and replaced the valve under the kitchen sink, but he left the old one in the bath.
+chat | 2025-11-20 | ongoing=2025-11-03 | boiler been dead since 3 nov, kids r washing at my mums every nite
+letter | 2024-09-16 | document=2024-02-12 | Clause 14 of the tenancy agreement dated 12 February 2024 makes the landlord responsible for the external drains.
+affidavit | 2026-05-19 | ambiguous=2026-02-07/2026-07-02 | On 07/02/2026 the respondent changed the lock on the side gate while I was at work.
+report | 2024-06-27 | inspection=2024-06-25 | Attended flat 3B on 25 June 2024. Black mould to north wall of rear bedroom, approx. 2 sq m.
+minutes | 2025-10-08 | none:plan | Next residents' meeting: 12 November 2025, 7 pm, community room.
+email | 2026-01-22 | none:negated | We still haven't had the gas safety certificate from your office, despite asking more than once.
+chat | 2024-08-05 | delivery=2024-08-04 | fridge came yday, big dent in the door tho. took pics
+letter | 2025-07-01 | none:notevent | The building was put up in about 1936 and is on the local list of buildings of interest.
+affidavit | 2025-12-03 | signing=2023-08-21; property=2023-09-01 | I signed the lease on 21 August 2023 and moved in with my two daughters on 1 September 2023.
+
+= wc02 holdout
+email | 2026-03-06 | notyet=2026-03-05 | When I checked on 5 March 2026, my February wages had still not reached my account.
+chat | 2025-06-17 | missed=2025-06-16 | nobody from hr showed up yesterday, sat in that room 40 mins like an idiot
+letter | 2024-11-25 | employment=2024-11-22 | Your employment with Harrow Lane Bakery ended on 22 November 2024 by reason of redundancy.
+affidavit | 2025-09-09 | ongoing=2025-04 | Since April 2025 I have been unable to lift anything heavier than a kettle with my right arm, and that remains the case today.
+report | 2026-07-15 | none:notevent | Forklift is a 2017 model, serial no. KT-40913. Service interval: every 500 hours.
+minutes | 2025-02-20 | none:deadline | Action: R. Tamblyn to circulate the revised shift rota by 28 February 2025.
+email | 2024-12-10 | none:negated | I have yet to receive a copy of the grievance policy you keep mentioning.
+chat | 2026-08-12 | none:condition | if they dock my pay again im going straight to the union, just so u know
+letter | 2025-05-28 | notice=2025-05-13; meeting=2025-05-20 | We wrote to you on 13 May 2025 inviting you to a disciplinary meeting, which you attended on 20 May 2025 with your representative.
+affidavit | 2026-10-14 | incident=2026-03-01..2026-05-31 | Between March and May 2026 my supervisor called me names in front of customers on several shifts.
+
+= wc03 holdout
+email | 2024-10-03 | none:question | Did the scaffolders ever come back to sort out the loose boards on the east side?
+chat | 2026-04-21 | payment=2026-04-17 | paid Dennis the 2nd half on fri, 3400 cash, he wrote me a receipt on a napkin lol
+letter | 2025-08-18 | payment=2025-07-21; notyet=2025-08-15 | We paid for the replacement roof trusses on 21 July 2025, yet as at 15 August 2025 they had not arrived on site.
+affidavit | 2025-03-27 | document=2024-10-07 | The scope of the work is set out in the quotation of Pellworth Joinery dated 7 October 2024, a copy of which is marked Exhibit C.
+report | 2025-01-30 | ongoing=2025-01-12 | Water ingress at stairwell began 12 January 2025 and is continuing. Buckets in place on two landings.
+minutes | 2026-02-11 | decision=2026-02-11 | Resolved tonight to accept the lower tender for the car park resurfacing. Carried 6 to 1.
+email | 2025-12-15 | inspection=2025-11 | The council's building inspector looked at the footings in November and passed them.
+chat | 2024-07-09 | none:plan | digger booked for thurs, keep the drive clear pls
+letter | 2026-06-02 | none:negated | At no time did our crew remove or damage the fence between the two properties.
+affidavit | 2024-05-22 | incident=about 2023-10-20 | On or about 20 October 2023 the retaining wall at the bottom of the garden collapsed onto the neighbour's shed.
+
+= wc04 holdout
+email | 2026-09-10 | document=2026-08-19 | Page 4 of Dr Osei's report of 19 August 2026 has my left and right hands mixed up.
+chat | 2025-01-28 | none:negated | still no word from the insurer, shocking service
+letter | 2025-04-16 | incident=2025-02-18; medical=2025-02-19 | Our client was knocked from her bicycle at the Mill Road junction on 18 February 2025 and was operated on the following day.
+affidavit | 2024-08-29 | ambiguous=2024-05-06/2024-06-05 | The bus driver braked without warning on 05/06/2024 and I was thrown against the ticket machine.
+report | 2025-11-06 | medical=2025-10-30 | Patient seen 30/10/2025. Reduced flexion, left knee. Referred for MRI.
+minutes | 2024-04-18 | none:condition | Should the insurer decline the claim, the committee would look at a hardship grant for the driver.
+email | 2026-06-24 | ongoing=2026-03-08 | The ringing in both my ears started on 8 March 2026 and I still have it every night.
+chat | 2025-07-22 | travel=2025-07-14..2025-07-20 | was in wales all last week w the kids, zero signal, soz
+letter | 2026-02-05 | none:deadline | Any claim for travel expenses must reach this office no later than 6 March 2026.
+affidavit | 2025-10-21 | none:notevent | I have held a full driving licence since 1994.
+
+= wc05 holdout
+email | 2025-05-06 | message=2025-05-04 | On Sunday Theo told me he wants to spend the summer at his dad's.
+chat | 2026-02-16 | missed=2026-02-14 | u were meant to get them at 10 on saturday. we waited by the door til noon n no one came
+letter | 2024-07-17 | none:negated | Our client denies ever having withheld the children's passports.
+affidavit | 2026-08-20 | ongoing=2025-01-06 | The children have been living with me full time since 6 January 2025.
+report | 2025-09-24 | inspection=2025-09-17 | Home visit, 17 September 2025. Both children present and settled; own rooms, adequate bedding.
+minutes | 2024-11-12 | notyet=2024-11-08 | Family support conference. As of 8 November 2024, no signed consent form received from father.
+email | 2026-04-09 | none:question | Do you know whether Mum ever changed her will after the move?
+chat | 2024-12-27 | call=2024-12-25 | he rang the girls on xmas day for like 4 mins, thats it
+letter | 2025-10-30 | family=2011-06-18; family=2024-03 | The parties married on 18 June 2011 and separated in March 2024.
+affidavit | 2024-03-13 | none:notevent | My son Jonah, born 2 May 2016, attends Fernhill Primary School.
+
+= wc06 holdout
+email | 2025-02-19 | delivery=2025-02-13 | The first pallet turned up on 13 February with eleven boxes crushed.
+chat | 2026-05-11 | none:plan | gonna ring the supplier tmrw n see whats what
+letter | 2026-01-15 | document=2025-12-04 | Invoice no. 2281 dated 4 December 2025 shows a unit price of 6.40, which is not our price.
+affidavit | 2025-06-26 | ambiguous=2025-03-09/2025-09-03 | A second consignment of tiles reached our yard on 03/09/2025, and a third of them were cracked.
+report | 2024-10-24 | ongoing=2024-10-01 | Cold store no. 2 out of action since 1 October 2024. Stock held at neighbouring unit until fixed.
+minutes | 2025-07-10 | none:negated | Refund from Oakmere Supplies has not yet come through. Treasurer keeping an eye on it.
+email | 2024-05-30 | payment=2024-04 | We settled your account in full last month, so please take us off the reminder list.
+chat | 2025-12-02 | message=2025-12-01 | he txted me monday askin for another 10% off, the cheek
+letter | 2026-09-29 | none:notevent | The grinder carries a manufacturer's guarantee from 1 July 2026 to 30 June 2028.
+affidavit | 2024-02-28 | meeting=2023-11-08; signing=2023-11-15 | I met Mr Carrow at the trade fair on 8 November 2023, and on 15 November 2023 we both signed the distribution agreement.
+
+= wc07 holdout
+email | 2024-08-20 | ongoing=2024-07-29 | Their dog has barked through the night, every night, since 29 July and nobody there will talk to us.
+chat | 2026-06-30 | none:question | has anyone actually seen whos dumping the mattresses round the back??
+letter | 2025-03-20 | notyet=2025-03-17 | On 17 March 2025 the overhanging branches had still not been cut back, as our photographs show.
+affidavit | 2026-11-18 | incident=2026-08-02 | At about 11.30 pm on August 2, 2026 a bottle came over the wall and smashed on our patio.
+report | 2026-03-25 | missed=2026-03-19 | Mediation session listed for 19 March 2026. Party B did not attend; no apology received.
+minutes | 2024-09-05 | none:deadline | Objections to the parking scheme to be lodged with the clerk by 20 September 2024.
+email | 2025-10-14 | none:negated | I never agreed to you running a cable across my garden, whatever your builder says.
+chat | 2025-04-08 | incident=2025-04-06 | sunday he was out there w a leafblower at 6am. SIX
+letter | 2024-06-11 | none:notevent | Under section 4 of the Quiet Streets Bylaw 2009, amplified music is restricted after 10 pm.
+affidavit | 2025-08-27 | property=2019 | We bought number 27 in 2019 from a retired couple.
+
+= wc08 holdout
+email | 2026-03-17 | incident=2026-03-13; medical=2026-03-14 | Priya was pushed off the climbing frame on Friday, and on Saturday the walk-in clinic confirmed a broken wrist.
+chat | 2024-11-19 | none:negated | school still hasnt sent me the incident form. ive asked like 5 times
+letter | 2025-01-21 | document=2024-12-02 | The attendance figures you quote differ from those in the school's letter of 2 December 2024.
+affidavit | 2026-07-08 | ongoing=2026-01 | My daughter has refused to go into the school building since January 2026 and is taught at our kitchen table.
+report | 2025-06-12 | ambiguous=2025-05-08/2025-08-05 | 08/05/2025: pupil found alone on main road by caretaker. Returned to class, parents phoned.
+minutes | 2026-10-06 | none:plan | The governors will visit the new annexe on 3 November 2026 with the architect.
+email | 2024-02-08 | decision=2024-02-07 | The panel decided yesterday to lift the exclusion, which is a huge relief to Callum.
+chat | 2025-09-16 | none:condition | if the bus is late one more time im driving her myself and sending them the petrol bill
+letter | 2026-05-27 | meeting=2026-05-21 | Thank you for coming in on May 21, 2026 to talk through Leo's support plan with Mrs Adeyemi and me.
+affidavit | 2024-10-09 | employment=2022-09 | I started work as a teaching assistant at Stonebrook Academy in September 2022.
+
+= wc09 holdout
+email | 2025-07-30 | missed=2025-07-28 | Your recovery truck was due on 28 July and never turned up, so the van spent another night on the hard shoulder.
+chat | 2024-03-26 | property=2024-03-24 | sold the polo on 24/03/2024, some guy off the internet paid cash
+letter | 2026-08-04 | notyet=2026-07-31 | By 31 July 2026 no courtesy car had been provided to our client, contrary to the policy.
+affidavit | 2025-02-12 | document=2024-06 | I rely on the maintenance contract dated June 2024, which puts the brakes squarely within the garage's duties.
+report | 2026-04-30 | repair=2026-04-12..2026-04-14 | Vehicle off road 12 to 14 April 2026 for gearbox strip-down. Now back in service.
+minutes | 2025-11-27 | none:negated | Depot manager stated that no driver had been told to skip rest breaks.
+email | 2024-09-24 | none:notevent | The number 14 has run past our house since the 1980s, so this is hardly a new route.
+chat | 2026-01-07 | travel=2026-01-07 | got the 6.15 coach this morning, absolutely packed
+letter | 2025-05-13 | none:deadline | You have until 10 June 2025 to appeal against this penalty charge.
+affidavit | 2024-12-18 | call=2024-10-03; meeting=2024-10-05 | I telephoned the depot on 3 October 2024 and, having got nowhere, went there in person on 5 October 2024.
+
+= wc10 holdout
+email | 2026-06-09 | none:plan | I'll drop the spare keys at your reception on Thursday afternoon.
+chat | 2025-03-04 | ongoing=2025-02-27 | card machine has been down since thurs, still cash only, losing loads of trade
+letter | 2024-08-14 | notice=2024-08-01 | By notice served on 1 August 2024 the freeholder ended your licence to use the rear yard.
+affidavit | 2025-11-11 | none:negated | I have still not been given the keys to the upper floor.
+report | 2024-12-05 | document=2024-05 | Valuation follows the method in the surveyor's schedule of condition dated May 2024.
+minutes | 2026-09-17 | ambiguous=2026-06-08/2026-08-06 | Chair noted that the shopfront window was smashed on 08/06/2026 and boarded over.
+email | 2025-08-07 | incident=2025-07-11..2025-07-20 | The bailiffs came in mid July and took both coffee machines.
+chat | 2024-04-30 | none:notevent | the shop ref is UN-7714 if they ask, vat number's on the fridge
+letter | 2026-02-26 | payment=2026-01-30 | We acknowledge receipt of 2,150.00 on 30 January 2026 towards the service charge.
+affidavit | 2025-07-16 | incident=before 2024-06-14 | The cellar had already flooded at least once before 14 June 2024.
+
+= wc11 holdout
+email | 2024-06-18 | none:deadline | HR need your fit note by noon on 24 June.
+chat | 2025-10-06 | none:question | did u end up reporting the ladder thing or not
+letter | 2026-03-31 | notyet=2026-03-27 | Our records show that on 27 March 2026 the accident book extract was still outstanding from your side.
+affidavit | 2024-09-12 | incident=2024-03-19 | I slipped on hydraulic oil in bay 6 on 19 March 2024 and landed on my left side.
+report | 2026-10-29 | ongoing=2026-10-05 | Guard missing from press no. 4 since 5 October 2026; machine still in daily use at time of writing.
+minutes | 2025-04-29 | missed=2025-04-29 | Safety rep for night shift expected today; did not attend. Item held over.
+email | 2026-01-13 | none:notevent | The Lifting and Carrying Regulations 1992 are pinned up in the canteen if you want to read them.
+chat | 2024-07-25 | employment=2024-07-22 | they let 3 of us go on monday, no warning nothin
+letter | 2025-12-17 | none:negated | Mr Vance was not under the influence of alcohol at any point during the shift.
+affidavit | 2026-05-05 | medical=2025-09-01..2025-09-10 | I had my first physiotherapy appointment in early September 2025.
+
+= wc12 holdout
+email | 2025-09-02 | payment=2025-08-29; document=2025-07-22 | I paid the deposit on 29 August, as required by the purchase order of 22 July 2025.
+chat | 2026-10-20 | delivery=2026-10-16 | doors got delivered friday but theyre the wrong colour smh
+letter | 2024-03-07 | none:condition | Unless the damp is treated, our client will have no choice but to instruct another contractor.
+affidavit | 2025-05-15 | ambiguous=2025-01-12/2025-12-01 | The contractor walked off the job on 12/01/2025 and took the tower scaffold with him.
+report | 2025-08-21 | inspection=2025-08-11..2025-08-15 | Drain survey carried out 11-15 August 2025. Three collapsed sections, roots throughout.
+minutes | 2024-12-09 | ongoing=2024-11-18 | Entry phone dead since 18 November 2024, parts on order. Visitors still being let in by hand.
+email | 2026-07-28 | none:negated | The structural engineer's drawings haven't come through yet. Please chase.
+chat | 2024-10-15 | none:plan | painter says he can start 4 nov, shld take him a week
+letter | 2025-02-04 | notice=2025-01-14 | On 14 January 2025 we warned you in writing that the parapet was unsafe.
+affidavit | 2026-04-15 | incident=after 2025-12-20 | The cracks in the party wall appeared some time after 20 December 2025.
+
+= wc13 holdout
+email | 2025-06-05 | medical=2025-05-16; ongoing=2025-05-19 | Dad came out of hospital on 16 May and has needed someone with him day and night since 19 May. We're all worn out.
+chat | 2026-03-02 | medical=2026-02-28 | took gran to a&e sat nite, 7 hr wait
+letter | 2024-11-07 | document=2024-09-30 | Your query concerns the discharge summary dated 30 September 2024, in particular the list of medicines.
+affidavit | 2026-09-03 | none:negated | I was never told that the medication could affect my balance.
+report | 2024-05-16 | none:notevent | Resident aged 84, file ref. CH/0652. Home registered for 32 beds.
+minutes | 2025-03-12 | notyet=2025-03-10 | Position at 10 March 2025: staffing figures requested from the agency still not supplied.
+email | 2024-10-29 | none:question | Was it Dr Lindqvist who saw him first, or the nurse?
+chat | 2025-12-11 | none:deadline | forms gotta be in by the 19th dont forget!!
+letter | 2026-07-21 | medical=2026-06-09; medical=2026-06-17 | You were admitted to Ward 7 on 9 June 2026 and discharged on 17 June 2026.
+affidavit | 2025-01-16 | incident=2024-12-31 | On New Year's Eve 2024 my mother fell in the corridor outside her room.
+
+= wc14 holdout
+email | 2026-11-10 | meeting=2026-11-05 | Good to see so many of you at the hall on Thursday; the petition picked up 63 signatures.
+chat | 2025-02-25 | missed=2025-02-24 | ref didnt show last night so we had to call it off
+letter | 2024-07-03 | none:notevent | Mrs Ibbotson has been a trustee of the society since 2008.
+affidavit | 2026-06-16 | document=2021-04-14 | Membership is governed by the constitution of the club dated 14 April 2021, which I produce as Exhibit 2.
+report | 2025-05-22 | payment=2025-05-08 | Audit note. Cheque for 780.00 drawn 8 May 2025, payee left blank.
+minutes | 2026-01-28 | none:negated | Grant money from the district council still awaited.
+email | 2024-09-17 | none:plan | We're hoping to repaint the pavilion over the October half-term, volunteers welcome.
+chat | 2025-08-26 | ambiguous=2025-02-08/2025-08-02 | cash box went missing 02/08/2025, only 3 ppl had the key
+letter | 2026-04-02 | decision=2026-03-24 | At its meeting of 24 March 2026 the committee suspended your membership for six months.
+affidavit | 2024-12-12 | message=2024-08-30; message=2024-09-02 | I emailed the secretary on 30 August 2024 and she replied on 2 September 2024 refusing to show me the accounts.
+
+= wc15 holdout
+email | 2025-04-24 | notyet=2025-04-22 | I looked again on 22 April and the overtime from March had still not been added to my payslip.
+chat | 2026-07-07 | meeting=2026-07-06 | had my appraisal yest, went ok i think
+letter | 2025-09-18 | document=2023-02-06 | Clause 9 of your contract of employment of 6 February 2023 prevents you from working for a competitor for three months.
+affidavit | 2024-04-24 | employment=2020-05-04..2024-01-26 | I worked at the Dunmore depot from 4 May 2020 until 26 January 2024.
+report | 2026-02-18 | none:negated | No evidence found that the claimant altered the timesheets.
+minutes | 2025-10-23 | ongoing=2025-08-04 | Night shift two staff short since 4 August 2025. Position unchanged.
+email | 2026-08-27 | none:deadline | Final date for holiday requests is 11 September 2026.
+chat | 2024-06-04 | employment=2024-05-31 | handed in my notice on fri, feel sick but also free
+letter | 2024-10-17 | none:notevent | Please quote reference TR/2024/118 in all correspondence.
+affidavit | 2025-06-19 | meeting=2024-11 | In November 2024 the managing director took me aside and offered me the post of yard supervisor.
+
+= wc16 holdout
+email | 2024-05-14 | ambiguous=2024-02-10/2024-10-02 | Water came through the light fitting on 10/02/2024 and shorted the whole upstairs circuit.
+chat | 2025-06-24 | none:question | when did the landlord last have the chimney swept, anyone know?
+letter | 2026-08-18 | missed=2026-08-01 | The rent due on 1 August 2026 was not paid.
+affidavit | 2025-10-07 | ongoing=2025-02-03 | The second bedroom has been unusable since 3 February 2025 because the window will not close.
+report | 2024-08-08 | none:notevent | Property: mid-terrace, built c. 1902, solid brick, slate roof.
+minutes | 2025-12-16 | none:plan | Fire alarm test to take place 8 January 2026, 10 am.
+email | 2026-05-20 | none:negated | No reply yet to my request for the deposit scheme details.
+chat | 2026-11-24 | repair=2026-11-16..2026-11-22 | they fixed the bin shed lock last week finally
+letter | 2025-04-03 | inspection=2025-03-26 | Our officer called at the flat on 26 March 2025 and found water standing in the bath.
+affidavit | 2024-01-25 | property=2023-12-08 | We gave back the keys on 8 December 2023.
+
+= wc17 holdout
+email | 2026-10-01 | missed=2026-09-29 | Nobody from the estate agents came on Tuesday, although the viewing was in their own diary.
+chat | 2025-05-19 | none:plan | seeing the solicitor weds at 2, will tell u how it goes
+letter | 2025-11-26 | document=2019-03-05 | The will dated 5 March 2019 names your sister as sole executor.
+affidavit | 2026-03-11 | family=2025-07-27; family=2025-08-08 | My father died on 27 July 2025, and his funeral was held on 8 August 2025.
+report | 2024-07-31 | inspection=2024-07-23 | Contents of the house valued on 23 July 2024. Total 14,300.
+minutes | 2026-06-25 | none:condition | If both brothers consent, the trustees would release the funds early.
+email | 2024-11-21 | notyet=2024-11-20 | As of yesterday the bank had still not unfrozen Mum's account.
+chat | 2025-08-14 | call=2025-08-14 | aunt jean called just now, shes not happy about the ring
+letter | 2024-04-11 | none:negated | Our client did not remove any jewellery from the house.
+affidavit | 2025-09-30 | signing=2025-06-11 | I was present when Mr Halloran signed the codicil on 11 June 2025.
+
+= wc18 holdout
+email | 2025-01-09 | ongoing=2024-12-27 | The internet at the studio has been down since 27 December and we are still working off my phone.
+chat | 2026-09-22 | delivery=2026-09-19 | half the tiles came sat, other half who knows
+letter | 2024-10-22 | none:negated | Despite two reminders, we have not yet had your comments on the draft settlement.
+affidavit | 2025-07-23 | document=2025-01-17 | The price is recorded in the order confirmation dated 17 January 2025, which runs to three pages.
+report | 2026-06-18 | ambiguous=2026-01-06/2026-06-01 | Fire broke out in the storage unit 01/06/2026, cause unknown. Damage mostly smoke.
+minutes | 2025-02-06 | none:notevent | Insurance policy PX-3390 runs 1 April 2024 to 31 March 2025.
+email | 2026-04-28 | none:question | Who signed for the parcel, and did they check inside it?
+chat | 2024-08-22 | none:deadline | last day to send the photos to the adjuster is 30 aug
+letter | 2025-12-10 | incident=about 2025-11-15 | Around 15 November 2025 your contractors cut through our phone line.
+affidavit | 2024-06-26 | payment=2023-12-05; payment=2024-01-11 | I paid the defendant 5,000 on 5 December 2023 and a further 2,500 on 11 January 2024.
+
+= wc19 holdout
+email | 2025-03-25 | ongoing=2025-03-10 | My hours have been cut to twelve a week since 10 March and there's no sign of them going back up.
+chat | 2024-02-20 | incident=2024-02-18 | some1 keyed my car sunday nite outside the gym
+letter | 2026-10-22 | missed=2026-10-15 | The skip you promised for 15 October 2026 was not delivered.
+affidavit | 2025-08-06 | none:negated | I did not push Mr Drake, nor did I touch him at all.
+report | 2025-04-10 | incident=2025-03-02; inspection=2025-03-05 | Flooding reported 2 March 2025. Pump inspected 5 March 2025, impeller jammed by rag.
+minutes | 2024-06-20 | employment=2024-06-03 | Treasurer resigned 3 June 2024. J. Whitlow acting in the post.
+email | 2026-12-03 | travel=2026-11-16..2026-11-27 | I was away from 16 to 27 November, which is why your messages piled up.
+chat | 2025-11-05 | none:plan | popping round sat to measure up
+letter | 2024-09-26 | none:notevent | This office is open Monday to Friday and has served the valley since 1971.
+affidavit | 2026-01-20 | hearing=2025-10-27 | The magistrates heard the matter on 27 October 2025 and dismissed it.
+
+= wc20 holdout
+email | 2024-12-17 | hearing=2024-12-12 | The tribunal sat on 12 December and heard from both drivers.
+chat | 2026-03-24 | none:condition | if it rains again that wall is coming down i swear
+letter | 2025-06-10 | document=2025-05-02 | Your complaint form of 2 May 2025 gives the wrong flat number.
+affidavit | 2026-07-02 | none:negated | The defendant has never apologised to me or to my wife.
+report | 2024-11-28 | incident=2024-10-21..2024-10-31 | Theft of copper pipe, late October 2024. Entry via rear skylight.
+minutes | 2026-05-14 | none:notevent | Quorum is five under the 2018 edition of the rules.
+email | 2025-09-11 | signing=2025-09-03; payment=2025-09-09 | Both sides signed the settlement on September 3, 2025, and the money landed on September 9.
+chat | 2025-01-14 | medical=2025-01-14 | stitches came out 2day, scar looks grim
+letter | 2026-12-08 | decision=2026-11-30 | The council granted planning permission for the extension on 2026-11-30.
+affidavit | 2024-08-15 | travel=2023-05 | My husband and I came to this country in May 2023.

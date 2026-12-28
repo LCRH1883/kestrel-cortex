@@ -106,7 +106,7 @@ def test_a_second_permitted_acquisition_of_the_same_bytes_remains_readable(user,
     data = fixtures.email_a()
     first = ingest(user, data)
     version = message(first.label).native_version
-    ingest(user, data, code="C2", attach_to=version.evidence_item)
+    second_item = ingest(user, data, code="C2")
     attachment = FamilyLink.objects.get(parent_version=version, role=FamilyLink.Role.ATTACHMENT)
     UseGrant.objects.filter(acquisition=attachment.child_acquisition).update(status=UseGrant.Status.REVOKED)
     kept = client.get(f"{MAIL}/{first.label}").json()["attachments"]
@@ -114,6 +114,85 @@ def test_a_second_permitted_acquisition_of_the_same_bytes_remains_readable(user,
     assert client.get(f"{MAIL}/{first.label}/parts/{attachment.locator}").status_code == 404
     second = MAIL.replace("/C1/", "/C2/")
     assert client.get(second, {"q": "has:attachment"}).json()["count"] == 1
-    part = client.get(f"{second}/{first.label}/parts/{attachment.locator}")
+    part = client.get(f"{second}/{second_item.label}/parts/{attachment.locator}")
     assert part.status_code == 200
     assert sha256(b"".join(part.streaming_content)).hexdigest() == attachment.child_version.blob.sha256
+
+
+@pytest.mark.parametrize("name", ["20260721 Ltr to Recipient.pdf", "Letter.pdf", "cover_letter_01.PDF"])
+def test_attached_letter_keeps_email_and_requires_linked_version(user, client, name):
+    label = ingest(user, fixtures.with_attachment("Update", "<note@example.invalid>", fixtures.invoice_pdf(1), name)).label
+    link = FamilyLink.objects.get(parent_version=message(label).native_version)
+    params = {"attached_letters": "1", "type": "letter"}
+    page = client.get(MAIL, params).json()
+    linked = client.get(MAIL, {"label": label, "limit": 1, "attached_letters": "1"}).json()["results"][0]
+    assert linked["label"] == label
+    assert linked["attached_letters"] == page["results"][0]["attached_letters"]
+    assert client.get(MAIL, {"label": "MSG-999999"}).json()["results"] == []
+    assert page["filter_type"] == "letter"
+    assert page["results"][0]["label"] == label
+    assert page["results"][0]["attached_letters"] == [{
+        "filename": name, "label": link.child_item.label, "version": link.child_version.number,
+        "path": link.locator, "kind": "pdf",
+    }]
+    assert client.get(f"{MAIL}/{label}").json()["attachments"][0]["label"] == link.child_item.label
+    _keep_another_version(user, link.child_version)
+    assert client.get(MAIL, params).json()["count"] == 0
+    assert name.encode() not in client.get(MAIL, {"attached_letters": "1"}).content
+
+
+def test_unrelated_pdf_stays_in_email(user, client):
+    ingest(user, fixtures.with_attachment("Letter", "<invoice@example.invalid>", fixtures.invoice_pdf(1), "newsletter.pdf"))
+    assert client.get(MAIL, {"attached_letters": "1", "q": "type:letter"}).json()["count"] == 0
+
+
+@pytest.mark.parametrize("name, automatic", [("scan.pdf", False), ("Letter.pdf", True)])
+def test_manual_letter_choice_overrides_filename_and_respects_scope(user, client, name, automatic):
+    label = ingest(user, fixtures.with_attachment("Scan", "<scan@example.invalid>", fixtures.invoice_pdf(2), name)).label
+    link = FamilyLink.objects.get(parent_version=message(label).native_version)
+    detail = f"{MAIL}/{label}"
+    url = f"{detail}/parts/{link.locator}/letter"
+    query = {"attached_letters": "1", "type": "letter"}
+    original = client.get(detail).json()["attachments"][0]
+    assert original["is_letter"] is automatic
+    assert client.patch(url, {"is_letter": "false"}, format="json").status_code == 400
+    for choice in [True, False, True]:
+        assert client.patch(url, {"is_letter": choice}, format="json").status_code == 200
+        assert client.get(detail).json()["attachments"][0] == {**original, "is_letter": choice}
+        page = client.get(MAIL, query).json()
+        assert page["count"] == int(choice)
+        if choice:
+            assert page["results"][0]["attached_letters"][0]["label"] == original["label"]
+    _keep_another_version(user, link.child_version)
+    assert client.patch(url, {"is_letter": False}, format="json").status_code == 404
+    assert client.get(MAIL, query).json()["count"] == 0
+
+
+def test_same_name_letter_choices_are_separate_by_part_and_case(user, client):
+    mail = EmailMessage()
+    mail["From"] = "sender@example.invalid"
+    mail["Subject"] = "Two scans"
+    mail.set_content("See attachments.")
+    for number in (1, 2):
+        mail.add_attachment(fixtures.invoice_pdf(number), maintype="application", subtype="pdf", filename="scan.pdf")
+    data = mail.as_bytes()
+    label = ingest(user, data).label
+    ingest(user, data, code="C2")
+    second = MAIL.replace("/C1/", "/C2/")
+    detail = f"{MAIL}/{label}"
+    first, last = client.get(detail).json()["attachments"]
+    assert first["filename"] == last["filename"]
+    assert first["path"] != last["path"]
+    url = f"{detail}/parts/{last['path']}/letter"
+    assert client.patch(url, {"is_letter": True}, format="json").status_code == 200
+    query = {"type": "letter", "attached_letters": "1"}
+    assert client.get(second, query).json()["count"] == 0
+    assert [p["is_letter"] for p in client.get(detail).json()["attachments"]] == [False, True]
+    result = client.get(MAIL, query).json()["results"][0]
+    assert result["label"] == label
+    assert [p["path"] for p in result["attached_letters"]] == [last["path"]]
+    assert client.get(MAIL, {**query, "q": last["label"]}).json()["count"] == 1
+    assert client.get(MAIL, {**query, "q": first["label"]}).json()["count"] == 0
+    assert client.patch(url, {"is_letter": False}, format="json").status_code == 200
+    assert client.get(MAIL, query).json()["count"] == 0
+    assert len(client.get(detail).json()["attachments"]) == 2

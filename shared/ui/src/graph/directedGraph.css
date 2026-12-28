@@ -1,0 +1,65 @@
+.directed-graph {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line-pane);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-paper);
+}
+.directed-graph-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--c-line-pane);
+  background: var(--c-centre);
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.directed-graph-tools button {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--c-radius-tag);
+  color: var(--c-text);
+  background: var(--c-centre);
+  cursor: pointer;
+}
+.directed-graph-tools button:hover { background: var(--c-hover); }
+.directed-graph-tools span { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.directed-graph-viewport {
+  overflow: auto;
+  height: clamp(220px, 47vh, 520px);
+  background-image: radial-gradient(var(--c-line-strong) 0.8px, transparent 0.8px);
+  background-size: 16px 16px;
+}
+.directed-graph-viewport:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.directed-graph-surface { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; }
+.directed-graph-surface > svg { display: block; }
+.directed-graph-viewport a { cursor: pointer; text-decoration: none; }
+.directed-graph-hit { stroke: transparent; stroke-width: 20; fill: none; pointer-events: stroke; }
+.directed-graph-line { stroke: var(--c-text-3); stroke-width: 1.7; fill: none; pointer-events: none; }
+.directed-graph-label { fill: var(--c-paper); stroke: var(--c-line-strong); }
+.directed-graph-node rect { fill: var(--c-centre); stroke: var(--c-line-ctl); stroke-width: 1.4; }
+.directed-graph-viewport foreignObject { pointer-events: none; }
+.directed-graph-caption {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  color: var(--c-text);
+  font: 12px/15px var(--font-sans);
+  text-align: center;
+}
+.directed-graph-caption > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.directed-graph-caption strong { font-weight: 600; }
+.directed-graph-caption span { color: var(--c-text-2); }
+.directed-graph-node .directed-graph-caption { gap: 1px; font-size: 14px; line-height: 18px; }
+.directed-graph-node .directed-graph-caption span { font-size: 12px; }
+.directed-graph-viewport a:focus-visible { outline: none; }
+.directed-graph-viewport a:is(:hover, :focus-visible) rect,
+.directed-graph-edge[aria-current] rect { stroke: var(--c-accent); stroke-width: 2.4; fill: var(--c-selected); }
+.directed-graph-edge:is(:hover, :focus-visible, [aria-current]) .directed-graph-line { stroke: var(--c-accent); stroke-width: 3; }
+.directed-graph-viewport a:focus-visible rect { stroke: var(--c-focus); stroke-dasharray: 5 2; }

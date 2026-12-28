@@ -1,4 +1,4 @@
-import { OrderedListOutlined } from "@ant-design/icons";
+import { OrderedListOutlined } from "@caseorg/ui/icons";
 import { Button, Checkbox, Popover, Select } from "antd";
 import { useState } from "react";
 import type { MainNumbering, PartNumberingStyle, SubNumbering } from "../types";
@@ -22,6 +22,8 @@ export const DEFAULT_STYLE: PartNumberingStyle = { main: "1", sub: "(a)", subsub
 interface Props {
   part: string;
   count: number;
+  /** How many of them the amendment added or changed. */
+  amended?: number;
   style: PartNumberingStyle;
   allTicked: boolean;
   onTickAll: () => void;
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** A Part's heading in the paragraph list: name, count, tick all, and its numbering style. */
-export function PartHeader({ part, count, style, allTicked, onTickAll, onStyle }: Props) {
+export function PartHeader({ part, count, amended = 0, style, allTicked, onTickAll, onStyle }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(style);
   const sample = MAIN.find((m) => m.value === style.main)?.label.split(",")[0] ?? "1";
@@ -72,8 +74,8 @@ export function PartHeader({ part, count, style, allTicked, onTickAll, onStyle }
   return (
     <div className="reg-part-head">
       <strong>{part || "No part"}</strong>
-      <span className="muted num">{count}</span>
-      <Button size="small" type="link" onClick={onTickAll}>
+      <span className="muted num">{count}{amended > 0 && ` · ${amended} amended`}</span>
+      <Button size="small" type="link" disabled={!count} onClick={onTickAll}>
         {allTicked ? "Untick all" : "Tick all"}
       </Button>
       <Popover

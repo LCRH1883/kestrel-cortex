@@ -42,7 +42,8 @@ def in_columns(proceeding, columns: list[Column], q: str, limit: int = MAX_HITS)
         hits = [h for h in in_chat(proceeding, c.source, q, c.run_id, limit) if h["seq"] is not None]
         times = dict(ChatMessage.objects.filter(run_id=c.run_id, seq__in=[h["seq"] for h in hits],
                                                 sent_at__isnull=False).values_list("seq", "sent_at"))
+        scope = getattr(c, "scope", None)
         out += [{**h, "id": message_id(c.col, h["seq"]), "col": c.col, "at": times[h["seq"]] + c.offset}
-                for h in hits if h["seq"] in times]
+                for h in hits if h["seq"] in times and not (scope and scope.fold_at(times[h["seq"]] + c.offset))]
     out.sort(key=lambda h: (h["at"], h["col"], h["seq"]))
     return out[:limit]

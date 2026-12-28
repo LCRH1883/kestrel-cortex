@@ -3,7 +3,7 @@
 Strictly collects court & trial dates only:
   - CourtDate (trials, pre-trial/TMC, CPC, JCC, settlement conferences, mentions, deadlines)
   - applications.HearingOccurrence (scheduled application hearings)
-  - applications.OrderTerm (court-ordered compliance due dates)
+  - applications.OrderTerm (due dates still to be met, in orders this case may read)
 
 Never collects factual chronology (core.chronology.Event), evidence items,
 correspondence, or privileged notes.
@@ -18,8 +18,11 @@ from django.conf import settings
 from django.utils import timezone
 
 from caseorg_core.cases.models import Proceeding
-from caseorg_legal.applications.models import HearingOccurrence, OrderTerm
+from caseorg_legal.applications import pinpoints
+from caseorg_legal.applications.models import HearingOccurrence
+from caseorg_legal.applications.requirements import live_terms
 
+from . import reply
 from .connectors import caldav as caldav_conn
 from .connectors import graph as graph_conn
 from .connectors.base import CalendarConnectorError, CalendarEventPayload, ExternalCalendar
@@ -35,11 +38,6 @@ INACTIVE_HEARING_STATUSES = {
 
 INACTIVE_COURT_DATE_STATUSES = {
     CourtDate.Status.CANCELLED,
-}
-
-INACTIVE_ORDER_TERM_STATUSES = {
-    OrderTerm.Status.COMPLIED,
-    OrderTerm.Status.SATISFIED,
 }
 
 
@@ -73,15 +71,24 @@ def collect_court_events(
     header = _court_header_lines(proceeding)
 
     if include_court_dates:
-        for cd in CourtDate.objects.filter(proceeding=proceeding).exclude(status__in=INACTIVE_COURT_DATE_STATUSES):
+        dates = list(CourtDate.objects.filter(proceeding=proceeding).exclude(status__in=INACTIVE_COURT_DATE_STATUSES)
+                     .select_related("reply_party__party"))
+        shown = reply.Shown(proceeding, dates)
+        for cd in dates:
             start_at = cd.start_at
             if cd.end_at and cd.end_at > start_at:
                 end_at = cd.end_at
             elif cd.all_day:
+                # A calendar day can be 23 or 25 hours. Keep the exclusive
+                # end on the following local date even for a late start.
+                zone = _tz_or_default(cd.timezone)
+                tomorrow = start_at.astimezone(zone).date() + timedelta(days=1)
                 end_at = start_at + timedelta(days=1)
+                if end_at.astimezone(zone).date() != tomorrow:
+                    end_at = datetime.combine(tomorrow, time.min, tzinfo=zone).astimezone(start_at.tzinfo)
             else:
                 end_at = start_at + timedelta(hours=1)
-            prefix = f"[{proceeding.code}] {cd.get_kind_display()}: {cd.title}"
+            prefix = f"[{proceeding.code}] {cd.get_kind_display()}: {shown.title(cd)}"
             if cd.status == CourtDate.Status.ADJOURNED:
                 prefix = f"[ADJOURNED] {prefix}"
             elif cd.status == CourtDate.Status.TENTATIVE:
@@ -161,22 +168,15 @@ def collect_court_events(
 
     if include_order_deadlines:
         tz = _tz_or_default(DEFAULT_TZ)
-        terms = (
-            OrderTerm.objects.filter(
-                determination__application__proceeding=proceeding,
-                due_date__isnull=False,
-            )
-            .exclude(status__in=INACTIVE_ORDER_TERM_STATUSES)
-            .select_related("determination__application")
-            .order_by("due_date", "id")
-        )
-        for term in terms:
+        # What is done, on hold, changed by a later order or read from a hidden order is not sent, and is taken back.
+        for term in live_terms(proceeding).filter(due_date__isnull=False):
             start_dt = datetime.combine(term.due_date, time(9, 0), tzinfo=tz)
             end_dt = start_dt + timedelta(days=1)
             short_text = (term.exact_text or "").strip().splitlines()[0][:120]
             desc_lines = list(header)
             desc_lines.append(f"Order Term #{term.term_number} ({term.get_kind_display()})")
-            desc_lines.append(f"Application: {term.determination.application.title}")
+            kind = "Application" if term.determination.application_id else "Order"
+            desc_lines.append(f"{kind}: {pinpoints.belongs_to(term)}")
             if short_text:
                 desc_lines.append(f"Term: {short_text}")
             events.append(
@@ -295,7 +295,10 @@ def sync_proceeding_calendar(
     try:
         for ev in events:
             key = (ev.source_kind, ev.source_id)
-            p_hash = ev.payload_hash()
+            # The changed representation of a repeated hour must also update
+            # a previously synced event on the next authorised sync.
+            wire = graph_conn.for_graph(ev) if account.kind == CalendarAccount.Kind.MICROSOFT_GRAPH else ev
+            p_hash = wire.payload_hash()
             row = existing_rows.get(key)
 
             if row and row.calendar_id == target_cal_id and row.payload_hash == p_hash:
@@ -315,7 +318,7 @@ def sync_proceeding_calendar(
                 elif row:
                     old_ext_id = row.external_event_id
 
-                ext_id, etag = _upsert_remote(account, target_cal_id, ev, external_event_id=old_ext_id)
+                ext_id, etag = _upsert_remote(account, target_cal_id, wire, external_event_id=old_ext_id)
                 CalendarSyncEvent.objects.update_or_create(
                     account=account,
                     source_kind=ev.source_kind,

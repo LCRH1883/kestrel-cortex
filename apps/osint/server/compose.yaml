@@ -1,0 +1,57 @@
+name: kestrel-cortex-osint
+
+x-runtime: &runtime
+  image: kestrel-cortex-osint:${OSINT_VERSION:?Run the OSINT installer}
+  environment:
+    DJANGO_SECRET_KEY: ${OSINT_SECRET_KEY:?Run the OSINT installer}
+    POSTGRES_HOST: db
+    POSTGRES_DB: caseorg_osint
+    POSTGRES_USER: caseorg_osint
+    POSTGRES_PASSWORD: ${OSINT_DB_PASSWORD:?Run the OSINT installer}
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+    CASEORG_SETUP_ALLOW_REMOTE: "1"
+    OSINT_VAULT_DIR: /var/lib/osint/vault
+  volumes:
+    - vault:/var/lib/osint/vault
+    - speech:/var/lib/osint/speech
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: caseorg_osint
+      POSTGRES_USER: caseorg_osint
+      POSTGRES_PASSWORD: ${OSINT_DB_PASSWORD:?Run the OSINT installer}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "caseorg_osint", "-d", "caseorg_osint"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    <<: *runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py createcachetable && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 8 osint_config.wsgi:application"]
+    ports:
+      - "127.0.0.1:${OSINT_PORT:-5184}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health/ready', timeout=2).close()"]
+      interval: 4s
+      timeout: 4s
+      retries: 30
+  worker:
+    <<: *runtime
+    depends_on:
+      app:
+        condition: service_healthy
+    command: ["python", "manage.py", "qcluster"]
+
+volumes:
+  pgdata:
+  vault:
+  speech:

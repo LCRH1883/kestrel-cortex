@@ -55,6 +55,7 @@ def search(args: dict, *, user, proceeding: Proceeding, run: dict) -> dict:
         "label": r["label"],
         "heading": r["heading"],
         "repealed": r["repealed"],
+        "missing_from_source": r["missing_from_source"],
         "snippet": "".join(seg["text"] for seg in r["snippet"])[:600],
     } for r in found["results"]]
     out = {"results": results, "total": found["total"], "source": "Imported consolidation (offline)"}
@@ -87,11 +88,12 @@ def read(args: dict, *, user, proceeding: Proceeding, run: dict) -> dict:
         "label": section.label,
         "heading": section.heading,
         "path": section.path,
-        "repealed": section.repealed,
+        "repealed": section.explicitly_repealed,
+        "missing_from_source": section.missing_from_source,
         "text": text[:MAX_SECTION_CHARS],
         "truncated": len(text) > MAX_SECTION_CHARS,
         "consolidated_to": (inst.currency_date or inst.in_force_start).isoformat()
-        if (inst.currency_date or inst.in_force_start) else None,
+        if not section.missing_from_source and (inst.currency_date or inst.in_force_start) else None,
         "official_url": inst.official_url,
         "structured": inst.structured,
         "licence_note": services.licence_note(inst),

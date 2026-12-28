@@ -1,8 +1,9 @@
-import { DownOutlined, TagOutlined } from "@ant-design/icons";
+import { DownOutlined, TagOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, AutoComplete, Button, Dropdown, Modal, Segmented, Select } from "antd";
+import { App, AutoComplete, Button, Dropdown, Modal, Radio } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@caseorg/api-client/api";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
 import { RELEVANCE, SORTS, type Coding } from "./evidenceList";
 import { count, outcomeText, undoSteps, type Change, type Outcome, type Step } from "./bulkCoding";
 
@@ -28,20 +29,15 @@ export function CodingBadges({ coded }: { coded?: { tags: string[]; relevance: s
   const reviewed = coded.relevance !== "unreviewed";
   if (!reviewed && !coded.tags.length) return null;
   return (
-    <span className="ev-coding">
+    <span className="ev-coding" title={coded.tags.join(", ") || undefined}>
       {reviewed && <span className={`ev-relevance is-${coded.relevance}`}>{relevanceLabel(coded.relevance)}</span>}
       {coded.tags.map((name) => <span key={name} className="ev-tag"><TagOutlined aria-hidden /> {name}</span>)}
     </span>
   );
 }
 
-export function SortControl({ value, onChange, narrow }: { value: string; onChange: (value: string) => void; narrow?: boolean }) {
-  return (
-    <Select size="small" className="ev-sort" aria-label="Sort evidence by" value={value || "label"}
-      popupMatchSelectWidth={false} labelRender={({ label }) => (narrow ? label : <>Sort: {label}</>)}
-      options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
-      onChange={(next) => onChange(next === "label" ? "" : next)} />
-  );
+export function SortControl({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <PickMenu label="Sort" value={value || "label"} options={SORTS} onChange={(next) => onChange(next === "label" ? "" : next)} />;
 }
 
 /** Tag or set relevance for every ticked row in one step (same records as the Review tab, one history entry each).
@@ -128,7 +124,7 @@ export function BulkCoding({ code, labels, present, disabled }: {
         onCancel={() => { if (!apply.isPending) setTagging(false); }}
         onOk={() => run(mode === "add" ? { add_tag: trimmed } : { remove_tag: trimmed })}>
         <div className="form-rows">
-          <Segmented block value={mode} onChange={(v) => setMode(v as "add" | "remove")}
+          <Radio.Group value={mode} onChange={(e) => setMode(e.target.value)}
             options={[{ value: "add", label: "Add a tag" }, { value: "remove", label: "Remove a tag" }]} />
           <label className="field-label" htmlFor="ev-bulk-tag">Tag</label>
           <AutoComplete id="ev-bulk-tag" value={name} onChange={setName} autoFocus maxLength={60}
@@ -136,7 +132,7 @@ export function BulkCoding({ code, labels, present, disabled }: {
             options={tags.filter((t) => t.toLowerCase().includes(trimmed.toLowerCase())).map((t) => ({ value: t }))}
           />
           {trimmed.length > 60 && <span role="alert" className="note">Use at most 60 characters.</span>}
-          <p className="note" style={{ margin: 0 }}>
+          <p className="note">
             Tags are private working labels. They apply wherever the file is used and never change the file.
           </p>
         </div>

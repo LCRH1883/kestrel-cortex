@@ -1,0 +1,187 @@
+/* What the orders require (OrderRequirements.tsx), its Requirement tab and its windows. Rows use register/courtLists.css. */
+
+.req-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 24px 16px 10px 20px;
+}
+
+.req-head h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.req-head > .ant-btn:first-of-type {
+  margin-left: auto;
+}
+
+.req-head > p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+.req-group {
+  padding-block: 6px;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-paper);
+}
+
+.req-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.req-state {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.req-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 20px 20px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.req-more .ant-btn-link {
+  padding-inline: 0 4px;
+}
+
+.req-more span + .ant-btn-link,
+.req-more span > .ant-btn-link {
+  margin-left: 4px;
+}
+
+/* What AI found, under the list */
+.req-ai {
+  padding: 16px 20px 24px;
+}
+
+.req-ai-count {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+.req-ai p {
+  margin: 0;
+}
+
+.req-ai .req-quote {
+  margin: 0;
+}
+
+.req-ai-missing {
+  font-weight: 500;
+}
+
+.req-alert {
+  margin-top: 12px;
+}
+
+.req-quote {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.req-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+.req-earlier + .req-earlier {
+  margin-top: 10px;
+}
+
+/* The windows */
+.req-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.req-form .req-hint {
+  margin: 0;
+}
+
+.req-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 110px;
+  gap: 12px;
+}
+
+.req-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.req-changes > :first-child {
+  flex: 1 1 320px;
+}
+
+.req-changes > :nth-child(2) {
+  flex: 0 0 170px;
+}
+
+.req-who {
+  max-width: 320px;
+}
+
+.req-who .ant-select {
+  width: 100%;
+}
+
+.req-day {
+  max-width: 170px;
+}
+
+.req-lead {
+  margin: 0;
+  font-weight: 500;
+}
+
+.req-foot {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.req-foot > :first-child:not(:nth-last-child(2)) {
+  margin-right: auto;
+}
+
+.req-direct {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 170px;
+  gap: 12px;
+}
+
+/* Inside a sentence a link is never shown by colour alone. */
+.req-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

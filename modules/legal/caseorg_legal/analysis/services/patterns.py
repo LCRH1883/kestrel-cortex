@@ -22,12 +22,14 @@ from django.db.models import Prefetch
 
 from caseorg_legal.arguments.sources import SourceScope
 from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.cases.roles import show_kept
 from caseorg_core.chronology.models import Event, EventLink, Precision
 from caseorg_core.chronology.services import View
 from caseorg_core.citations.models import Anchor
+from caseorg_core.transcripts import places
 
 from ..models import Incident, IncidentEvent, PatternHypothesis, PatternMember
-from .common import AnalysisError, bump, check_revision, next_local_id, party_in
+from .common import AnalysisError, bump, check_revision, next_local_id, party_in, text_place
 from .gaps import reader_href
 from .incidents import account_anchor, core_span, date_sort_key, pages_label
 from .origins import count_sources
@@ -115,6 +117,7 @@ class Context:
             if _visible(m, proceeding):
                 by_pattern[m.pattern_id].append(m)
         self.members = by_pattern
+        places.prime([m.anchor for ms in by_pattern.values() for m in ms])
         inc_ids = {m.incident_id for ms in by_pattern.values() for m in ms if m.incident_id}
         self.cores = incident_core_events(proceeding, inc_ids)
 
@@ -148,7 +151,7 @@ class Context:
         a = m.anchor
         if a is None or not self.sc.anchor_visible(a):
             return None
-        label = f"{a.version.evidence_item.label} {pages_label(a.page_start, a.page_end)}".strip()
+        label = f"{a.version.evidence_item.label} {text_place(a) or pages_label(a.page_start, a.page_end)}".strip()
         return {"anchor_id": a.id, "label": label, "href": reader_href(self.proceeding.code, a)}
 
     def target(self, m: PatternMember) -> dict:
@@ -214,6 +217,7 @@ def summary(ctx: Context, p: PatternHypothesis) -> dict:
 
 
 def detail(p: PatternHypothesis) -> dict:
+    show_kept(([p], "proponent"))
     ctx = Context(p.proceeding, [p])
     members = sorted(ctx.members[p.id], key=ctx.sort_key)
     return {
@@ -231,6 +235,7 @@ def list_patterns(proceeding: Proceeding) -> list[dict]:
     patterns = list(
         PatternHypothesis.objects.select_related("proponent__party", "claim").filter(proceeding=proceeding)
     )
+    show_kept((patterns, "proponent"))
     ctx = Context(proceeding, patterns)
     patterns.sort(key=lambda p: _natural(p.local_id))
     return [summary(ctx, p) for p in patterns]

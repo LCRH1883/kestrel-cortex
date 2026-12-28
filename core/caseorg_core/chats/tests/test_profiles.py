@@ -210,7 +210,7 @@ def test_case_colours_and_private_owner(client, android):
     assert across(people=[key], q="First alias")["matched"] == 1
     assert across(people=[key, unlinked[0]["value"]])["total"] > found["total"]
     assert client.post(root.replace("C1", "C2") + "/across", {"people": [key]}, format="json").json()["total"] == 0
-    for action, number in zip(["ignore", "confidential", "restricted"], [2, 4, 7], strict=True):
+    for action, number in zip(["ignore", "confidential", "confidential"], [2, 4, 7], strict=True):
         revision = client.get(detail).json()["revision"]
         assert client.post(detail, {"revision": revision, "action": action, "selection": [number]},
                            format="json").status_code == 200

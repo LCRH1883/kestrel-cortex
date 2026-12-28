@@ -1,9 +1,12 @@
-import { ArrowDownOutlined, ArrowUpOutlined } from "@ant-design/icons";
-import { Fragment, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowDownOutlined, ArrowUpOutlined, WarningOutlined } from "@caseorg/ui/icons";
+import { Fragment, type KeyboardEvent } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
 import { claimUrl } from "@caseorg/ui/links/urls";
 import { incidentUrl } from "../insights/links";
 import type { KeyEventMetrics, KeyEventRow, KeyEventSort } from "../insights/types";
+import { SORTS } from "./api";
+import type { Column, ColumnKey } from "./columns";
 import { betweennessText, bridgesText, disputeText, sourcesText } from "./format";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { withMenu } from "../../claims/menuKit";
@@ -13,38 +16,19 @@ import { PriorityMark } from "./ui";
 interface Props {
   code: string;
   rows: KeyEventRow[];
+  /** Columns beside the event itself. */
+  columns: Column[];
+  /** The columns are the usual ones, so they may step aside when the list is narrow. */
+  usual: boolean;
   sort: KeyEventSort;
   selected?: number;
   onSelect: (id: number) => void;
   onSort: (s: KeyEventSort) => void;
 }
 
-interface Col {
-  key: string;
-  label: string;
-  /** Second header line in plain words. */
-  hint?: string;
-  sort?: KeyEventSort;
-  num?: boolean;
-}
-
-const COLS: Col[] = [
-  { key: "event", label: "Event", hint: "date · description", sort: "date" },
-  { key: "priority", label: "Your priority", hint: "your review", sort: "priority" },
-  { key: "coverage", label: "Issue coverage", hint: "allegations · elements", sort: "issue_coverage" },
-  { key: "degree", label: "Connected events", hint: "degree", sort: "degree", num: true },
-  { key: "betweenness", label: "Betweenness", hint: "0 to 1", sort: "betweenness", num: true },
-  { key: "articulation", label: "Joins parts", hint: "articulation point", sort: "articulation" },
-  { key: "bridges", label: "Incidents joined", hint: "two or more" },
-  { key: "sources", label: "Sources", hint: "copies · origins", sort: "independent_sources" },
-  { key: "dispute", label: "Dispute", sort: "dispute" },
-  { key: "cases", label: "Cases", sort: "cross_case" },
-  { key: "gaps", label: "Gaps", sort: "gaps", num: true },
-];
-
 /** One row per event, one column per raw indicator, the user's priority in its own column. Keyboard: Tab to a row,
  * Enter or Space selects, arrow keys move between rows. */
-export function KeyEventsTable({ code, rows, sort, selected, onSelect, onSort }: Props) {
+export function KeyEventsTable({ code, rows, columns, usual, sort, selected, onSelect, onSort }: Props) {
   const { bind, menu } = useContextMenuAt();
   const rowMenu = useKeyEventMenu(code, onSelect);
   const keyDown = (e: KeyboardEvent<HTMLTableRowElement>, id: number) => {
@@ -61,9 +45,9 @@ export function KeyEventsTable({ code, rows, sort, selected, onSelect, onSort }:
       (next?.firstElementChild as HTMLElement | null)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   };
-  const sortLabel = COLS.find((c) => c.sort === sort)?.label ?? sort;
+  const sortLabel = SORTS.find((x) => x.value === sort)?.label ?? sort;
   return (
-    <div className="ke-table">
+    <div className={`ke-table${usual ? " ke-usual" : ""}`}>
       <table aria-label="Events and their indicators">
         <caption>
           {rows.length} {rows.length === 1 ? "event" : "events"}, sorted by {sortLabel.toLowerCase()} only. Each column is
@@ -71,39 +55,12 @@ export function KeyEventsTable({ code, rows, sort, selected, onSelect, onSort }:
         </caption>
         <thead>
           <tr>
-            {COLS.map((c) => {
-              const on = c.sort === sort;
-              const dir = c.sort === "date" ? "ascending" : "descending";
-              const head: ReactNode = (
-                <>
-                  <span>{c.label}</span>
-                  {on && (dir === "ascending" ? <ArrowUpOutlined aria-hidden /> : <ArrowDownOutlined aria-hidden />)}
-                </>
-              );
-              return (
-                <th key={c.key} scope="col" className={c.num ? "num" : undefined} aria-sort={on ? dir : undefined}>
-                  {c.sort ? (
-                    <button
-                      type="button"
-                      className={`ke-sortbtn${on ? " is-on" : ""}`}
-                      title={`Sort by ${c.label.toLowerCase()} only`}
-                      onClick={() => onSort(c.sort!)}
-                    >
-                      {head}
-                    </button>
-                  ) : (
-                    head
-                  )}
-                  {c.hint && <div className="ke-sub">{c.hint}</div>}
-                </th>
-              );
-            })}
+            <Head label="Event" sort="date" on={sort === "date"} onSort={onSort} />
+            {columns.map(({ key, ...c }) => <Head key={key} {...c} col={key} on={!!c.sort && c.sort === sort} onSort={onSort} />)}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
-            const m = r.metrics;
-            const src = sourcesText(m.sources);
             const sel = selected === r.event.id;
             return (
               <tr
@@ -121,37 +78,16 @@ export function KeyEventsTable({ code, rows, sort, selected, onSelect, onSort }:
                 )}
               >
                 <td className="ke-ev">
-                  <div className="ke-sub">{r.event.date_label || "Date unknown"}</div>
-                  <div className="ke-ev-title">{r.event.description}</div>
-                  {r.incidents.length > 0 && (
-                    <div className="ke-sub">
-                      <Refs ids={r.incidents.map((i) => i.local_id)} href={(id) => incidentUrl(code, id)} />
-                    </div>
-                  )}
+                  <div className="ke-ev-title" title={r.event.description}>{r.event.description}</div>
+                  <div className="ke-sub ke-ev-meta">
+                    <span>{r.event.date_label ? dateText(r.event.date_label) : "Date unknown"}</span>
+                    {r.incidents.length > 0 && <Refs ids={r.incidents.map((i) => i.local_id)} href={(id) => incidentUrl(code, id)} />}
+                    {r.metrics.dispute.disputed && <span className="ke-disputed"><WarningOutlined aria-hidden /> Disputed</span>}
+                  </div>
                 </td>
-                <td>
-                  <PriorityMark priority={r.review?.priority} short />
-                </td>
-                <td>
-                  <IssueCoverage code={code} m={m} />
-                </td>
-                <td className="num">{m.degree}</td>
-                <td className="num">{betweennessText(m.betweenness)}</td>
-                <td className="nowrap">{m.articulation ? <span className="ke-yes">Yes</span> : "No"}</td>
-                <td>{bridgesText(m) || <span className="ke-sub">—</span>}</td>
-                <td className="nowrap">
-                  <div>{src.main}</div>
-                  {src.sub && <div className="ke-sub">{src.sub}</div>}
-                </td>
-                <td className="nowrap">
-                  {disputeText(m)
-                    .split(" · ")
-                    .map((t) => (
-                      <div key={t}>{t}</div>
-                    ))}
-                </td>
-                <td className="mono">{m.cross_case.cases.join(" ")}</td>
-                <td className="num">{m.gaps.length}</td>
+                {columns.map((c) => (
+                  <td key={c.key} data-col={c.key} className={c.num ? "num" : undefined}><Cell code={code} column={c.key} row={r} /></td>
+                ))}
               </tr>
             );
           })}
@@ -160,6 +96,49 @@ export function KeyEventsTable({ code, rows, sort, selected, onSelect, onSort }:
       {menu}
     </div>
   );
+}
+
+function Head({ label, hint, sort, num, col, on, onSort }: Omit<Column, "key"> & { col?: string; on: boolean; onSort: Props["onSort"] }) {
+  const first = sort === "date" ? "ascending" : "descending";
+  return (
+    <th scope="col" data-col={col} className={num ? "num" : undefined} aria-sort={on ? first : undefined} title={hint}
+      onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}>
+      {sort ? (
+        <button type="button" className={`ke-sortbtn${on ? " is-on" : ""}`} title={`Sort by ${label.toLowerCase()} only`} onClick={() => onSort(sort)}>
+          <span>{label}</span>
+          {on && (first === "ascending" ? <ArrowUpOutlined aria-hidden /> : <ArrowDownOutlined aria-hidden />)}
+        </button>
+      ) : label}
+    </th>
+  );
+}
+
+function Cell({ code, column, row }: { code: string; column: ColumnKey; row: KeyEventRow }) {
+  const m = row.metrics;
+  switch (column) {
+    case "priority":
+      return <PriorityMark priority={row.review?.priority} short />;
+    case "coverage":
+      return <IssueCoverage code={code} m={m} />;
+    case "degree":
+      return <>{m.degree}</>;
+    case "sources": {
+      const src = sourcesText(m.sources);
+      return <span title={[src.main, src.sub].filter(Boolean).join(" · ")}>{m.sources.origins}</span>;
+    }
+    case "dispute":
+      return <>{disputeText(m).split(" · ").map((t) => <div key={t}>{t}</div>)}</>;
+    case "gaps":
+      return <>{m.gaps.length}</>;
+    case "betweenness":
+      return <>{betweennessText(m.betweenness)}</>;
+    case "articulation":
+      return m.articulation ? <span className="ke-yes">Yes</span> : <>No</>;
+    case "bridges":
+      return <>{bridgesText(m) || <span className="ke-sub">—</span>}</>;
+    case "cases":
+      return <span className="mono">{m.cross_case.cases.join(" ")}</span>;
+  }
 }
 
 /** Local ids as links, separated by commas. */
@@ -198,7 +177,7 @@ export function IssueCoverage({ code, m }: { code: string; m: KeyEventMetrics })
       )}
       {c.indirect_claims.length > 0 && (
         <div className="ke-sub">
-          via incidents: <Refs ids={c.indirect_claims} href={claim} />
+          through incidents: <Refs ids={c.indirect_claims} href={claim} />
         </div>
       )}
     </>

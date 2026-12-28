@@ -2,20 +2,42 @@
 
 from django.urls import path
 
-from . import api, api_coding, api_grants, api_linked, api_move
+from . import (
+    api,
+    api_attachment_repair,
+    api_case_hints,
+    api_coding,
+    api_copies,
+    api_grants,
+    api_linked,
+    api_move,
+    api_reading,
+)
 
 urlpatterns = [
     path("proceedings/<slug:code>/evidence-to-linked-case", api_linked.use_in_linked),
+    path("proceedings/<slug:code>/send-evidence", api_linked.send_evidence),
+    path("proceedings/<slug:code>/evidence/<str:label>/copies", api_linked.evidence_copies),
+    path("proceedings/<slug:code>/copy-protection", api_copies.copy_gaps),
     path("proceedings/<slug:code>/evidence-coding", api_coding.evidence_coding),
     path("proceedings/<slug:code>/evidence/<str:label>/move", api_move.evidence_move),
+    path("proceedings/<slug:code>/evidence/<str:label>/attachment-repair",
+         api_attachment_repair.evidence_attachment_repair),
     path("proceedings/<slug:code>/evidence/<str:label>/placement", api_move.evidence_placement),
     path("proceedings/<slug:code>/evidence/<str:label>/mark-as-evidence", api_move.mark_as_evidence),
+    path("proceedings/<slug:code>/reading-progress", api_reading.case_reading),
+    path("proceedings/<slug:code>/evidence-view-counts", api_reading.evidence_view_counts),
+    path("proceedings/<slug:code>/evidence/<str:label>/versions/<int:number>/reading-progress", api_reading.version_reading),
+    path("proceedings/<slug:code>/evidence/<str:label>/versions/<int:number>/bookmarks", api_reading.bookmark_list),
+    path("proceedings/<slug:code>/evidence/<str:label>/versions/<int:number>/bookmarks/<int:bookmark_id>",
+         api_reading.bookmark_detail),
     path("proceedings/<slug:code>/grants", api_grants.grant_list),
     path("proceedings/<slug:code>/grants/<int:grant_id>/revoke", api_grants.grant_revoke),
     path("proceedings/<slug:code>/grants/<int:grant_id>/approve", api_grants.grant_approve),
     path("inbox", api.inbox),
     path("inbox/import", api.inbox_import),
     path("inbox/bulk", api.inbox_bulk),
+    path("inbox/case-hints", api_case_hints.inbox_case_hints),
     path("inbox/<int:acquisition_id>/assign", api.inbox_assign),
     path("inbox/<int:acquisition_id>/status", api.inbox_status),
     path("processing-jobs", api.processing_jobs),

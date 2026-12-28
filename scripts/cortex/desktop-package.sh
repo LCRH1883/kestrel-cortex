@@ -17,7 +17,15 @@ dmg="$out/Cortex-Case-$version-$(uname -m).dmg"
 [[ ! -e "$single" && ! -e "$archive" && ! -e "$archive.sig" && ! -e "$dmg" ]] || { echo 'Release files already exist. Use an empty output directory.'; exit 1; }
 stage=$(mktemp -d)
 stage=$(cd "$stage" && pwd -P)
-trap 'rm -rf "$stage"' EXIT
+discard_stage() {
+  # The update self-check launches the temporary app. Drop only its registration.
+  local lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  if [[ -x "$lsregister" && -d "$stage/dmg/Cortex Case.app" ]]; then
+    "$lsregister" -u "$stage/dmg/Cortex Case.app" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$stage"
+}
+trap discard_stage EXIT
 mkdir "$stage/dmg"
 ditto "$app" "$stage/dmg/Cortex Case.app"
 app="$stage/dmg/Cortex Case.app"

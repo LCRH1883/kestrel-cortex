@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { markedCount, marksIn, runsLabel, withCourtMarks, type ChatCourtMarks, type CourtMark } from "./marks.ts";
 
 const mark = (id: number, runs: [number, number][]): CourtMark => ({
-  id, anchor_id: null, reason: "", created_by: "sam", created_at: "2026-12-08T10:00:00Z",
+  id, anchor_id: null, name: "", reason: "", created_by: "sam", created_at: "2026-12-08T10:00:00Z",
   marked_in: { generation: 1, from_seq: runs[0]?.[0] ?? 1, to_seq: runs[0]?.[1] ?? 1, messages: 1 }, runs, found: 1,
 });
 const data: ChatCourtMarks = {

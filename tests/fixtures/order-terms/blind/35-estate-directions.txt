@@ -1,0 +1,42 @@
+parties
+Cordelia Ashgrove | Cordelia | petitioner
+Cornelius Ashgrove | Cornelius | respondent
+page
+SURROGATE COURT OF MARROWFIELD
+Estate of Balthazar Ashgrove, deceased
+File ES-27-0091
+
+ORDER GIVING DIRECTIONS
+
+Upon the application of Cordelia Ashgrove for the removal of the executor, and
+it appearing that the deceased died on 23 February 2026 and that probate was
+granted to Cornelius Ashgrove on 30 June 2026, and after hearing counsel, this
+Court orders and directs as follows:
+
+1. The said executor shall pass his accounts for the period from 23 February
+2026 to 31 August 2027 before the Registrar, and for that purpose shall file
+them on or before 15 November 2027.
+
+2. The executor is restrained from making any distribution of the residue
+without the approval of the Court.
+
+3. The question whether the will of 9 May 2019 was revoked shall be tried as an
+issue, in which Cordelia Ashgrove shall be plaintiff and Cornelius Ashgrove
+shall be defendant.
+
+4. Messrs. Holloway & Bine, solicitors, shall deliver up their will file to the
+Registrar under seal within fifteen days of being served with a copy of this
+order.
+page
+5. The Registrar shall permit counsel for either party to inspect the said file
+at the court office.
+
+6. The application for removal shall stand adjourned until the accounts have
+been passed.
+
+7. The costs of all parties shall be reserved.
+expect
+1 | 2027-11-15 | Cornelius Ashgrove
+2 | - | Cornelius Ashgrove
+4 | - | -
+5 | - | -

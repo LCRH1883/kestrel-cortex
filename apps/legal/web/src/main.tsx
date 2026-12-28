@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError, isTransient } from "@caseorg/api-client/api";
 import { App as AntApp, ConfigProvider } from "antd";
 import enUS from "antd/locale/en_US";
-import { StrictMode } from "react";
+import { StrictMode, useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
@@ -15,9 +15,12 @@ import "@fontsource-variable/source-serif-4/opsz.css";
 import "@fontsource-variable/source-serif-4/opsz-italic.css";
 import "@fontsource-variable/noto-serif-kr/index.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
-import { theme } from "@caseorg/ui/shell/theme";
+import { installReturnFocus } from "@caseorg/ui/shell/returnFocus";
+import { themeFor } from "@caseorg/ui/shell/theme";
+import { applyAppearance, motionReduced, themeMode, useAppearance } from "@caseorg/ui/tokens/appearance";
 import { loadZoneRules } from "@caseorg/ui/time/zoneTime";
 import "@caseorg/ui/shell/shell.css";
+import "@caseorg/ui/shell/parts.css";
 import "./styles.css";
 
 // While the server is restarting (no answer, or 503 "reconnecting") queries keep trying by themselves for about two
@@ -34,20 +37,29 @@ const queryClient = new QueryClient({
   },
 });
 
+installReturnFocus();
+applyAppearance();
+
+/** Ant Design in the theme chosen in Settings. */
+function Themed({ children }: { children: ReactNode }) {
+  const look = useAppearance();
+  const mode = themeMode(look);
+  const reducedMotion = motionReduced(look);
+  const theme = useMemo(() => themeFor(mode, { reducedMotion }), [mode, reducedMotion]);
+  return <ConfigProvider locale={enUS} theme={theme}>{children}</ConfigProvider>;
+}
+
 // Date-times use the server's time zone rules; load them before the first render (at most ~2 s).
 void loadZoneRules().then(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ConfigProvider
-      locale={enUS}
-      theme={theme}
-    >
-      <AntApp style={{ height: "100%" }}>
+    <Themed>
+      <BrowserRouter>
         <QueryClientProvider client={queryClient}>
-          <BrowserRouter>
+          <AntApp style={{ height: "100%" }}>
             <App />
-          </BrowserRouter>
+          </AntApp>
         </QueryClientProvider>
-      </AntApp>
-    </ConfigProvider>
+      </BrowserRouter>
+    </Themed>
   </StrictMode>,
 ));

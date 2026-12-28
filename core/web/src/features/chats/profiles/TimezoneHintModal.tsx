@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Modal, Space, Spin } from "antd";
 import { useDecideAssist, type ChatRef } from "../api";
 import { plural } from "../format";
@@ -75,18 +75,18 @@ export function TimezoneHintModal({
           />
         )}
         {flow.runId && !r && <Spin />}
-        {r && <RunView run={r} working={flow.working} onAgain={flow.reset} />}
+        {r && <RunView chat={chat} run={r} working={flow.working} onAgain={flow.reset} />}
         {decide.isError && <Alert type="error" showIcon title={decide.error.message} />}
       </div>
     </Modal>
   );
 }
 
-function RunView({ run, working, onAgain }: { run: AssistRun; working: boolean; onAgain: () => void }) {
+function RunView({ chat, run, working, onAgain }: { chat: ChatRef; run: AssistRun; working: boolean; onAgain: () => void }) {
   const p = run.proposal as TimezoneProposal | null;
   return (
     <>
-      <RunHead run={run} working={working} onAgain={onAgain} />
+      <RunHead chat={chat} run={run} working={working} onAgain={onAgain} />
       {run.checks.activity && <ActivityView a={run.checks.activity} />}
       {p && (
         <section aria-label="The AI's answer">

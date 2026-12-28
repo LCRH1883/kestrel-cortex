@@ -1,0 +1,24 @@
+parties
+Wren Slate | Slate | plaintiff
+Turning Oak Textiles Ltd. | Turning Oak | defendant
+page
+No. S-870772
+Victoria Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: WREN SLATE, PLAINTIFF
+AND: TURNING OAK TEXTILES LTD., DEFENDANT
+ORDER MADE AFTER APPLICATION
+Following submissions at Victoria on February 3, 2026,
+THIS COURT ORDERS THAT:
+1. The plaintiff's late response is deemed to have been filed in time.
+2. The defendant shall serve a fresh notice of examination by February 13, 2026.
+page
+3. Slate must bring the pattern book marked 'winter samples' to the examination.
+4. The defendant may have one representative present.
+5. Within ten days after the examination, Turning Oak shall give Slate a list of outstanding requests.
+BY THE COURT
+Registrar
+expect
+2 | 2026-02-13 | Turning Oak Textiles Ltd.
+3 | - | Wren Slate
+5 | - | Turning Oak Textiles Ltd.

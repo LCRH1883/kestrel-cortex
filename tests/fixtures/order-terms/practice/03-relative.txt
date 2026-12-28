@@ -1,0 +1,18 @@
+parties
+Avery Quill | Quill | petitioner
+Strata Plan ZZ 0000 | the Strata | respondent
+page
+ORDER MADE AFTER APPLICATION
+THIS COURT ORDERS that:
+1. The petition is allowed in part.
+2. The respondent shall repair the east stairwell within 60 days of the date of this order.
+3. The petitioner shall pay his share of the levy within 30 days after the repair is certified as complete.
+4. The respondent shall deliver the engineer's report to the petitioner within 14 days of receiving it.
+5. The respondent is not to charge any late fee to the petitioner for the 2025 levy.
+6. The bylaw passed on March 3, 2025 is of no force or effect.
+7. The petitioner is entitled to costs at Scale B.
+expect
+2 | - | Strata Plan ZZ 0000
+3 | - | Avery Quill
+4 | - | Strata Plan ZZ 0000
+5 | - | Strata Plan ZZ 0000

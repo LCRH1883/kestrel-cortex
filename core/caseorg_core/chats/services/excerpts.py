@@ -74,7 +74,7 @@ def create_excerpt(*, proceeding: Proceeding, columns: list[Column], start: date
 def _visible(proceeding: Proceeding, part: ChatExcerptPart) -> bool:
     version = part.source.version
     try:
-        scope.version_or_404(proceeding, version.evidence_item.label, version.number)
+        scope.require_version(proceeding, version)
     except Http404:
         return False
     return True

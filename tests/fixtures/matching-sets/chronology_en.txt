@@ -1,0 +1,250 @@
+# Chronology, English. All people, companies, amounts and references are made up.
+# document | written on | expected | passage
+# expected: type=date, several events separated by ";". Dates: 2026-05-08 (day), 2026-05-04..2026-05-10 (some day or days
+# in that range), 2026-05 (month), 2025 (year), "about", "before" or "after" a date, or "undated" when an event is
+# reported but the source does not say when. This is the most exact date the wording allows.
+# none:reason = the passage reports no event that happened: plan, deadline, negated, condition, question, notevent.
+# missed=date = an expected thing that did not happen that day (nobody came, a payment due was not made). It counts as right
+# only when the app offers it marked as not having happened. An ordinary denial stays none:negated.
+# notyet=date = by that day of checking something had still not happened. It counts as right only when it is marked so.
+# deadline = the last day to do something. It is not an event, but the app should be able to offer it as a deadline.
+
+= ch01 dev
+email | 2026-05-09 | meeting=2026-05-08 | We met yesterday to go over the drawings and Leo took notes.
+letter | 2026-06-02 | delivery=2026-05-19 | The cabinets were delivered on May 19, 2026 and signed for by your son.
+affidavit | 2026-08-14 | call=2026-03-03 | On March 3, 2026 I telephoned the landlord about the leak.
+chat | 2026-04-30 | employment=2026-04-30 | today was my last day at tarn. feels weird
+email | 2026-05-09 | none:plan | We will meet on Friday to go over the drawings.
+letter | 2026-06-02 | none:notevent | Your warranty is valid until May 19, 2028.
+affidavit | 2026-08-14 | none:notevent | I was born on March 3, 1981 and live in Surrey.
+email | 2026-03-17 | payment=2026-03-16 | I paid the second instalment yesterday, so we should be square until June.
+chat | 2026-07-06 | incident=2026-07-04 | the pipe burst on saturday night, water everywhere
+letter | 2026-02-20 | hearing=2026-02-12 | The hearing took place on February 12, 2026 before the arbitrator.
+
+= ch02 dev
+email | 2026-05-11 | signing=2026-05-08 | Both of us signed the lease last Friday.
+affidavit | 2026-09-01 | meeting=2025-11-14; payment=2025-11-28 | We met on November 14, 2025. Two weeks later I paid the retainer.
+letter | 2026-01-15 | notice=2026-01-05 | You gave us notice on January 5, 2026.
+email | 2026-05-11 | none:negated | We did not sign the lease last Friday after all.
+chat | 2026-05-11 | none:question | did you sign the lease on friday?
+affidavit | 2026-09-01 | medical=2025-12 | In December 2025 I had surgery on my left knee.
+letter | 2026-04-08 | property=2026-03-31 | The sale completed on March 31, 2026 and title passed to the buyer.
+email | 2026-06-22 | delivery=2026-06-15..2026-06-21 | The windows finally arrived last week.
+affidavit | 2026-09-01 | none:condition | If the retainer had been paid on November 28, 2025, we would have started at once.
+chat | 2026-02-02 | call=2026-02-01 | rang the insurer last night, nobody picked up so i left a message
+
+= ch03 holdout
+email | 2026-04-14 | meeting=2026-04-13 | Thanks for coming in yesterday. It helped to talk face to face.
+letter | 2026-07-20 | incident=2026-07-11 | On July 11, 2026 your truck reversed into our gate.
+affidavit | 2026-10-02 | employment=2024-06 | I started work at Crestview Foods in June 2024.
+chat | 2026-08-17 | payment=2026-08-14 | sent you the 900 on friday, check your account
+email | 2026-04-14 | none:deadline | Payment is due on April 30, 2026.
+letter | 2026-07-20 | none:deadline | Unless we hear from you by July 31, 2026 we will start a claim.
+affidavit | 2026-10-02 | call=2026-05-06; meeting=2026-05-07 | Ravi called me on May 6, 2026 and we met the next day.
+email | 2026-12-01 | delivery=2026-11-21..2026-11-30 | The boiler came at the end of last month.
+letter | 2026-03-12 | none:notevent | We refer to your account number 2026-03-01 and your policy dated 2019.
+chat | 2026-08-17 | missed=2026-08-14 | nobody came to fix it on friday
+
+= ch04 dev
+affidavit | 2026-07-07 | signing=about 2025-05-28 | On or about May 28, 2025 my mother signed the transfer form.
+email | 2026-01-20 | hearing=2026-01-19 | Yesterday's hearing went better than I expected. The judge reserved.
+letter | 2025-10-15 | notice=2025-09-26 | By letter of September 26, 2025 we told you that the lease would not be renewed.
+chat | 2025-11-14 | travel=2025-11-14 | just landed in calgary
+email | 2025-09-15 | none:plan | The surveyor is booked for September 22.
+affidavit | 2026-07-07 | property=2019 | We bought the house in 2019.
+letter | 2025-10-15 | none:notevent | Please quote reference 2025-10-01 in your reply.
+email | 2025-10-06 | call=2025-10-03 | As discussed on the phone on Friday, we are happy to waive the fee.
+affidavit | 2026-07-07 | incident=2025-08-12 | At about 9:40 p.m. on August 12, 2025 I heard glass breaking downstairs.
+chat | 2025-11-14 | none:question | when did they cut the power, was it the 12th?
+
+= ch05 dev
+letter | 2026-05-06 | inspection=2026-05-05 | We inspected the wiring on May 5, 2026.
+affidavit | 2026-11-02 | meeting=2026-03-10; signing=2026-03-17 | The board met on March 10, 2026. The contract was signed a week later.
+email | 2026-03-31 | payment=2026-03-01..2026-03-10 | I paid the deposit at the start of the month.
+chat | 2026-06-30 | employment=2026-06-29 | they let me go yesterday. no warning
+letter | 2026-05-06 | none:plan | A further inspection will take place on May 20, 2026.
+affidavit | 2026-11-02 | none:negated | No meeting was held on March 24, 2026.
+email | 2026-03-31 | undated | The roofer came by at some point but I could not tell you when.
+email | 2026-09-08 | message=2026-09-07 | I emailed you about this yesterday and have had no answer.
+affidavit | 2026-11-02 | medical=2026-04-02 | I was admitted to St. Brigid Hospital on April 2, 2026.
+letter | 2026-08-24 | property=2026-07-31 | You vacated Unit 5 on July 31, 2026.
+
+= ch06 holdout
+chat | 2026-01-12 | delivery=2026-01-12 | parcel just got here, box is crushed
+letter | 2026-04-22 | payment=2026-04-15 | We received your cheque on April 15, 2026.
+affidavit | 2026-12-01 | call=before 2026-06-30 | Sometime before June 30, 2026 Colin phoned me about the roof.
+email | 2026-10-19 | meeting=2026-10-12..2026-10-18 | We all sat down together last week and agreed on a plan.
+letter | 2026-04-22 | none:deadline | Had we received your cheque by April 1, 2026, no late fee would apply.
+affidavit | 2026-12-01 | incident=2026-01-09; medical=2026-01-10 | I fell on the stairs on January 9, 2026. The next morning I saw a doctor.
+email | 2026-10-19 | none:plan | Let's meet next Tuesday.
+chat | 2026-01-12 | none:notevent | the coupon runs out jan 31 2026
+letter | 2025-12-15 | employment=2025-12-01 | You were promoted to site supervisor on December 1, 2025.
+affidavit | 2026-12-01 | hearing=2026-02 | The first hearing was in February 2026.
+
+= ch07 dev
+email | 2026-07-14 | inspection=2026-07-10 | The city inspector came on Friday and passed the plumbing.
+affidavit | 2026-10-20 | property=2026-08-01 | I moved into Unit 12 on August 1, 2026.
+letter | 2026-02-27 | signing=2026-02-20 | The agreement was executed on February 20, 2026.
+chat | 2026-05-04 | incident=2026-05-03 | someone keyed my car last night
+email | 2026-07-14 | none:plan | The inspector is coming back on Friday.
+affidavit | 2026-10-20 | notice=2026-09-15..2026-09-16 | A day or two after September 14, 2026 the landlord put a notice on my door.
+letter | 2026-02-27 | none:notevent | The agreement is governed by the Sale of Goods Act, 1996.
+email | 2026-11-30 | payment=2026-11 | We settled the invoice earlier this month.
+chat | 2026-05-04 | missed=2026-05-01 | they never came on the 1st
+affidavit | 2026-10-20 | call=2026-09-20 | I called the police on September 20, 2026 at 11 p.m.
+
+= ch08 dev
+letter | 2025-08-25 | notice=2025-08-19 | We received your cancellation on August 19, 2025.
+email | 2025-08-26 | meeting=2025-08-25 | Good to see you on Monday. The minutes are attached.
+affidavit | 2026-03-09 | meeting=2025-09-12 | Both parties attended a mediation at the Fairmont Hotel on September 12, 2025.
+chat | 2025-09-01 | travel=2025-08-29 | drove up to kelowna on friday with the kids
+letter | 2025-08-25 | none:plan | Your wedding is booked for October 4, 2025.
+email | 2025-08-26 | none:question | Were you at the site on August 20, 2025?
+affidavit | 2026-03-09 | undated | At one of these meetings, I do not recall which, Lucas raised his voice at me.
+email | 2025-12-22 | delivery=2025-12-19 | The generator was dropped off three days ago.
+letter | 2026-01-08 | payment=2025-12-01..2025-12-31 | Three payments were made in December 2025.
+affidavit | 2026-03-09 | none:notevent | The Fairmont Hotel was built in 1939.
+
+= ch09 holdout
+affidavit | 2026-06-18 | incident=2026-01-09 | The fire broke out on the night of January 9, 2026.
+email | 2026-01-10 | call=2026-01-10 | I spoke to the fire marshal by phone this morning.
+letter | 2026-02-02 | inspection=2026-01-26..2026-02-01 | Our adjuster visited the building last week.
+chat | 2026-02-09 | payment=2026-02-06 | insurance money came through on friday
+affidavit | 2026-06-18 | none:negated | The alarm did not sound on January 9, 2026.
+email | 2026-01-10 | none:plan | The adjuster will visit on January 28, 2026.
+letter | 2026-02-02 | none:deadline | Should you wish to appeal, you must do so by March 4, 2026.
+affidavit | 2026-06-18 | meeting=2026-02-11; signing=2026-02-13 | On February 11, 2026 we met the insurer, and two days later we signed the release.
+email | 2026-05-01 | property=2026-04-21..2026-04-30 | We moved back in at the end of April.
+chat | 2026-02-09 | none:question | did the cheque clear on the 6th or the 9th?
+
+= ch10 dev
+email | 2026-03-02 | employment=2026-03-02 | I started my new job this morning.
+letter | 2026-03-27 | employment=2026-03-27 | Your employment with us ends today.
+affidavit | 2026-09-30 | employment=2022-01-10 | I was hired as a cook on January 10, 2022.
+chat | 2026-03-20 | message=2026-03-19 | hr sent me a letter yesterday
+email | 2026-03-02 | none:notevent | My permit is valid from March 2, 2026 to March 1, 2028.
+letter | 2026-03-27 | none:plan | Your final pay will be deposited on April 3, 2026.
+affidavit | 2026-09-30 | meeting=2026-03-19 | On March 19, 2026 I was called into Glen Porter's office with the door closed.
+email | 2026-04-07 | payment=2026-04-03 | Final pay came in on April 3, without the overtime.
+affidavit | 2026-09-30 | none:negated | I took no sick days between January and March 2026.
+letter | 2026-04-20 | notice=about 2026-04-10 | Around April 10, 2026 we received a demand from your former employee.
+
+= ch11 dev
+affidavit | 2026-04-11 | incident=2025-08-10 | On Sunday, August 10, 2025 the cooler failed and we threw out the milk.
+email | 2025-08-11 | call=2025-08-11 | Just got off the phone with the repair company.
+letter | 2025-08-29 | inspection=2025-08-21 | The health inspector attended on August 21, 2025 and issued a warning.
+chat | 2025-08-22 | inspection=2025-08-21 | inspector was here yesterday, not happy
+email | 2025-08-11 | none:plan | The part should be here by August 15.
+letter | 2025-08-29 | none:deadline | If the cooler is not repaired by September 12, 2025 the licence may be suspended.
+affidavit | 2026-04-11 | delivery=after 2025-08-15 | The replacement cooler was delivered some days after August 15, 2025.
+email | 2025-09-10 | payment=2025-09-01..2025-09-07 | We paid the repair company last week.
+chat | 2025-08-22 | none:question | is the reinspection on the 4th?
+affidavit | 2026-04-11 | none:notevent | The cafe seats 24 people and has been open on Sundays since 2015.
+
+= ch12 holdout
+letter | 2026-01-30 | medical=2026-01-22 | Mr. Dunn underwent an MRI on January 22, 2026.
+email | 2026-01-31 | medical=2026-01-30 | Saw Dr. Sheikh yesterday. He wants to operate.
+affidavit | 2026-08-08 | incident=2025-10-31; medical=2025-11-03 | I hurt my back on October 31, 2025. Three days later I went to a walk-in clinic.
+chat | 2026-02-16 | medical=2026-02-14 | saw dr coyle on saturday for a second opinion
+letter | 2026-01-30 | none:plan | A follow-up is scheduled for April 30, 2026.
+email | 2026-01-31 | none:question | Do you remember if I was off work on October 31?
+affidavit | 2026-08-08 | medical=2026-03-01..2026-05-31 | I had physiotherapy from March to May 2026.
+letter | 2026-06-12 | missed=2026-06-10 | The patient did not attend on June 10, 2026.
+email | 2026-07-02 | medical=2026-06-30 | The operation was on Tuesday and I am already on my feet.
+affidavit | 2026-08-08 | none:notevent | Dr. Sheikh has practised since 1998.
+
+= ch13 dev
+email | 2026-06-21 | signing=2026-06-20 | They accepted our offer and we signed last night.
+letter | 2026-07-31 | property=2026-07-30 | Completion took place on July 30, 2026.
+affidavit | 2026-12-01 | inspection=2026-07-02 | A home inspector went through the house on July 2, 2026.
+chat | 2026-08-10 | incident=2026-08-08 | basement flooded on saturday. of course it did
+email | 2026-06-21 | none:condition | If the inspection is clean we will remove subjects on July 6.
+letter | 2026-07-31 | none:notevent | Strata fees are $412 a month as of 2026.
+affidavit | 2026-12-01 | message=2026-07-08; property=2026-07-30 | Colin emailed me the report on July 8, 2026. I took possession on July 30, 2026.
+email | 2026-08-18 | meeting=2026-08-10..2026-08-16 | A contractor looked at the basement with me last week.
+chat | 2026-08-10 | none:plan | plumber coming tomorrow
+affidavit | 2026-12-01 | none:negated | At no time before July 30, 2026 was I told about the crack.
+
+= ch14 dev
+letter | 2026-04-01 | delivery=2026-03-19 | Our driver delivered the engine on March 19, 2026.
+email | 2026-04-02 | incident=2026-04-01 | The engine seized yesterday after about an hour.
+affidavit | 2026-11-15 | call=2026-04-02 | I rang Bluewater on the morning of April 2, 2026.
+chat | 2026-05-06 | message=2026-05-06 | they just emailed, new engine free of charge
+letter | 2026-04-01 | none:notevent | The engine was tested to the 2024 standard.
+email | 2026-04-02 | none:plan | We are taking the boat out of the water on April 6.
+affidavit | 2026-11-15 | delivery=2026-05 | The second engine came in May 2026.
+email | 2026-06-01 | undated | Someone from your yard did phone me back, though I did not write down the day.
+affidavit | 2026-11-15 | incident=2026-06-28; notice=2026-07-05 | It failed again on June 28, 2026. One week later I gave written notice that I was returning it.
+chat | 2026-05-06 | missed=2026-05-04 | no one turned up on the 4th btw
+
+= ch15 holdout
+affidavit | 2026-03-21 | incident=2025-12-27 | I stopped a grey sedan on Highway 91 on December 27, 2025.
+letter | 2026-01-14 | notice=2026-01-14 | You are hereby notified that your licence is suspended.
+email | 2025-12-28 | incident=2025-12-27 | I got pulled over last night on the way home.
+chat | 2026-01-19 | call=2026-01-16 | talked to the lawyer on friday
+letter | 2026-01-14 | none:deadline | You may ask for a review if you apply by January 21, 2026.
+affidavit | 2026-03-21 | none:notevent | I have been a police officer since May 2014.
+email | 2026-02-24 | hearing=2026-02-23 | Court was yesterday. It got put over to April.
+affidavit | 2026-03-21 | message=2025-12-31..2026-01-02 | I sent the report to Crown counsel a few days after December 27, 2025, over the New Year.
+chat | 2026-01-19 | none:plan | court is on feb 23
+letter | 2026-03-02 | payment=2026-02-26 | Your fine was paid in full on February 26, 2026.
+
+= ch16 dev
+email | 2025-05-31 | payment=2025-05-30 | I sent Misha the money for the car yesterday.
+letter | 2025-06-04 | property=2025-06-04 | Sold today to Misha Volkov, one used car, as is.
+affidavit | 2026-07-09 | call=2025-06 | My mother telephoned me about the shares in June 2025.
+chat | 2025-06-09 | incident=2025-06-07 | car broke down on saturday already!!
+email | 2025-05-31 | none:plan | He picks the car up on Wednesday.
+letter | 2025-06-04 | none:notevent | Model year 2017, next service due 2025-12-01.
+affidavit | 2026-07-09 | meeting=2025-07-15..2025-07-19; signing=undated | We met a few days after July 14, 2025, in the same week, and at some later time she signed a new will.
+email | 2025-06-10 | message=2025-06-08 | I wrote to the dealer two days ago.
+chat | 2025-06-09 | none:question | did the dealer call you back on sunday?
+letter | 2025-06-24 | notyet=2025-06-24 | We have not received the car back as of June 24, 2025.
+
+= ch17 dev
+letter | 2025-09-15 | message=2025-09-08 | The change was announced to parents on September 8, 2025.
+email | 2025-09-23 | message=2025-09-22 | I sent the allergy form yesterday.
+affidavit | 2026-02-02 | travel=2025-10-03 | The class trip was on October 3, 2025.
+chat | 2025-10-03 | incident=2025-10-03 | finn had a reaction at lunch, we are at the hospital
+letter | 2025-09-15 | none:plan | Classes resume on January 5, 2026.
+email | 2025-09-23 | none:question | Has the form for the October 3 trip arrived?
+affidavit | 2026-02-02 | meeting=2025-10-06..2025-10-12 | I met the principal the week after the trip of October 3, 2025.
+letter | 2025-11-20 | hearing=2025-11-18 | The school board heard your appeal on November 18, 2025.
+chat | 2025-10-03 | none:notevent | finn is in grade 3 this year
+affidavit | 2026-02-02 | none:negated | No teacher phoned me on October 3, 2025.
+
+= ch18 holdout
+email | 2025-07-22 | incident=2025-07-21 | The tools were taken from the workshop yesterday.
+affidavit | 2026-01-08 | incident=2025-07-21 | At about 6 p.m. on July 21, 2025 I saw Franklin loading tools into his truck.
+letter | 2025-08-06 | message=2025-07-29 | We wrote to you on July 29, 2025 asking for the return of the tools.
+chat | 2025-07-29 | property=2025-07-29 | drill is sold, thanks all
+email | 2025-07-22 | none:plan | I am changing the locks this weekend.
+letter | 2025-08-06 | none:deadline | If the tools are not returned by August 20, 2025 we will go to the police.
+affidavit | 2026-01-08 | call=2025-08-21; meeting=2025-08-25 | I phoned the police on August 21, 2025 and an officer came to see me four days later.
+email | 2025-09-02 | undated | Kyle told me he had seen the ad, but not when that was.
+affidavit | 2026-01-08 | employment=before 2025-07-01 | Franklin had stopped working for me before July 1, 2025.
+chat | 2025-07-29 | none:question | was the ad up on the 28th?
+
+= ch19 dev
+affidavit | 2026-10-08 | incident=2026-02-13 | On Friday the 13th of February, 2026 a van went through my fence.
+email | 2026-02-14 | call=2026-02-14 | The rental company phoned me back a few minutes ago.
+letter | 2026-02-11 | property=2026-02-11 | Vehicle released to renter today at 8:15 a.m.
+chat | 2026-02-16 | property=2026-02-16 | brought the van back this morning, nobody said a word
+email | 2026-02-14 | none:notevent | The rental runs from February 11 to February 16, 2026.
+letter | 2026-03-30 | payment=2026-03-24 | Your insurer paid us on March 24, 2026.
+affidavit | 2026-10-08 | none:plan | The fence was to be rebuilt in April 2026.
+email | 2026-05-04 | inspection=2026-05-01 | The fence got its final inspection last Friday.
+letter | 2026-03-30 | none:negated | We did not rent any vehicle to you on February 20, 2026.
+affidavit | 2026-10-08 | meeting=2026-03-01..2026-03-15 | In the first half of March 2026 I met Joel at a cafe and he apologised.
+
+= ch20 holdout
+email | 2026-10-02 | message=2026-10-01 | I texted Paul yesterday to ask for the money back.
+affidavit | 2026-11-20 | payment=2026-02-03 | I transferred $12,000 to my brother on February 3, 2026.
+letter | 2026-11-05 | notice=2026-11-05 | This letter is formal notice that the loan is in default.
+chat | 2026-11-09 | meeting=2026-11-07 | had it out with paul at mum's on saturday
+email | 2026-10-02 | none:condition | He said he would pay me on December 24 if the house sells.
+letter | 2026-11-05 | none:plan | Interest will be charged from December 1, 2026.
+affidavit | 2026-11-20 | property=2026-09-15; message=2026-09-29 | Paul's house sold on September 15, 2026. He told me two weeks later, by text.
+email | 2026-11-12 | payment=2026-11-11 | He paid back a thousand yesterday. It is a start.
+chat | 2026-11-09 | missed=2026-11-01 | he didnt pay on the 1st like he said
+affidavit | 2026-11-20 | none:notevent | Paul is my younger brother and turned 40 in 2026.

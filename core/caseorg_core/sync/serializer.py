@@ -24,7 +24,7 @@ from django.db.models import Max
 from . import hooks, registry, rows
 from .export_scope import ExportScope
 from .identity import uuids_for
-from .models import SyncChange, SyncDevice
+from .models import SyncChange, SyncDevice, SyncIdentity
 
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 500
@@ -88,6 +88,12 @@ def _serialize(events: list[SyncChange], scope: ExportScope) -> tuple[list[dict]
             if model._meta.label == "documents.Blob" and obj.sha256 not in blob_hashes:
                 blob_hashes.append(obj.sha256)
 
+    # A deleted row that came back (a conflict brought it back) is not deleted: its later change carries it. Sending
+    # the old delete to a copy that reads everything again would take the records that belong to it along.
+    deleted = [ev.row_uuid for ev in collapsed if ev.op == SyncChange.Op.DELETE]
+    back = set(SyncIdentity.objects.filter(uuid__in=deleted, deleted_at__isnull=True).values_list("uuid", flat=True)
+               ) if deleted else set()
+
     changes = []
     for ev in collapsed:
         model = rows.model_for_table(ev.table_name)
@@ -96,7 +102,8 @@ def _serialize(events: list[SyncChange], scope: ExportScope) -> tuple[list[dict]
         base = {"seq": ev.seq, "table": ev.table_name, "model": model._meta.label,
                 "class": registry.classify(model), "uuid": str(ev.row_uuid)}
         if ev.op == SyncChange.Op.DELETE:
-            changes.append({**base, "op": "D"})
+            if ev.row_uuid not in back:
+                changes.append({**base, "op": "D"})
         elif (ev.table_name, ev.row_uuid) in exported:
             changes.append({**base, "op": "U", **exported[(ev.table_name, ev.row_uuid)]})
     return changes, blob_hashes
@@ -121,15 +128,17 @@ def _batch(events: list[SyncChange], since: int, scope: ExportScope, *, skip_ori
 
 
 def export_changes(device: SyncDevice, *, since: int = 0, limit: int = DEFAULT_LIMIT,
-                   proceeding_uuids: set | None = None) -> dict:
+                   proceeding_uuids: set | None = None, include_own: bool = False) -> dict:
     """One batch of changes after ``since`` for ``device`` (see the module docstring).
 
     Changes the device itself pushed (S4: ``origin_replica`` is the device) are left out, so a desktop
-    never pulls back its own edits; the cursor still moves past them.
+    never pulls back its own edits; the cursor still moves past them. ``include_own`` keeps them in, for a desktop
+    that reads everything again after this server was restored (``restored.py``).
     """
     limit = max(1, min(int(limit), MAX_LIMIT))
     events = list(SyncChange.objects.filter(seq__gt=since).order_by("seq")[:limit])
-    return _batch(events, since, ExportScope(device.user, proceeding_uuids), skip_origin=device.replica_uuid)
+    return _batch(events, since, ExportScope(device.user, proceeding_uuids),
+                  skip_origin=None if include_own else device.replica_uuid)
 
 
 def export_local_changes(user, *, since: int = 0, limit: int = DEFAULT_LIMIT,

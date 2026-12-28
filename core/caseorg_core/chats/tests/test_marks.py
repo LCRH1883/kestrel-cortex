@@ -113,6 +113,9 @@ def test_court_paths_refuse_the_marked_messages_only(client, chat, user):
     beside = client.post(f"{chat_base(chat)}/anchor", {"from_seq": 1, "to_seq": 3}, format="json").json()["id"]
     a_in, a_out = Anchor.objects.get(id=inside), Anchor.objects.get(id=beside)
     assert policy.marked_in_anchor(a_in) == [4] and policy.marked_in_anchor(a_out) == []
+    # A synced citation can still carry the sender's local IDs. Its pinned message keys must protect it.
+    a_in.segments = [{**segment, "block_id": a_out.segments[0]["block_id"]} for segment in a_in.segments]
+    assert policy.marked_in_anchor(a_in) == [4]
     assert policy.anchor_blocked(a_in, policy.EXPORT_SHARED) and policy.anchor_blocked(a_in, policy.HOSTED_AI)
     assert not policy.anchor_blocked(a_in, policy.EXPORT_PRIVATE) and not policy.anchor_blocked(a_in, policy.LOCAL_AI)
     assert not policy.anchor_blocked(a_out, policy.EXPORT_SHARED)
@@ -202,7 +205,7 @@ def test_hosted_naming_and_timezone_leave_marked_messages_out(client, chat, host
     assert fmt["checks"]["not_for_court"]["skipped"] == 1
     # A local AI is sent everything.
     source = source_for(chat)
-    assert "오늘 늦어요" in tz_hint.content(source) and "오늘 늦어요" not in tz_hint.content(source, {6})
+    assert "오늘 늦어요" in tz_hint.content(source)[0] and "오늘 늦어요" not in tz_hint.content(source, {6})[0]
     local = ask(client, chat, django_capture_on_commit_callbacks, kind="timezone_hint")
     assert "not_for_court" not in local["checks"]
 

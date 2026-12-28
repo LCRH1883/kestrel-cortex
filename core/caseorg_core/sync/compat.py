@@ -1,8 +1,8 @@
 """Can this desktop sync with this server? The version handshake behind ``POST /api/sync/v1/hello``.
 
-Both sides must speak the same ``sync_protocol`` (wire format). Within the same protocol, migrations are
-backward-compatible (expand/contract) and the applier ignores unknown fields/tables, so additive schema or
-minor version differences still sync (``ok: True``) while reporting an advisory status when one side is ahead.
+Both sides must speak the same ``sync_protocol`` (wire format). Within the same protocol, additive schema
+or minor version differences are advisory. A page that requires a missing capability or pushes an
+unknown table pauses independently of the version comparison.
 """
 
 from __future__ import annotations
@@ -14,6 +14,9 @@ PROTOCOL_MISMATCH = "protocol_mismatch"
 UPDATE_DESKTOP = "update_desktop"
 UPDATE_SERVER = "update_server"
 SCHEMA_MISMATCH = "schema_mismatch"
+RECORD_NOT_SYNCABLE = "record_not_syncable"
+LEGACY_RECORD_REFUSAL = "This kind of record does not sync."
+UPDATE_SERVER_FOR_RECORDS = "Update the server to receive the next group of records, then sync again."
 
 DETAILS = {
     COMPATIBLE: "This desktop and the server are compatible.",
@@ -34,6 +37,13 @@ _FINGERPRINT = re.compile(r"^s-(\d+)-")
 def semver(value: str) -> tuple[int, int, int] | None:
     m = _SEMVER.match(value or "")
     return tuple(int(x) for x in m.groups()) if m else None
+
+
+def plain_version(value: str) -> str:
+    """``value`` as x.y.z, or "" when it is not a version (or an absurdly long one)."""
+    parts = semver(value) if len(value) <= 64 else None
+    text = ".".join(str(n) for n in parts) if parts else ""
+    return text if len(text) <= 20 else ""
 
 
 def migration_count(fingerprint: str) -> int | None:

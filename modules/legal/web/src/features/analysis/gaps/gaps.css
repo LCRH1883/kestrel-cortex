@@ -1,58 +1,80 @@
 /* Gaps page. Builds on ../analysis.css (.mp-table, .an-*) and shell tokens. No cards: blocks are separated by rules. */
 
-.gp-filters .an-note {
-  margin-top: 8px;
-}
-
-.gp-empty {
+.gp-wait {
   padding: 16px;
 }
+.gp-claim-pick {
+  width: 200px;
+}
 
-/* Fixed layout: the prompt takes the free width; long cells clamp to 2–3 lines with the full text in a tooltip. */
+.an-centre:has(> .an-body > .gp-table) {
+  container: gaps / inline-size;
+}
+/* The list: one sentence and what it is about, then three short columns that always fit. */
+.mp-table.gp-table {
+  padding: 0;
+  gap: 0;
+}
 .gp-table table {
   table-layout: fixed;
-  min-width: 560px;
   font-size: 14px;
   line-height: 20px;
 }
-.gp-table {
-  overflow-x: auto;
+.gp-table th {
+  height: 36px;
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom-color: var(--c-line);
 }
-.gp-table col.gp-col-prompt {
-  width: 46%;
+.gp-table .gp-col-claim {
+  width: 60px;
 }
-.gp-table col.gp-col-claim {
-  width: 76px;
+.gp-table .gp-col-type {
+  width: 158px;
 }
-.gp-table col.gp-col-task {
+.gp-table .gp-col-task {
   width: 104px;
 }
-/* The gap type: one quiet line above its prompt. */
-.gp-table .gp-type {
+.gp-table td {
+  height: 52px;
+  box-sizing: border-box;
+  vertical-align: middle;
+  border-bottom-color: var(--c-line);
+}
+.gp-table :is(th, td):first-child {
+  padding-left: 20px;
+}
+.gp-what {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 500;
+}
+.gp-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   line-height: 18px;
   color: var(--c-text-2);
+}
+.gp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.gp-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.gp-clamp-2 {
-  -webkit-line-clamp: 2;
-}
-.gp-clamp-3 {
-  -webkit-line-clamp: 3;
 }
 .gp-table td.gp-task {
-  color: var(--c-text-3);
-}
-.gp-table td.gp-task-on {
-  color: var(--c-text);
+  color: var(--c-text-2);
 }
 .gp-rationale {
   display: -webkit-box;
@@ -61,44 +83,54 @@
   overflow: hidden;
 }
 
+/* Beside the details in a narrow window the type steps aside; it heads the details and stays in the filter. */
+@container gaps (max-width: 520px) {
+  .gp-table .gp-col-type,
+  .gp-table td:nth-child(3) {
+    display: none;
+  }
+}
+
 /* Right panel. */
 .gp-pane {
   font-size: 14px;
   line-height: 20px;
 }
 .gp-message {
-  margin: 0 0 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-text-2);
 }
 .gp-key {
   font-size: 12px;
-  word-break: break-all;
+  color: var(--c-text-3);
+  overflow-wrap: anywhere;
 }
 .gp-form {
   display: grid;
   gap: 8px;
 }
-.gp-form .ant-segmented {
-  justify-self: start;
-}
 .gp-field {
   display: grid;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--c-text-2);
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .gp-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px 12px;
   align-items: end;
 }
 .gp-date {
-  height: 24px;
+  width: 100%;
+  height: var(--s-ctl);
+  box-sizing: border-box;
   font: inherit;
-  font-size: 13px;
+  font-weight: 400;
   border: 1px solid var(--c-line-strong);
-  border-radius: 4px;
-  padding: 0 6px;
+  border-radius: var(--c-radius-ctl);
+  padding: 0 10px;
   background: var(--c-centre);
   color: var(--c-text);
 }
@@ -106,9 +138,6 @@
   margin: 0;
   font-size: 13px;
   color: var(--c-error);
-}
-.gp-error::before {
-  content: "⚠ ";
 }
 
 /* Review impact. */
@@ -131,6 +160,15 @@
   padding: 6px 12px;
   border-bottom: 1px solid var(--c-line-soft);
 }
+.gp-steps > li[data-depth="2"] {
+  padding-left: 28px;
+}
+.gp-steps > li[data-depth="3"] {
+  padding-left: 44px;
+}
+.gp-steps > li[data-depth="4"] {
+  padding-left: 60px;
+}
 .gp-plain > li {
   padding: 4px 12px;
   border-bottom: 1px solid var(--c-line-soft);
@@ -145,9 +183,6 @@
 .gp-flags li {
   font-size: 12px;
   color: var(--c-warn);
-}
-.gp-flags li::before {
-  content: "▲ ";
 }
 
 /* Source origins. */
@@ -196,4 +231,37 @@
 }
 .gp-block .gp-form {
   margin-top: 6px;
+}
+.gp-origin-passage {
+  container-type: inline-size;
+  margin-top: 8px;
+}
+.gp-origin-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.gp-origin-quote {
+  margin: 4px 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gp-origin-change {
+  background: transparent;
+  color: var(--c-warn);
+  font-weight: 600;
+  text-decoration: underline;
+}
+@container (max-width: 340px) {
+  .gp-origin-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.gp-grow {
+  flex: 1;
+  min-width: 100px;
+}
+.gp-more {
+  padding: 4px 12px;
 }

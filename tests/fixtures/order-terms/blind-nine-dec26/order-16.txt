@@ -1,0 +1,9 @@
+parties
+Reva Emberley | Emberley | claimant
+Bram Lindwick | Lindwick | defendant
+page
+1. The former order requiring the claimant to produce a signed delivery slip was set aside on appeal.
+2. In his written submissions the defendant asks that Reva Emberley be ordered to produce it by 5 August 2027 in any event.
+3. The renewed application is refused.
+4. Permission is given for the use of secondary evidence at trial.
+expect

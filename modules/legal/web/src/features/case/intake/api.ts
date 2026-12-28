@@ -1,9 +1,11 @@
 import { api } from "@caseorg/api-client/api";
 
+export type AdditionalClaimForm = "counterclaim" | "third_party";
+
 /** One of our pleading drafts: its register entry, the Word working document, and what is still missing. */
 export interface PleadingDraft {
   id: number;
-  form: "nocc" | "response";
+  form: "nocc" | "response" | AdditionalClaimForm;
   form_label: string;
   /** e.g. "Notice of Civil Claim" or "Response to Civil Claim". */
   title: string;
@@ -17,14 +19,16 @@ export interface PleadingDraft {
   filed: { version_id: number; filed_on: string; file_number: string; has_copy: boolean } | null;
   /** For a response: the pleading served on us that it answers. */
   answers: { family_id: number; label: string } | null;
-  /** For a response: the parties it is made for. */
+  /** Parties on whose behalf the draft was made. */
   parties: { id: number; name: string }[];
+  recipients: { id: number; name: string }[];
+  related_family: { id: number; label: string } | null;
   /** What the case's records still lack for this form (empty once filed). */
   gaps: string[];
   /** The same lines with where in the case to fix each: a path under /c/<code>/, "answers" for the answers to
    * the served pleading, or "" when there is nowhere to go. */
   missing: { text: string; to: string }[];
-  /** Parties still marked Proposed, which the filing can name (our notice of civil claim only). */
+  /** Parties still marked Proposed, which the filing can name. */
   proposed_parties: { id: number; name: string; role_label: string }[];
 }
 
@@ -53,6 +57,32 @@ export interface PleadingRow {
 }
 
 export type CourtField = "court" | "registry" | "court_file_number";
+
+export interface LocalPleadingProposal {
+  kind: CourtField | "party" | "group" | "lawyer" | "address" | "email" | "claim";
+  value: string;
+  quote: string;
+  page: number;
+  current?: string;
+  role?: string;
+  side?: "ours" | "opposing" | "neutral";
+  members?: string[];
+  paragraph?: { part: string; label: string };
+  token: string;
+}
+
+export interface LocalPleadingSuggestions {
+  profile: string;
+  model: string;
+  version_id: number;
+  reading_generation: number;
+  source: { label: string; version: number; reading_id: number };
+  partial: boolean;
+  /** Pages with text addressed to an AI, which the model was not given. */
+  left_out?: unknown;
+  some_left_out?: boolean;
+  suggestions: LocalPleadingProposal[];
+}
 
 export interface Suggestions {
   family_id: number;
@@ -115,14 +145,19 @@ export interface Answers {
     label: string;
     text: string;
     claims: string[];
+    /** Only an answer that counts; one still to check leaves it empty. */
     stance: FactStance | "" | "mixed";
+    to_check: boolean;
+    /** Two records merged into one person hold different answers. The kept record's is shown. */
+    merged_differ: boolean;
     relief_recorded: boolean;
   }[];
-  relief: { id: number; local_id: string; wording: string; paragraph: string; stance: ReliefStance | "" | "mixed" }[];
+  relief: { id: number; local_id: string; wording: string; paragraph: string; stance: ReliefStance | "" | "mixed"; merged_differ: boolean }[];
   counts: { facts: number; facts_answered: number; relief: number; relief_answered: number };
 }
 
 const enc = encodeURIComponent;
+const suggestionsUrl = (code: string, id: number) => `proceedings/${enc(code)}/pleadings/${id}/suggestions`;
 const base = (code: string) => `proceedings/${enc(code)}/pleading-drafts`;
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
@@ -131,6 +166,8 @@ export const intakeApi = {
   start: (code: string) => api<PleadingDraft>(base(code), { method: "POST" }),
   startResponse: (code: string, answersFamilyId: number, partyIds: number[]) =>
     api<PleadingDraft>(base(code), json("POST", { form: "response", answers_family_id: answersFamilyId, party_ids: partyIds })),
+  startAdditionalClaim: (code: string, form: AdditionalClaimForm, partyIds: number[], recipientIds: number[], relatedFamilyId?: number) =>
+    api<PleadingDraft>(base(code), json("POST", { form, party_ids: partyIds, recipient_ids: recipientIds, related_family_id: relatedFamilyId })),
   rebuild: (code: string, id: number) => api<PleadingDraft>(`${base(code)}/${id}/rebuild`, { method: "POST" }),
   file: (code: string, id: number, body: FilingBody) => api<PleadingDraft>(`${base(code)}/${id}/file`, json("POST", body)),
   answers: (code: string, id: number) => api<Answers>(`${base(code)}/${id}/answers`),
@@ -142,7 +179,12 @@ export const intakeApi = {
     api<Answers>(`${base(code)}/${id}/answers/relief-from-paragraphs`, json("POST", { paragraph_ids: paragraphIds })),
   pleadings: (code: string) => api<PleadingRow[]>(`proceedings/${enc(code)}/pleadings`),
   suggestions: (code: string, familyId: number) =>
-    api<Suggestions>(`proceedings/${enc(code)}/pleadings/${familyId}/suggestions`),
+    api<Suggestions>(suggestionsUrl(code, familyId)),
+  localSuggestions: (code: string, familyId: number, versionId: number, profileId: number) =>
+    api<LocalPleadingSuggestions>(`${suggestionsUrl(code, familyId)}/local`,
+      json("POST", { version_id: versionId, profile_id: profileId, consent: true })),
+  confirmLocalSuggestion: (code: string, familyId: number, token: string, side?: string) =>
+    api<{ message: string; claim?: string }>(`${suggestionsUrl(code, familyId)}/local/confirm`, json("POST", { token, side })),
   setFiler: (code: string, familyId: number, partyId: number) =>
     api<unknown>(`proceedings/${enc(code)}/documents/${familyId}`, json("PATCH", { party_id: partyId })),
 };

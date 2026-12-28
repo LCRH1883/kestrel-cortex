@@ -160,7 +160,11 @@ def test_using_the_desktop_version_never_clears_a_deletion(staff, token, case):
     saved_views.update_view(staff.user, case, view.pk, revision=1, name="Server name")
     _push(token, [_change(view, name="Desktop name", revision=2)], cursor)
     saved_views.delete_view(staff.user, case, view.pk)
-    conflicts.resolve(SyncConflict.objects.get().pk, SyncConflict.Status.APPLY_DESKTOP, staff.user)
+    conflict = SyncConflict.objects.get()
+    with pytest.raises(conflicts.Changed):  # the person has not seen the deletion yet
+        conflicts.resolve(conflict.pk, SyncConflict.Status.APPLY_DESKTOP, staff.user)
+    shown = conflicts.describe(conflict, staff.user)["shown_token"]
+    conflicts.resolve(conflict.pk, SyncConflict.Status.APPLY_DESKTOP, staff.user, shown_token=shown)
     view.refresh_from_db()
     assert view.deleted_at is not None
 

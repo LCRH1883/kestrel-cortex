@@ -1,0 +1,44 @@
+# Toolchain for the Linux desktop app, used by scripts/build-linux-desktop.sh.
+# Debian 12 is the base for two reasons: its glibc is old enough for current Debian, Ubuntu and Fedora, and its
+# OCR tools are the ones in the server image (build/legal/Dockerfile), so a page reads the same on both.
+FROM ghcr.io/astral-sh/uv:0.11.25 AS uv
+FROM node:22-bookworm-slim AS node
+
+FROM rust:1.100-slim-bookworm
+ENV DEBIAN_FRONTEND=noninteractive
+
+# The Tauri shell needs the WebKitGTK headers. file, tesseract, ghostscript and qpdf are copied into the app.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev \
+        ca-certificates curl patchelf python3 rsync squashfs-tools xdg-utils \
+        file tesseract-ocr tesseract-ocr-eng tesseract-ocr-kor ghostscript qpdf \
+    && rm -rf /var/lib/apt/lists/*
+
+# PostgreSQL 16, the major version the Mac app ships, from the PostgreSQL apt repository (Debian 12 has 15).
+RUN install -d /usr/share/postgresql-common/pgdg /etc/postgresql-common \
+    && echo "create_main_cluster = false" > /etc/postgresql-common/createcluster.conf \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        -o Dpkg::Options::=--force-confold postgresql-16 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=uv /uv /usr/local/bin/uv
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# The small program at the start of an AppImage that opens the rest (MIT). Without this the newest one is downloaded
+# at every build.
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+        arm64) name=aarch64 sum=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;; \
+        amd64) name=x86_64 sum=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;; \
+    esac \
+    && curl -fsSL -o /opt/appimage-runtime \
+        "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$name" \
+    && echo "$sum  /opt/appimage-runtime" | sha256sum -c -
+ENV LDAI_RUNTIME_FILE=/opt/appimage-runtime

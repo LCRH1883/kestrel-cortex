@@ -1,0 +1,12 @@
+{
+  "type": "FeatureCollection",
+  "name": "Synthetic district for map testing",
+  "features": [
+    {"type":"Feature","properties":{"name":"Orchard Park","kind":"park"},"geometry":{"type":"Polygon","coordinates":[[[0.001,0.002],[0.004,0.002],[0.004,0.004],[0.001,0.004],[0.001,0.002]]]}},
+    {"type":"Feature","properties":{"name":"Canal","kind":"water"},"geometry":{"type":"LineString","coordinates":[[0,0.005],[0.004,0.005],[0.006,0.0046],[0.01,0.005]]}},
+    {"type":"Feature","properties":{"name":"Market Street"},"geometry":{"type":"LineString","coordinates":[[0,0.001],[0.01,0.001]]}},
+    {"type":"Feature","properties":{"name":"Bridge Road"},"geometry":{"type":"LineString","coordinates":[[0.005,0],[0.005,0.006]]}},
+    {"type":"Feature","properties":{"name":"Station","kind":"building"},"geometry":{"type":"Polygon","coordinates":[[[0.006,0.0015],[0.008,0.0015],[0.008,0.0025],[0.006,0.0025],[0.006,0.0015]]]}},
+    {"type":"Feature","properties":{"name":"Clock tower"},"geometry":{"type":"Point","coordinates":[0.009,0.0035]}}
+  ]
+}

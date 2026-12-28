@@ -19,6 +19,12 @@ export interface CiteSearchRow {
   in_case?: boolean;
   used?: boolean;
   group?: string;
+  /** Case rows: its text is saved and can be opened in this case, so a paragraph can be cited by number. */
+  has_text?: boolean;
+  /** Pinpoint rows: what it points to. */
+  pin_kind?: "para" | "page";
+  pin_start?: string;
+  pin_end?: string;
 }
 
 export interface CiteSearchResponse {
@@ -43,6 +49,10 @@ export interface CiteFormatParams {
   authority?: number | null;
   pinpoint?: number | null;
   section?: number | null;
+  /** A paragraph without a saved pinpoint. `typed`: the person looked at the copy because the app was not sure. */
+  pin_start?: string;
+  pin_end?: string;
+  typed?: boolean;
   form: CiteForm;
   short_name?: string;
   establish_short?: boolean;
@@ -69,6 +79,9 @@ export const citeApi = {
           : {
               authority: p.authority,
               pinpoint: p.pinpoint,
+              pin_start: p.pinpoint ? undefined : p.pin_start,
+              pin_end: p.pinpoint ? undefined : p.pin_end,
+              typed: p.pinpoint ? undefined : p.typed,
               form: p.form,
               short_name: p.form === "short" || p.establish_short ? p.short_name : undefined,
               establish_short: p.form === "full" ? p.establish_short : undefined,

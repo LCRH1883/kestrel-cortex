@@ -7,10 +7,15 @@ How it works underneath: [../architecture/legal-research.md](../architecture/leg
 
 ## Save a case from a CanLII link or citation
 
-1. Open **Arguments & law** and add an authority.
+1. Open **Law → Case law** and add an authority.
 2. Paste a CanLII address or a citation (for example `2014 SCC 71`) into **Paste a CanLII link or citation**.
-3. The app fills in what it can read from the text: court, year, neutral citation and a CanLII link.
+3. Choose **Read**. The app can fill the court, year, neutral citation and a CanLII link. If the suggestions differ from your entries, review them before choosing **Replace**.
 4. Check the fields and save.
+
+Paste one decision at a time. You can include the name, citation and matching full link together.
+If the court, year or decision numbers disagree, check the source and paste again.
+Changing the pasted text clears the previous suggestions and keeps your manual edits.
+If **Already saved** appears, follow the link to open that decision.
 
 The app never opens CanLII. It reads only the text you pasted. The CanLII link it builds opens in your own
 browser; check that it opens the right decision.
@@ -31,7 +36,7 @@ Case strategy belongs in **Note for this case**. It never appears in another pro
 Case-law search uses [A2AJ](https://a2aj.ca) (Access to Algorithmic Justice, York University), a free public
 service. It is off until you turn it on.
 
-1. Open **Arguments & law** → **Find case law**.
+1. Open **Law → Case law** → **Find case law**.
 2. Click **Turn on case-law search**.
 
 What is sent to A2AJ:
@@ -52,12 +57,37 @@ To stop, click **Turn off**. Saved authorities stay.
 
 If the decision is already saved, the button says **Add note** and adds your note to the existing authority.
 
+## Read and cite a decision by paragraph
+
+Open a saved case under **Law → Case law** to read its text. Type a number in **Go to paragraph** to jump to it. Choose a
+paragraph number, or hold Shift and choose a second one for a range. Then:
+
+- **Copy citation** copies the citation with the paragraph.
+- **Cite in** (your case) saves a pinpoint: what the paragraph says, and a quotation if you want one. The app compares the
+  quotation with the copy.
+- To copy a quotation, select the words and choose **Copy with citation**.
+
+**A number with a question mark** is one the app is not sure of. Look at the copy and type the right number before you
+cite it. **No paragraph numbers?** Choose **Cite by page instead** and type the page printed in the law report.
+
+### Get the text
+
+If a case has no copy, choose **Get the text**, or **Use a file I have**. **Get the text** needs case-law search turned on.
+It sends only the citation, the document type and the language to A2AJ, and nothing from your case. The text is an
+unofficial copy. **Check for a newer text** works the same way.
+
+### When a copy is replaced
+
+Pinpoints follow the same words under the same number. If the words under a pinpoint changed or moved, the app asks you to
+compare the two copies. **Keep the old one** leaves the pinpoint on the old copy. **Use the new copy** moves it; check the
+pinpoint against the text again afterwards.
+
 ## The browser button ("Send to Cortex Case")
 
 The browser button lets you send a passage from CanLII or a court website to the app while you read.
 
 **Install it once:**
-1. In **Arguments & law**, open **Browser button**.
+1. In **Law → Case law**, open **⋯** at the top and choose **Browser button…**.
 2. Drag **Send to Cortex Case** to your browser's bookmarks bar.
 3. If dragging doesn't work, make a new bookmark and paste the code shown as its address.
 
@@ -76,7 +106,7 @@ paragraph, click the bookmark, then close the capture screen without saving.
 ## AI suggestions
 
 An AI assistant can suggest authorities. It never saves them.
-- Suggestions appear under **Arguments & law** → **AI suggestions**.
+- Suggestions appear under **Law → Case law** → **AI suggestions**.
 - Each one shows why the AI suggested it and any pinpoints it proposed.
 - Tick the pinpoints to keep, then accept or reject. Nothing is kept until you accept it.
 
@@ -115,11 +145,17 @@ across proceedings.
 
 1. Open **Legislation** and click **Download legislation**. The federal Acts are about 135 MB. Tick
    **Include regulations** to add about 185 MB more.
-2. After the download, search and read offline.
-3. Add notes to a section. Notes belong to the open proceeding.
-4. Pin a section to an allegation or an argument, with what it stands for in your own words.
+2. After the download, search and read offline. **Previous section** and **Next section** sit under the section's
+   text; the contents on the left jump anywhere in the law.
+3. Add notes to a section (**⋯ → Add note**). Notes belong to the open proceeding. The same **⋯** menu opens the
+   official version and copies the citation or a link.
+4. **Pin** a section to an allegation or an argument, with what it stands for in your own words.
 5. Use **Check for updates** later. If a pinned section's text has changed since you pinned it, the pin shows
    **Changed since pinned**.
+
+If **Incomplete** appears after a download, some laws may be missing or out of date. The library keeps
+previous copies of laws it could not read. **Earlier download** identifies a law from a different version.
+Open **Source and licence** for that law's version. Use **Update legislation** and **Download again** to retry.
 
 Only Justice Canada's public files are downloaded. Nothing about your case is sent.
 
@@ -134,19 +170,31 @@ in the background.
   split into sections by the app, so check it against the official version.
 - **Alberta:** the app never downloads from the Alberta King's Printer site. It imports A2AJ's text (needs
   case-law search on).
-- **Any law the sources can't provide:** open it on the official site, save the page in your browser (File ›
-  Save Page As…, "Web Page, HTML only"), then use **Import a saved page**. Ontario and BC Laws pages are read
-  section by section; other pages are split into sections automatically.
+- For a provincial law you saved yourself, choose **Import a saved page**. Select the province and type,
+  enter the title and citation and choose an HTML or XML file. You can also enter the official address.
 
-Use **Refresh from source** on a law to fetch its current text again. Notes, pins and **Changed since pinned** work
-the same as for federal laws. Each law shows its licence statement, "not an official version", and a link to the
-official page.
+Choose **Preview sections**. Check the sample text and numbers against the original, especially when the app
+split the text automatically. Use **Edit details** to correct the fields or choose another file. The preview
+leaves the library unchanged. Choose **Import law** to save a new law.
+
+To replace a saved page, upload the new file with the same province, type and citation. Review how many
+sections changed or went missing and whether any pins or notes are affected. **Update law** removes missing
+sections that have no pin or note. If the library changed after you opened the preview, preview it again.
+For laws downloaded directly, use **Refresh from source** instead.
+
+**Earlier copy** means the latest import omitted a section that someone pinned or annotated. Its text and
+links are still available. If the same section number returns in a later import, the warning clears.
+Check the official text to determine its current status. Older imports may have marked a missing section
+as repealed. Refresh the law or upload the current page to check it again. **Changed since pinned** compares
+the section with the text saved when you pinned it.
 
 ## Citing in drafts and the table of authorities
 
 1. In a draft, click **Cite** or press Ctrl/⌘+Shift+C. In a rich-text draft you can also type `/cite`.
 2. Choose a saved case (with a pinpoint if you like) or a legislation section. Cases and sections already used in
-   this proceeding are listed first.
+   this proceeding are listed first. To cite a paragraph you have not saved, choose the case and type the number in
+   **Paragraph**, such as 15 or 15–17. The box shows when the case has a copy you can open here. If the app is not sure of
+   the number, look at the copy and tick **I looked: the number is right**.
 3. Choose **Full citation** or **Short form**, check the **Preview · McGill-style**, and insert it.
 
 The citation goes into the draft as a link to the case or section in the app. Formatting follows McGill style;
@@ -155,7 +203,7 @@ it is not checked against a specific edition.
 The picker warns you when:
 - negative treatment is recorded for the case;
 - the pinpoint has not been checked against the text;
-- a section's text changed since it was pinned, or the section or law is repealed;
+- a section changed since you pinned it, the latest import omitted it, or the section or law is repealed,
 - the text is unofficial.
 
 The **Authorities** panel beside the draft lists every case and section cited in the current saved version, with
@@ -170,14 +218,15 @@ An AI can draft a research memo for one allegation, as a new draft for you to ch
 **Before you start:** an AI profile must be set up and turned on under **AI & Review** (the AI settings). Pin at
 least one authority or legislation section to the allegation, its elements or its arguments.
 
-1. Open the allegation in **Claims** and click **Draft research memo (AI)**.
+1. Open the allegation in **Claims & proof**, open **✦ AI** at the top of the right panel and click **Draft research
+   memo** under *For allegation …*. (Authorities → an argument → **Draft research memo (AI)** opens the same form.)
 2. Choose the AI profile, the length, and optional instructions. **What the AI will see** lists what will be sent.
 3. Start it. When it is done, open the memo in **Notes** (drafts).
 
 What the AI sees:
 - the allegation, its legal elements and the arguments on it;
 - the authorities and pinpoints pinned there (what each stands for, its role, and the quotation where allowed);
-- the legislation sections pinned there, with "changed" and "repealed" flags;
+- the sections pinned there, with warnings about changes, missing sections and repeals,
 - treatment summaries (counts, and how you marked citing cases you reviewed).
 
 What it never sees: any of your notes (case notes, general notes, section notes, pin notes, citing-case review

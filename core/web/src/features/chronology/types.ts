@@ -1,6 +1,7 @@
 // Types and calls mirroring server/chronology (api.py, services.py).
 
 import { api } from "@caseorg/api-client/api";
+import type { DateMark, SideMarks } from "./accountMarkWords";
 import { appendPartyFilters, type PartySelection } from "@caseorg/ui/parties/api";
 
 export type Precision = "day" | "month" | "year" | "unknown";
@@ -16,6 +17,8 @@ export interface SourceRef {
   /** Where the passage is, for people: "PDF p. 5", "messages 3–5". */
   where?: string;
   quote: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
   /** Present only when the cited evidence use belongs to the proceeding being viewed. */
   use?: { id: number; claim: string | null; target: string; direction: string; explanation: string };
 }
@@ -26,14 +29,27 @@ export interface Dated {
   date_end: string | null;
   /** "lasted": an occurrence interval; "between": it happened at some point in the range (an uncertainty bound). */
   range_meaning?: "lasted" | "between";
-  /** HH:MM, only with day precision and only when the source records it. */
+  /** Local time with recorded seconds when present, only with day precision. */
   time?: string | null;
   /** IANA zone of the recorded time. */
   timezone?: string;
   /** The date exactly as the source words it. */
   date_text?: string;
+  /** On, about, before or after the date (single dates only); the label says it in words. */
+  date_qualifier?: DateQualifier;
+  /** Where an undated row sits among the undated rows. */
+  manual_order?: number | null;
   date_label: string;
 }
+
+export type DateQualifier = "on" | "about" | "before" | "after";
+
+export const DATE_QUALIFIERS: { value: DateQualifier; label: string }[] = [
+  { value: "on", label: "On" },
+  { value: "about", label: "About" },
+  { value: "before", label: "Before" },
+  { value: "after", label: "After" },
+];
 
 export interface EventAccount extends Dated {
   id: number;
@@ -42,6 +58,8 @@ export interface EventAccount extends Dated {
   party: { id: number; name: string } | null;
   source_text: string;
   differs_from_event: boolean;
+  /** This account's date beside the event's. */
+  date_mark?: DateMark;
   wording: string;
   recorded_on: string | null;
   this_case_only: boolean;
@@ -82,16 +100,35 @@ export interface ChronEvent extends Dated {
   later_account_count: number;
   claim_role?: ClaimRole | null;
   claim_role_label?: string | null;
+  tags?: string[];
+  notes?: string;
+  archived?: boolean;
+  archived_at?: string | null;
+  /** The event this one was merged into (it is archived). */
+  merged_into?: number | null;
+  created_at?: string;
+}
+
+/** One account of ``party`` against the first person asked for; ``left`` and ``right`` are account ids. */
+export interface PersonMark extends SideMarks {
+  event: number;
+  party: number;
+  left: number | null;
+  right: number | null;
 }
 
 export interface Timeline {
   proceeding: string;
+  /** Rows before the grid's own filters ("18 of 212 events"). */
+  total?: number;
   cases: string[];
   claim: string | null;
   events: ChronEvent[];
   parties: { id: number; name: string }[];
   /** One per person; `role` is the readable label, `role_code` the role. */
   party_options: PartyChoice[];
+  /** Only when asked for with ``marks``. */
+  account_marks?: PersonMark[];
 }
 
 export const RELATIONS: { value: AccountRelation; label: string }[] = [
@@ -118,7 +155,10 @@ export type CompareMode = "all" | "strict";
 
 export function timelineUrl(
   code: string,
-  opts: { claim?: string; party?: number; parties?: PartySelection; compare?: string[]; compareMode?: CompareMode } = {},
+  opts: {
+    claim?: string; party?: number; parties?: PartySelection; compare?: string[]; compareMode?: CompareMode;
+    archived?: "hide" | "include" | "only";
+  } = {},
 ) {
   const q = new URLSearchParams();
   if (opts.claim) q.set("claim", opts.claim);
@@ -126,6 +166,7 @@ export function timelineUrl(
   appendPartyFilters(q, opts.parties);
   if (opts.compare?.length) q.set("compare", opts.compare.join(","));
   if (opts.compare?.length && opts.compareMode === "strict") q.set("mode", "strict");
+  if (opts.archived && opts.archived !== "hide") q.set("archived", opts.archived);
   const s = q.toString();
   return `proceedings/${code}/chronology${s ? `?${s}` : ""}`;
 }
@@ -172,3 +213,10 @@ export interface PartyChoice {
 
 /** "PDF p. 5", "messages 3–5"…: the server's wording, else the page. */
 export const sourceWhere = (s: Pick<SourceRef, "where" | "page_start">) => s.where || (s.page_start ? `p. ${s.page_start}` : "");
+
+/** Why an event reads "Disputed": a version a person marked, or dates that cannot both be right. */
+export function disputedText(e: ChronEvent) {
+  return e.competing_count > 0
+    ? `Competing version${e.competing_count > 1 ? "s" : ""}`
+    : "Accounts give different dates";
+}

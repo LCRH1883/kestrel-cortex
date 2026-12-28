@@ -111,6 +111,13 @@ class PinpointUseIn(serializers.Serializer):
     note = serializers.CharField(max_length=5000, required=False, allow_blank=True)
 
 
+def _detail(authority: Authority, proceeding: Proceeding, request: Request) -> dict:
+    """What the screen gets: the detail, and whether each pinpoint still points to the newest copy."""
+    from . import copies
+
+    return copies.with_copy_states(services.authority_detail(authority, proceeding), authority, proceeding, request.user)
+
+
 def _error(exc: services.AuthorityError) -> Response:
     body = {"detail": str(exc)}
     if exc.existing_id is not None:
@@ -130,7 +137,7 @@ def authorities(request: Request, code: str) -> Response:
         authority = services.create_authority(proceeding=proceeding, user=request.user, data=dict(form.validated_data))
     except services.AuthorityError as exc:
         return _error(exc)
-    return Response(services.authority_detail(authority, proceeding), status=201)
+    return Response(_detail(authority, proceeding, request), status=201)
 
 
 @api_view(["GET", "PATCH"])
@@ -144,7 +151,7 @@ def authority_detail(request: Request, code: str, authority_id: int) -> Response
             services.update_authority(authority=authority, proceeding=proceeding, data=dict(form.validated_data))
         except services.AuthorityError as exc:
             return _error(exc)
-    return Response(services.authority_detail(authority, proceeding))
+    return Response(_detail(authority, proceeding, request))
 
 
 @api_view(["POST"])
@@ -158,7 +165,7 @@ def pinpoints(request: Request, code: str, authority_id: int) -> Response:
                                  data=dict(form.validated_data))
     except services.AuthorityError as exc:
         return _error(exc)
-    return Response(services.authority_detail(authority, proceeding), status=201)
+    return Response(_detail(authority, proceeding, request), status=201)
 
 
 @api_view(["PATCH", "DELETE"])
@@ -170,14 +177,14 @@ def pinpoint_detail(request: Request, code: str, pinpoint_id: int) -> Response:
             return Response({"detail": "Another proceeding uses this pinpoint; remove it there first."}, status=409)
         authority = pin.authority
         pin.delete()
-        return Response(services.authority_detail(authority, proceeding))
+        return Response(_detail(authority, proceeding, request))
     form = PinpointIn(data=request.data, partial=True)
     form.is_valid(raise_exception=True)
     try:
         services.update_pinpoint(proceeding=proceeding, pinpoint=pin, data=dict(form.validated_data))
     except services.AuthorityError as exc:
         return _error(exc)
-    return Response(services.authority_detail(pin.authority, proceeding))
+    return Response(_detail(pin.authority, proceeding, request))
 
 
 @api_view(["POST"])
@@ -242,7 +249,7 @@ def case_notes(request: Request, code: str, authority_id: int) -> Response:
     form.is_valid(raise_exception=True)
     services.create_note(proceeding=proceeding, authority=authority, user=request.user,
                          body=form.validated_data["body"])
-    return Response(services.authority_detail(authority, proceeding), status=201)
+    return Response(_detail(authority, proceeding, request), status=201)
 
 
 @api_view(["PATCH", "DELETE"])
@@ -258,7 +265,7 @@ def authority_note_detail(request: Request, code: str, note_id: int) -> Response
                                              body=form.validated_data["body"])
     except services.AuthorityError as exc:
         return _error(exc)
-    return Response(services.authority_detail(authority, proceeding))
+    return Response(_detail(authority, proceeding, request))
 
 
 @api_view(["POST"])
@@ -298,7 +305,7 @@ def capture(request: Request, code: str) -> Response:
     except services.AuthorityError as exc:
         return _error(exc)
     return Response({
-        "authority": services.authority_detail(authority, proceeding),
+        "authority": _detail(authority, proceeding, request),
         "pinpoint_id": pin.id if pin else None,
         "use_id": use.id if use else None,
     }, status=201)

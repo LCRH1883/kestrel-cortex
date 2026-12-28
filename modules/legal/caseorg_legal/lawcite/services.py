@@ -17,11 +17,13 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass, field
+from urllib.parse import parse_qs, urlsplit
 
 from django.db.models import Q
 
 from caseorg_legal.authorities.models import Authority, AuthorityNote, AuthorityPinpoint, PinpointUse
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.documents import scope
 from caseorg_core.drafts import services as draft_services
 from caseorg_core.drafts.models import WorkingDocument, WorkingRevision
 from caseorg_core.extraction.pdf import normalize_for_search
@@ -39,6 +41,7 @@ W_NEGATIVE = "Negative treatment recorded ({n})"
 W_UNVERIFIED = "Pinpoint not verified against the text"
 W_CHANGED = "Section text changed since it was pinned"
 W_REPEALED = "Repealed section"
+W_MISSING = "Section missing from latest import"
 W_REPEALED_INSTRUMENT = "Repealed instrument"
 W_UNOFFICIAL = "Unofficial text — check the official version"
 W_NO_CITATION = "No neutral or reporter citation recorded"
@@ -58,6 +61,23 @@ def authority_url(code: str, authority_id: int, pin_id: int | None = None, toa: 
     if pin_id:
         url += f"&pin={pin_id}"
     return url + (f"&{links.TOA_PARAM}=1" if toa else "")
+
+
+def paragraph_param(pin: AuthorityPinpoint | None) -> str:
+    """``&para=15`` or ``&para=15-17`` for a paragraph cited without a saved pinpoint."""
+    if pin is None or pin.id or pin.kind != AuthorityPinpoint.Kind.PARA:
+        return ""
+    return f"&para={pin.start}" + (f"-{pin.end}" if pin.end and pin.end != pin.start else "")
+
+
+def linked_paragraph(href: str) -> AuthorityPinpoint | None:
+    """The paragraph a citation link names itself (see ``paragraph_param``); nothing is looked up."""
+    from caseorg_legal.authorities.decision_text import PIN_NUMBER
+
+    start, _, end = (parse_qs(urlsplit(href).query).get("para") or [""])[0].partition("-")
+    if not PIN_NUMBER.fullmatch(start) or (end and not PIN_NUMBER.fullmatch(end)):
+        return None
+    return AuthorityPinpoint(kind=AuthorityPinpoint.Kind.PARA, start=start, end=end)
 
 
 def section_url(code: str, section_id: int) -> str:
@@ -99,12 +119,21 @@ def instrument_warnings(inst: Instrument) -> list[str]:
     return out
 
 
-def section_warnings(proceeding: Proceeding, sections: list[Section]) -> list[str]:
-    out = []
-    if any(s.repealed for s in sections):
-        out.append(W_REPEALED)
+def changed_sections(proceeding: Proceeding, sections) -> set[int]:
+    """Ids of the sections whose text changed since they were pinned in this case."""
     uses = SectionUse.objects.filter(proceeding=proceeding, section__in=sections).select_related("section")
-    if any(u.changed_since_pinned for u in uses):
+    return {u.section_id for u in uses if u.changed_since_pinned}
+
+
+def section_warnings(proceeding: Proceeding, sections: list[Section], changed: set[int] | None = None) -> list[str]:
+    out = []
+    if any(s.missing_from_source for s in sections):
+        out.append(W_MISSING)
+    if any(s.explicitly_repealed for s in sections):
+        out.append(W_REPEALED)
+    if changed is None:
+        changed = changed_sections(proceeding, sections)
+    if any(s.id in changed for s in sections):
         out.append(W_CHANGED)
     return out
 
@@ -126,11 +155,32 @@ def format_authority(proceeding: Proceeding, authority: Authority, pin: Authorit
         pin_end=pin.end if pin else "", form=form, short_name=short_name, establish_short=establish_short,
     )
     out.update({
-        "url": authority_url(proceeding.code, authority.id, pin.id if pin else None),
+        "url": authority_url(proceeding.code, authority.id, pin.id if pin else None) + paragraph_param(pin),
         "kind": "case",
-        "warnings": case_warnings(authority, [pin] if pin else []),
+        "warnings": case_warnings(authority, [pin] if pin and pin.id else []),
     })
     return out
+
+
+def unsaved_pinpoint(proceeding: Proceeding, authority: Authority, user, *, kind: str, start: str, end: str = "",
+                     typed: bool = False) -> AuthorityPinpoint:
+    """A pinpoint for the citation's wording only; nothing is saved."""
+    from caseorg_legal.authorities.decision_text import PIN_NUMBER, sure_numbers
+
+    start, end = start.strip(), end.strip()
+    if kind not in AuthorityPinpoint.Kind.values:
+        raise CiteError("pin_kind must be para or page.")
+    numbers = [n for n in (start, end) if n]
+    if not all(PIN_NUMBER.fullmatch(n) for n in numbers):
+        raise CiteError("Type one paragraph or page number, such as 15.")
+    if start.isdigit() and end.isdigit() and int(end) < int(start):
+        raise CiteError("The last number comes before the first one.")
+    if not typed:
+        if kind == AuthorityPinpoint.Kind.PAGE:
+            raise CiteError("Type the page printed in the law report.", 409)
+        if not set(numbers) <= sure_numbers(authority, proceeding, user):
+            raise CiteError("The app is not sure of this paragraph number. Look at the copy and type the number.", 409)
+    return AuthorityPinpoint(authority=authority, kind=kind, start=start, end=end)
 
 
 def format_section(proceeding: Proceeding, section: Section, *, form: str = "full") -> dict:
@@ -177,20 +227,26 @@ def _case_rows(proceeding: Proceeding, q: str, limit: int) -> list[dict]:
             continue
         scored.append((0 if in_case else 1, formatter.sort_key(a.style_of_cause), a, pins, in_case))
     scored.sort(key=lambda x: (x[0], x[1]))
+    scored = scored[:limit]
+    # A copy this case can open: a paragraph of it can be cited by its number.
+    copies = {a.evidence_item_id for _, _, a, _, _ in scored if a.evidence_item_id}
+    here = set(scope.visible_items(proceeding).filter(pk__in=copies).values_list("pk", flat=True)) if copies else set()
     rows: list[dict] = []
-    for _, _, a, pins, in_case in scored[:limit]:
+    for _, _, a, pins, in_case in scored:
         style = formatter.style_of_cause(a.style_of_cause)
         cite = formatter.format_case(**_case_fields(a))["text"]
         rows.append({
             "kind": "case", "authority_id": a.id, "label": cite,
             "sublabel": " · ".join(x for x in (a.court, str(a.year or "")) if x),
             "preview": (a.notes or "")[:240], "in_case": in_case,
+            "has_text": a.evidence_item_id in here,
         })
         for p in pins:
             rows.append({
                 "kind": "case", "authority_id": a.id, "pinpoint_id": p.id,
                 "label": f"{style} at {formatter.pinpoint_words(p.kind, p.start, p.end)}",
                 "sublabel": cite, "preview": p.proposition[:240], "in_case": p.id in used_pins,
+                "pin_kind": p.kind, "pin_start": p.start, "pin_end": p.end,
             })
     return rows
 
@@ -205,7 +261,9 @@ def _section_row(proceeding: Proceeding, s: Section, in_case: bool, preview: str
     jur = getattr(inst, "jurisdiction", "ca")
     if jur and jur != "ca":
         sub.insert(0, jur.upper())
-    if s.repealed:
+    if s.missing_from_source:
+        sub.append("missing from latest import")
+    elif s.explicitly_repealed:
         sub.append("repealed")
     return {
         "kind": "legislation", "section_id": s.id, "label": cite["text"],
@@ -276,6 +334,7 @@ def search(proceeding: Proceeding, q: str = "", kind: str = "all", limit: int = 
 class _CaseEntry:
     authority: Authority
     pins: dict[int, AuthorityPinpoint] = field(default_factory=dict)
+    paragraphs: list[AuthorityPinpoint] = field(default_factory=list)  # cited without a saved pinpoint
     count: int = 0
 
 
@@ -296,6 +355,45 @@ def _int(value: str) -> int | None:
     return int(value) if value.isdigit() and len(value) < 18 else None
 
 
+@dataclass
+class Resolved:
+    """The records that citation links of one case name. A wrong or foreign id gives None, whatever the reason."""
+
+    code: str
+    authorities: dict[int, Authority]
+    pins: dict[int, AuthorityPinpoint]
+    sections: dict[int, Section]
+    instruments: dict[int, Instrument]
+
+    def pin(self, ref: links.Ref) -> AuthorityPinpoint | None:
+        return self.pins.get(_int(ref.pin) or 0) if ref.pin else None
+
+    def authority(self, ref: links.Ref) -> Authority | None:
+        if ref.kind != "case" or ref.code != self.code:
+            return None
+        a, pin = self.authorities.get(_int(ref.authority) or 0), self.pin(ref)
+        return a if a is not None and (not ref.pin or (pin is not None and pin.authority_id == a.id)) else None
+
+    def target(self, ref: links.Ref) -> Authority | Section | Instrument | None:
+        if ref.kind == "case" or ref.code != self.code:
+            return self.authority(ref)
+        return self.sections.get(_int(ref.section) or 0) if ref.section else self.instruments.get(_int(ref.inst) or 0)
+
+
+def resolve(proceeding: Proceeding, refs: list[links.Ref]) -> Resolved:
+    refs = [r for r in refs if r.code == proceeding.code]
+    a_ids = {_int(r.authority) for r in refs if r.kind == "case"}
+    p_ids = {_int(r.pin) for r in refs if r.kind == "case" and r.pin}
+    s_ids = {_int(r.section) for r in refs if r.section}
+    i_ids = {_int(r.inst) for r in refs if r.inst}
+    return Resolved(
+        proceeding.code, Authority.objects.in_bulk([x for x in a_ids if x]),
+        AuthorityPinpoint.objects.in_bulk([x for x in p_ids if x]),
+        Section.objects.select_related("instrument").in_bulk([x for x in s_ids if x]),
+        Instrument.objects.in_bulk([x for x in i_ids if x]),
+    )
+
+
 def table_of_authorities(proceeding: Proceeding, doc: WorkingDocument, revision: WorkingRevision,
                          text: str | None = None) -> dict:
     """The table for one revision. ``text`` replaces the revision's Markdown (e.g. a masked copy)."""
@@ -303,48 +401,30 @@ def table_of_authorities(proceeding: Proceeding, doc: WorkingDocument, revision:
     refs = [(link, links.classify(link.href)) for link in found]
     refs = [(link, ref) for link, ref in refs if ref is not None]
 
-    a_ids = {_int(r.authority) for _, r in refs if r.kind == "case" and r.code == proceeding.code}
-    p_ids = {_int(r.pin) for _, r in refs if r.kind == "case" and r.pin and r.code == proceeding.code}
-    s_ids = {_int(r.section) for _, r in refs if r.section and r.code == proceeding.code}
-    i_ids = {_int(r.inst) for _, r in refs if r.inst and r.code == proceeding.code}
-    authorities = Authority.objects.in_bulk([x for x in a_ids if x])
-    pins = AuthorityPinpoint.objects.in_bulk([x for x in p_ids if x])
-    sections = Section.objects.select_related("instrument").in_bulk([x for x in s_ids if x])
-    instruments = Instrument.objects.in_bulk([x for x in i_ids if x])
-
+    found_here = resolve(proceeding, [ref for _, ref in refs])
     cases: dict[int, _CaseEntry] = {}
     insts: dict[int, _InstEntry] = {}
     unresolved: list[dict] = []
     for link, ref in refs:
-        ok = False
-        if ref.code == proceeding.code:
-            if ref.kind == "case":
-                a = authorities.get(_int(ref.authority) or 0)
-                pin = pins.get(_int(ref.pin) or 0) if ref.pin else None
-                if a is not None and (not ref.pin or (pin is not None and pin.authority_id == a.id)):
-                    ok = True
-                    entry = cases.setdefault(a.id, _CaseEntry(a))
-                    if not ref.toa:
-                        entry.count += 1
-                        if pin is not None:
-                            entry.pins[pin.id] = pin
-            elif ref.section:
-                s = sections.get(_int(ref.section) or 0)
-                if s is not None:
-                    ok = True
-                    entry = insts.setdefault(s.instrument_id, _InstEntry(s.instrument))
-                    if not ref.toa:
-                        entry.count += 1
-                        entry.sections[s.id] = s
-            else:
-                inst = instruments.get(_int(ref.inst) or 0)
-                if inst is not None:
-                    ok = True
-                    entry = insts.setdefault(inst.id, _InstEntry(inst))
-                    if not ref.toa:
-                        entry.count += 1
-        if not ok:
+        target = found_here.target(ref)
+        if target is None:
             unresolved.append({"href": link.href, "text": link.text})
+            continue
+        if ref.kind == "case":
+            entry = cases.setdefault(target.id, _CaseEntry(target))
+        else:
+            inst = target.instrument if ref.section else target
+            entry = insts.setdefault(inst.id, _InstEntry(inst))
+        if ref.toa:
+            continue
+        entry.count += 1
+        if ref.section:
+            entry.sections[target.id] = target
+        elif ref.kind == "case":
+            if (pin := found_here.pin(ref)) is not None:
+                entry.pins[pin.id] = pin
+            elif (paragraph := linked_paragraph(link.href)) is not None:
+                entry.paragraphs.append(paragraph)
 
     # An inserted table's own entries are not citations: an entry only it mentions is dropped.
     cases = {k: v for k, v in cases.items() if v.count}
@@ -358,7 +438,8 @@ def table_of_authorities(proceeding: Proceeding, doc: WorkingDocument, revision:
             e.authority.style_of_cause)), e.authority.id)):
         a = e.authority
         cite = formatter.format_case(**_case_fields(a))
-        pin_list = sorted(e.pins.values(), key=lambda p: (p.kind != "para", _numeric(p.start), p.start, p.id))
+        pin_list = sorted([*e.pins.values(), *e.paragraphs],
+                          key=lambda p: (p.kind != "para", _numeric(p.start), p.start, p.id or 0))
         negatives = int(summaries.get(a.id, treatment.EMPTY_SUMMARY).get("negative_count") or 0)
         case_rows.append({
             "authority_id": a.id,
@@ -367,7 +448,7 @@ def table_of_authorities(proceeding: Proceeding, doc: WorkingDocument, revision:
             "pinpoints": _unique(formatter.pinpoint_label(p.kind, p.start, p.end) for p in pin_list),
             "cited_count": e.count,
             "url": authority_url(proceeding.code, a.id),
-            "warnings": case_warnings(a, pin_list, negatives),
+            "warnings": case_warnings(a, list(e.pins.values()), negatives),
         })
     leg_rows = []
     for e in sorted(insts.values(), key=lambda e: (formatter.sort_key(e.instrument.title), e.instrument.id)):

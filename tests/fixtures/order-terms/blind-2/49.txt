@@ -1,0 +1,30 @@
+parties
+Hortense Millward | Millward | plaintiff
+Eldon Rooke | Rooke | defendant
+page
+IN THE SUPREME COURT OF PRINCE EDWARD ISLAND
+
+S1-GS-31447
+
+BETWEEN:
+HORTENSE MILLWARD, PLAINTIFF
+AND:
+ELDON ROOKE, DEFENDANT
+
+ORDER
+
+Before the Honourable Justice Gallant-Whyte, November 16, 2027
+
+ON MOTION by the plaintiff for an order striking the statement of defence, and on hearing Mr. Rooke, who appeared for himself,
+
+1. IT IS ORDERED that Mr. Rooke shall file his affidavit of documents by December 17, 2027 and, if he does not, his statement of defence is struck out without further order.
+
+2. IT IS ORDERED that Mr. Rooke shall pay the sum of $1,500 to the plaintiff's lawyer in trust, half by December 31, 2027 and half by January 31, 2028.
+
+3. IT IS ORDERED that Ms. Millward shall send Mr. Rooke a paper copy of her own affidavit of documents, and she shall do so by registered mail, not later than the 26th of November.
+
+4. IT IS ORDERED that the motion to strike is otherwise adjourned to January 11, 2028.
+expect
+1 | 2027-12-17 | Eldon Rooke
+2 | ? | Eldon Rooke
+3 | ? | Hortense Millward

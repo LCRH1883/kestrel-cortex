@@ -56,7 +56,7 @@ const transformOf = (id) =>
 await page.goto(`${base}/c/C1/analysis/proof?claim=A12`);
 await waitMap();
 await page.screenshot({ path: `${out}/proof-canvas-1-proof-map.png` });
-check("analysis tab bar shows Proof as current", (await page.locator('.an-tabbar .an-tab[aria-current="page"]', { hasText: /^Proof$/ }).count()) === 1);
+check("sidebar shows Proof as current", (await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]', { hasText: /^Proof map$/ }).count()) === 1);
 check("toolbar title", (await page.getByText("Proof map", { exact: true }).count()) > 0);
 const canvasText = await page.locator(".pf-canvas").innerText();
 for (const kind of ["Allegation", "Element", "Reasoning step", "Proposition", "Argument", "Challenge"]) {
@@ -75,7 +75,8 @@ check("ELK ran in a web worker", workers.some((u) => u.includes("elk.worker")), 
 check("no strength or outcome words", !/\b(proved|fails|wins|strong|weak)\b/i.test(canvasText));
 
 // 2. Table view: same records, keyboard selectable.
-await page.locator(".ant-segmented-item", { hasText: /^Table$/ }).click();
+await page.getByRole("button", { name: "View: Map" }).click();
+await page.getByRole("menuitem", { name: "Table" }).click();
 const rows = await page.locator(".pf-table tbody tr").count();
 check("table lists records and connections", rows >= proof.nodes.length, `${rows} rows for ${proof.nodes.length} nodes`);
 const tableText = await page.locator(".pf-table").innerText();
@@ -87,11 +88,12 @@ check("keyboard selects a row", /sel=/.test(page.url()));
 await page.screenshot({ path: `${out}/proof-canvas-2-table.png` });
 
 // 3. Select an evidence use on the map → Source tab.
-await page.locator(".ant-segmented-item", { hasText: /^Map$/ }).last().click();
+await page.getByRole("button", { name: "View: Table" }).click();
+await page.getByRole("menuitem", { name: "Map" }).click();
 await waitMap();
 await node(use.id).click();
 await page.waitForURL(/source=/, { timeout: 10000 });
-const activeTab = await page.locator(".ant-tabs-tab-active").allInnerTexts();
+const activeTab = await page.locator('[role="tab"][aria-selected="true"]').allInnerTexts();
 check("selecting a source opens the Source tab", activeTab.some((t) => t.trim() === "Source"), page.url().split("?")[1]);
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/proof-canvas-3-source.png` });

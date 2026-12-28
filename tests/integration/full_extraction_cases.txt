@@ -1,0 +1,232 @@
+# doc en travel
+Travel reimbursement review — North branch
+Purpose and scope
+This memorandum covers the east route and the training trip. The questions for review are whether the tickets were eligible, whether there was a second transfer and which items remain in dispute.
+On 8 April 2025 the coordinator submitted the original itinerary.|date:8 April 2025
+The passenger list has two columns. The left column is for staff and the right column is for visitors. The reference in the upper corner identifies the route, not the employee.
+On 10 April 2025 the clerk received the receipts. The clerk copied the originals on 11 April 2025.|date:10 April 2025|date:11 April 2025
+Payroll record. The employer paid USD 875.50 for travel.|amount:USD 875.50
+The driver denied receiving cash.|denied:denied receiving cash
+Reconciliation and outstanding items
+The following note describes how to read the reconciliation sheet. In the first column the route code is an identifier for a group of trips. It is not the number of people on a bus. A blank cell in the meal column means that the comparison is outside the scope of this note. It does not indicate that a meal was free. The shaded area at the bottom is for the reviewer. The reviewer's initials are distinct from the code for the driver. Each item in the reimbursement column is expressed in the currency on the original receipt, without conversion. The number in the top right corner is a reference to the attached envelope. The printed labels are common to the north and south branches even where the lists of routes differ. The letter in parentheses refers to the type of vehicle and has no bearing on the amount in the mileage column. The line marked return is for the second leg of a journey. The label does not mean that a fare was refunded. For the overnight route the allocation of a ticket to a day depends on the departure point. The desk code is for internal sorting only. In particular it is not a destination or a stop on the trip. The dashed line divides route costs from personal expenses. A triangle beside the station name means that the route has a connection. A station with two platforms may have the same code on consecutive rows. A single receipt may therefore be relevant to both rows. The box headed approval is for handwritten comments. There is no field for a digital signature on this version of the form. The column marked difference is a guide for reconciliation, not a balance due. The last row lists the names of the schedules in the order of the route codes. The initials next to each schedule identify the person responsible for any questions about the schedule. For questions about the meaning of a station code please refer to the list of abbreviations at the back of the schedule. A page with no shaded area is an information sheet only. The payment entry for the east route is on a separate sheet. The cashier deposited CAD 146.25 on 17 April 2025.|amount:CAD 146.25
+Jordan stated that the transfer was delayed.|alleged:Jordan stated
+The manager confirmed that the receipt was genuine.|alleged:The manager confirmed
+If the invoice arrives, we might reimburse the driver.|hypothetical:If the invoice arrives
+We promise to submit the balance sheet by Friday.|promise:promise to submit the balance sheet|deadline:Friday
+Please keep the original vouchers with this memorandum. Questions about the duplicate ticket should go to the route coordinator.
+
+# doc ko gate
+북문 출입 기록 검토서
+검토 범위 및 자료
+이 문서는 북쪽 출입구의 잠금 상태와 야간 출입 기록에 관한 검토 자료입니다. 서쪽 창고와 별관의 출입구는 검토 범위에서 제외됩니다. 아래 진술은 각 진술자의 설명으로 구분합니다.
+관리인은 2025년 5월 12일에 점검표를 제출했다.|date:2025년 5월 12일
+증인은 문이 열려 있었다고 진술했다.|alleged:증인
+경비원은 열쇠를 받았다고 말했다.|alleged:경비원
+저는 출입문을 열지 않았습니다.|denied:출입문을 열지 않았습니다
+북문 기록표의 왼쪽 칸은 근무조 번호이고 오른쪽 칸은 통로 번호입니다. 두 번호가 같아도 같은 사람을 의미하지는 않습니다. 이름 옆의 괄호는 역할을 표시합니다.
+수리 비용 및 후속 조치
+시설팀은 수리비로 32만 원을 지급했습니다.|amount:32만 원
+업체는 7만원을 반환했다.|amount:7만원
+기술자는 자물쇠가 고장났다고 보고했다.|alleged:기술자
+승인이 나면, 다음 주에 계약을 체결할 수도 있다.|hypothetical:승인이 나면
+민호는 5월 16일에 5월 23일까지 보고서를 제출하겠다고 약속했다.|promise:보고서를 제출하겠다고 약속했다|deadline:5월 23일
+야간 통로의 조명 상태는 별도 점검 대상입니다. 이 검토서만으로 출입자의 신원을 확정할 수는 없습니다. 추가 자료에 관한 문의는 관리실로 부탁드립니다.
+첨부 목록 — 북문 약도, 점검표, 수리비 명세서
+
+# doc en freight
+Consignment B — discrepancy report
+Warehouse handover
+This report concerns three numbered crates of glassware intended for the island depot. The packing list uses blue labels for fragile contents and white labels for empty containers. The receiving log is organized by unloading bay.
+The carrier collected the crates on 21 July 2025.|date:21 July 2025
+The first crate arrived on 22 July 2025. The second crate arrived on 23 July 2025.|date:22 July 2025|date:23 July 2025
+Morgan said that the seal was broken.|alleged:Morgan said
+The dispatcher denied approving the change.|denied:denied approving the change
+The contents of the third crate remain in dispute. Is there an image showing its number? Please include the image in the next circulation of this report.
+Accounts and next steps
+Expense report. The carrier refunded GBP 240.75 for handling.|amount:GBP 240.75
+We paid €90 for storage.|amount:€90
+The depot did not receive the replacement seal.|denied:did not receive the replacement seal
+If the ferry runs, we might collect the last crate on Monday.|hypothetical:If the ferry runs
+On 25 July I promised to forward the receipt by 29 July.|promisedate:25 July|deadline:29 July
+The inspection sheet is for internal use. It is not a certificate of delivery. Please direct all questions about the crate numbers to the warehouse desk and retain the original sheet in the dispatch folder.
+End of discrepancy report
+
+# doc ko lease
+공동 작업실 임대 관련 인계서
+보증금과 시설 관리 내역
+공동 작업실은 본관 서쪽의 두 번째 방입니다. 이 문서의 관리비 항목에는 복도 청소 비용이 포함됩니다. 전기 사용료는 임대료와 별도입니다. 아래 기록은 인계 담당자의 검토용입니다.
+임차인은 2025년 8월 4일에 계약서를 보냈다.|date:2025년 8월 4일
+임대인은 보증금으로 200만원을 받았습니다.|amount:200만원
+중개인은 창문이 닫혀 있었다고 말했다.|alleged:중개인
+저는 영수증을 받지 않았습니다.|denied:영수증을 받지 않았습니다
+관리실은 열쇠를 보관했다고 보고했다.|alleged:관리실
+계약 종료와 정산
+퇴실 점검표의 첫째 칸은 실내 상태에 관한 항목입니다. 창고 열쇠와 현관 열쇠의 번호는 서로 다릅니다. 비상용 열쇠의 보관 위치는 이 문서에 표시하지 않습니다.
+임대인은 50만 원을 반환했습니다.|amount:50만 원
+저는 청소비로 8만 원을 냈습니다.|amount:8만 원
+허가가 나오면, 이번 달에 작업실을 이전할 수도 있습니다.|hypothetical:허가가 나오면
+서진은 9월 3일에 9월 15일까지 보증금을 돌려주겠다고 약속했습니다.|promise:보증금을 돌려주겠다고 약속했습니다|deadline:9월 15일
+수리 내역에 대한 추가 질문은 본관 관리실에 제출해 주세요. 정산표에 적힌 계좌 번호는 확인용이며 이 문서에는 기재하지 않습니다.
+붙임 — 시설 목록 및 정산 기준
+
+# chat en tickets
+Morning, do you have a minute to go over the ticket refund?
+Sure.
+Which office handled the original booking?
+I booked the tickets on 12 February 2025.|date:12 February 2025
+Did the agency take a deposit?
+I paid CAD 125.50 for booking.|amount:CAD 125.50
+Was that the total?
+No, that was just the deposit.
+Who has the receipts?
+I did not get the receipts.|denied:did not get the receipts
+The clerk said that the printer was broken.|alleged:The clerk said
+Could you check the online account instead?
+I checked the account on 15 February 2025.|date:15 February 2025
+And the refund?
+Refund record. The agency refunded CAD 75.50 for fares.|amount:CAD 75.50
+Thanks.
+Did the service charge come back too?
+I didn't receive the payment.|denied:didn't receive the payment
+If the desk opens, we might request a statement.|hypothetical:If the desk opens
+Can you send me the file when you get it?
+I promise to email the statement by Wednesday.|promise:promise to email the statement|deadline:Wednesday
+Which address should I use?
+The shared inbox, please.
+Understood.
+
+# chat ko inspection
+안녕하세요. 어제 점검 이야기를 좀 해도 될까요?
+네.
+누가 현장에 먼저 도착했나요?
+저는 6월 11일에 도착했습니다.|date:6월 11일
+그때 출입문은 어땠나요?
+기사는 문이 잠겨 있었다고 말했습니다.|alleged:기사
+열쇠는 받았나요?
+저는 열쇠를 받지 않았습니다.|denied:열쇠를 받지 않았습니다
+알겠습니다.
+수리비는 누가 냈나요?
+제가 12만원을 보냈어요.|amount:12만원
+영수증도 받았어요?
+아니요.
+관리인은 영수증을 보냈다고 말했어요.|alleged:관리인
+어느 주소로요?
+사무실 주소로요.
+혹시 추가 점검도 가능한가요?
+시간이 나면, 다음 주에 시설을 확인할 수도 있어요.|hypothetical:시간이 나면
+일정은 아직 미정인가요?
+네, 맞아요.
+보고서 제출 기한은요?
+민지는 6월 12일에 6월 20일까지 보고서를 보내겠다고 약속했어요.|promise:보고서를 보내겠다고 약속했어요|deadline:6월 20일
+확인 감사합니다.
+좋은 하루 보내세요.
+
+# chat en repairs
+Is this a good time to go through the workshop invoice?
+Yes, go ahead.
+What day did the van go in?
+We dropped the van off on 4 November 2025.|date:4 November 2025
+Did anyone agree to the extra work?
+I did not approve the payment.|denied:did not approve the payment
+Alex stated that the pump was leaking.|alleged:Alex stated
+What about the hoses?
+The mechanic denied replacing the hoses.|denied:denied replacing the hoses
+Were there any charges for parts?
+We paid £310 for parts.|amount:£310
+Was labour included?
+No.
+How much extra did they charge for labour?
+Invoice entry. The workshop charged GBP 80 for labour.|amount:GBP 80
+Could you forward the breakdown?
+I promised to send the invoice by Thursday.|promise:promised to send the invoice|deadline:Thursday
+Thank you!
+Do you need a copy of the warranty too?
+Yes, please.
+If the workshop agrees, I might collect it tomorrow.|hypothetical:If the workshop agrees
+Please leave the original at reception.
+Will a scan be enough for now?
+A scan is fine.
+
+# chat ko move
+이사 관련해서 몇 가지 확인할게요.
+네, 말씀하세요.
+짐은 언제 보냈어요?
+저는 10월 7일에 짐을 보냈어요.|date:10월 7일
+박스는 몇 개였죠?
+세 개요.
+배송비는 얼마였나요?
+운송비로 9만 원을 냈어요.|amount:9만 원
+도착할 때 상자는 어떤 상태였어요?
+직원은 상자가 찢어져 있었다고 진술했습니다.|alleged:직원
+사진도 있어요?
+저는 사진을 찍지 않았어요.|denied:사진을 찍지 않았어요
+알겠어요.
+업체는 사진을 받았다고 했어요.|alleged:업체
+보험 접수 번호를 알려 주실 수 있나요?
+나중에 확인해 주세요.
+일부 금액이라도 돌려받았어요?
+업체는 3만원을 반환했어요.|amount:3만원
+추가 보상은 가능할까요?
+심사가 끝나면, 다음 달에 보상금을 지급할 수도 있습니다.|hypothetical:심사가 끝나면
+서류는 누가 보낼 예정인가요?
+지수는 10월 9일에 10월 15일까지 서류를 보내겠다고 약속했습니다.|promise:서류를 보내겠다고 약속했습니다|deadline:10월 15일
+감사합니다.
+네.
+
+# doc en studio
+Statement of account and handover — shared print studio
+Background and access
+This letter is for the two members responsible for the equipment register. Its purpose is to reconcile the costs of the spring move with the access records. The amounts below are in the currencies of the original invoices.
+Our membership agreement covers the presses, drying racks and the paper cabinet. Personal hand tools and work in progress are outside the agreement. The mezzanine and the ground floor have separate entrances.
+On 2 March 2025 the caretaker handed the spare keys to Robin. I collected my own set from the front desk on 3 March 2025.|date:2 March 2025|date:3 March 2025
+When asked about the missing paper, the caretaker said that the cabinet was locked.|alleged:the caretaker said
+I did not sign the receipt.|denied:did not sign the receipt
+Which key opens the external store? Please identify that key by the stamped number rather than by the colour of the tag. There are two green tags in the photograph.
+Costs and correspondence
+The enclosed list is arranged by supplier. The account codes at the left indicate the type of work. No entry in this list authorizes further spending on behalf of a member.
+Payment report: The studio reimbursed CAD 310.40 for materials.|amount:CAD 310.40
+The courier charged USD 42.80 for the tube on 7 March 2025. We paid the balance on 12 March 2025.|amount:USD 42.80|date:12 March 2025
+The second invoice is for the same consignment. Please check the reference before arranging a further payment. Is there a separate invoice for packing?
+Robin denied receiving the refund.|denied:denied receiving the refund
+If the supplier issues a credit, we might close the account.|hypothetical:If the supplier issues a credit
+On 18 March I promised to return the originals by 26 March.|promisedate:18 March|deadline:26 March
+For further correspondence please use the studio address at the top of the account sheet. The evening telephone number is for access problems only. Please keep the signed copy and the attached list together.
+Studio coordinator — end of letter
+
+# chat ko festival
+이번 행사 장비 반납 관련해서 통화 가능하세요?
+지금은 채팅으로 부탁드려요.
+대여 시작일이 언제였죠?
+저는 4월 2일에 장비를 받았어요.|date:4월 2일
+마이크도 포함인가요?
+네, 두 개요.
+영수증에 배송료가 따로 있나요?
+네.
+얼마였죠?
+배송비로 4만 원을 냈어요.|amount:4만 원
+수령 당시 가방 상태는요?
+담당자는 가방이 열려 있었다고 말했어요.|alleged:담당자
+다른 사람도 봤나요?
+저는 가방을 열지 않았어요.|denied:가방을 열지 않았어요
+사진을 보내 주실 수 있나요?
+잠시만요.
+어느 쪽 사진이 필요하세요?
+지퍼 쪽 부탁해요.
+매니저는 사진을 보냈다고 했어요.|alleged:매니저
+감사합니다.
+다음은 반납 관련 질문이에요.
+네, 말씀하세요.
+반납일은 언제였나요?
+4월 6일에 대여점으로 장비를 돌려줬어요.|date:4월 6일
+보증금도 받았나요?
+업체는 25만원을 반환했어요.|amount:25만원
+수리비 청구 가능성은요?
+검사가 끝나면, 다음 주에 비용을 청구할 수도 있어요.|hypothetical:검사가 끝나면
+견적서가 있나요?
+아직 없어요.
+언제 받을 수 있을까요?
+점장은 4월 8일에 4월 14일까지 견적서를 보내겠다고 약속했어요.|promise:견적서를 보내겠다고 약속했어요|deadline:4월 14일
+온라인 접수도 가능할까요?
+그건 잘 모르겠어요.
+답변 고마워요.
+좋은 하루 보내세요.

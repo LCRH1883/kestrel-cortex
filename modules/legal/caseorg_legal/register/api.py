@@ -8,8 +8,8 @@ from rest_framework.response import Response
 
 from caseorg_core.cases.models import PartyGroup, Proceeding, ProceedingParty
 
-from . import filers, paragraph_detect, services, version_edit
-from .models import DocumentFamily, ReviewQueueItem
+from . import amendment_carry, filers, paragraph_detect, reconstruction, services, version_edit
+from .models import DocumentFamily
 from .visibility import visible_family_versions
 
 
@@ -289,7 +289,7 @@ def compare_versions(request: Request, code: str, family_id: int) -> Response:
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
 
-    return Response(services.serialize_comparison(proceeding, family, from_version, to_version, mappings))
+    return Response(services.serialize_comparison(proceeding, family, from_version, to_version, mappings, actor=request.user))
 
 
 @api_view(["POST"])
@@ -327,9 +327,28 @@ def confirm_comparison(request: Request, code: str, family_id: int) -> Response:
         {
             "mappings": [services._serialize_mapping(m) for m in mappings],
             "created_review_items": [services._serialize_review_item(i) for i in created_items],
+            "propagation": services.summarize_comparison_propagation(
+                family, from_version, to_version, mappings, actor=request.user
+            ),
             "family": services.get_family_detail(proceeding, family.id),
         }
     )
+
+
+@api_view(["POST"])
+def undo_comparison(request: Request, code: str, family_id: int) -> Response:
+    """Take back a confirmed comparison while the new version is not current yet."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    family = get_object_or_404(DocumentFamily, proceeding=proceeding, id=family_id)
+    data = request.data or {}
+    versions = visible_family_versions(proceeding).filter(family=family)
+    try:
+        from_version = get_object_or_404(versions, id=int(data.get("from_version_id") or 0))
+        to_version = get_object_or_404(versions, id=int(data.get("to_version_id") or 0))
+        result = amendment_carry.undo(family, from_version, to_version, request.user)
+    except (TypeError, ValueError) as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(result)
 
 
 @api_view(["GET"])
@@ -354,7 +373,7 @@ def review_queue_list(request: Request, code: str) -> Response:
 def review_queue_resolve(request: Request, code: str, item_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     item = get_object_or_404(
-        ReviewQueueItem.objects.select_related(
+        services.visible_review_queue(proceeding).select_related(
             "proceeding", "family", "from_version", "to_version", "mapping", "resolved_by"
         ),
         proceeding=proceeding,
@@ -364,7 +383,65 @@ def review_queue_resolve(request: Request, code: str, item_id: int) -> Response:
     new_status = (data.get("status") or "").strip()
     note = data.get("resolution_note") or ""
     try:
-        services.resolve_review_item(item, new_status, note, request.user)
+        services.resolve_review_item(item, new_status, note, request.user, relink=data.get("relink"))
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
-    return Response(services._serialize_review_item(item))
+    left = services._left_behind(proceeding, [item])
+    return Response(services._serialize_review_item(item, left.get(item.id)))
+
+
+@api_view(["GET"])
+def review_queue_relink_options(request: Request, code: str, item_id: int) -> Response:
+    """The links a document check can still move, and the paragraphs of the new version they can move to."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    item = get_object_or_404(
+        services.visible_review_queue(proceeding).select_related("proceeding", "mapping__old_paragraph"), id=item_id
+    )
+    return Response(amendment_carry.relink_options(item))
+
+
+@api_view(["GET"])
+def register_as_of(request: Request, code: str) -> Response:
+    """Read-only full historical register reconstruction as of an ISO date (?date=YYYY-MM-DD[&branch=<branch>])."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    raw_date = request.query_params.get("date")
+    raw_branch = request.query_params.get("branch")
+    try:
+        as_of = reconstruction.parse_as_of_date(raw_date)
+        branch = reconstruction.parse_branch(raw_branch)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(
+        reconstruction.reconstruct_register_as_of(proceeding, as_of, actor=request.user, branch=branch)
+    )
+
+
+@api_view(["GET"])
+def family_history(request: Request, code: str, family_id: int) -> Response:
+    """What a document said then, and what became of each paragraph since (?paragraph= | ?version= | ?date=)."""
+    from .pleading_history import pleading_history
+
+    proceeding = get_object_or_404(Proceeding, code=code)
+    params = request.query_params
+    try:
+        picked = {name: int(params[key]) for key, name in (("paragraph", "paragraph_id"), ("version", "version_id"))
+                  if params.get(key)}
+        if params.get("date"):
+            picked["on"] = reconstruction.parse_as_of_date(params["date"])
+    except ValueError:
+        return Response({"detail": "Choose a version, a paragraph or a date (YYYY-MM-DD)."}, status=400)
+    return Response(pleading_history(proceeding, family_id, **picked))
+
+
+@api_view(["GET"])
+def register_family_as_of(request: Request, code: str, family_id: int) -> Response:
+    """Read-only single-family historical reconstruction as of an ISO date (?date=YYYY-MM-DD)."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    raw_date = request.query_params.get("date")
+    try:
+        as_of = reconstruction.parse_as_of_date(raw_date)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(
+        reconstruction.reconstruct_register_as_of(proceeding, as_of, actor=request.user, family_id=family_id)
+    )

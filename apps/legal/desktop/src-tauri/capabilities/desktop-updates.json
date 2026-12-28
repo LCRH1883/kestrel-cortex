@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop-updates",
+  "description": "Commands for the bundled signed desktop updates panel.",
+  "windows": [
+    "desktop-updates"
+  ],
+  "permissions": [
+    "allow-check-for-update",
+    "allow-install-update",
+    "allow-choose-update",
+    "allow-update-progress",
+    "allow-open-checked-package"
+  ]
+}

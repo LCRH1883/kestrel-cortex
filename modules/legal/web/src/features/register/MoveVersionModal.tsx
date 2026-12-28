@@ -50,7 +50,7 @@ export function MoveVersionModal({ code, family, version, onClose, onMoved }: {
       confirmLoading={busy} title={version ? (family.versions.length === 1 ? `Make “${family.display_label}” a version of another document`
         : `Move version ${version.version_number} to another document`) : ""} destroyOnHidden>
       <div className="reg-form-grid">
-        {error && <div role="alert" style={{ color: "var(--danger, #B42318)" }}>{error}</div>}
+        {error && <div role="alert" style={{ color: "var(--c-error)" }}>{error}</div>}
         <span>It becomes that document’s newest, current version and names it; its service records go with it. Moving a document’s only version merges the document into the other one.</span>
         <Select showSearch aria-label="Document to move it to" placeholder="Choose a document…" value={to ?? undefined}
           onChange={setTo} options={options} loading={docs.isLoading}

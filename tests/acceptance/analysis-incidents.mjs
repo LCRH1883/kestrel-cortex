@@ -44,6 +44,9 @@ const incPath = `proceedings/C1/analysis/incidents/${encodeURIComponent(incA.loc
 const before = await getJson(incPath);
 const memberIds = new Set(before.members.map((m) => m.event.id));
 
+// Finders and links to other views are under the incident's ⋯ menu.
+const openMore = () => page.getByRole("button", { name: `More for ${incA.local_id}` }).click();
+
 // Cleanup bookkeeping: memberships and incidents this run created.
 const createdMembers = [];
 const createdIncidents = [];
@@ -54,12 +57,15 @@ try {
   await page.locator(".inc-summary").waitFor({ timeout: 20000 });
   const titles = await page.locator(".inc-summary .ps-title").allInnerTexts();
   log("sections:", JSON.stringify(titles));
-  for (const t of ["Before (conditions)", "During", "After (consequences)", "Competing accounts", "Undated context", "Participants", "Legal issues", "Sources", "Relations"]) {
+  for (const t of ["Before (conditions)", "During", "After (consequences)", "Competing accounts", "Undated context", "People", "Legal issues", "Sources", "Relations"]) {
     check(`section "${t}"`, titles.includes(t));
   }
-  check("analysis tab bar shows Incidents as current", (await page.locator('.an-tabbar .an-tab[aria-current="page"]', { hasText: /^Incidents$/ }).count()) === 1);
-  check("toolbar shows the incident", (await page.locator(".tb .an-tb-title", { hasText: incA.local_id }).count()) === 1);
-  check("span shown", (await page.locator(".inc-head dd", { hasText: before.span?.date_label ?? "§" }).count()) > 0, before.span?.date_label);
+  check("sidebar shows Incidents as current", (await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]', { hasText: /^Incidents$/ }).count()) === 1);
+  check("the page shows the incident", (await page.locator(".inc-title", { hasText: incA.label }).count()) === 1 &&
+    (await page.locator(".inc-facts", { hasText: incA.local_id }).count()) === 1);
+  // The span follows the date style chosen in Settings, so only its year is compared.
+  const spanYear = before.span?.date_label?.match(/\d{4}/)?.[0] ?? "§";
+  check("span shown", (await page.locator(".inc-facts").innerText()).includes(spanYear), before.span?.date_label);
   const rows = await page.locator(".inc-member").count();
   check("one row per member", rows === before.members.length, `${rows} rows, ${before.members.length} members`);
   check("no cards", (await page.locator(".ant-card").count()) === 0);
@@ -84,7 +90,8 @@ try {
   // 3. Find earlier context → add one suggestion → remove it again.
   const earlier = await getJson(`${incPath}/find?kind=earlier`);
   const candidate = (earlier.results ?? []).find((r) => r.event && !memberIds.has(r.event.id));
-  await page.getByRole("button", { name: "Find earlier context" }).click();
+  await openMore();
+  await page.getByRole("menuitem", { name: "Find earlier context" }).click();
   await page.locator(".inc-find-row").first().waitFor({ timeout: 15000 });
   const findRows = await page.locator(".inc-find-row").count();
   check("finder lists results with reasons", findRows > 0 && (await page.locator(".inc-find-row .inc-why li").count()) > 0, `${findRows} rows`);
@@ -116,7 +123,8 @@ try {
   }
 
   // 4. Open in timeline keeps ?event= and uses the incident lens.
-  await page.getByRole("link", { name: "Open in timeline" }).click();
+  await openMore();
+  await page.getByRole("menuitem", { name: "Open in timeline" }).click();
   await page.waitForURL(/\/analysis\/timeline/);
   const tl = new URL(page.url());
   check(
@@ -126,8 +134,12 @@ try {
   );
   await page.goBack();
   await page.locator(".inc-summary").waitFor({ timeout: 20000 });
-  const mapHref = await page.getByRole("link", { name: /Open on map/ }).getAttribute("href");
-  check("map link roots the map on the incident", mapHref?.includes(`root=incident%3A${incA.id}`) || mapHref?.includes(`root=incident:${incA.id}`), mapHref ?? "");
+  await openMore();
+  await page.getByRole("menuitem", { name: "Open on map" }).click();
+  await page.waitForURL(/\/analysis\/map/);
+  check("map link roots the map on the incident", new URL(page.url()).searchParams.getAll("root").includes(`incident:${incA.id}`), page.url());
+  await page.goBack();
+  await page.locator(".inc-summary").waitFor({ timeout: 20000 });
 
   // 5. Create a throwaway incident, then delete it.
   const name = `Browser-check incident ${Date.now()}`;

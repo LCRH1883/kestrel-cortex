@@ -1,0 +1,7 @@
+sent 2032-10-11
+message
+팀장님, LA 로펌 쪽 일정 공유드립니다. Plaintiff 측 depo는 11/3/2032 10:00 AM (PST)로 confirm 되었고, 저희가 내야 할 written discovery response는 due October 29, 2032입니다. Protective order 건은 상대방이 아직 답이 없네요.
+번역본은 제가 챙기겠습니다. — 류
+expect
+2032-11-03 | 10:00 | Plaintiff 측 depo
+2032-10-29 | - | written discovery response

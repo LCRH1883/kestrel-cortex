@@ -1,7 +1,9 @@
-import { CheckOutlined, CloseOutlined, EditOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, EditOutlined } from "@caseorg/ui/icons";
 import { Button, Input } from "antd";
 import { useId, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { chatUrl } from "@caseorg/ui/links/urls";
+import { MarkedText } from "../../ai/MarkedText";
 import type { ChatRef } from "../api";
 import { translationLabel, useDecideTranscriptTranslation, useSetTranscriptTranslation, useTranscriptTranslations, useTranslationLayer } from "./api";
 import "./translations.css";
@@ -11,7 +13,11 @@ import "./translations.css";
  * message's translation ("Translation · Local AI · To review"), with approve / edit / reject, or a box to type one.
  * Nothing is shown when no translation layer is chosen. The transcript and the sound are never changed.
  */
-export function TranscriptTranslation({ chat, transcript, name }: { chat: ChatRef; transcript: { id: number; status: string }; name: string }) {
+export function TranscriptTranslation({ chat, transcript, name, seq }: {
+  chat: ChatRef; transcript: { id: number; status: string }; name: string;
+  /** The message that sent the file. */
+  seq?: number | null;
+}) {
   const fid = useId();
   const [params] = useSearchParams();
   const tl = params.get("tl");
@@ -38,7 +44,7 @@ export function TranscriptTranslation({ chat, transcript, name }: { chat: ChatRe
           ) : (
             !editing && (
               <div className="chat-translation-text" lang={layer.target_language}>
-                {row.text}
+                <MarkedText text={row.text} to={chatUrl(chat.code, chat.label, { v: chat.v, msg: seq })} />
               </div>
             )
           )}

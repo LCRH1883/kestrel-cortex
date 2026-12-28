@@ -14,6 +14,7 @@ import docx
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from caseorg_core.cases.models import PartyAddress, ProceedingParty
+from caseorg_core.cases.roles import standing
 from caseorg_core.drafts import wordfile
 from caseorg_legal.register.models import ResponseMatch
 from caseorg_legal.relief.models import ReliefResponse
@@ -83,7 +84,7 @@ def _service(parties: list[ProceedingParty], proceeding, gaps: list[str]) -> lis
             or PartyAddress.objects.filter(party=pp.party, kind=PartyAddress.Kind.SERVICE, proceeding__isnull=True).first()
         )
         if addr is None:
-            gaps.append(Gap(f"No address for service for {pp.party.name} (Case page → Parties → Addresses).", f"case/parties?party={pp.id}"))
+            gaps.append(Gap(f"No address for service for {pp.party.name} (People → Parties & groups → Addresses).", f"case/parties?party={pp.id}"))
             continue
         line = ", ".join(x for x in (addr.line1, addr.line2, addr.city, addr.region, addr.postal_code, addr.country) if x)
         out.append(f"{pp.party.name}: {line}")
@@ -92,6 +93,7 @@ def _service(parties: list[ProceedingParty], proceeding, gaps: list[str]) -> lis
 
 def gather_response(proceeding, family: DocumentFamily, parties: list[ProceedingParty]) -> Form2Content:
     answers = answers_for(proceeding.id, family, parties)
+    named = standing(parties)  # the answers stay with the party they were recorded for
     gaps: list[str] = []
     facts: dict[str, list[str]] = {s: [] for s, _ in FACT_HEADINGS}
     unanswered, mixed = [], []
@@ -134,10 +136,10 @@ def gather_response(proceeding, family: DocumentFamily, parties: list[Proceeding
         answers_label=family.display_label,
         plaintiffs=_parties(proceeding, PLAINTIFF_ROLES),
         defendants=_parties(proceeding, DEFENDANT_ROLES),
-        responding=[p.party.name for p in parties],
+        responding=[p.party.name for p in named],
         facts=facts,
         relief=relief,
-        service_addresses=_service(parties, proceeding, gaps),
+        service_addresses=_service(named, proceeding, gaps),
         gaps=gaps,
     )
 

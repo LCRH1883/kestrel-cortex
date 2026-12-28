@@ -1,52 +1,32 @@
-import { CheckOutlined, ReloadOutlined, SwapOutlined } from "@ant-design/icons";
+import { CheckOutlined, ReloadOutlined, SwapOutlined, UndoOutlined } from "@caseorg/ui/icons";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Checkbox, Input, Modal, Select, Skeleton } from "antd";
+import { Alert, Button, Checkbox, Modal, Select, Skeleton } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { useMenuKit } from "../claims/menuKit";
-import { compareDocumentVersions, confirmParagraphComparison } from "./api";
+import { AmendmentChangeRow, KIND_OPTIONS } from "./AmendmentChangeRow";
+import {
+  clashingAnswers,
+  movesAnything,
+  needsLook,
+  notMoved,
+  toEditable,
+  toInput,
+  withAll,
+  withKind,
+  type EditableMapping,
+} from "./amendmentRows";
+import { asksUser, grouped, listed, pleadedAfter } from "./amendmentSummary";
+import { compareDocumentVersions, confirmParagraphComparison, undoParagraphComparison } from "./api";
 import { compareRowMenu } from "./registerMenus";
 import type {
-  CompareParagraphSummary,
   ConfirmParagraphComparisonResponse,
-  ParagraphMappingItem,
   ParagraphMappingKind,
   RegisterFamilyDetail,
   RegisterVersion,
 } from "./types";
-
-const MAPPING_KIND_OPTIONS: Array<{
-  value: ParagraphMappingKind;
-  label: string;
-  pillClass: string;
-}> = [
-  { value: "unchanged", label: "Unchanged", pillClass: "reg-pill-ok" },
-  { value: "renumbered", label: "Renumbered", pillClass: "reg-pill-accent" },
-  { value: "changed", label: "Changed", pillClass: "reg-pill-warn" },
-  { value: "added", label: "Added", pillClass: "reg-pill-ok" },
-  { value: "removed", label: "Removed", pillClass: "reg-pill-error" },
-  { value: "split", label: "Split", pillClass: "reg-pill-purple" },
-  { value: "merged", label: "Merged", pillClass: "reg-pill-purple" },
-  { value: "uncertain", label: "Uncertain", pillClass: "reg-pill-warn" },
-];
-
-const KIND_META = Object.fromEntries(MAPPING_KIND_OPTIONS.map((k) => [k.value, k])) as Record<
-  ParagraphMappingKind,
-  (typeof MAPPING_KIND_OPTIONS)[number]
->;
-
-interface EditableMapping {
-  key: string;
-  id?: number;
-  old_paragraph_id: number | null;
-  new_paragraph_id: number | null;
-  old_paragraph: CompareParagraphSummary | null;
-  new_paragraph: CompareParagraphSummary | null;
-  kind: ParagraphMappingKind;
-  carry_links: boolean;
-  summary: string;
-}
 
 interface Props {
   code: string;
@@ -54,24 +34,6 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onConfirmed?: (result: ConfirmParagraphComparisonResponse) => void;
-}
-
-function defaultCarryForKind(kind: ParagraphMappingKind): boolean {
-  return kind === "unchanged" || kind === "renumbered";
-}
-
-function toEditable(items: ParagraphMappingItem[]): EditableMapping[] {
-  return items.map((m, idx) => ({
-    key: m.id ? `m-${m.id}` : `row-${idx}-${m.old_paragraph_id ?? "n"}-${m.new_paragraph_id ?? "n"}`,
-    id: m.id,
-    old_paragraph_id: m.old_paragraph_id,
-    new_paragraph_id: m.new_paragraph_id,
-    old_paragraph: m.old_paragraph,
-    new_paragraph: m.new_paragraph,
-    kind: m.kind,
-    carry_links: m.status === "proposed" ? (m.carry_links ?? defaultCarryForKind(m.kind)) : m.carry_links,
-    summary: m.summary ?? "",
-  }));
 }
 
 function formatVersionOption(v: RegisterVersion): string {
@@ -82,17 +44,13 @@ function formatVersionOption(v: RegisterVersion): string {
   return parts.join(" · ");
 }
 
-function snippet(text: string, limit = 240): string {
-  const clean = text.trim();
-  if (clean.length <= limit) return clean;
-  return `${clean.slice(0, limit).trimEnd()}…`;
-}
-
 export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed }: Props) {
   const queryClient = useQueryClient();
 
   const sortedVersions = useMemo(
-    () => [...family.versions].sort((a, b) => a.version_number - b.version_number),
+    // A supplement adds to a version instead of replacing it, so there is nothing to compare.
+    () => family.versions.filter((v) => v.role !== "supplement" || v.version_number === 1)
+      .sort((a, b) => a.version_number - b.version_number),
     [family.versions],
   );
 
@@ -103,6 +61,11 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
   const [recomputing, setRecomputing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Rows whose choices are showing, rows put under "Needs your decision", and the folded same-wording rows. */
+  const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(new Set());
+  const [askKeys, setAskKeys] = useState<ReadonlySet<string>>(new Set());
+  const [showSame, setShowSame] = useState(false);
+  const [pickVersions, setPickVersions] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -115,7 +78,17 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
     setToVersionId(latest?.id ?? null);
     setActivateVersion(false);
     setError(null);
+    setShowSame(false);
+    setPickVersions(false);
   }, [open, family.id, sortedVersions]);
+
+  /** Rows the app could not settle open with their choices showing, at the top; they stay there while edited. */
+  function seed(next: EditableMapping[]) {
+    const ask = new Set(next.filter(asksUser).map((r) => r.key));
+    setRows(next);
+    setAskKeys(ask);
+    setOpenKeys(ask);
+  }
 
   const canCompare = Boolean(open && fromVersionId && toVersionId && fromVersionId !== toVersionId);
 
@@ -128,13 +101,16 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
         recompute: false,
       }),
     enabled: canCompare,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: "always",
   });
 
   // Re-seed on every opening too: the modal stays mounted, so unconfirmed edits from a
   // cancelled session would otherwise reappear over cached data.
   useEffect(() => {
     if (open && compareQuery.data) {
-      setRows(toEditable(compareQuery.data.mappings));
+      seed(toEditable(compareQuery.data.mappings));
     } else if (!open) {
       setRows([]);
     }
@@ -146,13 +122,14 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
     "";
   const canPromote = targetVersionStatus === "proposed" || targetVersionStatus === "draft";
 
-  const kindCounts = useMemo(() => {
-    const counts: Partial<Record<ParagraphMappingKind, number>> = {};
-    for (const r of rows) {
-      counts[r.kind] = (counts[r.kind] ?? 0) + 1;
-    }
-    return counts;
-  }, [rows]);
+  const groups = useMemo(() => grouped(rows, askKeys), [rows, askKeys]);
+  const pleaded = useMemo(() => pleadedAfter(rows), [rows]);
+  const changes = groups.ask.length + groups.changed.length;
+  const showPart = useMemo(
+    () => new Set(rows.map((r) => (r.new_paragraph ?? r.old_paragraph)?.part ?? "")).size > 1,
+    [rows],
+  );
+  const readFromMarks = rows.some((r) => r.new_paragraph?.marks?.struck.length || r.new_paragraph?.marks?.underlined.length);
 
   const navigate = useNavigate();
   const rowMenu = useContextMenuAt();
@@ -163,13 +140,32 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
   }
 
   function handleKindChange(key: string, nextKind: ParagraphMappingKind) {
-    setRows((prev) =>
-      prev.map((r) =>
-        r.key === key
-          ? { ...r, kind: nextKind, carry_links: defaultCarryForKind(nextKind) }
-          : r,
-      ),
-    );
+    setRows((prev) => prev.map((r) => (r.key === key ? withKind(r, nextKind) : r)));
+  }
+
+  const left = useMemo(() => notMoved(rows), [rows]);
+  const clashes = useMemo(() => clashingAnswers(rows), [rows]);
+  const toLookAt = rows.filter(needsLook).length;
+
+  function handleUndo() {
+    if (!fromVersionId || !toVersionId) return;
+    kit.confirm({
+      title: "Undo this comparison?",
+      content:
+        "The links it moved, its document checks and your notes on them are removed, and claims it withdrew are reopened. Links you made yourself stay.",
+      okText: "Undo comparison",
+      onOk: async () => {
+        setError(null);
+        try {
+          await undoParagraphComparison(code, family.id, fromVersionId, toVersionId);
+          queryClient.invalidateQueries({ queryKey: ["register", code] });
+          queryClient.invalidateQueries({ queryKey: ["review-queue", code] });
+          queryClient.invalidateQueries({ queryKey: ["register-compare", code, family.id] });
+        } catch (e) {
+          setError((e as Error).message);
+        }
+      },
+    });
   }
 
   async function handleRecompute() {
@@ -183,7 +179,7 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
         recompute: true,
       });
       queryClient.setQueryData(["register-compare", code, family.id, fromVersionId, toVersionId], fresh);
-      setRows(toEditable(fresh.mappings));
+      seed(toEditable(fresh.mappings));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -200,14 +196,7 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
         from_version_id: fromVersionId,
         to_version_id: toVersionId,
         activate_version: canPromote ? activateVersion : undefined,
-        mappings: rows.map((r) => ({
-          id: r.id,
-          old_paragraph_id: r.old_paragraph_id,
-          new_paragraph_id: r.new_paragraph_id,
-          kind: r.kind,
-          carry_links: r.carry_links,
-          summary: r.summary.trim(),
-        })),
+        mappings: rows.map(toInput),
       });
       queryClient.setQueryData(["register-detail", code, family.id], result.family);
       queryClient.invalidateQueries({ queryKey: ["register", code] });
@@ -226,216 +215,208 @@ export function AmendmentCompareModal({ code, family, open, onClose, onConfirmed
     value: v.id,
     label: formatVersionOption(v),
   }));
+  const named = (id: number | null) => {
+    const v = sortedVersions.find((x) => x.id === id);
+    if (!v) return "";
+    return `version ${v.version_number}${v.meaningful_date ? ` (${formatDate(v.meaningful_date)})` : ""}`;
+  };
+  const sameNumbers = groups.same.map((r) => `¶${(r.new_paragraph ?? r.old_paragraph)?.paragraph_number ?? ""}`);
 
+  function renderRow(row: EditableMapping) {
+    return (
+      <AmendmentChangeRow
+        key={row.key}
+        code={code}
+        row={row}
+        left={left.get(row.old_paragraph_id ?? 0) ?? []}
+        clash={!!row.new_paragraph_id && clashes.has(row.new_paragraph_id)}
+        pleaded={pleaded}
+        open={openKeys.has(row.key)}
+        showPart={showPart}
+        onToggle={() =>
+          setOpenKeys((prev) => {
+            const next = new Set(prev);
+            if (!next.delete(row.key)) next.add(row.key);
+            return next;
+          })
+        }
+        onChange={(next) => updateRow(row.key, next)}
+        onKind={(k) => handleKindChange(row.key, k)}
+        menu={rowMenu.bind(() =>
+          compareRowMenu(
+            kit,
+            code,
+            (path) => {
+              onClose();
+              navigate(path);
+            },
+            { ...row, carry_links: movesAnything(row) },
+            KIND_OPTIONS,
+            {
+              setKind: (k) => handleKindChange(row.key, k),
+              setCarry: (on) => updateRow(row.key, withAll(row, on)),
+            },
+          ),
+        )}
+      />
+    );
+  }
+
+  const loading = compareQuery.isFetching && canCompare;
   return (
     <Modal
       open={open}
       onCancel={onClose}
       footer={null}
-      width="92vw"
-      style={{ top: 24, maxWidth: 1260 }}
-      title={`Compare versions — ${family.display_label}`}
+      width={860}
+      style={{ top: 24 }}
+      title={`What changed — ${family.display_label}`}
       destroyOnHidden
     >
-      <div className="reg-cmp-controls">
-        <label className="reg-cmp-ver-pick">
-          <span>From</span>
-          <Select
-            size="small"
-            style={{ minWidth: 230 }}
-            value={fromVersionId ?? undefined}
-            onChange={(v) => setFromVersionId(v)}
-            options={versionOptions}
-            placeholder="Earlier version…"
-          />
-        </label>
-        <SwapOutlined className="muted" />
-        <label className="reg-cmp-ver-pick">
-          <span>To</span>
-          <Select
-            size="small"
-            style={{ minWidth: 230 }}
-            value={toVersionId ?? undefined}
-            onChange={(v) => setToVersionId(v)}
-            options={versionOptions}
-            placeholder="Amended version…"
-          />
-        </label>
-        <span style={{ flex: 1 }} />
-        <Button
-          size="small"
-          icon={<ReloadOutlined />}
-          disabled={!canCompare || compareQuery.isFetching}
-          loading={recomputing}
-          onClick={handleRecompute}
-        >
-          Recompute
-        </Button>
+      <div className="reg-chg-sub">
+        {canCompare && (
+          <span>
+            {named(toVersionId).replace(/^v/, "V")} compared with {named(fromVersionId)}.
+          </span>
+        )}
+        {sortedVersions.length > 2 || !canCompare ? (
+          <Button type="link" size="small" aria-expanded={pickVersions} onClick={() => setPickVersions((on) => !on)}>
+            Compare other versions
+          </Button>
+        ) : (
+          <Button type="link" size="small" disabled={compareQuery.isFetching} loading={recomputing} onClick={handleRecompute}>
+            Compare again
+          </Button>
+        )}
       </div>
 
-      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 10 }} />}
-      {fromVersionId && toVersionId && fromVersionId === toVersionId && (
-        <Alert
-          type="warning"
-          showIcon
-          title="Select two different versions to compare paragraphs."
-          style={{ marginBottom: 10 }}
-        />
-      )}
-
-      {rows.length > 0 && (
-        <div className="reg-cmp-summary-bar">
-          <span className="muted num">{rows.length} mapping row(s):</span>
-          {MAPPING_KIND_OPTIONS.filter((opt) => (kindCounts[opt.value] ?? 0) > 0).map((opt) => (
-            <span key={opt.value} className={`reg-pill ${opt.pillClass}`}>
-              {opt.label}: <strong className="num">{kindCounts[opt.value]}</strong>
-            </span>
-          ))}
+      {(pickVersions || !canCompare) && (
+        <div className="reg-cmp-controls">
+          <label className="reg-cmp-ver-pick">
+            <span>Earlier</span>
+            <Select
+              size="small"
+              style={{ minWidth: 230 }}
+              value={fromVersionId ?? undefined}
+              onChange={(v) => setFromVersionId(v)}
+              options={versionOptions}
+              placeholder="Earlier version…"
+            />
+          </label>
+          <SwapOutlined className="muted" />
+          <label className="reg-cmp-ver-pick">
+            <span>Amended</span>
+            <Select
+              size="small"
+              style={{ minWidth: 230 }}
+              value={toVersionId ?? undefined}
+              onChange={(v) => setToVersionId(v)}
+              options={versionOptions}
+              placeholder="Amended version…"
+            />
+          </label>
+          <span style={{ flex: 1 }} />
+          <Button
+            size="small"
+            icon={<ReloadOutlined />}
+            disabled={!canCompare || compareQuery.isFetching}
+            loading={recomputing}
+            onClick={handleRecompute}
+          >
+            Compare again
+          </Button>
         </div>
       )}
 
-      {compareQuery.isPending && canCompare ? (
+      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 10 }} />}
+      {fromVersionId && toVersionId && fromVersionId === toVersionId && (
+        <Alert type="warning" showIcon title="Choose two different versions to compare." style={{ marginBottom: 10 }} />
+      )}
+
+      {loading ? (
         <Skeleton active style={{ padding: 12 }} />
       ) : compareQuery.isError ? (
         <Alert type="error" showIcon title={compareQuery.error.message} />
       ) : !canCompare ? null : rows.length === 0 ? (
         <div style={{ padding: 20 }} className="muted">
-          No paragraphs were found in the selected versions. Add structured paragraphs to each version first, then
-          recompute.
+          No paragraphs were found in these versions. Use "Paragraphs and answers" on each version to find its
+          paragraphs first, then compare again.
         </div>
       ) : (
-        <div className="reg-cmp-list">
-          <div className="reg-cmp-head">
+        <>
+          <div className="reg-chg-tally">
             <span>
-              Earlier version (v{compareQuery.data?.from_version.version_number ?? "—"})
+              <strong>
+                {changes === 0 ? "No paragraphs changed" : changes === 1 ? "1 paragraph changed" : `${changes} paragraphs changed`}
+              </strong>
+              {groups.same.length > 0 && ` · ${groups.same.length} ${groups.same.length === 1 ? "is" : "are"} the same`}
             </span>
-            <span>Mapping & link handling</span>
-            <span>
-              Target version (v{compareQuery.data?.to_version.version_number ?? "—"})
-            </span>
+            {readFromMarks && <span className="muted">Read from the strike-outs and underlines in the PDF</span>}
           </div>
-
-          {rows.map((row) => {
-            const meta = KIND_META[row.kind];
-            const oldP = row.old_paragraph;
-            const newP = row.new_paragraph;
-            const claimLinks = oldP?.claim_links ?? [];
-            const respCount = oldP?.response_count ?? 0;
-
-            return (
-              <div
-                key={row.key}
-                className="reg-cmp-row"
-                {...rowMenu.bind(() =>
-                  compareRowMenu(
-                    kit,
-                    code,
-                    (path) => {
-                      onClose();
-                      navigate(path);
-                    },
-                    row,
-                    MAPPING_KIND_OPTIONS,
-                    {
-                      setKind: (k) => handleKindChange(row.key, k),
-                      setCarry: (on) => updateRow(row.key, { carry_links: on }),
-                    },
-                  ),
-                )}
-              >
-                <div className="reg-cmp-para">
-                  {oldP ? (
-                    <>
-                      <div className="reg-cmp-para-head">
-                        <strong>
-                          {oldP.part ? `${oldP.part} ` : ""}¶ {oldP.paragraph_number}
-                        </strong>
-                        {oldP.page_label && <span className="muted">{oldP.page_label}</span>}
-                        {claimLinks.map((cl) => (
-                          <span key={cl.id} className="reg-pill reg-pill-accent mono" title={cl.title}>
-                            {cl.local_id || cl.claim_local_id || `Claim #${cl.claim_id}`}
-                          </span>
-                        ))}
-                        {respCount > 0 && (
-                          <span className="reg-pill reg-pill-warn">
-                            {respCount} {respCount === 1 ? "response" : "responses"}
-                          </span>
-                        )}
-                      </div>
-                      <div className="reg-cmp-para-text">{snippet(oldP.text) || <span className="muted">(empty)</span>}</div>
-                    </>
-                  ) : (
-                    <span className="muted">— No prior paragraph (added)</span>
-                  )}
-                </div>
-
-                <div className="reg-cmp-mid">
-                  <div className="reg-cmp-kind-row">
-                    <span className={`reg-pill ${meta.pillClass}`}>{meta.label}</span>
-                    <Select
-                      size="small"
-                      style={{ flex: 1, minWidth: 118 }}
-                      value={row.kind}
-                      onChange={(v) => handleKindChange(row.key, v as ParagraphMappingKind)}
-                      options={MAPPING_KIND_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                    />
-                  </div>
-                  <Checkbox
-                    checked={row.carry_links}
-                    onChange={(e) => updateRow(row.key, { carry_links: e.target.checked })}
-                  >
-                    <span style={{ fontSize: 12 }}>Carry approved links</span>
-                  </Checkbox>
-                  <Input
-                    size="small"
-                    value={row.summary}
-                    onChange={(e) => updateRow(row.key, { summary: e.target.value })}
-                    placeholder="Summary note…"
-                  />
-                </div>
-
-                <div className="reg-cmp-para">
-                  {newP ? (
-                    <>
-                      <div className="reg-cmp-para-head">
-                        <strong>
-                          {newP.part ? `${newP.part} ` : ""}¶ {newP.paragraph_number}
-                        </strong>
-                        {newP.page_label && <span className="muted">{newP.page_label}</span>}
-                      </div>
-                      <div className="reg-cmp-para-text">{snippet(newP.text) || <span className="muted">(empty)</span>}</div>
-                    </>
-                  ) : (
-                    <span className="muted">— Removed in target version</span>
-                  )}
-                </div>
+          <div className="reg-chg-list">
+            {groups.ask.length > 0 && (
+              <div className="reg-chg-group" role="heading" aria-level={3}>
+                Needs your decision <span className="num">{groups.ask.length}</span>
               </div>
-            );
-          })}
-        </div>
+            )}
+            {groups.ask.map(renderRow)}
+            {groups.ask.length > 0 && groups.changed.length > 0 && (
+              <div className="reg-chg-group" role="heading" aria-level={3}>
+                Other changes <span className="num">{groups.changed.length}</span>
+              </div>
+            )}
+            {groups.changed.map(renderRow)}
+            {groups.same.length > 0 && (
+              <div className="reg-chg-same">
+                <span>
+                  {sameNumbers.length <= 8
+                    ? `${listed(sameNumbers)} ${sameNumbers.length === 1 ? "is" : "are"} the same.`
+                    : `${sameNumbers.length} paragraphs are the same.`}{" "}
+                  Their claims and answers carry over.
+                </span>
+                <Button type="link" size="small" aria-expanded={showSame} onClick={() => setShowSame((on) => !on)}>
+                  {showSame ? "Hide them" : "Show them"}
+                </Button>
+              </div>
+            )}
+            {showSame && groups.same.map(renderRow)}
+          </div>
+        </>
       )}
 
       <div className="reg-cmp-footer">
         <div>
-          {canPromote && (
+          {canPromote ? (
             <Checkbox checked={activateVersion} onChange={(e) => setActivateVersion(e.target.checked)}>
-              Promote target version to active (mark predecessor superseded)
+              Make the amended version the current one (the earlier one becomes superseded)
             </Checkbox>
+          ) : (
+            <span className="muted">Nothing changes until you press Apply.</span>
           )}
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Button size="small" onClick={onClose} disabled={submitting}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {toLookAt > 0 && (
+            <span>
+              {toLookAt === 1 ? "1 removed paragraph" : `${toLookAt} removed paragraphs`} may still be pleaded. Tick "I
+              checked" first.
+            </span>
+          )}
+          {compareQuery.data?.can_undo && (
+            <Button size="small" icon={<UndoOutlined />} onClick={handleUndo} disabled={submitting}>
+              Undo comparison…
+            </Button>
+          )}
+          <Button onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
           <Button
-            size="small"
             type="primary"
             icon={<CheckOutlined />}
-            disabled={!canCompare || compareQuery.isPending}
+            disabled={toLookAt > 0 || !canCompare || compareQuery.isPending || compareQuery.isFetching || compareQuery.isError}
             loading={submitting}
             onClick={handleConfirm}
           >
-            Confirm comparison & update review queue
+            {changes === 0 ? "Apply" : changes === 1 ? "Apply 1 change" : `Apply ${changes} changes`}
           </Button>
         </div>
       </div>

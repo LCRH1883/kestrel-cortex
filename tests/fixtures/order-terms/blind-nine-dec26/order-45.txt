@@ -1,0 +1,17 @@
+parties
+Carys Yewbridge | Yewbridge | applicant
+Moss Ingleford | Ingleford | respondent
+page
+1. The present order is limited to the storm damage at the former mill.
+2. Moss Ingleford must cordon off the east stairwell immediately.
+3. The respondent may appoint an engineer of his choice.
+4. Not later than 6 pm on 03 Feb 2027, the respondent shall provide the applicant with a structural report on the roof.
+5. If the report identifies loose slates, the applicant is required to arrange their removal within forty-eight hours of delivery of the report.
+page
+6. Carys Yewbridge is enjoined from opening the gallery to visitors until the engineer gives written clearance.
+7. The request to demolish the gallery is refused.
+expect
+2 | - | Moss Ingleford
+4 | 2027-02-03 | Moss Ingleford
+5 | - | Carys Yewbridge
+6 | - | Carys Yewbridge

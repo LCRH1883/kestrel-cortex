@@ -1,0 +1,7 @@
+.trash-list li { display: flex; align-items: center; gap: 12px; padding: 11px 8px; }
+.trash-list .compact-actions { margin: 0; flex: none; }
+.trash-list .row-main > .trash-kept { white-space: normal; }
+@media (max-width: 720px) {
+  .trash-list li { flex-wrap: wrap; }
+  .trash-list .row-main { flex-basis: calc(100% - 40px); }
+}

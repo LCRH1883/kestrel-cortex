@@ -4,7 +4,7 @@
 
 import { api, apiDelete, ApiError } from "@caseorg/api-client/api";
 import type { BinderRow } from "../../binders/types";
-import type { Audience, ExportDetail, ExportFormat, ExportKind, ExportRequest, ExportSummary } from "./types";
+import type { Audience, ExportCheckResult, ExportDetail, ExportFormat, ExportKind, ExportRequest, ExportSummary } from "./types";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 const P = (code: string) => `proceedings/${encodeURIComponent(code)}/analysis`;
@@ -21,17 +21,23 @@ export const exKeys = {
   list: (code: string) => ["analysis-exports", code, "list"] as const,
   detail: (code: string, localId: string) => ["analysis-exports", code, "detail", localId] as const,
   editions: (code: string) => ["analysis-exports", code, "editions"] as const,
+  check: (code: string, body: ExportRequest) => ["analysis-exports", code, "check", body] as const,
   picker: (code: string, what: string) => ["analysis-exports", code, "picker", what] as const,
 };
 
 export const exApi = {
-  list: async (code: string) => rows<ExportSummary>(await api<unknown>(`${P(code)}/exports`)),
-  detail: (code: string, localId: string) => api<ExportDetail>(`${P(code)}/exports/${enc(localId)}`),
+  list: async (code: string, signal?: AbortSignal) =>
+    rows<ExportSummary>(await api<unknown>(`${P(code)}/exports`, { signal, cache: "no-store" })),
+  detail: (code: string, localId: string, signal?: AbortSignal) =>
+    api<ExportDetail>(`${P(code)}/exports/${enc(localId)}`, { signal, cache: "no-store" }),
   create: (code: string, body: ExportRequest) =>
     api<ExportSummary>(`${P(code)}/exports`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  /** The numbers of the export this body would make now. Stores nothing. */
+  check: (code: string, body: ExportRequest, signal?: AbortSignal) =>
+    api<ExportCheckResult>(`${P(code)}/exports/check`, { method: "POST", body: JSON.stringify(body), signal, cache: "no-store" }),
   remove: (code: string, localId: string) => apiDelete(`${P(code)}/exports/${enc(localId)}`),
 };
 
@@ -110,22 +116,22 @@ export const KIND_OPTIONS: {
   {
     value: "matrix",
     label: "Issue matrix",
-    hint: "Allegations, elements and propositions with their sources.",
+    hint: "Allegations and their parts, with the sources.",
   },
   {
     value: "relationship",
     label: "Relationship diagrams",
-    hint: "Small focused diagrams with a numbered register.",
+    hint: "Small diagrams with a numbered list.",
   },
   {
     value: "proof",
     label: "Proof outline",
-    hint: "Reasoning steps, their premises and challenges.",
+    hint: "Each step of the reasoning and what challenges it.",
   },
   {
     value: "key_events",
     label: "Key events",
-    hint: "Prioritised events with review notes.",
+    hint: "Top events, with review notes.",
     privateOnly: true,
   },
   {
@@ -136,7 +142,7 @@ export const KIND_OPTIONS: {
   },
 ];
 
-export const PRIVATE_ONLY_REASON = "Private only: it carries review notes and gaps, which are private work product.";
+export const PRIVATE_ONLY_REASON = "It carries review notes and gaps, which are private work product.";
 
 export const AUDIENCE_OPTIONS: {
   value: Audience;
@@ -146,12 +152,12 @@ export const AUDIENCE_OPTIONS: {
   {
     value: "private",
     label: "Private work product",
-    hint: "For you and your team. Includes your notes, gaps and review prompts. Every source still has to be one this case may use privately.",
+    hint: "You and your team. Includes your notes, gaps and review prompts.",
   },
   {
     value: "shareable",
     label: "Shareable court edition",
-    hint: "For the court or other parties. Leaves out anything resting on a source not cleared for sharing, and all private work product: notes, explanations, gaps, review prompts and task text. The files do not say that anything was left out.",
+    hint: "The court or other parties. Your private work is left out.",
   },
 ];
 
@@ -185,7 +191,7 @@ export const FORMAT_LABEL: Record<ExportFormat, string> = {
   zip: "Offline pack (ZIP)",
 };
 
-export const SVG_UNAVAILABLE_REASON = "Not available for this kind: only relationship diagrams and proof outlines include diagrams.";
+export const SVG_UNAVAILABLE_REASON = "Only relationship diagrams and proof outlines have diagrams.";
 
 export function formatsFor(kind: ExportKind): ExportFormat[] {
   return kind === "relationship" || kind === "proof"

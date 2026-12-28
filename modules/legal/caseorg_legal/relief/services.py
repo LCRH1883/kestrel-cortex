@@ -42,6 +42,7 @@ def relief_payload(item: ReliefSought) -> dict:
         "status_label": item.get_status_display(),
         "order": item.order,
         "notes": item.notes,
+        "calculation": item.calculation,
         "claims": [
             {"local_id": l.claim.local_id, "title": l.claim.title}
             for l in item.claim_links.select_related("claim").order_by("claim__order", "claim__id")
@@ -128,4 +129,7 @@ def reorder(proceeding: Proceeding, local_ids: list[str]) -> None:
 def delete_relief(item: ReliefSought) -> None:
     if item.responses.exclude(stance=ReliefResponse.Stance.NOT_ANSWERED).exists():
         raise ReliefError("Another party has answered this item. Mark it Abandoned instead, so the answer keeps its context.")
+    if item.ruling_links.exists():
+        raise ReliefError("A court ruling is linked to this item on a proof map. Remove that link first, or mark the "
+                          "item Abandoned instead.")
     item.delete()

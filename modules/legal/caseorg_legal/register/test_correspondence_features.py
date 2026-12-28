@@ -27,7 +27,7 @@ def client_authed(user):
 
 @pytest.fixture
 def case_setup(db):
-    p = Proceeding.objects.create(code="C1", court="BCSC", court_file_number="S-000008", title="Test Action")
+    p = Proceeding.objects.create(code="C1", court="BCSC", court_file_number="S-260100", title="Test Action")
     alice = Party.objects.create(name="Alice Sample", short_name="Alice")
     bob = Party.objects.create(name="Bob Sample", short_name="Bob")
     carol = Party.objects.create(name="Carol Sample", short_name="Carol")
@@ -48,7 +48,7 @@ def _make_email(user, proceeding: Proceeding, label: str, subject: str, sent_at:
         sha256=f"{label:<64}"[:64].replace(" ", "a"),
         defaults={"size": 64, "media_type": "message/rfc822", "relative_path": f"test/{label}.eml"},
     )
-    item = EvidenceItem.objects.create(label=label, title=subject, created_by=user, area="correspondence")
+    item = EvidenceItem.objects.create(proceeding=proceeding, label=label, title=subject, created_by=user, area="correspondence")
     ver = DocumentVersion.objects.create(
         evidence_item=item,
         number=1,
@@ -199,7 +199,7 @@ def test_letter_templates_and_docx_download(client_authed, case_setup):
         xml = zf.read("word/document.xml").decode("utf-8")
         assert "WITHOUT PREJUDICE" in xml.upper()
         assert "Defendants" in xml
-        assert "S-000008" in xml
+        assert "S-260100" in xml
 
 
 def test_letter_version_download_uses_snapshot_and_checks_entry_and_case(client_authed, case_setup):
@@ -222,7 +222,7 @@ def test_letter_version_download_uses_snapshot_and_checks_entry_and_case(client_
         assert "Replacement body" not in xml
     other = client_authed.post(base, {"subject": "Other letter"}, format="json").json()
     assert client_authed.get(f"{base}/{other['id']}{path}").status_code == 404
-    p2 = Proceeding.objects.create(code="C2", court="BCSC", court_file_number="S-000004", title="Another case")
+    p2 = Proceeding.objects.create(code="C2", court="BCSC", court_file_number="S-260101", title="Another case")
     assert client_authed.get(f"/api/proceedings/{p2.code}/case-correspondence/{letter['id']}{path}").status_code == 404
 
 
@@ -369,3 +369,208 @@ def test_register_party_group_create_and_filter(client_authed, case_setup):
     listed = client_authed.get(f"/api/proceedings/{p.code}/documents?party_group={defendants_group.id}")
     assert listed.status_code == 200
     assert any(item["display_label"] == "Joint Response of the Defendants" for item in listed.json()["items"])
+
+
+def test_letter_requests_track_responses_independently(client_authed, user, case_setup, settings, tmp_path):
+    from caseorg_core.sync.export_scope import ExportScope
+    from caseorg_legal.register.models import CorrespondenceRequestActivity
+
+    settings.VAULT_DIR = tmp_path
+    proceeding, *_ = case_setup
+    base = f"/api/proceedings/{proceeding.code}/case-correspondence"
+
+    def create(url, payload, expected=201):
+        response = client_authed.post(url, payload, format="json")
+        assert response.status_code == expected, response.content
+        return response.json()
+
+    letter = create(base, {"subject": "Request for records", "body_text": "Draft text"})
+    url = f"{base}/{letter['id']}"
+    assert client_authed.get(f"{url}/requests").json() == {"requests": [], "activity": []}
+    draft = letter["versions"][0]
+    create(f"{url}/request-activity", {"kind": "draft", "version_id": draft["id"]})
+
+    dispatch = client_authed.post(f"{url}/upload-version", {
+        "file": SimpleUploadedFile("dispatch.txt", b"Dispatched letter"), "stage": "sent_copy",
+    }, format="multipart")
+    assert dispatch.status_code == 201, dispatch.content
+    copy = next(version for version in dispatch.json()["versions"] if version["stage"] == "sent_copy")
+    create(f"{url}/request-activity", {"kind": "dispatch", "version_id": copy["id"]})
+
+    first, second = [
+        create(f"{url}/requests", {
+            "subject": subject, "responsible_party": "Sample Custodian", "asked_on": "2026-02-01",
+            "deadline": deadline, "deadline_source": "Request letter, paragraph 2",
+        })
+        for subject, deadline in (("Invoices", "2026-03-01"), ("Receipts", "2026-04-01"))
+    ]
+    reply = create(base, {"subject": "Invoices reply", "direction": "incoming", "body_text": "First batch"})
+    reply_url = f"{base}/{reply['id']}"
+    uploaded = client_authed.post(f"{reply_url}/upload-version", {
+        "file": SimpleUploadedFile("reply.txt", b"First batch"), "stage": "received_copy",
+    }, format="multipart")
+    assert uploaded.status_code == 201, uploaded.content
+    version = next(v for v in uploaded.json()["versions"] if v["stage"] == "received_copy")
+    link = {"request_id": first["id"], "entry_id": reply["id"], "version_id": version["id"]}
+    response_activity = create(f"{url}/request-activity", {"kind": "response", **link})
+    activity_ids = {response_activity["id"]}
+    assert ExportScope(user).allowed(CorrespondenceRequestActivity, activity_ids) == activity_ids
+    create(f"{url}/request-activity", {"kind": "partial", "request_id": first["id"]})
+    current = client_authed.get(f"{url}/requests").json()
+    assert [row["status"] for row in current["requests"]] == ["partial", "open"]
+    assert next(row for row in current["activity"] if row["kind"] == "response")["request_id"] == first["id"]
+    assert current["activity"][-1]["actor"] == "corrtest"
+    assert current["activity"][-1]["created_at"]
+    assert client_authed.get(url).json()["status"] == dispatch.json()["status"]
+
+    create(f"{url}/request-activity", {"kind": "close", "request_id": first["id"]})
+    assert [row["id"] for row in client_authed.get(f"{base}/requests").json()] == [second["id"]]
+    create(f"{url}/request-activity", {"kind": "reopen", "request_id": first["id"]})
+    assert [row["id"] for row in client_authed.get(f"{base}/requests").json()] == [first["id"], second["id"]]
+
+    UseGrant.objects.filter(acquisition__evidence_item__label=version["evidence"]["label"]).update(
+        status=UseGrant.Status.REVOKED,
+    )
+    create(f"{url}/request-activity", {"kind": "response", **link}, expected=404)
+    assert "Invoices reply" not in client_authed.get(f"{url}/requests").content.decode()
+    assert not ExportScope(user).allowed(CorrespondenceRequestActivity, activity_ids)
+    assert client_authed.get(reply_url).status_code == 200
+    assert client_authed.get(url).status_code == 200
+
+
+def test_request_and_activity_replay_on_another_device(user, case_setup, settings, tmp_path):
+    from caseorg_core.sync import applier, serializer
+    from caseorg_core.sync.models import SyncDevice
+    from caseorg_core.sync.s3_testing import SPOKE, wipe_synced_rows
+    from caseorg_legal.register.models import CorrespondenceEntry, CorrespondenceRequest, CorrespondenceRequestActivity
+
+    settings.VAULT_DIR = tmp_path
+    proceeding, *_ = case_setup
+    origin = CorrespondenceEntry.objects.create(proceeding=proceeding, subject="Records", created_by=user)
+    request = CorrespondenceRequest.objects.create(
+        origin=origin, subject="Invoices", responsible_party="Sample Custodian",
+        asked_on=date(2026, 2, 1), status="partial", created_by=user,
+    )
+    activity = CorrespondenceRequestActivity.objects.create(
+        origin=origin, request=request, kind="partial", created_by=user,
+    )
+    recorded_at = activity.created_at
+    user.is_staff = True
+    user.save(update_fields=["is_staff"])
+    device, _ = SyncDevice.mint("Request replay desktop", SPOKE, user)
+    changes = serializer.export_changes(device, since=0, limit=500)["changes"]
+    assert {"register.CorrespondenceRequest", "register.CorrespondenceRequestActivity"} <= {
+        change["model"] for change in changes
+    }
+
+    wipe_synced_rows()
+    for _ in range(2):
+        result = applier.apply_batch(changes, default_user=user)
+        assert not result["errors"] and not result["skipped"], result
+    restored = CorrespondenceRequestActivity.objects.get()
+    assert restored.request.status == "partial"
+    assert restored.request.origin == restored.origin
+    assert restored.created_by == user
+    assert restored.created_at == recorded_at
+
+
+def test_the_list_gives_the_first_sentence_of_a_letter_written_here(client_authed, case_setup):
+    p, *_ = case_setup
+    base = f"/api/proceedings/{p.code}/case-correspondence"
+    client_authed.post(base, {"subject": "Reminder", "body_text": "Dear Dana,\n\nI wrote on 21 May 2024. Please answer."},
+                       format="json")
+    client_authed.post(base, {"subject": "Scan"}, format="json")
+    rows = {r["subject"]: r["first_line"] for r in client_authed.get(base).json()["items"]}
+    assert rows == {"Reminder": "I wrote on 21 May 2024.", "Scan": ""}
+
+
+def test_written_letters_follow_the_same_search_and_filters_as_the_mail_list(client_authed, case_setup):
+    p, alice, *_ = case_setup
+    base = f"/api/proceedings/{p.code}/case-correspondence"
+    draft = {
+        "subject": "In-app parcel", "body_text": "Dear Sir,\n" + "a" * 1200 + "\n서명  완료",
+        "from_entries": [{"kind": "party", "id": alice.id}],
+        "to_entries": [{"name": "Mr To", "email": "lee@example.invalid"}],
+        "cc_entries": [{"name": "Ms Copy", "email": "sam@example.invalid"}],
+        "correspondence_date": "2026-04-14", "classification": "privileged",
+    }
+    for letter in [draft, {"subject": "Sent", "status": "sent", "sent_on": "2026-04-15"},
+                   {"subject": "Incoming", "direction": "incoming", "status": "received",
+                    "correspondence_date": "2026-04-13"}]:
+        assert client_authed.post(base, letter, format="json").status_code == 201
+
+    def find(q="", **filters):
+        result = client_authed.get(base, {"written": "1", "q": q, **filters})
+        assert result.status_code == 200
+        assert all("body_text" not in row for row in result.json()["items"])
+        return {row["subject"] for row in result.json()["items"]}
+
+    assert find('from:Alice to:lee to:"Mr To" cc:SAM subject:"app parcel"') == {"In-app parcel"}
+    assert find("서명 완료", **{"from": "Alice", "to": "sam@example.invalid"}) == {"In-app parcel"}
+    assert find("case:C1 type:letter to:sam") == {"In-app parcel"}
+    assert find("to:sam", to="absent") == set()
+    assert find("before:2026-04-15", after="2026-04-15") == {"Sent"}
+    assert find(direction="received") == {"Incoming"}
+    assert find(direction="sent") == {"Sent"}
+    assert find("after:2026-04-14", before="2026-04-14") == set()
+    assert find("before:2026-04-14", after="2026-04-15") == set()
+    assert find("type:letter", type="email") == set()
+    assert find("type:letter") == {"In-app parcel", "Incoming", "Sent"}
+    for channel in ("fax", "memo", "email"):
+        assert client_authed.post(base, {"subject": channel, "channel": channel}, format="json").status_code == 201
+    assert find("type:other") == {"memo"}
+    assert find("type:fax") == {"fax"}
+    assert find("type:email") == {"email"}
+    assert find(has_attachment="1") == set()
+    assert find(privilege="claimed") == set()  # A letter classification is not an evidence assessment.
+    for query in ("case:C2", "cc:lee", "bcc:sam", "type:chat", "privilege:typo", "thread:1",
+                  "tag:Parcel", "has:attachment", "subject:unrelated", "not in this letter"):
+        assert find(query) == set(), query
+
+
+def test_restricted_email_never_reappears_as_a_letter_or_matches_a_hidden_label(client_authed, case_setup, user):
+    p, *_ = case_setup
+    base = f"/api/proceedings/{p.code}/case-correspondence"
+    mail, _ = _make_email(user, p, "COR-0987", "West gate", datetime(2026, 4, 12, 12, tzinfo=timezone.utc))
+    result = client_authed.post(f"{base}/from-email", {"email_label": mail.label}, format="json")
+    assert result.status_code == 201
+    assert client_authed.get(base, {"q": mail.label}).json()["items"]
+    assert not client_authed.get(base, {"written": "1"}).json()["items"]
+    UseGrant.objects.filter(acquisition__evidence_item=mail).update(status=UseGrant.Status.REVOKED)
+    assert not client_authed.get(base, {"written": "1"}).json()["items"]
+    assert not client_authed.get(base, {"q": mail.label}).json()["items"]
+
+
+def test_recipient_lookups_follow_people_not_the_number_of_letters(user, case_setup):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from .correspondence_models import CorrespondenceEntry
+    from .correspondence_reading import list_correspondence_entries
+
+    p, alice, bob, _, group = case_setup
+
+    def create(n):
+        for i in range(n):
+            CorrespondenceEntry.objects.create(
+                proceeding=p, created_by=user, status="draft" if i % 2 else "sent",
+                subject=f"Order {i}", from_entries=[{"kind": "party", "id": alice.pk}],
+                to_entries=[{"kind": "group", "id": group.pk}],
+                cc_entries=[{"kind": "party", "id": bob.pk, "name": f"Copy {i}"}],
+            )
+
+    def read():
+        with CaptureQueriesContext(connection) as captured:
+            result = list_correspondence_entries(p, q="Carol")["items"]
+        for row in result:
+            assert row["from_entries"][0]["id"] == alice.pk
+            assert row["to_entries"][0]["member_names"] == ["Bob", "Carol"]
+            assert row["cc_entries"][0]["name"] == row["subject"].replace("Order", "Copy")
+        return len(captured), len(result)
+
+    create(2)
+    before, n = read()
+    assert n == 2
+    create(8)
+    after, n = read()
+    assert n == 10
+    assert after <= before + 1

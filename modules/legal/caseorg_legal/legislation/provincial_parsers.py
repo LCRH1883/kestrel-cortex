@@ -24,6 +24,8 @@ from datetime import date
 
 from lxml import etree, html as lxml_html
 
+from caseorg_core.extraction import html_encoding, html_layout
+
 from .parser import MAX_TEXT_CHARS, TRUNCATED, ParsedInstrument, ParsedSection, ParseError, _dedupe
 
 MAX_ONTARIO_BYTES = 40 * 1024 * 1024  # the Rules of Civil Procedure answer is ~1.6 MB
@@ -37,7 +39,10 @@ _WS = re.compile(r"[ \t\r\f\v    ​]+")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _TRAILING_SEMIS = re.compile(r"(?:\s+;)+\s*$")
 _ON_LABEL = re.compile(r"^\d+(?:\.\d+)*(?:\s*[-–]\s*\d+(?:\.\d+)*)?[A-Za-z]?$")
-_REPEALED = re.compile(r"^(?:\[?\s*(?:Repealed|Revoked|Spent)\b[^\]]*\]?)[.:]?$", re.IGNORECASE)
+_REPEALED = re.compile(
+    r"(?:Repealed|Revoked|Spent)(?:[.,:]?\s+(?=(?:\d{4}\b|[A-Z]\.|SBC\b|O\.?\s*Reg\b)).+)?[.:]?",
+    re.IGNORECASE,
+)
 
 
 def clean(s: str | None) -> str:
@@ -60,8 +65,10 @@ def _iso_date(raw) -> date | None:
 
 
 def is_repealed(text: str) -> bool:
-    first = text.strip().splitlines()[0] if text.strip() else ""
-    return bool(_REPEALED.match(first.strip())) and len(text.strip().splitlines()) == 1
+    marker = text.strip().removesuffix(".")
+    if marker.startswith("[") and marker.endswith("]"):
+        marker = marker[1:-1].strip()
+    return len(marker.splitlines()) == 1 and bool(_REPEALED.fullmatch(marker))
 
 
 class _Builder:
@@ -69,14 +76,14 @@ class _Builder:
 
     def __init__(self):
         self.sections: list[ParsedSection] = []
-        self.used: set[str] = set()
+        self.used: dict[str, int] = {}
         self.current: dict | None = None
 
     def start(self, label: str, *, heading: str = "", path: str = "", anchor: str = "", lines=None) -> None:
         self.finish()
         if len(self.sections) >= MAX_SECTIONS:
             raise ParseError("The law has more sections than the app accepts.")
-        self.current = {"label": _dedupe(clean(label)[:80] or "Text", self.used), "heading": clean(heading)[:1000],
+        self.current = {"label": _dedupe(clean(label) or "Text", self.used), "heading": clean(heading)[:1000],
                         "path": path[:1000], "anchor": anchor[:120], "lines": list(lines or [])}
 
     def line(self, text: str, depth: int = 0) -> None:
@@ -135,11 +142,13 @@ def parse_html(text: str):
     if not text or not text.strip():
         raise ParseError("The page is empty.")
     try:
-        root = lxml_html.document_fromstring(text, parser=_html_parser())
+        root = lxml_html.document_fromstring(html_encoding.decoded_markup(text), parser=_html_parser())
     except (etree.ParserError, ValueError) as exc:
         raise ParseError("The page could not be read as HTML.") from exc
+    html_layout.remove_hidden(root)
     for bad in root.xpath("//script|//style|//noscript|//template"):
-        bad.drop_tree()
+        if bad.getparent() is not None:
+            bad.drop_tree()
     return root
 
 
@@ -149,20 +158,33 @@ def _classes(el) -> list[str]:
 
 def _on_class(el) -> str:
     """'subsection-e' → 'subsection'; French ('-f') paragraphs → ''."""
-    cls = _classes(el)
-    if not cls:
+    classes = _classes(el)
+    if not classes or "hidden" in classes or any(c.endswith("-f") for c in classes):
         return ""
-    c = cls[0]
-    if c.endswith("-f"):
-        return ""
-    if c.endswith("-e"):
-        c = c[:-2]
-    return c
+    names = [c.removesuffix("-e") for c in classes]
+    # A saved page can put a layout class before its semantic one.
+    for name in names:
+        if name in ON_CLASSES or name.startswith(("schedule", *ON_SKIP_PREFIX)):
+            return name
+    return names[0]
+
+
+def _at_start(node, paragraph) -> bool:
+    """Empty bookmarks and wrappers may precede the printed section number."""
+    while node is not paragraph:
+        parent = node.getparent()
+        if clean(parent.text):
+            return False
+        for sibling in node.itersiblings(preceding=True):
+            if clean(sibling.text_content()) or clean(sibling.tail):
+                return False
+        node = parent
+    return True
 
 
 def _drop_citations(el) -> None:
-    for span in el.xpath('.//*[contains(concat(" ", normalize-space(@class), " "), " citation ")]'):
-        if span.getparent() is not None:
+    for span in el.xpath(".//*[@class]"):
+        if ("citation" in _classes(span) or "citation-e" in _classes(span)) and span.getparent() is not None:
             span.drop_tree()
 
 
@@ -197,6 +219,11 @@ ON_SKIP_PREFIX = ("TOC", "toc", "footnote", "line", "comment", "shorttitle", "re
                   "MsoNormal", "Pfootnote", "chapter", "MsoFootnote")
 
 
+ON_CLASSES = set(ON_HEADINGS) | set(ON_HEADING_CONT) | set(ON_DEPTH) | {
+    "section", "table", "tableheading", "headnote", "headnoteitalic",
+}
+
+
 def looks_like_ontario(root) -> bool:
     n = 0
     for p in root.iter("p"):
@@ -222,8 +249,9 @@ def parse_ontario_html(content: str, *, kind: str, code: str) -> ParsedInstrumen
             if el.xpath('.//p[starts-with(@class, "TOC")]') or "hidden" in _classes(el):
                 continue
             for row in el.iter("tr"):
-                cells = [" ".join(_lines_of(td)) for td in row if td.tag in ("td", "th")]
-                line = " | ".join(cells)
+                if next(row.iterancestors("table"), None) is not el:
+                    continue
+                line = _table_row(row)
                 if line.strip(" |"):
                     b.line(line)
             last_cls = "table"
@@ -261,15 +289,16 @@ def parse_ontario_html(content: str, *, kind: str, code: str) -> ParsedInstrumen
                     anchor = a.get("name")
                     break
             label = ""
-            bold = el.find(".//b")
+            bold = next(el.iter("b", "strong"), None)
             if bold is not None:
-                candidate = clean(bold.text_content())
-                if _ON_LABEL.match(candidate):
+                candidate = clean(bold.text_content()).removesuffix(".")
+                # An emphasized number inside a sentence belongs to its text.
+                if _ON_LABEL.fullmatch(candidate) and _at_start(bold, el):
                     label = candidate
                     bold.drop_tree()
             text = _tidy(" ".join(_lines_of(el)))
             if not label:
-                m = re.match(r"^(\d+(?:\.\d+)*)\s+(.*)$", text)
+                m = re.match(r"^(\d+(?:\.\d+)*[A-Za-z]?)(?:\.?\s+|(?=\(\d)|$)(.*)$", text)
                 if m:
                     label, text = m.group(1), m.group(2)
             if not label:
@@ -511,6 +540,9 @@ def _bc_block(el, depth: int, b: _Builder, *, label: str = "") -> None:
                 first = False
             _bc_block(c, BC_NESTED[name], b, label=num if name != "definition" else "")
         elif name in ("table", "tablegroup"):
+            if first and label:
+                b.line(label, depth)
+                first = False
             for row in c.iter():
                 if _local(row) in ("tablerow", "row", "tr"):
                     cells = [_bc_inline(x) for x in row if _local(x)]
@@ -551,7 +583,9 @@ def parse_bclaws(data: bytes, *, code: str) -> ParsedInstrument:
         if chapter and year:
             out.citation = f"{prefix} {year}, c. {chapter}"
     else:
-        regnum = meta.get("regnum") or meta.get("deposited")
+        regnum = meta.get("regnum")
+        if regnum is None:
+            regnum = meta.get("deposited")
         out.citation = clean("".join(regnum.itertext()))[:200] if regnum is not None else ""
     content = meta.get("content")
     if content is None:
@@ -568,12 +602,14 @@ def parse_bclaws(data: bytes, *, code: str) -> ParsedInstrument:
                 text_el = _bc_child(el, "text")
                 text = _bc_inline(text_el) if text_el is not None else ""
                 head = f"{name.capitalize()} {num}".strip()
+                parent = path.levels.copy()
                 path.set(level, f"{head} — {text}" if text else head)
                 walk(el)
+                path.levels = parent
             elif name == "section":
                 num = _bc_num(el)
                 if not num:
-                    continue
+                    raise ParseError("The BC Laws document contains a section without a number.")
                 note = _bc_child(el, "marginalnote")
                 b.start(num, heading=_bc_inline(note) if note is not None else "", path=str(path),
                         anchor=el.get("id") or "")
@@ -674,6 +710,15 @@ def split_plain_text(text: str, *, kind: str, code: str, skip_lines: tuple[str, 
             continue
         if md and len(md.group(1)) == 1 and not b.sections and b.current is None:
             continue  # the document title
+        # HTML tables and Markdown tables both arrive as pipe-delimited rows.
+        # A year in the first column must never swallow the next numbered section.
+        if line.startswith("|") and line.endswith("|") and len(line) > 1:
+            if pending_heading:
+                loose.append(pending_heading)
+                pending_heading = ""
+            flush_loose(False)
+            b.line(line[1:-1])
+            continue
         st = _STRUCT.match(line)
         if st and (md or len(line) <= 150):
             flush_loose(False)
@@ -735,17 +780,35 @@ _BLOCK_TAGS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
 
 
 def _decode(data: bytes) -> str:
-    for enc in ("utf-8-sig", "cp1252"):
+    hint = html_encoding.declared(data)
+    for enc in ((hint[0],) if hint else ("utf-8-sig", "cp1252")):
         try:
             return data.decode(enc)
-        except UnicodeDecodeError:
+        except (LookupError, ValueError, TypeError):
             continue
     raise ParseError("The file is not readable text.")
+
+
+def _table_row(row) -> str:
+    cells = []
+    for cell in row:
+        if cell.tag in ("td", "th"):
+            for block in cell.iterdescendants():
+                if block.tag in _BLOCK_TAGS:
+                    block.tail = " " + (block.tail or "")
+                    block.text = " " + (block.text or "")
+            cells.append(" ".join(cell.text_content().split()))
+    return " | ".join(cells)
 
 
 def html_plain_text(root) -> str:
     body = root.find("body")
     node = body if body is not None else root
+    for row in reversed(list(node.iter("tr"))):
+        line = _table_row(row)
+        if line.strip(" |"):
+            row.clear(keep_tail=True)
+            row.text = f"| {line} |"
     for el in node.iter():
         if isinstance(el.tag, str) and el.tag in _BLOCK_TAGS:
             el.tail = "\n" + (el.tail or "")
@@ -769,11 +832,16 @@ def parse_upload(data: bytes, filename: str, *, kind: str, code: str, skip_lines
         raise ParseError("The file is larger than 20 MB.")
     if not data.strip():
         raise ParseError("The file is empty.")
-    if b"\x00" in data[:1_000_000]:
+    hint = html_encoding.declared(data)
+    decoded = _decode(data) if hint and hint[1]["encoding_source"] == "bom" else None
+    if decoded is not None:
+        data = decoded.encode("utf-8")
+    if b"\x00" in data:
         raise ParseError("The file is not a text page (it contains binary data).")
-    stripped = data.lstrip()[:200].lower()
-    is_xml = name.endswith(".xml") or (stripped.startswith(b"<?xml") and b"<html" not in data[:2000].lower())
-    if is_xml:
+    head = data[:4096].lstrip().lower()
+    if name.endswith(".xml") or (head.startswith(b"<?xml") and not re.search(rb"<html\b", head)):
+        if decoded is not None:
+            data = html_encoding.decoded_markup(decoded).encode("utf-8")
         refuse_entities(data)
         try:
             root = etree.fromstring(data, _xml_parser())
@@ -782,12 +850,18 @@ def parse_upload(data: bytes, filename: str, *, kind: str, code: str, skip_lines
         ns = etree.QName(root).namespace or ""
         if _local(root) in ("act", "regulation", "reg") and "gov.bc.ca" in ns:
             parsed = parse_bclaws(data, code=code)
-            parsed.kind = kind or parsed.kind
+            if kind and kind != parsed.kind:
+                raise ParseError(f"The BC Laws file is a {parsed.kind}. Check the type selected.")
             return Upload(parsed, True, "bclaws_xml")
-        text = "\n".join(clean(x) for x in "\n".join(root.itertext()).split("\n"))
-        return Upload(split_plain_text(text, kind=kind, code=code, skip_lines=skip_lines), False, "plain_text")
-    text = _decode(data)
-    if "<!entity" in text[:200_000].lower():
+        if _local(root).lower() != "html":
+            text = "\n".join(clean(x) for x in "\n".join(root.itertext()).split("\n"))
+            return Upload(split_plain_text(text, kind=kind, code=code, skip_lines=skip_lines), False, "plain_text")
+        if ns:
+            for node in root.iter(f"{{{ns}}}*"):
+                node.tag = _local(node)
+        decoded = etree.tostring(root, encoding="unicode", method="html")
+    text = decoded if decoded is not None else _decode(data)
+    if "<!entity" in text.lower():
         raise ParseError("The file declares entities, which the app does not read.")
     root = parse_html(text)
     if looks_like_ontario(root):

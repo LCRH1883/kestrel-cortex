@@ -1,0 +1,11 @@
+parties
+Jessa Coldmere | Coldmere | claimant
+Huw Brecklow | Brecklow | defendant
+page
+1. Upon hearing both parties, the claim for loss of trading time is stayed by agreement.
+2. Huw Brecklow must remove the chain across the rear entrance by 8 a.m. on 1 July 2027.
+3. The claimant may use the rear entrance for deliveries in the meantime.
+4. It is further ordered that the claimant keep the turning area clear of pallets for the duration of the stay.
+expect
+2 | 2027-07-01 | Huw Brecklow
+4 | - | Jessa Coldmere

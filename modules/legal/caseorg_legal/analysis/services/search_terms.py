@@ -19,7 +19,8 @@ from django.db import IntegrityError, transaction
 
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 
-from ..models import FactualProposition, Incident, LegalElement, ReviewStatus, SearchTerm
+from ..models import Incident, LegalElement, ReviewStatus, SearchTerm
+from .propositions import visible_propositions
 from .common import AnalysisError
 
 NOT_FOUND = "No such record in this proceeding."
@@ -87,7 +88,7 @@ def resolve_target(proceeding: Proceeding, kind: str, value) -> Target:
                       f"/c/{code}/chronology?event={event.id}")
     if kind == "prop":
         prop = _by_id_or_local(
-            FactualProposition.objects.filter(proceeding=proceeding).exclude(review_status=ReviewStatus.REJECTED),
+            visible_propositions(proceeding).exclude(review_status=ReviewStatus.REJECTED),
             value,
         )
         if prop is None:
@@ -115,9 +116,9 @@ def resolve_target(proceeding: Proceeding, kind: str, value) -> Target:
                       f"/c/{code}/analysis/matrix?claim={quote(el.claim.local_id)}")
     if kind == "item":
         from caseorg_legal.arguments.sources import SourceScope
-        from caseorg_core.documents.models import EvidenceItem
+        from caseorg_core.documents import scope
 
-        item = _by_id_or_local(EvidenceItem.objects.all(), value, local_field="label")
+        item = _by_id_or_local(scope.visible_items(proceeding), value, local_field="label")
         if item is None or not SourceScope(proceeding).item_visible(item.id):
             raise _not_found()
         title = f"{item.label} · {item.title[:120]}" if item.title else item.label

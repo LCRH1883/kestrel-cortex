@@ -1,4 +1,4 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp } from "antd";
 import { useState } from "react";
@@ -26,9 +26,9 @@ export function ClaimAuthorities({ code, localId, uses }: { code: string; localI
     <div>
       <div className="cl-tabbar">
         <span className="cl-hint">
-          Propositions are in your own words. A paragraph can support one argument and be distinguished in another.
+          Propositions are in your own words.
         </span>
-        <Link to={`/c/${code}/authorities`} style={{ whiteSpace: "nowrap" }}>
+        <Link to={`/c/${code}/authorities`} className="nowrap">
           All authorities
         </Link>
         <TextAction icon={<PlusOutlined />} onClick={() => setCiting(true)}>

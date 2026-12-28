@@ -160,6 +160,15 @@ class Evaluator:
         self._sources[revision.id] = out
         return out
 
+    def prime(self, documents) -> None:
+        """Read the sources of many documents' current revisions at once, for a list. A document derived from
+        another one is left to ``source_versions``."""
+        heads = {d.head_id: {} for d in documents if d.head_id and not d.derived_from_id}
+        for link in DocumentSourceLink.objects.filter(revision_id__in=heads).select_related("version__evidence_item"):
+            heads[link.revision_id].setdefault(link.version_id, link.version)
+        for head, seen in heads.items():
+            self._sources.setdefault(head, sorted(seen.values(), key=lambda v: v.id))
+
     def decide_version(self, version: DocumentVersion, destination: str) -> review_policy.Decision:
         key = (version.id, destination)
         if key not in self._decisions:

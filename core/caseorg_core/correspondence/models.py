@@ -6,9 +6,11 @@ The rows here describe what was parsed out of those immutable originals:
 headers, participants, the MIME tree, thread relationships and where in an
 archive a message came from. Attachment occurrences are documents.FamilyLink.
 
-All of it is derived and can be rebuilt from the vault bytes; none of it is
-ever used to rewrite an original.
+Parsed data can be rebuilt from the vault bytes. User classifications are
+stored separately and never rewrite an original.
 """
+
+import uuid
 
 from django.conf import settings
 from django.db import models
@@ -161,6 +163,19 @@ class MimePart(models.Model):
     class Meta:
         ordering = ["message", "order"]
         constraints = [models.UniqueConstraint(fields=["message", "path"], name="uniq_mime_path")]
+
+
+class AttachmentLetterChoice(models.Model):
+    """Case-specific override of filename recognition for one attachment occurrence."""
+
+    proceeding = models.ForeignKey("cases.Proceeding", on_delete=models.CASCADE)
+    part = models.ForeignKey(MimePart, on_delete=models.CASCADE)
+    is_letter = models.BooleanField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["proceeding", "part"], name="unique_case_attachment_letter_choice"),
+        ]
 
 
 class ConversationLink(models.Model):
@@ -401,3 +416,32 @@ class CorrespondenceReceiptSettings(models.Model):
     def current(cls) -> "CorrespondenceReceiptSettings":
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class AttachmentReceiptCorrection(models.Model):
+    """One reviewed correction to a receipt's attachment association."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    proceeding = models.ForeignKey("cases.Proceeding", on_delete=models.PROTECT, related_name="+")
+    parent_acquisition = models.ForeignKey(Acquisition, on_delete=models.PROTECT, related_name="+")
+    parent_version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, related_name="+")
+
+    child_acquisition = models.ForeignKey(Acquisition, on_delete=models.PROTECT, related_name="+")
+    child_version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, related_name="+")
+    locator = models.CharField(max_length=200)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    reason = models.TextField()
+    sources = models.JSONField()
+    supersedes = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="superseded_by",
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["proceeding", "parent_acquisition", "locator"], name="attachment_receipt_lookup"),
+        ]
+
+    @property
+    def association(self):
+        return self.parent_version_id, self.child_acquisition_id, self.child_version_id

@@ -1,0 +1,16 @@
+/* A proposed element: dashed outline plus the word, so the state never rests on colour. */
+.el-proposed {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px dashed var(--c-text-2);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+.el-state {
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}

@@ -1,0 +1,52 @@
+parties
+Norbright Cabinetry Inc. | Norbright | plaintiff
+Anselm Dacosta-Whyte | Mr. Dacosta-Whyte | defendant
+Piedmont Veneer Supply Ltd. | Piedmont | third_party
+page
+SUPREME COURT OF WEST KELLAND
+No. S-51604, Hartsmere Registry
+
+CASE PLAN ORDER
+Before Associate Judge Fennick, 22 September 2027
+
+THIS COURT ORDERS that the following case plan applies:
+
+Document discovery
+1. The plaintiff must serve an amended list of documents by October 22, 2027.
+2. The defendant must serve a list of documents that includes:
+(a) his bank statements for 2025;
+(b) his text messages with Norbright's foreman; and
+(c) photographs of the kitchen taken before 1 May 2025.
+That list is due on November 12, 2027.
+
+Examinations
+3. Each examination for discovery is limited to five hours.
+4. The third party must produce Ms. Odile Grantham for examination as its
+representative no later than January 28, 2028.
+
+Experts
+5. Counsel for the plaintiff shall circulate a joint letter of instruction to the
+proposed expert by December 3, 2027.
+6. The parties are at liberty to retain one joint expert on the moisture content
+of the veneer.
+page
+SUPREME COURT OF WEST KELLAND
+No. S-51604
+
+Trial
+7. The trial is set for ten days beginning on September 11, 2028.
+8. The plaintiff must file a trial certificate at least 14 days but not more than
+28 days before the scheduled trial date.
+9. A further case planning conference will be held by telephone on March 6, 2028
+at 9:00 a.m.
+10. The parties must each file a case plan proposal seven days before that
+conference.
+
+Associate Judge Fennick
+expect
+1 | 2027-10-22 | Norbright Cabinetry Inc.
+2 | 2027-11-12 | Anselm Dacosta-Whyte
+4 | 2028-01-28 | Piedmont Veneer Supply Ltd.
+5 | 2027-12-03 | -
+8 | - | Norbright Cabinetry Inc.
+10 | - | -

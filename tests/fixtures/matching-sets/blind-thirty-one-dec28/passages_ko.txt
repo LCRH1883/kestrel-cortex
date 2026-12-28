@@ -1,0 +1,221 @@
+= t3801 holdout cross
+T | 보수 계획 통지는 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 해솔주택공사 처리 기준에 따라 하자 신고를 접수한 날을 첫날로 삼아 달력일 기준 7일 안에 보수 계획을 알려야 한다. 주말도 일수에 넣는다.
+P | letter | synthetic author | 2026-12-01 | 해솔주택공사 처리 내역 — 하자 신고 접수(2023년 12월 24일), 보수 계획 통지(2023년 12월 29일).
+N:other | 2 | letter | synthetic author | 2026-12-01 | 해솔주택공사 처리 내역 — 하자 신고 접수(2023년 12월 24일), 보수 계획 초안 작성(2023년 12월 29일).
+
+= t3802 holdout cross
+T | 조사 결과를 늦게 보냈다.
+P | report | synthetic author | 2026-12-01 | 누리은행 기록에는 2024년 1월 22일에 이의 신청 접수, 2024년 2월 3일에 조사 결과 발송 순으로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 누리은행 규정상 이의 신청을 받은 날을 첫날로 삼아 토요일과 일요일을 포함해 10일 안에 조사 결과를 보내야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 누리은행 기록에는 2024년 1월 22일에 이의 신청 접수, 2024년 2월 3일에 조사 결과 승인 순으로 적혀 있다.
+
+= t3803 holdout cross
+T | 인수증이 기한 내에 발급됐다.
+P | report | synthetic author | 2026-12-01 | 은하미술관 일정 기록. 2024년 2월 20일 작품 인수 / 2024년 2월 24일 인수증 발급.
+P | letter | synthetic author | 2026-12-01 | 은하미술관 규정에 따르면 작품을 인수한 날의 다음 날을 첫날로 삼아 주말을 포함한 4일 이내에 인수증을 발급해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 은하미술관 일정 기록. 2024년 2월 20일 작품 인수 / 2024년 2월 24일 인수증 발급 예약.
+
+= t3804 holdout cross
+T | 습득 공고가 기한을 넘겨 올라왔다.
+P | report | synthetic author | 2026-12-01 | 새길버스 처리 기준에 따라 분실물을 발견한 날을 첫날로 삼아 달력일 기준 6일 안에 습득 공고를 올려야 한다. 주말도 일수에 넣는다.
+P | letter | synthetic author | 2026-12-01 | 새길버스 업무 일지. 2024년 3월 20일 분실물 발견. 2024년 3월 27일 습득 공고 게시.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 새길버스 업무 일지. 2024년 3월 20일 분실물 발견. 2024년 3월 27일 습득 공고 작성.
+
+= t3805 holdout cross
+T | 관리비 정산이 늦었다.
+P | report | synthetic author | 2026-12-01 | 솔빛관리소 규정상 퇴거를 확인한 날의 다음 날을 첫날로 삼아 토요일과 일요일을 포함해 8일 안에 관리비를 정산해야 한다.
+P | letter | synthetic author | 2026-12-01 | 솔빛관리소 처리 내역 — 퇴거 확인(2024년 4월 18일), 관리비 정산(2024년 4월 29일).
+N:other | 2 | letter | synthetic author | 2026-12-01 | 솔빛관리소 처리 내역 — 퇴거 확인(2024년 4월 18일), 관리비 내역 조회(2024년 4월 29일).
+
+= t3806 holdout cross
+T | 잔액 송금은 제때 이뤄졌다.
+P | report | synthetic author | 2026-12-01 | 다온저축은행 기록에는 2024년 5월 17일에 해지 신청 접수, 2024년 5월 28일에 잔액 송금 순으로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 다온저축은행 규정에 따르면 해지 신청을 받은 날을 첫날로 삼아 주말을 포함한 12일 이내에 잔액을 송금해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 다온저축은행 기록에는 2024년 5월 17일에 해지 신청 접수, 2024년 5월 28일에 송금 계좌 확인 순으로 적혀 있다.
+
+= t3807 holdout cross
+T | 예매자 안내가 기한보다 늦었다.
+P | report | synthetic author | 2026-12-01 | 파도극장 일정 기록. 2024년 6월 15일 공연 취소 결정 / 2024년 6월 21일 예매자 안내.
+P | letter | synthetic author | 2026-12-01 | 파도극장 처리 기준에 따라 공연 취소를 결정한 날을 첫날로 삼아 달력일 기준 5일 안에 예매자에게 알려야 한다. 주말도 일수에 넣는다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 파도극장 일정 기록. 2024년 6월 15일 공연 취소 결정 / 2024년 6월 21일 출연진 안내.
+
+= t3808 holdout cross
+T | 대체편은 기한 안에 공지됐다.
+P | report | synthetic author | 2026-12-01 | 한별철도 규정상 운행을 중단한 날의 다음 날을 첫날로 삼아 토요일과 일요일을 포함해 7일 안에 대체편을 공지해야 한다.
+P | letter | synthetic author | 2026-12-01 | 한별철도 업무 일지. 2024년 7월 14일 운행 중단. 2024년 7월 19일 대체편 공지.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 한별철도 업무 일지. 2024년 7월 14일 운행 중단. 2024년 7월 19일 대체편 협의.
+
+= t3809 holdout cross
+T | 갱신 심사는 제때 시작됐다.
+P | report | synthetic author | 2026-12-01 | 푸른임대센터 규정에 따르면 갱신 서류를 받은 날을 첫날로 삼아 주말을 포함한 10일 이내에 심사를 시작해야 한다.
+P | letter | synthetic author | 2026-12-01 | 푸른임대센터 처리 내역 — 갱신 서류 수령(2024년 8월 12일), 심사 착수(2024년 8월 21일).
+N:other | 2 | letter | synthetic author | 2026-12-01 | 푸른임대센터 처리 내역 — 서류 배송 출발(2024년 8월 12일), 심사 착수(2024년 8월 21일).
+
+= t3810 holdout cross
+T | 거래 기록 정정 기한을 넘겼다.
+P | report | synthetic author | 2026-12-01 | 온샘은행 기록에는 2024년 9월 10일에 오류 확인, 2024년 9월 16일에 거래 기록 정정 순으로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 온샘은행 처리 기준에 따라 오류를 확인한 날의 다음 날을 첫날로 삼아 달력일 기준 4일 안에 거래 기록을 바로잡아야 한다. 주말도 일수에 넣는다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 온샘은행 기록에는 2024년 9월 10일에 오류 의심 신고, 2024년 9월 16일에 거래 기록 정정 순으로 적혀 있다.
+
+= t3811 holdout cross
+T | 선정 명단 공개가 늦었다.
+P | report | synthetic author | 2026-12-01 | 단풍문화재단 일정 기록. 2024년 10월 9일 선정작 확정 / 2024년 10월 17일 선정 명단 공개.
+P | letter | synthetic author | 2026-12-01 | 단풍문화재단 규정상 선정작을 확정한 날을 첫날로 삼아 토요일과 일요일을 포함해 6일 안에 선정 명단을 공개해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 단풍문화재단 일정 기록. 2024년 10월 9일 후보작 추천 / 2024년 10월 17일 선정 명단 공개.
+
+= t3812 holdout cross
+T | 운임은 기한 내에 반환됐다.
+P | report | synthetic author | 2026-12-01 | 노을해운 규정에 따르면 결항을 확정한 날을 첫날로 삼아 주말을 포함한 8일 이내에 운임을 돌려줘야 한다.
+P | letter | synthetic author | 2026-12-01 | 노을해운 업무 일지. 2024년 11월 7일 결항 확정. 2024년 11월 14일 운임 반환.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 노을해운 업무 일지. 2024년 11월 7일 결항 가능성 안내. 2024년 11월 14일 운임 반환.
+
+= t3813 holdout cross
+T | 열쇠 인도가 기한을 넘겼다.
+P | report | synthetic author | 2026-12-01 | 담쟁이주택조합 처리 기준에 따라 입주를 승인한 날의 다음 날을 첫날로 삼아 달력일 기준 12일 안에 열쇠를 넘겨야 한다. 주말도 일수에 넣는다.
+P | letter | synthetic author | 2026-12-01 | 담쟁이주택조합 처리 내역 — 입주 승인(2024년 12월 6일), 열쇠 인도(2024년 12월 20일).
+N:other | 2 | letter | synthetic author | 2026-12-01 | 담쟁이주택조합 처리 내역 — 입주 신청 접수(2024년 12월 6일), 열쇠 인도(2024년 12월 20일).
+
+= t3814 holdout cross
+T | 폐기 증명서 발송은 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 마루은행 기록에는 2025년 1월 4일에 카드 회수, 2025년 1월 6일에 폐기 증명서 발송 순으로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 마루은행 규정상 카드를 회수한 날을 첫날로 삼아 토요일과 일요일을 포함해 5일 안에 폐기 증명서를 보내야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 마루은행 기록에는 2025년 1월 4일에 회수 요청, 2025년 1월 6일에 폐기 증명서 발송 순으로 적혀 있다.
+
+= t3815 holdout cross
+T | 재료비를 제때 돌려줬다.
+P | report | synthetic author | 2026-12-01 | 유리공방 일정 기록. 2025년 2월 2일 수강 취소 접수 / 2025년 2월 9일 재료비 환급.
+P | letter | synthetic author | 2026-12-01 | 유리공방 규정에 따르면 수강 취소를 접수한 날의 다음 날을 첫날로 삼아 주말을 포함한 7일 이내에 재료비를 환급해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 유리공방 일정 기록. 2025년 2월 2일 수강 취소 문의 / 2025년 2월 9일 재료비 환급.
+
+= t3816 holdout cross
+T | 배상액 통보가 늦었다.
+P | report | synthetic author | 2026-12-01 | 이음택배 처리 기준에 따라 파손 판정을 내린 날을 첫날로 삼아 달력일 기준 10일 안에 배상액을 통보해야 한다. 주말도 일수에 넣는다.
+P | letter | synthetic author | 2026-12-01 | 이음택배 업무 일지. 2025년 3월 3일 파손 판정. 2025년 3월 14일 배상액 통보.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 이음택배 업무 일지. 2025년 3월 3일 파손 사진 접수. 2025년 3월 14일 배상액 통보.
+
+= t3817 holdout cross
+T | 지원 여부를 기한 안에 결정했다.
+P | report | synthetic author | 2026-12-01 | 별빛주거지원단 규정상 현장 조사를 마친 날을 첫날로 삼아 토요일과 일요일을 포함해 4일 안에 지원 여부를 결정해야 한다.
+P | letter | synthetic author | 2026-12-01 | 별빛주거지원단 처리 내역 — 현장 조사 완료(2025년 4월 1일), 지원 여부 결정(2025년 4월 2일).
+N:other | 2 | letter | synthetic author | 2026-12-01 | 별빛주거지원단 처리 내역 — 현장 조사 시작(2025년 4월 1일), 지원 여부 결정(2025년 4월 2일).
+
+= t3818 holdout cross
+T | 약정서 교부가 늦었다.
+P | report | synthetic author | 2026-12-01 | 가람은행 기록에는 2025년 4월 30일에 대출 승인, 2025년 5월 7일에 약정서 교부 순으로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 가람은행 규정에 따르면 대출을 승인한 날의 다음 날을 첫날로 삼아 주말을 포함한 6일 이내에 약정서를 교부해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 가람은행 기록에는 2025년 4월 30일에 대출 상담, 2025년 5월 7일에 약정서 교부 순으로 적혀 있다.
+
+= t3819 holdout cross
+T | 대여품 반납은 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 모래예술원 일정 기록. 2025년 5월 29일 전시 종료 / 2025년 6월 4일 대여품 반납.
+P | letter | synthetic author | 2026-12-01 | 모래예술원 처리 기준에 따라 전시를 마친 날을 첫날로 삼아 달력일 기준 8일 안에 대여품을 반납해야 한다. 주말도 일수에 넣는다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 모래예술원 일정 기록. 2025년 5월 29일 전시 개막 / 2025년 6월 4일 대여품 반납.
+
+= t3820 holdout cross
+T | 승객에게 기한이 지나서 연락했다.
+P | report | synthetic author | 2026-12-01 | 푸른항공 규정상 수하물이 도착한 날의 다음 날을 첫날로 삼아 토요일과 일요일을 포함해 12일 안에 승객에게 연락해야 한다.
+P | letter | synthetic author | 2026-12-01 | 푸른항공 업무 일지. 2025년 6월 27일 수하물 도착. 2025년 7월 12일 승객 연락.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 푸른항공 업무 일지. 2025년 6월 27일 수하물 출발. 2025년 7월 12일 승객 연락.
+
+= t3821 holdout cross
+T | 은솔의원은 기한 안에 검사 결과를 알렸다.
+P | report | synthetic author | 2026-12-01 | 은솔의원은 검사를 마친 날을 첫날로 삼아 주말을 포함한 4일 이내에 검사 결과를 알려야 한다.
+P | letter | synthetic author | 2026-12-01 | 검사 완료 2024년 2월 23일. 검사 결과 통지 2024년 2월 26일.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 검사 완료 2024년 2월 23일. 검사 결과 통지 예약 2024년 2월 26일.
+
+= t3822 holdout cross
+T | 다온학교의 장학금 지급은 늦었다.
+P | report | synthetic author | 2026-12-01 | 다온학교는 장학생 확정 다음 날부터 주말을 포함해 5일 안에 장학금을 지급해야 한다.
+P | letter | synthetic author | 2026-12-01 | 2024년 3월 16일 장학생 확정, 2024년 3월 22일 장학금 지급.
+N:other | 1 | report | synthetic author | 2026-12-01 | 다온학교는 장학생 확정 다음 날부터 주말을 포함해 5일 안에 장학금 액수를 공지해야 한다.
+
+= t3823 holdout cross
+T | 서진기술은 시한을 넘겨 도면을 제출했다.
+P | report | synthetic author | 2026-12-01 | 2024년 4월 4일에 설계가 승인됐다. 도면은 2024년 4월 8일에 제출됐다.
+P | letter | synthetic author | 2026-12-01 | 서진기술의 도면 제출 기한은 설계 승인 당일부터 주말을 포함해 3일이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 2024년 4월 4일에 설계가 승인됐다. 초안은 2024년 4월 8일에 작성됐다.
+
+= t3824 holdout cross
+T | 바른상점은 환불 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 반품 입고일 2024년 4월 26일; 환불일 2024년 5월 3일.
+P | letter | synthetic author | 2026-12-01 | 바른상점은 반품이 입고된 다음 날부터 토요일과 일요일을 포함해 7일 안에 환불해야 한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 바른상점은 반품이 입고된 다음 날부터 토요일과 일요일을 포함해 7일 안에 해외 주문만 환불해야 한다.
+
+= t3825 holdout cross
+T | 유림약국은 약을 제때 발송했다.
+P | report | synthetic author | 2026-12-01 | 유림약국은 처방전 접수일을 포함해 주말에도 날짜를 세어 2일 이내에 약을 발송해야 한다.
+P | letter | synthetic author | 2026-12-01 | 처방전 접수 2024년 5월 18일, 약 발송 2024년 5월 19일.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 처방전 문의 2024년 5월 18일, 약 발송 2024년 5월 19일.
+
+= t3827 holdout cross
+T | 가람전기는 기한 내에 배선을 교체했다.
+P | report | synthetic author | 2026-12-01 | 2024년 6월 28일 결함 발견. 2024년 7월 3일 배선 교체.
+P | letter | synthetic author | 2026-12-01 | 가람전기는 결함 발견 당일부터 주말을 포함해 6일 안에 배선을 교체해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 2024년 6월 28일 결함 발견. 2024년 7월 3일 배선 교체 일정 확정.
+
+= t3828 holdout cross
+T | 오름마트는 교환품 배송 기한을 넘겼다.
+P | report | synthetic author | 2026-12-01 | 교환 승인일은 2024년 7월 20일, 교환품 배송 완료일은 2024년 7월 24일이다.
+P | letter | synthetic author | 2026-12-01 | 오름마트는 교환 승인 다음 날부터 주말까지 포함한 3일 안에 교환품 배송을 마쳐야 한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오름마트는 교환 승인 다음 날부터 주말까지 포함한 3일 안에 교환품을 출고해야 한다.
+
+= t3829 holdout cross
+T | 아람병원의 진료비 정산은 늦었다.
+P | report | synthetic author | 2026-12-01 | 아람병원은 퇴원일을 첫날로 계산해 주말 포함 5일 이내에 진료비를 정산해야 한다.
+P | letter | synthetic author | 2026-12-01 | 2024년 8월 8일 퇴원 처리; 2024년 8월 14일 진료비 정산 완료.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 2024년 8월 8일 퇴원 처리; 2024년 8월 14일 정산 내역 재발송.
+
+= t3830 holdout cross
+T | 솔빛대는 성적을 제때 공개했다.
+P | report | synthetic author | 2026-12-01 | 솔빛대는 기말시험 종료 다음 날부터 주말을 포함하여 8일 안에 성적을 공개해야 한다.
+P | letter | synthetic author | 2026-12-01 | 2024년 8월 30일에 기말시험이 끝나고 2024년 9월 7일에 성적이 공개됐다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 솔빛대는 기말시험 종료 다음 날부터 주말을 포함하여 8일 안에 대학원 성적을 공개해야 한다.
+
+= t3831 holdout cross
+T | 해담설비는 점검 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 설치 완료일 2024년 9월 21일. 안전 점검 완료일 2024년 9월 24일.
+P | letter | synthetic author | 2026-12-01 | 해담설비는 설치 완료 당일을 포함해 주말까지 세어 4일 안에 안전 점검을 마쳐야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 설치 완료일 2024년 9월 21일. 안전 점검 착수일 2024년 9월 24일.
+
+= t3832 holdout cross
+T | 푸른서점은 주문 확인서를 늦게 보냈다.
+P | report | synthetic author | 2026-12-01 | 2024년 10월 10일 주문 접수, 2024년 10월 13일 주문 확인서 발송.
+P | letter | synthetic author | 2026-12-01 | 푸른서점은 주문 접수 다음 날부터 토요일과 일요일을 포함해 2일 안에 주문 확인서를 보내야 한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 푸른서점은 주문 접수 다음 날부터 토요일과 일요일을 포함해 2일 안에 도서관 주문에 한해 주문 확인서를 보내야 한다.
+
+= t3833 holdout cross
+T | 누리의료원은 기한을 넘겨 사본을 발급했다.
+P | report | synthetic author | 2026-12-01 | 누리의료원은 신청 접수일부터 그날과 주말을 포함해 7일 이내에 진료 기록 사본을 발급해야 한다.
+P | letter | synthetic author | 2026-12-01 | 사본 신청 접수 2024년 11월 1일; 진료 기록 사본 발급 2024년 11월 9일.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 사본 신청 접수 2024년 11월 1일; 진료 기록 사본 수령 2024년 11월 9일.
+
+= t3835 holdout cross
+T | 태림기공은 보수 작업을 제때 끝냈다.
+P | report | synthetic author | 2026-12-01 | 2024년 12월 12일 고장 신고. 2024년 12월 15일 보수 완료.
+P | letter | synthetic author | 2026-12-01 | 태림기공은 고장 신고 당일부터 주말을 포함해 5일 안에 보수 작업을 끝내야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 2024년 12월 12일 고장 신고. 2024년 12월 15일 보수 자재 입고.
+
+= t3836 holdout cross
+T | 모아문구는 적립 기한을 넘겼다.
+P | report | synthetic author | 2026-12-01 | 구매 확정 2025년 1월 3일, 포인트 적립 2025년 1월 10일.
+P | letter | synthetic author | 2026-12-01 | 모아문구는 구매 확정일 다음 날부터 주말 포함 6일 이내에 포인트를 적립해야 한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 모아문구는 구매 확정일 다음 날부터 주말 포함 6일 이내에 5만 원 이상 주문에 포인트를 적립해야 한다.
+
+= t3837 holdout cross
+T | 새봄센터는 예약을 제때 확정했다.
+P | report | synthetic author | 2026-12-01 | 새봄센터는 상담 신청일을 첫날로 삼고 주말을 포함하여 3일 안에 예약을 확정해야 한다.
+P | letter | synthetic author | 2026-12-01 | 상담 신청일은 2025년 1월 25일이고 예약 확정일은 2025년 1월 27일이다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 상담 신청일은 2025년 1월 25일이고 예약 후보일은 2025년 1월 27일이다.
+
+= t3838 holdout cross
+T | 온유대는 등록금 반환이 늦었다.
+P | report | synthetic author | 2026-12-01 | 온유대는 자퇴 승인 다음 날부터 주말을 포함해 9일 안에 등록금을 반환해야 한다.
+P | letter | synthetic author | 2026-12-01 | 2025년 2월 13일 자퇴 승인; 2025년 2월 23일 등록금 반환.
+N:other | 1 | report | synthetic author | 2026-12-01 | 온유대는 자퇴 승인 다음 날부터 주말을 포함해 9일 안에 신입생에게 등록금을 반환해야 한다.
+
+= t3839 holdout cross
+T | 진솔산업은 시험 보고서를 늦게 냈다.
+P | report | synthetic author | 2026-12-01 | 2025년 3월 7일에 시험이 종료됐다. 시험 보고서는 2025년 3월 12일에 제출됐다.
+P | letter | synthetic author | 2026-12-01 | 진솔산업은 시험 종료일을 포함하여 주말까지 세어 4일 안에 시험 보고서를 제출해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 2025년 3월 7일에 시험이 종료됐다. 시험 보고서는 2025년 3월 12일에 수정됐다.

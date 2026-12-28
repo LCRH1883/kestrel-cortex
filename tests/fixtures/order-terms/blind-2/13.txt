@@ -1,0 +1,60 @@
+parties
+Marlow Freight Ltd | Marlow | plaintiff
+Marlow Freight (Northern) Ltd | Marlow Northern | defendant
+Gethin Marlow | Mr Marlow | defendant
+page
+IN THE HIGH COURT OF JUSTICE
+BUSINESS AND PROPERTY COURTS IN LEEDS
+BUSINESS LIST (ChD)
+
+Claim No. BL-2027-LDS-000912
+
+Before His Honour Judge Ravensdale
+On 4 May 2027
+
+BETWEEN:
+MARLOW FREIGHT LTD Claimant
+and
+(1) MARLOW FREIGHT (NORTHERN) LTD
+(2) GETHIN MARLOW Defendants
+
+PENAL NOTICE
+IF YOU, MARLOW FREIGHT (NORTHERN) LTD OR GETHIN MARLOW, DISOBEY THIS ORDER YOU MAY BE HELD TO BE IN CONTEMPT OF COURT AND MAY BE IMPRISONED, FINED OR HAVE YOUR ASSETS SEIZED.
+
+ORDER FOR AN INTERIM INJUNCTION
+
+UPON the application of the Claimant by notice dated 26 April 2027
+AND UPON the Claimant giving the undertakings in Schedule B
+
+IT IS ORDERED THAT:
+
+1. Until trial or further order the First Defendant must not trade under or use in any advertisement the name "Marlow Freight" without the word "Northern" in letters of equal size.
+
+2. The Second Defendant must not contact any person listed in Schedule A for the purpose of soliciting haulage work.
+
+3. By 4.30pm on 14 May 2027 Marlow Freight (Northern) Ltd must deliver up to the Claimant's solicitors the customer ledger removed from the Claimant's Wakefield depot.
+
+4. Marlow Freight Ltd must by 4.30pm on 18 May 2027 serve a copy of the ledger, once received, on Mr Marlow.
+
+5. The Second Defendant must swear and serve an affidavit stating, to the best of his knowledge:
+(a) who has had the ledger since 2 January 2027;
+(b) what copies have been made; and
+(c) where those copies now are.
+page
+6. Any person served with this order may apply to vary or discharge it on 48 hours' notice to the Claimant's solicitors.
+
+7. Costs reserved.
+page
+SCHEDULE A
+Dunmarsh Aggregates; Fold Lane Dairies; Pryce & Oakhanger
+
+SCHEDULE B
+Undertakings given to the court by the Claimant
+(1) If the court later finds that this order has caused loss to the Defendants, and decides that they should be compensated, the Claimant will comply with any order the court may make.
+(2) The Claimant will issue its claim form as soon as practicable.
+expect
+1 | - | Marlow Freight (Northern) Ltd
+2 | - | Gethin Marlow
+3 | 2027-05-14 | Marlow Freight (Northern) Ltd
+4 | 2027-05-18 | Marlow Freight Ltd
+5 | - | Gethin Marlow

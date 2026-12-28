@@ -15,7 +15,7 @@ export interface FormContext {
   parties: { id: number; name: string; role: string }[];
   claims: ClaimOption[];
   /** Source passages worth offering as optional support. */
-  anchors: { anchor_id: number; label: string; page_start: number | null }[];
+  anchors: { anchor_id: number; label: string; where: string }[];
   memberEventIds: Set<number>;
   onChanged: () => void;
 }
@@ -282,7 +282,7 @@ function RelationForm({ kind, row, ctx, onClose }: { kind: "contributing" | "alt
                 onChange={(v?: number) => setAnchor(v)}
                 options={ctx.anchors.map((a) => ({
                   value: a.anchor_id,
-                  label: `${a.label}${a.page_start ? ` p. ${a.page_start}` : ""}`,
+                  label: `${a.label} ${a.where}`,
                 }))}
               />
             </Prop>

@@ -24,8 +24,7 @@ try {
   }));
   const app = await context.newPage();
   await app.goto(origin + "/archive-page");
-  await app.getByText("Import", { exact: true }).first().click();
-  await app.getByText("Files and documents…").click();
+  await app.locator(".rail-top").getByRole("button", { name: /Add/ }).first().click();
   await app.getByText("Archive a webpage", { exact: true }).click();
   const href = await app.locator("a.cap-bookmarklet").first().getAttribute("href");
   const page = await context.newPage();

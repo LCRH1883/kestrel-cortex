@@ -4,8 +4,8 @@ import { bookmarkletHref, bookmarkletSource } from "./bookmarklet";
 import "./capture.css";
 
 /**
- * How to add the "Send to Case Organizer" browser button: a link to drag to the bookmarks bar, three steps,
- * and the code to paste into a new bookmark where dragging is blocked. Shown in Arguments & law (left panel).
+ * How to add the "Send to Cortex Case" browser button: a link to drag to the bookmarks bar, three steps,
+ * and the code to paste into a new bookmark where dragging is blocked. Shown in Law (left panel).
  */
 export function BrowserButtonPanel() {
   const { message } = AntApp.useApp();

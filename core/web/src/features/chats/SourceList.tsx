@@ -1,15 +1,13 @@
-import { ColumnWidthOutlined, CopyOutlined, MessageOutlined, SettingOutlined } from "@ant-design/icons";
-import { Alert, App as AntApp, Button, Input, Select, Spin } from "antd";
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ColumnWidthOutlined, CopyOutlined, MessageOutlined, SettingOutlined } from "@caseorg/ui/icons";
+import { Alert, App as AntApp, Spin } from "antd";
+import { Fragment, useMemo, useRef, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { chatCompareUrl, chatTimelineUrl, evidenceUrl } from "@caseorg/ui/links/urls";
+import { chatTimelineUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { LIST_ROW_SELECTOR, ListRow, PanelSection } from "@caseorg/ui/shell/parts";
 import { useChatGroups } from "./api";
-import { coverage, PlatformMark, plural, StatusMark } from "./format";
-import { GroupsModal } from "./groups/GroupsModal";
-import { MentionsModal } from "./mentions/MentionsModal";
+import { coverage, PlatformIcon, plural, StatusMark } from "./format";
 import type { ChatGroup, ChatSourceSummary } from "./types";
 
 /** Display order: each saved group's chats under its name, then the rest. ``heads`` maps a row to its heading. */
@@ -54,10 +52,6 @@ export function SourceList({
   const { bind, menu } = useContextMenuAt();
   const saved = useChatGroups(code).data?.groups;
   const { ordered: sources, heads } = useMemo(() => arrange(listed, saved), [listed, saved]);
-  const [finding, setFinding] = useState(false);
-  const [naming, setNaming] = useState(false);
-  const readable = (s: ChatSourceSummary) => s.status === "ready" || s.status === "needs_review";
-  const anchor = (sources.find((s) => s.label === selected && readable(s)) ?? sources.find(readable))?.label;
   const menuFor = (s: ChatSourceSummary) => [
     { key: "open", label: "Open", icon: <MessageOutlined />, onSelect: () => onSelect(s) },
     {
@@ -93,40 +87,11 @@ export function SourceList({
   }
 
   return (
-    <PanelSection title="Filed chats" count={sources.length}>
-      {sources.length > 0 && (
-        <div role="group" aria-label="Chat tools" className="chat-source-actions">
-          <Button type="link" size="small" onClick={() => setNaming(true)} title="People of the case named in messages">
-            Names…
-          </Button>
-          {sources.length > 1 && (
-            <Button
-              type="link"
-              size="small"
-              title="Your export and their copy of one conversation, message by message"
-              onClick={() => navigate(chatCompareUrl(code, { a: selected ?? null }))}
-            >
-              Compare…
-            </Button>
-          )}
-          {sources.length > 1 && (
-            <Button
-              type="link"
-              size="small"
-              onClick={() => setFinding(true)}
-              title="Find chats that are the same conversation"
-            >
-              Find copies and parts…
-            </Button>
-          )}
-        </div>
-      )}
-      {finding && <GroupsModal code={code} anchor={anchor} onClose={() => setFinding(false)} />}
-      {naming && <MentionsModal code={code} onClose={() => setNaming(false)} />}
+    <PanelSection title="In evidence" count={sources.length}>
       {error && <Alert type="error" showIcon title={error} style={{ margin: "0 12px" }} />}
       {loading && <Spin size="small" style={{ display: "block", margin: 16 }} />}
       {!loading && !error && sources.length === 0 && (
-        <p className="muted chat-side-pad">No filed chats in {code} yet.</p>
+        <p className="muted chat-side-pad">No chats in evidence yet.</p>
       )}
       <div ref={ref} className="chat-sources" role="list" aria-label="Chats, ↑↓ to move" onKeyDown={onKeyDown}>
         {menu}
@@ -147,17 +112,16 @@ export function SourceList({
                 tabIndex={i === (index < 0 ? 0 : index) ? 0 : -1}
                 onClick={() => onSelect(s)}
                 aria-label={`${s.title}, ${s.platform_label}, ${plural(s.message_count, "message")}, ${s.status_label}`}
-                title={s.title || s.label}
-                trailing={
-                  <RefLink to={evidenceUrl(code, s.label)} title="Open in the evidence register">
-                    <span className="id">{s.label}</span>
-                  </RefLink>
-                }
+                className="chat-row"
+                title={<><PlatformIcon platform={s.platform} /><span className="chat-row-title">{s.title || s.label}</span></>}
+                meta={<span className="num">{s.message_count.toLocaleString()}</span>}
                 secondary={
-                  <span className="chat-source-meta">
-                    <PlatformMark platform={s.platform} label={s.platform_label} />
-                    <span className="num">{plural(s.message_count, "message")}</span>
+                  <span className="chat-row-lines">
                     <span className="num">{coverage(s.coverage_start, s.coverage_end)}</span>
+                    <span className="chat-row-last">
+                      <span>{s.platform_label}</span>
+                      <RefLink className="id" to={evidenceUrl(code, s.label)} title="Open in the evidence register">{s.label}</RefLink>
+                    </span>
                     {s.status !== "ready" && <StatusMark status={s.status} label={s.status_label} />}
                     {!s.timezone_confirmed && s.status !== "pending" && (
                       <span className="chat-status" title={`Times read as ${s.timezone}; not confirmed`}>
@@ -171,78 +135,6 @@ export function SourceList({
           </Fragment>
         ))}
       </div>
-    </PanelSection>
-  );
-}
-
-/** Left panel: search and sender filter for the open chat (applied in the centre). */
-export function FindSection({
-  q,
-  sender,
-  language = "",
-  languages = [],
-  personFilter,
-  onChange,
-  children,
-}: {
-  q: string;
-  sender: string;
-  /** The language filter in force and its choices (none when no language was detected in this chat). */
-  language?: string;
-  languages?: { value: string; label: string }[];
-  personFilter: ReactNode;
-  onChange: (next: { q?: string; sender?: string; lang?: string }) => void;
-  /** Hits that are not messages (words in voice-note transcripts), for the words last searched. */
-  children?: (searched: string) => ReactNode;
-}) {
-  const [text, setText] = useState(q);
-  // The words last searched for: kept when a transcript hit clears the message filter to jump to its message.
-  const [searched, setSearched] = useState(q);
-  useEffect(() => {
-    setText(q); // Back/Forward changes ?q=
-    if (q) setSearched(q);
-  }, [q]);
-  const active = !!(q || sender || language);
-  return (
-    <PanelSection
-      title="Find in this chat"
-      extra={
-        active ? (
-          <Button
-            type="link"
-            size="small"
-            onClick={() => {
-              setSearched("");
-              onChange({ q: "", sender: "", lang: "" });
-            }}
-          >
-            Clear
-          </Button>
-        ) : undefined
-      }
-    >
-      <div className="chat-find">
-        <Input.Search
-          allowClear
-          placeholder="Words in a message or a sender"
-          aria-label="Search this chat"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onSearch={(v) => {
-            setSearched(v.trim());
-            onChange({ q: v.trim() });
-          }}
-        />
-        <label htmlFor="chat-person">People</label>
-        {personFilter}
-        {languages.length > 0 && (
-          <>
-            <label htmlFor="chat-language">Language</label>
-            <Select id="chat-language" value={language} onChange={(v) => onChange({ lang: v })} options={languages} />
-          </>
-        )}
-      </div>
-      {searched && children?.(searched)}
     </PanelSection>
   );
 }

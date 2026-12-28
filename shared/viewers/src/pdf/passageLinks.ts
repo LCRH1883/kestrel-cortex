@@ -6,6 +6,7 @@ export function refreshPassageLinks(qc: QueryClient, code: string, use: Evidence
   const keys = [
     ["uses", code],
     ["evidence-uses", code],
+    ["evidence-flags", code],
     ["claims", code],
     ["matrix", code],
     ["evidence-linked-cases"],

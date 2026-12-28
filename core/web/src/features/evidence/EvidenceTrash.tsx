@@ -1,10 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Input, Modal, Space } from "antd";
+import { Alert, App, Button, Drawer, Input, Modal, Space } from "antd";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, apiUrl, ApiError, csrfHeader } from "@caseorg/api-client/api";
 import { resetChatAccess } from "../chats/cache";
 import { newRequestId } from "./importQueue";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import { TrashUses } from "./TrashUses";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { DeleteOutlined } from "@caseorg/ui/icons";
+import { EmptyState, PanelSection } from "@caseorg/ui/shell/parts";
 import "./evidence.css";
 
 interface TrashRow {
@@ -65,7 +68,7 @@ export function DeleteEvidenceModal({ code, label, onClose, onRemoved }: {
       void resetChatAccess(qc);
       onRemoved(label);
       void qc.invalidateQueries({ queryKey: ["evidence-trash"] });
-      message.success({ key: `trash-${label}`, content: `${label} moved to Trash. Restore it from the evidence filters.` });
+      message.success({ key: `trash-${label}`, content: `${label} moved to Trash. Restore it from Trash, beside the view tabs.` });
       onClose();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't delete it.");
@@ -87,14 +90,15 @@ export function DeleteEvidenceModal({ code, label, onClose, onRemoved }: {
       closable={!busy}
       destroyOnHidden
     >
-      <p style={{ marginTop: 0 }}>This hides the item and its evidence links in <strong>every case</strong> until you restore it from Trash.
+      <p>This hides the item and its evidence links in <strong>every case</strong> until you restore it from Trash.
         To remove it from {code} only, cancel and use <strong>Move to</strong> instead.</p>
+      {label && <TrashUses code={code} label={label} />}
       {error && <Alert type="error" showIcon title={error} />}
     </Modal>
   );
 }
 
-/** The left panel's Trash: restore an item, or erase it for good after typing its label. */
+/** What is in the Trash: restore an item, or erase it for good after typing its label. */
 export function TrashSection({ code }: { code: string }) {
   const qc = useQueryClient();
   const { message } = App.useApp();
@@ -128,16 +132,16 @@ export function TrashSection({ code }: { code: string }) {
   }
 
   return (
-    <PanelSection title={`Trash · ${rows.length}`}>
+    <PanelSection title="Deleted files" count={rows.length}>
       {rows.map((r) => (
         <div key={r.label} role="group" aria-label={r.label} className="ev-record">
           <div><span className="mono">{r.label}</span> {r.title}</div>
-          {r.reason && <span className="muted">{r.reason}</span>}
-          <Space size={16}>
-            <Button size="small" type="link" style={{ padding: 0 }} loading={restoring === r.label} disabled={!!restoring} onClick={() => void restore(r.label)}>
+          <span className="muted">{[`Deleted ${formatDate(r.trashed_at)}`, r.reason].filter(Boolean).join(" · ")}</span>
+          <Space size={8}>
+            <Button size="small" loading={restoring === r.label} disabled={!!restoring} onClick={() => void restore(r.label)}>
               Restore
             </Button>
-            <Button size="small" type="link" danger style={{ padding: 0 }} disabled={!!restoring} onClick={() => setErasing(r.label)}>
+            <Button size="small" type="text" danger disabled={!!restoring} onClick={() => setErasing(r.label)}>
               Erase…
             </Button>
           </Space>
@@ -145,6 +149,25 @@ export function TrashSection({ code }: { code: string }) {
       ))}
       <EraseModal code={code} label={erasing} onClose={() => setErasing(null)} />
     </PanelSection>
+  );
+}
+
+/** "Trash · N" at the end of the view tabs: opens the Trash list in a drawer. Hidden when Trash is empty. */
+export function TrashButton({ code }: { code: string }) {
+  const [open, setOpen] = useState(false);
+  const trash = useQuery({ queryKey: trashKey(code), queryFn: () => api<TrashRow[]>(`proceedings/${enc(code)}/trash`) });
+  const count = trash.data?.length ?? 0;
+  if (!count && !trash.isError && !open) return null;
+  return (
+    <>
+      <Button size="small" type="text" icon={<DeleteOutlined />} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        {trash.isError ? "Trash" : `Trash · ${count}`}
+      </Button>
+      <Drawer open={open} onClose={() => setOpen(false)} title="Trash" size={360} classNames={{ body: "ev-drawer" }}>
+        <TrashSection code={code} />
+        {!count && !trash.isError && <EmptyState title="Trash is empty" />}
+      </Drawer>
+    </>
   );
 }
 
@@ -206,7 +229,7 @@ function EraseModal({ code, label, onClose }: { code: string; label: string | nu
       } />}
       {p && (
         <>
-          <p style={{ marginTop: 0 }}>These records and files will be permanently erased.</p>
+          <p>These records and files will be permanently erased.</p>
           <dl className="ev-erase-counts">
             {Object.entries(p.counts).map(([kind, n]) => (
               <div key={kind}>
@@ -223,8 +246,8 @@ function EraseModal({ code, label, onClose }: { code: string; label: string | nu
           </p>
         </>
       )}
-      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 12 }} />}
-      <label htmlFor={`${fid}-confirm`} style={{ display: "block", marginBottom: 4 }}>
+      {error && <Alert type="error" showIcon title={error} />}
+      <label htmlFor={`${fid}-confirm`} className="field-label">
         Type <span className="mono">{label}</span> to confirm
       </label>
       <Input id={`${fid}-confirm`} disabled={!p || busy} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />

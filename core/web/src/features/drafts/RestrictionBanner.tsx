@@ -1,9 +1,9 @@
-import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { ExclamationCircleOutlined } from "@caseorg/ui/icons";
 import { App, Button, Input } from "antd";
 import { useState } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { evidenceUrl } from "@caseorg/ui/links/urls";
-import { Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
 import { draftsApi, type DraftDetail, type UseDecision } from "./draftsApi";
 import { useOpenTab } from "./panelSlots";
 import { formatDate, formatDateTime } from "@caseorg/ui/time/zoneTime";
@@ -57,7 +57,7 @@ export function BlockedList({ decision, code }: { decision: UseDecision; code?: 
           ) : (
             b.display
           )}
-          {b.reason_label && <span className="muted"> — {b.reason_label}</span>}
+          {b.reason_label && <span className="muted">, {b.reason_label}</span>}
         </li>
       ))}
     </ul>
@@ -95,7 +95,7 @@ export function RestrictionDetails({
   return (
     <>
       <p className="u4-p">
-        <span className="dot u4-dot-bad" aria-hidden /> Not permitted here. Blocked source{r.blocked_sources.length === 1 ? "" : "s"}:
+        <StatusChip tone="bad">Not permitted here</StatusChip> Blocked source{r.blocked_sources.length === 1 ? "" : "s"}:
       </p>
       <BlockedList decision={r} code={code} />
       <p className="muted u4-p">
@@ -150,7 +150,7 @@ function ApproveForm({ code, draft, onDone }: { code: string; draft: DraftDetail
         maxLength={2000}
       />
       <div>
-        <Button htmlType="submit" size="small" disabled={!reason.trim()} loading={busy}>
+        <Button htmlType="submit" disabled={!reason.trim()} loading={busy}>
           Record approval
         </Button>
       </div>

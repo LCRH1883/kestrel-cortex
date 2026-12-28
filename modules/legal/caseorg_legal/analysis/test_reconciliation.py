@@ -202,3 +202,98 @@ def test_unavailable_optional_allocation_does_not_hide_unrelated_invoice_or_gues
     assert client.get(target, {"payment": transfer.pk}).status_code == 409
     assert preview(client, target, {"payment": transfer.pk, "amount": "10"}).status_code == 409
     assert PaymentAllocation.objects.count() == 1
+
+
+def test_research_totals_count_a_split_and_reversal_once_and_report_missing_rows(user, client):
+    first = reviewed_invoice(user, client, "INV-251", "60")
+    second = reviewed_invoice(user, client, "INV-252", "40")
+    third = reviewed_invoice(user, client, "INV-253", "25")
+    split = payment(user, client, "split.csv", "100")
+    returned = payment(user, client, "returned.csv", "25")
+    refund = payment(user, client, "refund-253.csv", "25", direction="credit", day="2026-05-07")
+    assert allocate(client, first, {"payment": split.pk, "amount": "60"}).status_code == 201
+    assert allocate(client, second, {"payment": split.pk, "amount": "40"}).status_code == 201
+    booked = allocate(client, third, {"payment": returned.pk, "amount": "25"})
+    assert booked.status_code == 201, booked.content
+    [original] = booked.json()["allocations"]
+    assert allocate(client, third, {"payment": refund.pk, "amount": "25", "refund_of": original}).status_code == 201
+
+    from .services.document_jobs import execute
+    from .test_document_jobs import CSV, start
+
+    unverified = ingest(user, CSV.replace(b"10.25", b"10.27"), "unreadable-review.csv")
+    assert process(unverified).status == "ready"
+    job_url, items = start(client, unverified)
+    execute(items.get().pk)
+    row = client.get(job_url + "/results").json()["rows"][0]
+    unresolved = client.post(f"{job_url}/results/{row['id']}/review", {"action": "needs_sources"}, format="json")
+    assert unresolved.status_code == 200, unresolved.content
+
+    # The second currency is reported separately and the revoked source contributes no amount or coverage.
+    usd = accepted(user, client, name="usd.csv", currency="USD")
+    inaccessible = accepted(
+        user, client, b"Date,Description,Debit,Credit,Balance\n2026-05-05,Irrelevant,400,,600\n",
+        name="revoked.csv", currency="CAD",
+    )
+    UseGrant.objects.filter(acquisition__evidence_item=inaccessible.evidence_item).update(status=UseGrant.Status.REVOKED)
+    summary = client.get(f"{LEDGER}/summary", {"before": 1})
+    assert summary.status_code == 200, summary.content
+    result = summary.json()
+    assert [record["currency"] for record in result["totals"]] == ["CAD", "USD"]
+    cad = result["totals"][0]
+    assert cad == {
+        "currency": "CAD", "count": 3, "credits": "25.0000", "debits": "125.0000", "cash_net": "-100.0000",
+        "allocated_debits": "125.0000", "allocated_credits": "0.0000",
+        "refund_debits": "0.0000", "refund_credits": "25.0000", "net_paid": "100.0000", "net_received": "0.0000",
+    }
+    assert result["coverage"]["source_versions"] == 5
+    assert result["coverage"]["counted_transactions"] == 4
+    assert result["coverage"]["complete"] is False
+    assert result["coverage"]["exceptions"]["needs_sources_row"] == 1
+
+    selected = client.get(f"{LEDGER}/summary", {"version": usd.pk}).json()
+    assert [record["currency"] for record in selected["totals"]] == ["USD"]
+    assert selected["coverage"]["source_versions"] == 1
+
+
+def test_research_paths_require_visible_attachment_and_exact_event_account(user, client):
+    from caseorg_core.chronology.services import create_event
+    from caseorg_core.correspondence.fixtures import email_a
+    from caseorg_core.documents.models import FamilyLink
+    from caseorg_core.documents.scope import visible_acquisitions
+
+    decision = payment(user, client, "source-path.csv", "25")
+    anchor = decision.anchor
+    version = anchor.version
+    proceeding = decision.proceeding
+    mail = ingest(user, email_a(), "synthetic-path.eml")
+    attachment = FamilyLink.objects.create(
+        parent_version=mail, child_item=version.evidence_item, child_version=version,
+        child_acquisition=visible_acquisitions(proceeding).get(evidence_item=version.evidence_item, blob=version.blob),
+        role=FamilyLink.Role.ATTACHMENT, locator="1.2", filename="source-path.csv",
+    )
+    create_event(proceeding=proceeding, user=user, description="Uncited date match.",
+                 dates={"precision": "day", "date_start": decision.date})
+    linked = create_event(
+        proceeding=proceeding, user=user, description="Reviewed event with recorded source.",
+        dates={"precision": "unknown"}, source={"anchor_id": anchor.pk, "this_case_only": True},
+    )
+    route = f"{LEDGER}/summary"
+    response = client.get(route, {"decision": decision.pk})
+    assert response.status_code == 200, response.content
+    path, = response.json()["source_paths"]
+    assert path["message"] == {"source": mail.evidence_item.label, "version": mail.number, "attachment_locator": "1.2"}
+    assert path["transaction"]["anchor"] == anchor.pk
+    assert path["event"] == {"id": linked.pk, "account": linked.accounts.get().pk}
+    assert not response.json()["source_paths_limited"]
+
+    # A synthetic link of the wrong relationship type cannot establish provenance.
+    FamilyLink.objects.filter(pk=attachment.pk).update(role=FamilyLink.Role.REFERENCE)
+    assert client.get(route, {"decision": decision.pk}).json()["source_paths"] == []
+    FamilyLink.objects.filter(pk=attachment.pk).update(role=FamilyLink.Role.ATTACHMENT)
+    UseGrant.objects.filter(acquisition__evidence_item=mail.evidence_item, proceeding=proceeding).update(
+        status=UseGrant.Status.REVOKED,
+    )
+    after = client.get(route, {"decision": decision.pk}).json()
+    assert after["source_paths"] == []
+    assert after["coverage"]["counted_transactions"] == 1

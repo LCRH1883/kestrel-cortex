@@ -13,6 +13,8 @@ export const KIND_WORDS: Record<ProofNodeKind, string> = {
   argument: "Argument",
   challenge: "Challenge",
   pin: "Authority",
+  relief: "Relief sought",
+  ruling: "Court ruling",
 };
 
 const SIDE_WORDS: Record<string, string> = { ours: "Our side", opposing: "Opposing", neutral: "Neutral" };
@@ -50,6 +52,12 @@ export const GROUP_WORDS: Record<GroupKind, string> = {
   alternative: "any one of",
   context: "context",
 };
+
+/** Only a ruling box says this. Reviewing a link never does. */
+export const MADE_BY_COURT = "Made by the court";
+
+/** What a link's review state means for the link itself. */
+export const linkReviewWords = (s?: string | null) => (s ? `Link ${s}` : null);
 
 function cap(s: string) {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -99,19 +107,25 @@ export function edgeText(e: ProofEdge): string {
       return "relates to element";
     case "IN_ARGUMENT":
       return "in argument";
+    case "RELIEF_CLAIM":
+      return "claim for relief";
+    case "RELIEF_BASIS":
+      return e.role === "legal" ? "legal basis for" : "factual basis for";
+    case "RULING_ON":
+      return "court ruling linked to";
     default:
       return e.label || String(e.kind).toLowerCase();
   }
 }
 
 /** Line style per edge, so the meaning survives without colour: joint premises solid, alternatives dashed, context
- * dotted; conclusions solid and bold; challenges long-dashed; source citations dash-dot. */
+ * dash-dot; conclusions solid and bold; challenges long-dashed; sources dotted. */
 export function edgeLine(e: ProofEdge): { dash?: string; width: number; className: string } {
   switch (e.kind) {
     case "PREMISE": {
       const k = e.group?.kind ?? "joint";
       if (k === "alternative") return { dash: "7 4", width: 2, className: "pf-e-alt" };
-      if (k === "context") return { dash: "1.5 4", width: 1.5, className: "pf-e-context" };
+      if (k === "context") return { dash: "6 3 1.5 3", width: 1.5, className: "pf-e-context" };
       return { width: 2, className: "pf-e-joint" };
     }
     case "CONCLUDES":
@@ -121,7 +135,12 @@ export function edgeLine(e: ProofEdge): { dash?: string; width: number; classNam
     case "CHALLENGES_PREMISE":
       return { dash: "10 5", width: 2, className: "pf-e-chal" };
     case "CITES":
-      return { dash: "6 3 1.5 3", width: 1.25, className: "pf-e-cite" };
+    case "SUPPORTS":
+    case "CONTRADICTS":
+    case "QUALIFIES":
+      return { dash: "2 4", width: 1.75, className: "pf-e-cite" };
+    case "RULING_ON":
+      return { width: 2.5, className: "pf-e-plain" };
     default:
       return { width: 1.25, className: "pf-e-plain" };
   }
@@ -159,9 +178,10 @@ export function nodeFacts(n: ProofNode, edges: ProofEdge[]): NodeFacts {
     const w = roleWords(role);
     if (w) tags.push(w);
   }
+  if (n.kind === "ruling") tags.push(MADE_BY_COURT);
   if ((n.kind === "use" || n.kind === "anchor") && n.source?.page) tags.push(`p. ${n.source.page}`);
   return {
-    kind: KIND_WORDS[n.kind] ?? n.kind,
+    kind: (n.kind === "ruling" && str("kind_label")) || (KIND_WORDS[n.kind] ?? n.kind),
     id: n.record.local_id ?? null,
     tags,
     proponent: n.proponent ?? null,

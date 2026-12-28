@@ -1,0 +1,47 @@
+# Synthetic date ambiguity and date order
+= datesen1 docx repair
+@ 2026-06-08
+| Date (DD/MM/YYYY) | Action |
+| 04/05/2026 | Replaced the damaged motor. |
+| 06/13/2026 | Cleaned the fan. |
+
+= datesen2 docx diary
+@ 2026-04-30
+April 2026
+| Date | Action |
+| 02/04/2026 | Delivered the printer. |
+| 23/04/2026 | Installed the driver. |
+> 2026-04-02 | Delivered the printer
+> 2026-04-23 | Installed the driver
+
+= datesen3 docx visits
+@ 2026-04-20
+| Date (MM/DD/YYYY) | Notes |
+| 01/03/2026 | Interviewed the client. |
+| 02/04/2026 | Received the records. |
+> 2026-01-03 | Interviewed the client
+> 2026-02-04 | Received the records
+
+= datesen4 docx ledger
+@ 2026-07-11
+| Date | Action |
+| 2026-06-00 | Paid the contractor. |
+| 2026-06-31 | Received the balance. |
+
+= datesen5 docx diary
+@ 2026-04-02
+Work log 2026
+| Date | Work |
+| 8 March | Installed new hinges. |
+| 10 March | Repaired both gates. |
+> 2026-03-08 | Installed new hinges
+> 2026-03-10 | Repaired both gates
+
+= datesen6 docx log
+@ 2026-05-10
+| Date | Notes |
+| 2026-04-03 | Inspected the damaged wall. |
+| 2026-04-04 | |
+| | Replaced the missing panel. |
+> 2026-04-03 | Inspected the damaged wall
+> 2026-04-04 | Replaced the missing panel

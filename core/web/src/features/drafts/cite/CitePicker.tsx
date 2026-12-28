@@ -1,8 +1,11 @@
-import { CaretDownOutlined, CaretRightOutlined, SearchOutlined, WarningOutlined } from "@ant-design/icons";
+import { CaretDownOutlined, CaretRightOutlined, SearchOutlined, WarningOutlined } from "@caseorg/ui/icons";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button, Checkbox, Input, Modal, Radio, Segmented, Spin } from "antd";
+import { Button, Checkbox, Input, Modal, Radio, Spin } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ApiError } from "@caseorg/api-client/api";
 import { citeApi, defaultShortName, isInCase, type CiteFilter, type CiteForm, type CiteFormatted, type CiteSearchRow } from "./citeApi";
+import { readParagraphs, savedPinpoint } from "./paragraphBox";
 import "./cite.css";
 
 interface Props {
@@ -93,6 +96,9 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
   const [shortName, setShortName] = useState("");
   const [shortTouched, setShortTouched] = useState(false);
   const [establish, setEstablish] = useState(false);
+  /** The paragraph typed for the active case, and whether the person confirmed a number the app is not sure of. */
+  const [para, setPara] = useState("");
+  const [looked, setLooked] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -146,13 +152,24 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
     if (!shortTouched) setShortName(authorityLabel ? defaultShortName(authorityLabel) : "");
   }, [authorityLabel, shortTouched]);
 
+  const takesPara = isCase && !row?.pinpoint_id && !!row?.has_text;
+  const authorityId = row?.authority_id;
+  useEffect(() => {
+    setPara("");
+    setLooked(false);
+  }, [authorityId, open]);
+  const typedPara = takesPara ? readParagraphs(para) : undefined;
+  const dPara = useDebounced(para, 250);
+  const saved = typedPara ? savedPinpoint(search.data?.results ?? [], authorityId, typedPara) : undefined;
+
   const dShort = useDebounced(shortName.trim(), 250);
   const fmtParams = row
     ? row.kind === "legislation"
       ? { section: row.section_id, form }
       : {
           authority: row.authority_id,
-          pinpoint: row.pinpoint_id ?? null,
+          pinpoint: row.pinpoint_id ?? saved?.pinpoint_id ?? null,
+          ...(typedPara && !saved ? { pin_start: typedPara.start, pin_end: typedPara.end, typed: looked } : {}),
           form,
           short_name: dShort,
           establish_short: form === "full" && establish,
@@ -161,10 +178,13 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
   const preview = useQuery({
     queryKey: ["cite-format", code, fmtParams],
     queryFn: () => citeApi.format(code, fmtParams!),
-    enabled: open && !!fmtParams,
+    enabled: open && !!fmtParams && typedPara !== null && (!takesPara || dPara === para),
+    retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status < 500),
     placeholderData: keepPreviousData,
   });
-  const ready = !!preview.data && !preview.isPlaceholderData && !preview.isFetching;
+  /** The app did not read this number with certainty: the person looks at the copy and says so. */
+  const unsure = !!typedPara && !saved && !looked && preview.error instanceof ApiError && preview.error.status === 409;
+  const ready = typedPara !== null && (!takesPara || dPara === para) && !!preview.data && !preview.isPlaceholderData && !preview.isFetching;
 
   function insert() {
     if (!ready || !preview.data) return;
@@ -192,7 +212,7 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
 
   function onKeyDown(e: React.KeyboardEvent) {
     const target = e.target as HTMLElement;
-    const inShortName = target.dataset.citeShort === "1";
+    const inShortName = target.dataset.citeShort === "1"; // also the Paragraph box: ← and → move in its text
     if (e.key === "ArrowDown") {
       e.preventDefault();
       move(1);
@@ -253,9 +273,9 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
             }}
             allowClear
           />
-          <Segmented<CiteFilter>
-            size="small"
-            aria-label="Kind"
+          <PickMenu<CiteFilter>
+            outlined
+            label="Show"
             value={kind}
             onChange={(v) => {
               setKind(v);
@@ -323,6 +343,25 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
               { value: "short", label: "Short form" },
             ]}
           />
+          {takesPara && (
+            <label className="cite-short">
+              <span>Paragraph</span>
+              <Input
+                size="small"
+                data-cite-short="1"
+                value={para}
+                placeholder="15 or 15–17"
+                status={typedPara === null ? "error" : undefined}
+                aria-invalid={typedPara === null}
+                aria-describedby="cite-para-note"
+                onChange={(e) => {
+                  setPara(e.target.value);
+                  setLooked(false);
+                }}
+                aria-label="Paragraph"
+              />
+            </label>
+          )}
           {isCase && (
             <>
               <label className="cite-short">
@@ -336,7 +375,7 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
                     setShortTouched(true);
                   }}
                   aria-label="Short name"
-                  style={{ width: 160 }}
+                  className="cite-short"
                 />
               </label>
               <Checkbox checked={establish} disabled={form !== "full"} onChange={(e) => setEstablish(e.target.checked)}>
@@ -346,15 +385,29 @@ export function CitePicker({ code, open, onClose, onInsert }: Props) {
           )}
         </div>
 
+        <div id="cite-para-note" className="cite-para-note" role="status">
+          {typedPara === null && "Type one paragraph, such as 15, or a range, such as 15–17."}
+          {saved && <>Your pinpoint on this paragraph is cited: “{saved.preview}”</>}
+          {(unsure || looked) && typedPara && row && (
+            <>
+              {unsure && <>The app is not sure of this number. </>}
+              <a href={`/c/${code}/authorities?id=${row.authority_id}&part=decision`} target="_blank" rel="noopener noreferrer">Look at the copy</a>{" "}
+              <Checkbox checked={looked} onChange={(e) => setLooked(e.target.checked)}>
+                I looked: the number is right
+              </Checkbox>
+            </>
+          )}
+        </div>
+
         <div className="cite-preview" aria-live="polite">
           <div className="cite-preview-label">Preview · McGill-style</div>
           {!row && <div className="cite-muted">Choose a case, pinpoint or section.</div>}
-          {row && preview.isError && (
+          {row && preview.isError && !unsure && (
             <div className="cite-warn" role="alert">
               <WarningOutlined aria-hidden /> Could not format: {(preview.error as Error).message}
             </div>
           )}
-          {row && preview.data && (
+          {row && preview.data && typedPara !== null && !unsure && (
             <>
               <div className={`cite-preview-text${ready ? "" : " is-stale"}`}>
                 {preview.data.segments.map((s, i) => (s.italic ? <em key={i}>{s.text}</em> : <span key={i}>{s.text}</span>))}

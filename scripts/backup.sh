@@ -7,7 +7,8 @@
 #   1. checks the vault with `manage.py verify_vault` (skip with --skip-verify),
 #   2. stops `worker` and `app`, so no import, save or freeze can change data mid-backup,
 #   3. dumps PostgreSQL with `pg_dump -Fc` inside the `db` container,
-#   4. archives the vault's immutable blobs (not tmp/) through a throwaway container,
+#   4. archives the vault's immutable blobs (every case, the Evidence Inbox and the older single folder; not tmp/)
+#      through a throwaway container,
 #   5. writes manifest.json (time, git commit, row counts, SHA-256 of both files),
 #   6. restarts whatever it stopped, also on failure.
 #
@@ -25,7 +26,7 @@ while [ $# -gt 0 ]; do
     --out) OUT_ROOT="$2"; shift 2 ;;
     -p|--project) PROJECT_ARG="$2"; shift 2 ;;
     --skip-verify) VERIFY=0; shift ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) die "Unknown argument: $1 (see --help)" 2 ;;
   esac
 done
@@ -82,8 +83,10 @@ BLOB_BYTES="$(psql_db "SELECT coalesce(sum(size), 0) FROM documents_blob")"
 
 log "Archiving vault blobs (tmp/ excluded)"
 VAULT_RUN_ARGS=(-v "$OUT:/backup")
-vault_run 'cd /vault && if [ -d blobs ]; then tar -cf /backup/vault.tar blobs; else tar -cf /backup/vault.tar -T /dev/null; fi
-           chown '"$(id -u):$(id -g)"' /backup/vault.tar'
+# Folders are listed too, parents first, so a restore gives them back their owner and mode.
+vault_run "$(vault_places 'case "$d" in */*) echo "${d%%/*}"; echo "${d%/*}" ;; esac >>/tmp/list; find "$d" -type d -o -type f >>/tmp/list')
+           touch /tmp/list; LC_ALL=C sort -u /tmp/list | tar --no-recursion -cf /backup/vault.tar -T -
+           chown $(id -u):$(id -g) /backup/vault.tar"
 VAULT_FILES="$(tar -tf "$OUT/vault.tar" | grep -vc '/$' || true)"
 
 DUMP_SHA="$(sha256_file "$OUT/db.dump")"

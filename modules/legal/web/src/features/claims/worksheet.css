@@ -1,0 +1,286 @@
+/* The claim worksheet: its header buttons, then plain sections down one column. */
+.cl-step {
+  display: inline-flex;
+}
+.cl-step > .ant-btn {
+  padding-inline: 6px;
+}
+.cl-head-act.ant-btn {
+  padding-inline: 8px;
+}
+.cl-step-id {
+  font-variant-numeric: tabular-nums;
+}
+.cl-head-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--c-line);
+}
+/* A narrow window keeps the title: these buttons show their icon, and their name on hover. */
+@media (max-width: 1240px) {
+  .cl-head-act > span:not(.ant-btn-icon),
+  .cl-step-id {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .cl-head-sep,
+  .cl-head-by {
+    display: none;
+  }
+}
+
+.cl-centre {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container: claim / inline-size;
+}
+.cl-sheet {
+  min-height: 100%;
+  padding: 14px 20px 32px 24px;
+}
+.cl-sec + .cl-sec {
+  margin-top: 16px;
+}
+.cl-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-bottom: 6px;
+}
+.cl-sec-head h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.cl-sec-head > .num {
+  color: var(--c-text-3);
+}
+.cl-sec-end {
+  margin-left: auto;
+}
+
+.cl-para + .cl-para {
+  margin-top: 14px;
+}
+.quote.cl-pleaded {
+  padding: 0 0 0 14px;
+  border-left: 3px solid var(--c-line-strong);
+  border-radius: 0;
+  background: none;
+  line-height: 25px;
+}
+.cl-source {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.cl-says {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 20px;
+}
+.cl-say-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.cl-say {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+
+.cl-elements {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--c-line);
+}
+.cl-elements li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-elements li[data-depth="1"] {
+  padding-left: 20px;
+}
+.cl-elements li[data-depth="2"] {
+  padding-left: 40px;
+}
+.cl-elements li[data-depth="3"] {
+  padding-left: 60px;
+}
+.cl-el-label {
+  flex: 1;
+  min-width: 0;
+}
+.cl-el-state {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.cl-callout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+.cl-callout > div {
+  flex: 1;
+  min-width: 0;
+}
+.cl-callout ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+.cl-callout a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+/* The one row of tabs: stays at the top while its content scrolls. */
+.cl-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-top: 8px;
+  background: var(--c-centre);
+}
+.cl-tabs .view-tabs {
+  padding: 0;
+}
+@container claim (max-width: 620px) {
+  .cl-tabs .view-tabs-list {
+    column-gap: 12px;
+  }
+  .cl-tabs .view-tab {
+    gap: 4px;
+  }
+  .cl-tabs .view-tab-count {
+    min-width: 0;
+  }
+}
+@container claim (max-width: 560px) {
+  .cl-tabs .view-tab {
+    font-size: 13px;
+  }
+  .cl-tabs .view-tab-count {
+    padding: 0;
+    background: none;
+  }
+}
+
+/* Passages for the claim beside those against it; one column where there is no room for two. */
+.cl-both {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 20px;
+  align-items: start;
+}
+@container claim (max-width: 520px) {
+  .cl-both {
+    grid-template-columns: 1fr;
+  }
+}
+.cl-evidence {
+  padding-top: 12px;
+}
+.cl-both-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.cl-both-head .cl-link {
+  margin-left: auto;
+}
+.cl-context {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0 4px;
+}
+.cl-row.cl-use {
+  padding: 8px 0;
+}
+.cl-row.cl-use[aria-current="true"] {
+  padding-inline: 10px 6px;
+}
+.cl-use > .quote {
+  padding: 0;
+  background: none;
+  font-size: 15px;
+  line-height: 22px;
+}
+.cl-use-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 13px;
+}
+.cl-use-line .id {
+  color: inherit;
+}
+.cl-use-line .cl-acts {
+  opacity: 0.75;
+}
+.cl-use:is(:hover, :focus-within, [aria-current="true"]) .cl-acts {
+  opacity: 1;
+}
+
+.cl-find {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-find label.cl-line {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.cl-find-field {
+  flex: 1;
+  min-width: 140px;
+}
+.cl-pick-role {
+  width: 180px;
+}
+.cl-pick-event {
+  width: 260px;
+}
+
+/* Right panel, Details: short labels stay beside their values however narrow the panel is. */
+.ws-inspector .cl-details .props {
+  grid-template-columns: var(--prop-label-width) minmax(0, 1fr);
+}
+.ws-inspector .cl-details .props dt:not(:first-child) {
+  margin-top: 0;
+}
+.cl-vlist {
+  display: grid;
+  gap: 10px;
+}
+.cl-count-lines {
+  display: grid;
+  gap: 2px;
+}

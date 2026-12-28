@@ -8,6 +8,8 @@ cells), stable for the same bytes and pipeline. Lines are 1-based, inclusive.
 """
 
 import codecs
+import re
+from datetime import date
 
 from markdown_it import MarkdownIt
 from markdown_it import __version__ as MDIT_VERSION
@@ -15,7 +17,7 @@ from markdown_it import __version__ as MDIT_VERSION
 from . import pdf
 from .pdf import Extracted, SectionText
 
-PIPELINE = "md-v1"
+PIPELINE = "md-v4"
 MAX_SOURCE_CHARS = 4_000_000
 
 
@@ -33,9 +35,11 @@ def decode(raw: bytes) -> tuple[str, dict]:
                 text, facts["encoding"] = raw.decode("cp949"), "cp949"
             except UnicodeDecodeError:
                 text, facts["encoding"] = raw.decode("cp1252", errors="replace"), "cp1252"
-    crlf, lf = text.count("\r\n"), text.count("\n")
-    facts["line_endings"] = "crlf" if crlf and crlf == lf else "mixed" if crlf else "lf" if lf else "none"
-    facts["lines"] = text.count("\n") + (0 if text.endswith("\n") else 1)
+    crlf = text.count("\r\n")
+    counts = {"crlf": crlf, "cr": text.count("\r") - crlf, "lf": text.count("\n") - crlf}
+    kinds = [name for name, count in counts.items() if count]
+    facts["line_endings"] = "mixed" if len(kinds) > 1 else next(iter(kinds), "none")
+    facts["lines"] = sum(counts.values()) + int(bool(text) and not text.endswith(("\r", "\n")))
     return text, facts
 
 
@@ -64,8 +68,27 @@ def _inline_text(token) -> str:
     return "".join(out).strip()
 
 
+def _date_prefix(line, content):
+    """Recover only verified date text consumed as ordered list markers."""
+    match = re.match(r"^ {0,3}((\d{4})\.\s+(\d{1,2})\.\s*(\d{1,2})\.(?=\s|$))", line)
+    if not match:
+        return ""
+    try:
+        date(int(match[2]), int(match[3]), int(match[4]))
+    except ValueError:
+        return ""
+    first = content.partition("\n")[0].strip()
+    if not first or not line.rstrip().endswith(first):
+        return ""
+    # CommonMark may consume only the year, or all three numbers.
+    prefix = line.rstrip()[:-len(first)].lstrip()
+    return prefix if prefix and match[1].startswith(prefix.rstrip()) else ""
+
+
 def blocks_of(text: str) -> list[SectionText]:
-    tokens = parser().parse(text.replace("\r\n", "\n").replace("\r", "\n"))
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    tokens = parser().parse(text)
+    lines = text.split("\n")
     out: list[SectionText] = []
     headings: list[tuple[int, str]] = []
     stack: list[str] = []  # open container types: list_item, blockquote, table cell
@@ -104,7 +127,11 @@ def blocks_of(text: str) -> list[SectionText]:
             body = _inline_text(tok)
             line_map = tok.map or (tokens[i - 1].map if i and tokens[i - 1].map else [0, 0])
             start, end = line_map
-            if pending_heading is not None:
+            if "list_item" in stack and body:
+                body = _date_prefix(lines[start], tok.content) + body
+            if "blockquote" in stack:
+                add(f"L{start + 1}", "quote", body, start, end)
+            elif pending_heading is not None:
                 level = pending_heading
                 headings[:] = [h for h in headings if h[0] < level]
                 add(f"L{start + 1}", "heading", body, start, end)
@@ -116,7 +143,7 @@ def blocks_of(text: str) -> list[SectionText]:
                 cell_index[row] = cell_index.get(row, 0) + 1
                 add(f"L{row + 1}.c{cell_index[row]}", "table_cell", body, row, row + 1)
             else:
-                kind = "list_item" if "list_item" in stack else "quote" if "blockquote" in stack else "paragraph"
+                kind = "list_item" if "list_item" in stack else "paragraph"
                 add(f"L{start + 1}", kind, body, start, end)
         elif t in ("fence", "code_block"):
             start, end = tok.map or (0, 0)
@@ -131,6 +158,8 @@ def extract(src, expected_sha256: str, work_dir, languages: str = "eng+kor") -> 
     pdf.verify_original(src, expected_sha256)
     raw = src.read_bytes()
     text, facts = decode(raw)
+    if "\0" in text:
+        raise pdf.StepFailed("parse", "Cannot read this Markdown encoding reliably.", needs_review=True)
     if len(text) > MAX_SOURCE_CHARS:
         raise pdf.StepFailed("parse", f"Markdown file is too large to index ({len(text)} characters)")
     sections = blocks_of(text)

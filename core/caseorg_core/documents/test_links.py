@@ -16,9 +16,10 @@ BASE = "/api/proceedings/C1/evidence"
 
 
 def _upload(client, text, **kwargs):
+    code = kwargs.get("proceeding", "C1")
     result = upload(client, fixtures.text_pdf([[text]]), **kwargs)
     assert result.status_code == 201, result.content
-    return EvidenceItem.objects.get(label=result.json()["label"])
+    return EvidenceItem.objects.get(proceeding__code=code, label=result.json()["label"])
 
 
 @pytest.fixture
@@ -114,9 +115,12 @@ def test_invalid_type_is_rejected_by_api_and_database(client, pair):  # noqa: F8
 
 def test_only_two_distinct_visible_evidence_items_are_accepted(client, pair):  # noqa: F811
     first, second = pair
-    alias = LabelAlias.objects.create(label="EV-OLD", evidence_item=first)
+    alias = LabelAlias.objects.create(label="EV-OLD", evidence_item=first, proceeding=first.proceeding)
     assert _link(client, first, first).status_code == 400
     assert _link(client, first, alias).status_code == 400
+    # Upload enough items in C2 so `private` has a label that does not exist in C1.
+    for idx in range(2):
+        _upload(client, f"C2 filler {idx}", proceeding="C2")
     private = _upload(client, "Other case", proceeding="C2")
     letter = _upload(client, "Letter", placed_in="correspondence")
     for other in (private, letter):
@@ -166,8 +170,10 @@ def test_hidden_end_hides_link_and_prevents_changes(client, pair, reason):  # no
 
 
 def test_copy_metadata_only_identifies_permitted_sources(client):  # noqa: F811
-    source = _upload(client, "Shared letter", placed_in="correspondence", received_from="Other case",
-                     name="other-case.pdf", proceeding="C2")
+    source = _upload(client, "Shared letter", placed_in="correspondence", received_from="Hidden source",
+                     name="hidden.pdf", proceeding="C1")
+    revoked_acq = source.acquisitions.get()
+    UseGrant.objects.filter(acquisition=revoked_acq).update(status="revoked")
     _upload(client, "Shared letter", received_from="Visible", name="visible.pdf", attach_to=source.label)
     result = client.post(f"{BASE}/{source.label}/mark-as-evidence", {}, format="json")
     assert result.status_code == 201
@@ -223,6 +229,8 @@ def test_group_links_only_to_the_chosen_item_and_skips_repeats(client, pair):  #
 
 def test_group_requires_every_endpoint_in_scope_and_rolls_back_self_link(client, pair):  # noqa: F811
     first, second = pair
+    for idx in range(2):
+        _upload(client, f"C2 filler {idx}", proceeding="C2")
     private = _upload(client, "Another case", proceeding="C2")
     letter = _upload(client, "Letter", placed_in="correspondence")
     hidden = _upload(client, "Sealed item")

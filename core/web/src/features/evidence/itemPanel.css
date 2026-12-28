@@ -1,0 +1,73 @@
+/* One evidence item in the details panel: its origins, versions, uses and what decides whether it goes to court. */
+.ev-drawer.ant-drawer-body { padding: 0; background: var(--c-side); }
+
+.ev-origins { display: grid; gap: 4px; font-size: 13px; line-height: 18px; color: var(--c-text-2); }
+.ev-origins:empty { display: none; }
+
+.ev-privileged-chip,
+.ev-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.ev-privileged-chip { background: var(--c-privileged-bg); color: var(--c-privileged); }
+.ev-rating { border: 1px solid var(--c-line-strong); line-height: 20px; }
+
+.ev-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.ev-tag-chip {
+  padding: 0 6px;
+  border-radius: var(--c-radius-tag);
+  background: var(--c-hover);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.ev-carried > .ant-btn { height: auto; padding: 0; text-align: start; white-space: normal; }
+.ev-conditions { color: var(--c-warn); }
+.ev-sources { display: grid; gap: 12px; }
+
+/* Uses: how the passage bears on the claim, the claim, then the words themselves. */
+.ev-uses { display: grid; gap: 14px; }
+.ev-use { display: grid; gap: 4px; min-width: 0; }
+.ev-use > .cm-more { display: block; }
+.ev-use-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-inline-end: 28px; }
+.ev-use-title { min-width: 0; overflow-wrap: anywhere; }
+.ev-direction { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.ev-direction--supports { color: var(--c-supports); }
+.ev-direction--contradicts { color: var(--c-contradicts); }
+.ev-use-quote {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-text);
+  font: 14px/21px var(--font-serif);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ev-use-quote:hover { background: var(--c-hover); }
+.ev-use-quote:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.ev-use-page { display: block; font: 12px/18px var(--font-sans); color: var(--c-link); text-decoration: underline; }
+
+.ev-preview-tab { display: grid; gap: 10px; padding: 0 var(--inspector-gutter, 16px) 14px; }
+.ev-preview-tab .ev-preview { --preview-height: max(240px, 56dvh); width: 100%; }
+
+.ev-history details + details { margin-top: 6px; }
+.ev-history-full { margin-top: 4px; }
+.ev-history-full[open] > :not(summary) { margin-top: 6px; }
+.ev-history summary { cursor: pointer; }
+
+/* Rows edited in place. */
+.edit-field { display: grid; gap: 6px; }
+.edit-field-actions { display: flex; gap: 4px; }
+.files-suggest { padding: 0 var(--inspector-gutter, 16px) 12px; }
+
+.ev-title-end { white-space: nowrap; }

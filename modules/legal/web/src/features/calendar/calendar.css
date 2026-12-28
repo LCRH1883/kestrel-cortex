@@ -1,0 +1,81 @@
+/* Court dates and calendars (CourtCalendarModal.tsx and its tabs). */
+.cal-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+}
+.cal-tab .ant-table-placeholder .ant-table-cell {
+  color: var(--c-text-2);
+}
+.cal-quiet {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.cal-alert {
+  margin-top: 12px;
+}
+.cal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.cal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cal-pick,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 16px;
+}
+.cal-field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.cal-field > span {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.cal-grow {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.cal-wide.ant-input-number {
+  width: 100%;
+}
+.cal-form {
+  padding: 14px 0;
+  border-block: 1px solid var(--c-line);
+}
+.cal-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.cal-opened {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.cal-form .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.cal-heading {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}

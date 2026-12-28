@@ -1,5 +1,7 @@
+import { LockOutlined } from "@caseorg/ui/icons";
 import { Tooltip } from "antd";
 import type { ReviewFlag } from "@caseorg/api-client/api";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { StatusDot, TONE_CLASS, type Tone } from "./StatusDot";
 
 // Short text and tone per review flag code (labels come from review.policy).
@@ -8,7 +10,7 @@ export const FLAG: Record<string, { short: string; tone: Tone; worded?: boolean 
   sealed: { short: "Sealed", tone: "err" },
   privilege_asserted: { short: "Privileged — not for court", tone: "privileged" },
   privilege_disputed: { short: "Privilege disputed", tone: "warn" },
-  privilege_potential: { short: "Privilege?", tone: "warn" },
+  privilege_potential: { short: "Privilege not decided", tone: "warn" },
   restricted: { short: "Restricted", tone: "warn" },
   // Informational only: a related email/attachment carries its own tag; nothing is blocked.
   family_hold: { short: "Related item tagged", tone: "neutral" },
@@ -16,6 +18,8 @@ export const FLAG: Record<string, { short: string; tone: Tone; worded?: boolean 
   // From another app (documents.item_flags): a copy whose source changed after it was made. Shown with its words
   // even in a table cell, because the mark alone looks like any other warning.
   source_changed: { short: "Source changed", tone: "warn", worded: true },
+  // Passages that wait for a person after the document's text was read again (citations.review_state).
+  passages_to_check: { short: "Check passages", tone: "warn", worded: true },
 };
 
 /**
@@ -53,4 +57,16 @@ export function FlagBadges({ flags, dots = false }: { flags?: ReviewFlag[]; dots
       ))}
     </span>
   );
+}
+
+const CHIP: Partial<Record<Tone, "ok" | "warn" | "bad">> = { ok: "ok", warn: "warn", err: "bad" };
+
+/** The same tags as chips, for the top of an item's details. */
+export function FlagChips({ flags }: { flags?: ReviewFlag[] }) {
+  return (flags ?? []).map((f) => {
+    const flag = FLAG[f.code];
+    const text = flag?.short ?? f.label;
+    if (flag?.tone === "privileged") return <span key={f.code} className="ev-privileged-chip" title={f.label}><LockOutlined />{text}</span>;
+    return <StatusChip key={f.code} tone={CHIP[flag?.tone ?? "neutral"]} title={f.label}>{text}</StatusChip>;
+  });
 }

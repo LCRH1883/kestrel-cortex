@@ -6,9 +6,10 @@ import {
   EyeOutlined,
   FileTextOutlined,
   PlusOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { applicationsUrl, claimUrl, documentsUrl, taskUrl } from "@caseorg/ui/links/urls";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { copyItem, copyLinkItem, newTabItem, tidy, type MenuKit } from "../claims/menuKit";
 import { formatHearingTime } from "./hearingTime";
 import {
@@ -27,7 +28,7 @@ type Go = (path: string) => void;
 const divider = (key: string): ContextMenuItem => ({ type: "divider", key });
 
 /** "Set status ▸" with the current status ticked and disabled. */
-function statusSubmenu(
+export function statusSubmenu(
   options: readonly { value: string; label: string }[],
   current: string,
   onSet: (status: string) => void,
@@ -47,7 +48,7 @@ function statusSubmenu(
   };
 }
 
-/** An application in the left list. */
+/** An application in the list. */
 export function applicationRowMenu(
   kit: MenuKit,
   code: string,
@@ -151,9 +152,9 @@ export function determinationMenu(
   recordResult: () => void,
 ): ContextMenuItem[] {
   const dates = [
-    det.pronounced_on && `Pronounced ${det.pronounced_on}`,
-    det.entered_on && `Entered ${det.entered_on}`,
-    det.reasons_released_on && `Reasons ${det.reasons_released_on}`,
+    det.pronounced_on && `Pronounced ${formatDate(det.pronounced_on)}`,
+    det.entered_on && `Entered ${formatDate(det.entered_on)}`,
+    det.reasons_released_on && `Reasons ${formatDate(det.reasons_released_on)}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -177,10 +178,11 @@ export function termMenu(
   code: string,
   go: Go,
   term: OrderTermItem,
-  a: { setStatus: (status: string) => void; createTask: () => void; busy: boolean },
+  a: { open?: () => void; setStatus: (status: string) => void; createTask: () => void; busy: boolean },
 ): ContextMenuItem[] {
   const busy = a.busy ? { disabled: true, reason: "Saving…" } : {};
   return tidy([
+    !!a.open && { key: "open", label: "Open as a requirement", icon: <EyeOutlined />, onSelect: a.open },
     { ...statusSubmenu(ORDER_TERM_STATUS_OPTIONS, term.status, a.setStatus), ...busy },
     term.linked_task_id
       ? {
@@ -192,6 +194,6 @@ export function termMenu(
       : { key: "task", label: "Create task", icon: <CheckSquareOutlined />, ...busy, onSelect: a.createTask },
     divider("d-copy"),
     copyItem(kit, "copy-text", "Copy term wording", term.exact_text),
-    !!term.due_date && copyItem(kit, "copy-due", "Copy due date", term.due_date),
+    !!term.due_date && copyItem(kit, "copy-due", "Copy due date", formatDate(term.due_date)),
   ]);
 }

@@ -4,7 +4,7 @@ the address for service, and the lawyer who signed it (with the firm named in th
 Pure text parsing, so it can be tested without files. The result is a proposal; nothing is saved here.
 BC Supreme Court pleadings print, near the top:
 
-    No. S-000007
+    No. S-123456
     Vancouver Registry
     In the Supreme Court of British Columbia
     Between
@@ -36,7 +36,7 @@ ROLE_WORDS = {
 }
 ROLE_RE = re.compile(
     r"^\s*(plaintiffs?|defendants?|petitioners?|respondents?|third\s+part(?:y|ies)|"
-    r"plaintiffs?\s+by\s+counterclaim|defendants?\s+by\s+counterclaim)\s*$",
+    r"(?:plaintiffs?|defendants?)\s+by\s+(?:way\s+of\s+)?counterclaim)\s*$",
     re.IGNORECASE,
 )
 SERVICE_RE = re.compile(r"^\s*(?!fax|e-?mail)([\w’'\s]*?)address\s+for\s+service\s*:?\s*(.*)$", re.IGNORECASE)
@@ -138,7 +138,7 @@ def _style(lines: list[str]) -> list[StyledParty]:
             out += [StyledParty(n, role) for n in _split_names(names) if role]
             names = []
             continue
-        if re.match(r"^\s*(notice|response|petition|reply|counterclaim)\b", line, re.IGNORECASE) and out:
+        if re.match(r"^\s*(notice|response|petition|reply|counterclaim|third\s+party\s+notice)\b", line, re.IGNORECASE) and out:
             break  # the document's own title follows the style of proceeding
         names.append(line)
         if len(names) > 12:

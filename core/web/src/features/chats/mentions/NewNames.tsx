@@ -67,7 +67,7 @@ function AskOneChat({ code, label }: { code: string; label: string }) {
       {flow.runId && !r && <Spin />}
       {r && (
         <div className="chat-assist">
-          <RunHead run={r} working={flow.working} onAgain={flow.reset} readyText="answered: the names are in the list below" />
+          <RunHead chat={{ code, label }} run={r} working={flow.working} onAgain={flow.reset} readyText="answered: the names are in the list below" />
           {p && (
             <p className="chat-small" role="status">
               Messages {p.from_seq}–{p.to_seq} of {p.last_message} read. {plural(p.added, "new name")} added to the

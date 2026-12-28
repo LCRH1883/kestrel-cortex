@@ -16,9 +16,9 @@ SSH, BASE, REPO = [], '', ''
 LEGACY = ['sha256:aa25f5dcc82214c15a7a8a4cf4516e7692da8669cf67d1354747533cf2531d9a',
           'sha256:adc787cd931fb0ef258743e5b3f136e7d45ade15339e26422142aad7b89f91c8']
 # Reviewed schema for each release line, newest first. Add a row with every reviewed migration set.
-SCHEMAS = [((0,9,26),'s-203-1eab82'), ((0,9,25),'s-196-2e0dcd'), ((0,9,24),'s-192-f6361c'), ((0,9,23),'s-187-921f36'), ((0,0,0),'s-181-cb41c5')]
+SCHEMAS = [((0,18,0),'s-294-66e156'), ((0,17,0),'s-293-b43721'), ((0,16,0),'s-291-fcb17d'), ((0,15,0),'s-269-755172'), ((0,14,0),'s-258-94e2b7'), ((0,13,0),'s-257-e17704'), ((0,12,0),'s-256-282bf7'), ((0,11,0),'s-254-d5c132'), ((0,10,10),'s-244-3b3441'), ((0,10,7),'s-215-a87087'), ((0,10,4),'s-206-8f0532'), ((0,10,3),'s-205-95f6ee'), ((0,10,2),'s-204-c47d46'), ((0,9,26),'s-203-1eab82'), ((0,9,25),'s-196-2e0dcd'), ((0,9,24),'s-192-f6361c'), ((0,9,23),'s-187-921f36'), ((0,0,0),'s-181-cb41c5')]
 SCHEMA = {'status':'up_to_date','fingerprint':SCHEMAS[0][1]}
-REVIEWED_MIGRATIONS = '5dedc7f8341b6864cd670645bed58ce5a5ae780c'
+REVIEWED_MIGRATIONS = '255f4a30f0585b2ef783cdda7160c72c258f4c97'
 STAMP = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
 LOG = ROOT/'history.log'
 os.umask(0o077)
@@ -147,6 +147,77 @@ def db(tool,*args):
 def paired():
     return db('psql','-AtXc',"select status,extract(epoch from last_synced_at)::bigint from sync_syncpeer where id=1").split('|')
 
+def day(moment):
+    """'2026-12-26T16:00:00+00:00' as this Mac's date and time."""
+    return datetime.datetime.fromisoformat(moment).astimezone().strftime('%d %b %Y, %H:%M')
+
+def sync_pause():
+    """The pause a person set in Settings > Sync as [since, until, by], or None. Older apps have no such columns."""
+    raw = db('psql','-AtXc',"select to_jsonb(p)->>'paused_at',to_jsonb(p)->>'paused_until',to_jsonb(p)->>'paused_by_id' "
+             "from sync_syncpeer p where id=1 and to_jsonb(p)->>'paused_at' is not null "
+             "and coalesce((to_jsonb(p)->>'paused_until')::timestamptz > now(), true)")
+    if not raw: return None
+    pause = raw.split('|')
+    moment = r'\d{4}-\d\d-\d\dT[\d:.]+[+-]\d\d:\d\d'
+    require(len(pause)==3 and re.fullmatch(moment,pause[0]) and re.fullmatch(moment+'|',pause[1])
+            and re.fullmatch(r'\d*',pause[2]),'Unexpected sync pause. Resume sync in Settings and run the check again.')
+    return pause
+
+def pause_words(pause):
+    return 'Sync is paused until '+(day(pause[1]) if pause[1] else 'someone resumes it')+'.'
+
+def agreed(pause):
+    """Whether the last check already told the person that updating lifts this pause for a while."""
+    seen = ROOT/'pause-seen'
+    return pause is None or (seen.exists() and seen.read_text()==pause[0])
+
+def resume_sync():
+    db('psql','-v','ON_ERROR_STOP=1','-AtXc',
+       'update sync_syncpeer set paused_at=null,paused_until=null,paused_by_id=null where id=1')
+
+def pause_again(pause):
+    """Put the person's pause back as it was, unless its time has passed or they chose something else meanwhile."""
+    since,until,by = pause
+    values = "paused_at='%s',paused_until=%s,paused_by_id=%s" % (since, "'%s'"%until if until else 'null', by or 'null')
+    try:
+        db('psql','-v','ON_ERROR_STOP=1','-AtXc','update sync_syncpeer set '+values+' where id=1 and paused_at is null'
+           +(" and '%s'::timestamptz > now()"%until if until else ''))
+        if sync_pause(): note('Sync is paused again, as it was before the update.')
+    except Exception:
+        # The app may be closed after a failed update. Never hide that failure behind this one.
+        note('Sync could not be paused again. Open Cortex Case and pause it in Settings, Sync.')
+
+def fresh_sync(start, message):
+    for _ in range(110):
+        status,when=paired()
+        if status=='synced' and when and int(when)>=int(start): return
+        time.sleep(2)
+    raise RuntimeError(message)
+
+def retain_desktop_backups(latest):
+    """Only rotate the paired updater's complete dump and vault directories."""
+    import shutil
+    folder = DATA / 'backups'
+    if folder.is_symlink():
+        return
+    copies = sorted(p for p in folder.iterdir() if re.fullmatch(r'before-update-\d{8}T\d{6}Z', p.name))
+    if len(copies) <= 2 or copies[-1] != latest:
+        return
+    for p in copies:
+        if (p.is_symlink() or not p.is_dir() or {x.name for x in p.iterdir()} != {'desktop.dump','vault'}
+                or any(x.is_symlink() for x in p.iterdir()) or not (p/'vault').is_dir()
+                or not (p/'desktop.dump').is_file()):
+            return
+    for p in copies[-2:]:
+        run(APP/'Contents/Resources/postgres/bin/pg_restore','--file=/dev/null',p/'desktop.dump',timeout=600)
+    def members(p):
+        vault = p/'vault'
+        return {(f.relative_to(vault), f.stat().st_size) for f in vault.rglob('*') if f.is_file()}
+    covered = members(copies[-1]) | members(copies[-2])
+    for p in copies[:-2]:
+        if members(p) <= covered:
+            shutil.rmtree(p)
+
 def backup():
     path=DATA/'backups'/('before-update-'+STAMP)
     path.mkdir(mode=0o700,parents=True)
@@ -155,6 +226,10 @@ def backup():
     run(APP/'Contents/Resources/postgres/bin/pg_restore','--list',dump)
     run('cp','-cR',DATA/'vault',path/'vault',timeout=900)
     note('Verified Mac dump and copied vault to '+str(path))
+    try:
+        retain_desktop_backups(path)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        note('Older backups kept. Check the Mac backup folder.')
 
 def check_source(sha):
     protocol=git('show',sha+':core/caseorg_core/platform/version.py')
@@ -231,6 +306,22 @@ def quit_mac():
     raise RuntimeError('Desktop has not finished quitting. NAS unchanged.')
 
 def update(sha,target,info,server,desktop):
+    pause=sync_pause()
+    if pause is None:
+        return install(sha,target,info,server,desktop)
+    require(agreed(pause),'Sync was paused after the last check. Check for updates again.')
+    # Both copies must be in step before and after. What waited here goes up first, before the backups.
+    note('Resuming sync for the update. It is paused again afterwards.')
+    start=time.time()
+    resume_sync()
+    try:
+        fresh_sync(start,'Sync was resumed for the update but did not finish. No installation changed. '
+                         'Look at Settings, Sync.')
+        install(sha,target,info,server,desktop)
+    finally:
+        pause_again(pause)
+
+def install(sha,target,info,server,desktop):
     app,images=prepare(sha,target)
     if server['commit']!=sha:
         note('Sending verified images to TrueNAS.')
@@ -268,11 +359,7 @@ def update(sha,target,info,server,desktop):
         run('open','-g',APP,*(['--args','--show-updates'] if panel is not None else []))
         after=wait_mac()
         require(after['version']==target and after['commit']==sha,'Desktop revision does not match.')
-        for _ in range(110):
-            status,when=paired()
-            if status=='synced' and when and int(when)>=int(start): break
-            time.sleep(2)
-        else: raise RuntimeError('No successful fresh sync after installation.')
+        fresh_sync(start,'No successful fresh sync after installation.')
         require(nas('status')==['RUNNING',*images,info[3]],'Final pairing or image mismatch.')
     except Exception:
         try:
@@ -355,7 +442,8 @@ def locked_operation(action,expected):
         return
     desktop=wait_mac()
     sync=paired()[0]
-    report(desktop=desktop['version'],sync=sync)
+    pause=sync_pause()
+    report(desktop=desktop['version'],sync='paused' if pause else sync)
     note('Desktop   '+desktop['version']+'   •   Sync '+sync+'   •   Protocol 2')
     # A push to main doesn't publish another release of an installed version.
     # This read-only case still verifies the installed pair and its ancestry.
@@ -378,11 +466,16 @@ def locked_operation(action,expected):
     require(status=='success','Waiting for successful Forgejo checks. No installation changed.')
     if action=='check':
         report(available=True)
-        note('Update available. Save your work before updating.')
+        if pause:
+            (ROOT/'pause-seen').write_text(pause[0])
+            note('Update available. '+pause_words(pause)+' Updating resumes sync for the update, sends what is waiting, '
+                 'and pauses it again afterwards. Save your work before updating.')
+        else:
+            note('Update available. Save your work before updating.')
         return
     require(action=='update','Unknown action.')
     update(sha,target,info,server,desktop)
-    report(desktop=target,server=target,sync='synced',current=True)
+    report(desktop=target,server=target,sync='paused' if sync_pause() else 'synced',current=True)
     saved.write_text(json.dumps(dict(version=target,expected=[info[3],*nas('status')[1:3]])))
 
 def run_panel(action, expected):

@@ -13,11 +13,14 @@ message gets its own child acquisitions (with its own grants) but reuses the
 existing family links.
 """
 
+import email.utils
+import hashlib
 import logging
 import os
 import shutil
 import tempfile
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from django.db import transaction
@@ -25,10 +28,12 @@ from django.utils import timezone
 
 from caseorg_core.cases.models import Party, Proceeding
 from caseorg_core.documents import media_type, vault
+from caseorg_core.documents.detect import EMLX_MEDIA, UnsupportedFile, unwrap_emlx
 from caseorg_core.documents.intake import ImportMeta, import_file
 from caseorg_core.documents.models import Acquisition, DocumentVersion, EvidenceItem, FamilyLink
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.platform import files
 
 from ..models import Correspondence, CorrespondenceParticipant, EmailMessage, MimePart, SourceMessageOccurrence
 from ..parsers import eml, mbox
@@ -53,6 +58,9 @@ MSG_MEDIA = "application/vnd.ms-outlook"
 class MailOptions:
     proceeding: Proceeding | None = None
     received_from: str = ""
+    # Kept on the import record, as for any other file (Add window → "Where did these come from?").
+    received_on: date | None = None
+    conditions: str = ""
     custodian: str = ""
     method: str = Acquisition.Method.OTHER
     batch_request_id: str = ""
@@ -75,6 +83,9 @@ class MailOutcome:
     messages: list[str] = field(default_factory=list)  # labels of archive-derived messages
     children: list[str] = field(default_factory=list)  # labels of attachments / attached messages
     errors: list[str] = field(default_factory=list)
+    # Items in this case that already hold the same file (the import still records this one separately).
+    duplicate_of: list[str] = field(default_factory=list)
+    maildir: dict | None = None
 
 
 def import_mail_file(*, user, stream, filename: str, request_id: str, options: MailOptions,
@@ -82,12 +93,13 @@ def import_mail_file(*, user, stream, filename: str, request_id: str, options: M
     """Import one file into Correspondence. It is never evidence: ``options.in_evidence`` adds an evidence copy."""
     result = import_file(
         user=user, stream=stream, filename=filename, proceeding=options.proceeding, request_id=request_id,
-        meta=ImportMeta(method=options.method, received_from=options.received_from),
+        meta=ImportMeta(method=options.method, received_from=options.received_from,
+                        received_on=options.received_on, conditions=options.conditions),
         attach_to=attach_to, synthetic=options.synthetic, area=AREA,
     )
     item = result.acquisition.evidence_item
     out = MailOutcome(filename=filename, request_id=request_id, label=item.label, kind=result.version.kind,
-                      replayed=result.replayed)
+                      replayed=result.replayed, duplicate_of=list(result.duplicate_of or []))
     if result.version.kind == Kind.EMAIL:
         msg = process_email(user=user, acquisition=result.acquisition, version=result.version, options=options,
                             outcome=out)
@@ -157,6 +169,11 @@ def process_email(*, user, acquisition: Acquisition, version: DocumentVersion, o
             elif options.in_evidence and not msg.correspondence.in_evidence:
                 msg.correspondence.in_evidence = True
                 msg.correspondence.save(update_fields=["in_evidence"])
+            # An evidence copy authorizes this message only. Its attachments already
+            # belong to the original family and require separate copy decisions.
+            # Re-parsing the copy must never issue fresh evidence labels for them.
+            if not item.area and item.copied_from_id is not None:
+                return msg
             if msg.parse_status in {EmailMessage.ParseStatus.PARSED, EmailMessage.ParseStatus.PARTIAL}:
                 if parsed is None:
                     parsed = parse_stored(msg)
@@ -183,6 +200,13 @@ def _parse_and_store(item, version, data: bytes, options: MailOptions) -> tuple[
 
         try:
             parsed = msg_parser.parse(version.blob.path)
+        except eml.ParseFailed as exc:
+            return _stub(item, version, exc.status, exc.message, options), None
+    elif version.blob.media_type == EMLX_MEDIA:
+        try:
+            parsed = eml.parse(unwrap_emlx(data))
+        except UnsupportedFile as exc:
+            return _stub(item, version, EmailMessage.ParseStatus.FAILED, str(exc), options), None
         except eml.ParseFailed as exc:
             return _stub(item, version, exc.status, exc.message, options), None
     else:
@@ -262,13 +286,15 @@ def _stub(item, version, status: str, message: str, options: MailOptions) -> Ema
 
 
 def _store_participants(corr: Correspondence, parsed, *, proceeding: Proceeding | None = None) -> None:
-    parties: dict[str, Party] = {}
+    parties: dict[str, Party | None] = {}
     if proceeding is not None:
         from caseorg_core.cases import case_people
 
         member_ids = case_people.party_ids(proceeding)
         if member_ids:
-            parties = {p.name.casefold(): p for p in Party.objects.filter(id__in=member_ids)}
+            for party in Party.objects.filter(id__in=member_ids):
+                key = party.name.casefold()
+                parties[key] = None if key in parties else party
     CorrespondenceParticipant.objects.bulk_create(
         CorrespondenceParticipant(
             correspondence=corr, role=role, position=pos, display_name=name, address=address,
@@ -287,10 +313,16 @@ def direction_for(participants, custodian: str) -> str:
     who = (custodian or "").casefold()
     if "@" not in who:
         return ""
+    try:
+        addresses = {addr for _, addr in email.utils.getaddresses([who]) if "@" in addr}
+    except (ValueError, IndexError, RecursionError):
+        return ""
+    if len(addresses) != 1:
+        return ""
     senders = {(a or "").casefold() for r, a in participants if r in {"from", "sender"}}
     recipients = {(a or "").casefold() for r, a in participants if r in {"to", "cc", "bcc"}}
-    sent = any(a and a in who for a in senders)
-    got = any(a and a in who for a in recipients)
+    sent = bool(senders & addresses)
+    got = bool(recipients & addresses)
     if sent and got:
         return Correspondence.Direction.INTERNAL
     if sent:
@@ -377,13 +409,21 @@ def _ensure_children(*, user, acquisition, msg: EmailMessage, parsed, options, o
                 outcome.errors.append(f"{item.label}: too many attachments in this import; the rest were skipped")
             break
         row = rows.get(part.path)
+        if row and row.sha256 and row.sha256 != part.sha256:
+            # A newer reader may decode a previously reconstructed child differently.
+            # Never reuse its receipt or attach the new bytes to an existing family.
+            if outcome is not None:
+                outcome.errors.append(f"{item.label}: attachment {part.path} differs from the saved reading. "
+                                      "The original and its attachments were left unchanged.")
+            continue
         filename = row.filename if row else family.sanitize_filename(part.filename_raw, part.content_type, part.path)
         attach_to = family.existing_child(version, part.path)
+        previous = family.existing_part(acquisition, part.path, attach_to) if attach_to else None
         embedded = part.role == "embedded_message"
         result = family.import_child(
             user=user, data=part.payload, filename=filename, parent_acquisition=acquisition,
             proceeding=options.proceeding,
-            request_id=family.derive_request_id("mp", acquisition.id, part.path),
+            request_id=previous.request_id if previous else family.part_request_id(acquisition, part.path),
             attach_to=attach_to, synthetic=item.is_synthetic,
             fallback_kind=Kind.EMAIL if embedded else Kind.OTHER,
         )
@@ -422,6 +462,8 @@ def parse_stored(msg: EmailMessage):
         from ..parsers import msg as msg_parser
 
         return msg_parser.parse(version.blob.path)
+    if version.blob.media_type == EMLX_MEDIA:
+        return eml.parse(unwrap_emlx(version.blob.path.read_bytes()))
     return eml.parse(version.blob.path.read_bytes())
 
 
@@ -431,17 +473,28 @@ def parse_stored(msg: EmailMessage):
 def process_mailbox(*, user, acquisition: Acquisition, version: DocumentVersion, options: MailOptions,
                     outcome: MailOutcome) -> None:
     """Each message becomes its own archive-derived item; the archive stays the parent acquisition."""
+    if version.original_name.lower().endswith(".maildir.zip"):
+        from .maildir import process_snapshot
+
+        process_snapshot(user=user, acquisition=acquisition, version=version, options=options, outcome=outcome)
+        return
     stage = Path(tempfile.mkdtemp(prefix="mbox-", dir=vault.tmp_dir()))
     try:
         copy = stage / "archive.mbox"
         shutil.copyfile(version.blob.path, copy)
         os.chmod(copy, 0o444)
         stem = version.original_name.rsplit(".", 1)[0][:120] or "mailbox"
+        previous = dict(FamilyLink.objects.filter(parent_version=version, locator__startswith="mbox:")
+                        .values_list("locator", "child_version__blob__sha256"))
         for entry in mbox.iterate(copy):
             if entry.error:
                 outcome.errors.append(entry.error)
                 continue
             locator = f"mbox:{entry.index}"
+            if locator in previous and previous.pop(locator) != hashlib.sha256(entry.data).hexdigest():
+                outcome.errors.append(f"Message {entry.index + 1} differs from the saved mailbox reading. "
+                                      "Import stopped to preserve the original message links.")
+                break
             filename = f"{stem} #{entry.index + 1}.eml"
             try:
                 result = family.import_child(
@@ -468,9 +521,11 @@ def process_mailbox(*, user, acquisition: Acquisition, version: DocumentVersion,
             except Exception as exc:  # noqa: BLE001 - one bad member never stops the archive
                 log.exception("MBOX member %s failed", entry.index)
                 outcome.errors.append(f"Message {entry.index + 1}: not imported ({type(exc).__name__})")
+        if previous and not outcome.errors:
+            outcome.errors.append("This reading did not find all previously saved messages. Check the archive.")
         n = len(outcome.messages)
         outcome.parse_status = "partial" if outcome.errors else "parsed"
         outcome.parse_message = f"{n} message(s) extracted from the archive" + (
             f"; {len(outcome.errors)} problem(s)" if outcome.errors else "")
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        files.remove_tree(stage)

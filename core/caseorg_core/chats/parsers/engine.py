@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import codecs
 import hashlib
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -17,7 +18,7 @@ from caseorg_core.extraction.markdown import decode
 
 from . import dates, patterns, teams
 
-PARSER_VERSION = "chat-parse-v1"
+PARSER_VERSION = "chat-parse-v5"
 
 
 @dataclass
@@ -89,16 +90,11 @@ def split_lines(raw: bytes) -> tuple[list[Line], dict]:
     if encoding == "utf-16":
         return _split_unicode(text, raw), facts
     lines: list[Line] = []
-    pos = 0
-    bom = len(codecs.BOM_UTF8) if raw.startswith(codecs.BOM_UTF8) else 0
-    for no, chunk in enumerate(raw.split(b"\n"), start=1):
-        start = pos + (bom if no == 1 else 0)
-        body = chunk[bom:] if no == 1 else chunk
-        end = start + len(body.rstrip(b"\r"))
-        lines.append(Line(no, body.rstrip(b"\r").decode(encoding, errors="replace"), start, end))
-        pos += len(chunk) + 1
-    if lines and lines[-1].text == "" and raw.endswith(b"\n"):
-        lines.pop()
+    pos = len(codecs.BOM_UTF8) if raw.startswith(codecs.BOM_UTF8) else 0
+    for no, chunk in enumerate(raw[pos:].splitlines(keepends=True), start=1):
+        body = chunk.rstrip(b"\r\n")
+        lines.append(Line(no, body.decode(encoding, errors="replace"), pos, pos + len(body)))
+        pos += len(chunk)
     return lines, facts
 
 
@@ -106,14 +102,16 @@ def _split_unicode(text: str, raw: bytes) -> list[Line]:
     codec = "utf-16-be" if raw.startswith(codecs.BOM_UTF16_BE) else "utf-16-le"
     pos = 2
     lines = []
-    for no, chunk in enumerate(text.split("\n"), start=1):
-        body = chunk.rstrip("\r")
-        start = pos
-        end = start + len(body.encode(codec))
-        lines.append(Line(no, body, start, end))
-        pos += len((chunk + "\n").encode(codec))
-    if lines and lines[-1].text == "":
-        lines.pop()
+    # Only CR/LF separate export records. An embedded Unicode line separator belongs to the body.
+    start = 0
+    for match in re.finditer(r"\r\n?|\n|\Z", text):
+        if start == len(text):
+            break
+        body = text[start:match.start()]
+        end = min(len(raw), pos + len(body.encode(codec)))
+        lines.append(Line(len(lines) + 1, body, pos, end))
+        pos = end + 2 * len(match[0])
+        start = match.end()
     return lines
 
 
@@ -137,7 +135,7 @@ def parse(raw: bytes, spec: dict, options: Options | None = None) -> ParseResult
         msg.raw_sha256 = hashlib.sha256(raw[msg.byte_start:msg.byte_end]).hexdigest()
     result = ParseResult(
         messages=messages, meta=meta, warnings=[], encoding=facts.get("encoding", ""),
-        line_count=len(lines), unrecognised=len(unrecognised), unrecognised_lines=unrecognised[:50],
+        line_count=len(lines), unrecognised=len(unrecognised), unrecognised_lines=unrecognised,
         nonblank=_nonblank(lines, messages[-1].line_end if options.limit and messages else None),
     )
     _resolve_times(result, spec, options)
@@ -177,10 +175,14 @@ def _parse_lines(lines: list[Line], spec: dict, options: Options):
     """One message per start line; other lines continue it. A ``day_line`` (KakaoTalk) sets the date for the
     messages under it, whose start lines then carry only the time. A start template may name ``{sender}`` and
     ``{body}`` itself instead of ``{rest}`` split at ``sender_sep``. Before the first message, ``preamble``
-    patterns and (with ``title_line``) the first line are read as file facts."""
+    patterns and (with ``title_line``) the first line are read as file facts. A ``divider`` line (the date heading in
+    KakaoTalk's phone exports) ends the message above it and belongs to none. A ``notice`` line (someone left, in
+    KakaoTalk's computer exports) is a system line of its own: it has the day, and no time is made up for it."""
     start_re = patterns.compile_template(spec["start"])
     day_re = patterns.compile_template(spec["day_line"]) if spec.get("day_line") else None
     preamble = [patterns.compile_raw(p["match"]) for p in spec.get("preamble", [])]
+    dividers = [patterns.compile_raw(p) for p in spec.get("divider", [])]
+    notices = [patterns.compile_raw(p) for p in spec.get("notice", [])]
     named_sender = "sender" in start_re.groupindex
     sep = spec.get("sender_sep", ": ")
     strip = spec.get("strip_leading", "")
@@ -195,7 +197,16 @@ def _parse_lines(lines: list[Line], spec: dict, options: Options):
         if current is not None:
             messages.append(_finish(current, spec, options, len(messages) + 1))
 
-    for line in lines:
+    def is_heading(i: int) -> bool:
+        # A quoted day in the middle of a phone message must not cut off its continuation.
+        if current is None or spec.get("platform") != "kakao":
+            return True
+        j = i + 1
+        while j < len(lines) and not lines[j].text.strip():
+            j += 1
+        return j < len(lines) and bool(patterns.match(start_re, _strip(lines[j].text, strip)))
+
+    for i, line in enumerate(lines):
         cleaned = _strip(line.text, strip)
         dm = patterns.match(day_re, cleaned) if day_re is not None and cleaned else None
         if dm:
@@ -206,6 +217,20 @@ def _parse_lines(lines: list[Line], spec: dict, options: Options):
             except dates.BadTimestamp:
                 day = None
                 unrecognised.append(line.no)
+            continue
+        if cleaned and any(patterns.match(d, cleaned) for d in dividers) and is_heading(i):
+            close()
+            current = None
+            continue
+        if cleaned and any(patterns.match(n, cleaned) for n in notices):
+            close()
+            current = None
+            if options.limit and len(messages) >= options.limit:
+                break
+            messages.append(_finish({
+                "raw_date": day or "", "raw_time": "", "sent_raw": "", "sender": "", "system": True,
+                "body_lines": [cleaned], "first": line, "last": line,
+            }, spec, options, len(messages) + 1))
             continue
         m = patterns.match(start_re, cleaned) if cleaned else None
         if m:
@@ -225,6 +250,9 @@ def _parse_lines(lines: list[Line], spec: dict, options: Options):
                 # so "Alex: I left early" stays a message.
                 if 0 < len(candidate) <= 80 and not any(patterns.match(r, candidate) for r in system_res):
                     sender, body = candidate, after
+                    # iPhone exports give WhatsApp's own notices a sender (the chat's name) and mark them with U+200E.
+                    if after.startswith("\u200e") and any(patterns.match(r, after.lstrip("\u200e")) for r in system_res):
+                        sender = ""
             has_date = "date" in start_re.groupindex  # else the day line gives the date
             ts_start = min(m.start("date"), m.start("time")) if has_date else m.start("time")
             ts_end = max(m.end("date"), m.end("time")) if has_date else m.end("time")
@@ -235,8 +263,8 @@ def _parse_lines(lines: list[Line], spec: dict, options: Options):
                 "body_lines": [body], "first": line, "last": line,
             }
         elif current is not None:
-            if day_re is not None and not line.text.strip():
-                # Blank lines before a day line belong to no message; kept only if more text follows.
+            if (day_re is not None or dividers) and not line.text.strip():
+                # Blank lines before a day or date line belong to no message; kept only if more text follows.
                 current.setdefault("blank_tail", []).append(line)
                 continue
             for blank in current.pop("blank_tail", []):
@@ -347,7 +375,7 @@ def _finish(cur: dict, spec: dict, options: Options, seq: int) -> ParsedMessage:
     marker = spec.get("edited_marker")
     if marker and body.rstrip().endswith(marker):
         edited = True
-        body = body.rstrip()[: -len(marker)].rstrip()
+        body = body.rstrip()[: -len(marker)].rstrip().removesuffix("\u200e").rstrip()  # iPhones mark it with U+200E
     kind = "system" if cur.get("system") else "text"
     media_refs: list = []
     first_line = body.split("\n", 1)[0]
@@ -377,23 +405,27 @@ def _finish(cur: dict, spec: dict, options: Options, seq: int) -> ParsedMessage:
 
 
 def _resolve_times(result: ParseResult, spec: dict, options: Options) -> None:
-    samples = [(m.raw_date, m.raw_time) for m in result.messages]
+    samples = [(m.raw_date, m.raw_time) for m in result.messages if m.raw_time]
     # Dates from day-separator lines are already year-month-day.
     forced = "ymd" if spec.get("day_line") else options.date_order
     decision = dates.decide_order(samples, hint=spec.get("date_hint", "dmy"), forced=forced)
     result.date_decision = decision
     tz = dates.zone(options.timezone)
     prev = None
-    bad = ambiguous = nonexistent = backwards = 0
+    bad = untimed = ambiguous = nonexistent = backwards = 0
     for m in result.messages:
+        if not m.raw_time:  # a notice the export gives no time
+            m.tz_status = "unparsed"
+            untimed += 1
+            continue
         try:
             lt = dates.local_time(m.raw_date, m.raw_time, decision.order)
-        except dates.BadTimestamp:
+            m.sent_at, m.tz_status = dates.to_utc(lt.value, tz)
+        except (dates.BadTimestamp, OverflowError):
             m.tz_status = "unparsed"
             bad += 1
             continue
         m.local, m.precision = lt.value, lt.precision
-        m.sent_at, m.tz_status = dates.to_utc(lt.value, tz)
         ambiguous += m.tz_status == "ambiguous"
         nonexistent += m.tz_status == "nonexistent"
         if prev is not None and lt.value < prev:
@@ -408,6 +440,9 @@ def _resolve_times(result: ParseResult, spec: dict, options: Options) -> None:
                   f"{decision.order.upper()}. Check and confirm the date order.", "order": decision.order})
     if bad:
         w.append({"code": "unparsed_time", "count": bad, "message": f"{bad} timestamp(s) could not be read"})
+    if untimed:
+        w.append({"code": "notice_without_time", "count": untimed,
+                  "message": f"{untimed} notice(s), such as someone leaving, have no time in this export"})
     if backwards:
         w.append({"code": "time_backwards", "count": backwards,
                   "message": f"Time goes backwards {backwards} time(s); the date order or timezone may be wrong"})
@@ -466,6 +501,7 @@ def structure_score(raw: bytes, spec: dict, sample_lines: int = 400) -> float:
     start = patterns.compile_template(spec["start"])
     others = [patterns.compile_template(spec["day_line"])] if spec.get("day_line") else []
     others += [patterns.compile_raw(p["match"]) for p in spec.get("preamble", [])]
+    others += [patterns.compile_raw(p) for p in (*spec.get("divider", []), *spec.get("notice", []))]
     starts = sum(1 for ln in nonblank if patterns.match(start, _strip(ln.text, strip)))
     hits = sum(1 for ln in nonblank if patterns.match(start, _strip(ln.text, strip))
                or any(patterns.match(o, _strip(ln.text, strip)) for o in others))

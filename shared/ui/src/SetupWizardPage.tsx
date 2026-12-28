@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Form, Input, Typography } from "antd";
-import { useState } from "react";
+import { Alert, Button, Form, Input } from "antd";
+import { useState, type ReactNode } from "react";
 import { api, ApiError } from "@caseorg/api-client/api";
+import { SignInFrame } from "./SignInFrame";
 
-export function SetupWizardPage() {
+/** `instead`: another way in, under the form, for someone who needs no account here. */
+export function SetupWizardPage({ instead }: { instead?: ReactNode }) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,16 +35,12 @@ export function SetupWizardPage() {
   }
 
   return (
-    <div style={{ height: "100%", display: "grid", placeItems: "center", padding: 16 }}>
-      <Card style={{ width: "100%", maxWidth: 420 }}>
-        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
-          Create your owner account
-        </Typography.Title>
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
-          Set up your sign-in name and password to open your private workspace. You can change them later in Settings.
-        </Typography.Paragraph>
-        {error && <Alert type="error" title={error} style={{ marginBottom: 16 }} showIcon />}
-        <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
+    <SignInFrame
+      title="Create your owner account"
+      lead="This is the name and password you will sign in with. You can change them later in Settings."
+    >
+        {error && <Alert type="error" title={error} showIcon />}
+        <Form layout="vertical" size="large" onFinish={onFinish} requiredMark={false}>
           <Form.Item
             label="Username"
             name="username"
@@ -53,6 +51,7 @@ export function SetupWizardPage() {
           <Form.Item
             label="Password"
             name="password"
+            extra="At least 8 characters"
             rules={[
               { required: true, message: "Enter a password." },
               { min: 8, message: "Password must be at least 8 characters." },
@@ -82,7 +81,7 @@ export function SetupWizardPage() {
             Create account and continue
           </Button>
         </Form>
-      </Card>
-    </div>
+        {instead}
+    </SignInFrame>
   );
 }

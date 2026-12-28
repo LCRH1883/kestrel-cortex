@@ -207,6 +207,12 @@ def test_partial_anchor_set_cannot_expose_retained_quote(user, client):
     snippet.status = Snippet.Status.APPROVED
     snippet.save(update_fields=["status"])
     assert embeddings.ai_scope.is_snippet_allowed(user, snippet, proceeding)
+    from .services.answer_sources import citations
+
+    passages = [hit for hit in embeddings.hybrid_retrieve(user, proceeding, "first") if hit["kind"] == "approved_snippet"]
+    recorded = citations("First [EV-9991 v1 p.1]", passages)
+    assert set(anchors) == {c["anchor_id"] for c in recorded}
+    assert [c["anchor_id"] for c in recorded if c["cited"]] == anchors[:1]
     snippet.snippet_anchors.filter(order=1).delete()
     assert not embeddings.ai_scope.is_snippet_allowed(user, snippet, proceeding)
     assert not client.get("/api/proceedings/C1/snippets").json()
@@ -279,3 +285,48 @@ def test_retrieval_keeps_the_same_tie_order_across_batches(user):
         hits = embeddings.hybrid_retrieve(user, proceeding, "report", limit=7)
     assert len(recheck.call_args.args[2]) == 7
     assert [hit["passage_id"] for hit in hits] == wanted
+
+
+def test_chat_uses_loopback_without_proxy_or_redirect(recording_endpoint):
+    from .services import providers
+
+    url, calls, responses = recording_endpoint
+    profile = AiProfile(kind="local_ollama", base_url=url, model_id="synthetic")
+    responses.append((307, b""))
+    with pytest.raises(providers.ProviderError):
+        providers.LocalCompatibleAdapter().complete(profile, "system", "test", max_tokens=8)
+    assert [path for path, _ in calls] == ["/api/chat"]
+
+
+def test_late_keyword_and_selection_query_cost(user, django_assert_max_num_queries):
+    proceeding = Proceeding.objects.get(code="C1")
+    text = "Background. " * 300 + "Witnesses reported thunder."
+    make_source(user, proceeding, "EV-9900", [(text, "embedded")])
+    for n in range(10):
+        make_source(user, proceeding, f"EV-98{n:02d}", [("Other", "embedded")])
+    with django_assert_max_num_queries(24):
+        hits = embeddings.hybrid_retrieve(user, proceeding, "thunder", labels=["EV-9900"])
+    assert len(hits) == 1 and "thunder" in hits[0]["quote"]
+    assert text[hits[0]["offset"]:][:1200] == hits[0]["quote"]
+
+
+def test_meaning_search_bulk_policy_skips_restricted_versions(user, django_assert_max_num_queries):
+    from caseorg_core.review.models import Restriction
+    from caseorg_core.search import semantic
+
+    case = Proceeding.objects.get(code="C1")
+    for n in range(6):
+        item, _, _ = make_source(user, case, f"EV-91{n:02d}", [("Visible", "embedded")])
+    Restriction.objects.create(item=item, category="private", audience="all", created_by=user)
+    with django_assert_max_num_queries(12):
+        result = semantic.ranked(user, case, None, block_ids=None, limit=5)
+    assert result[1]["eligible"] == 5
+
+
+def test_case_wide_shortlist_has_a_fixed_query_budget(user, django_assert_max_num_queries):
+    case = Proceeding.objects.get(code="C1")
+    for n in range(12):
+        make_source(user, case, f"EV-92{n:02d}", [("Hearing notice", "embedded")])
+    with django_assert_max_num_queries(12):
+        hits = embeddings.hybrid_retrieve(user, case, "hearing", limit=8)
+    assert len(hits) == 8

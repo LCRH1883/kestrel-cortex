@@ -39,7 +39,13 @@ async function session(seed) {
   const cases = await (await ctx.request.get(base + "/api/proceedings")).json();
   assert.ok(cases.find((c) => c.code === "C1")?.is_synthetic, "Only run against the demo case");
   const role = (kind, name) => page.getByRole(kind, { name, exact: true });
-  return { ctx, page, role, button: (name) => role("button", name) };
+  return { ctx, page, role, button: (name) => role("button", name), tab: (name) => viewTab(page, name) };
+}
+
+/** A view tab: its name is the view's name then its count ("Renovation PDFs 3"), after "Starred: " when starred. */
+function viewTab(page, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return page.getByRole("tab", { name: new RegExp(`^(Starred: )?${escaped} (\\d+|–)$`) });
 }
 
 async function capture(page, title) {
@@ -63,7 +69,7 @@ try {
   // 1. The browser's old views move into the database once, then leave the browser.
   await a.page.goto(evidence);
   await a.page.getByText(/^Moved 2 saved views from this browser into C1/).waitFor();
-  await a.button(`Emails ${run}`).waitFor();
+  await a.tab(`Emails ${run}`).waitFor();
   assert.equal(await a.page.evaluate((key) => localStorage.getItem(key), legacyKey), null);
   for (const v of await views(a.ctx)) if (v.name.endsWith(run)) created.add(v.id);
   await capture(a.page, "Browser views moved into the case");
@@ -74,7 +80,7 @@ try {
   await a.role("textbox", "View name").fill(`Renovation PDFs ${run}`);
   await capture(a.page, "Save the current filters");
   await a.page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
-  await a.button(`Renovation PDFs ${run}`).waitFor();
+  await a.tab(`Renovation PDFs ${run}`).waitFor();
   const saved = (await views(a.ctx)).find((v) => v.name === `Renovation PDFs ${run}`);
   created.add(saved.id);
   assert.deepEqual(saved.definition, { side: "all", kind: "pdf", q: "EV-004" });
@@ -83,14 +89,14 @@ try {
   // 3. A second session (its own storage, like the desktop app) sees the same views and opens one.
   b = await session();
   await b.page.goto(evidence);
-  await b.button(`Renovation PDFs ${run}`).click();
-  await b.button("Remove PDF filter").waitFor();
+  await b.tab(`Renovation PDFs ${run}`).click();
+  await b.button("Remove filter Kind: PDF").waitFor();
   assert.equal(await b.page.getByLabel("Filter evidence").inputValue(), "EV-004");
   assert.equal(new URL(b.page.url()).searchParams.get("saved"), String(saved.id));
   await capture(b.page, "The same view in a second session");
 
   // 4. Change the filters, then update the view in place.
-  await b.button("Remove PDF filter").click();
+  await b.button("Remove filter Kind: PDF").click();
   await b.page.getByText("Filters changed").waitFor();
   await capture(b.page, "Filters changed from a saved view");
   await b.page.locator(".ev-saved-changed").getByRole("button", { name: "Update view", exact: true }).click();
@@ -102,7 +108,7 @@ try {
   await b.role("menuitem", "Rename").click();
   await b.role("textbox", "View name").fill(`Renovation ${run}`);
   await b.role("dialog", "Rename view").getByRole("button", { name: "Rename" }).click();
-  await b.button(`Renovation ${run}`).waitFor();
+  await b.tab(`Renovation ${run}`).waitFor();
   await a.button(`Manage view Renovation PDFs ${run}`).click();
   await a.role("menuitem", "Rename").click();
   await a.role("textbox", "View name").fill(`Stale name ${run}`);
@@ -110,33 +116,33 @@ try {
   await a.page.getByText(/changed on another device or tab/).waitFor();
   await capture(a.page, "A stale rename is refused");
   await a.role("dialog", "Rename view").getByRole("button", { name: "Cancel" }).click();
-  await a.button(`Renovation ${run}`).waitFor();  // refreshed with session B's name
+  await a.tab(`Renovation ${run}`).waitFor();  // refreshed with session B's name
 
   // 6. Delete in session A; it disappears in session B, and re-importing the old browser views never restores it.
   const emails = (await views(a.ctx)).find((v) => v.name === `Emails ${run}`);
+  await a.tab(`Emails ${run}`).click();  // the ⋯ menu belongs to the open tab
   await a.button(`Manage view Emails ${run}`).click();
   await a.role("menuitem", "Delete view").click();
   await a.page.getByRole("dialog").getByText("It is removed from every device.").waitFor();
   await a.page.getByRole("dialog").getByRole("button", { name: "Delete view" }).click();
-  await a.button(`Emails ${run}`).waitFor({ state: "hidden" });
+  await a.tab(`Emails ${run}`).waitFor({ state: "hidden" });
   await b.page.reload();
-  await b.button(`Renovation ${run}`).waitFor();
-  assert.equal(await b.button(`Emails ${run}`).count(), 0);
+  await b.tab(`Renovation ${run}`).waitFor();
+  assert.equal(await b.tab(`Emails ${run}`).count(), 0);
   const replay = await session(legacy);
   await replay.page.goto(evidence);
-  await replay.button(`Restricted ${run}`).waitFor();
+  await replay.tab(`Restricted ${run}`).waitFor();
   await replay.page.waitForFunction((key) => localStorage.getItem(key) === null, legacyKey);
-  assert.equal(await replay.button(`Emails ${run}`).count(), 0);
+  assert.equal(await replay.tab(`Emails ${run}`).count(), 0);
   assert.ok(!(await views(replay.ctx)).some((v) => v.id === emails.id));
   await replay.ctx.close();
 
-  // 7. Phone layout: the views are in the filters drawer and open the list.
+  // 7. Phone layout: the view tabs wrap, so every view stays reachable without a filters drawer.
   await b.page.setViewportSize({ width: 390, height: 844 });
   await b.page.goto(evidence);
-  await b.button("Evidence filters").click();
-  await b.button(`Renovation ${run}`).waitFor();
+  await b.tab(`Renovation ${run}`).waitFor();
   await capture(b.page, "Saved views on a phone");
-  await b.button(`Renovation ${run}`).click();
+  await b.tab(`Renovation ${run}`).click();
   await b.page.waitForFunction(() => document.querySelector('input[aria-label="Filter evidence"]')?.value === "EV-004");
   assert.match(b.page.url(), /saved=/);
 
@@ -152,7 +158,7 @@ try {
   await capture(a.page, "Saving while the server is unreachable");
   await a.page.unroute(api);
   await a.page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
-  await a.button(`Offline ${run}`).waitFor();
+  await a.tab(`Offline ${run}`).waitFor();
   const offline = (await views(a.ctx)).filter((v) => v.name === `Offline ${run}`);
   assert.equal(offline.length, 1);
   created.add(offline[0].id);

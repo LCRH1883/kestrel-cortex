@@ -1,0 +1,46 @@
+.work-page .page-heading { flex-wrap: wrap; }
+.work-page .page-heading .compact-actions, .work-page .work-filters .compact-actions { margin: 0; }
+.work-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 22px;
+}
+.work-filters label, .work-field-pair label { min-width: 0; }
+.work-filters label { margin: 0; }
+.work-filters .work-search { grid-column: 1 / 4; }
+.work-filters .compact-actions { grid-column: 4; grid-row: 1; }
+.work-filters .compact-actions button { min-height: 38px; }
+.work-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.work-field-pair input { min-width: 0; }
+.work-page .applied-citation { overflow-wrap: anywhere; }
+.work-counts { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.work-counts .compact-actions { margin: 0; }
+.work-meta, .work-schedule, .work-counts { color: var(--c-text-2); font-size: 13px; }
+.work-meta { margin-bottom: 3px; }
+.work-meta b { font-weight: 600; color: var(--c-text); }
+.work-schedule { display: flex; gap: 3px 18px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.work-list .work-schedule { flex-direction: column; align-items: flex-end; }
+.work-overdue { font-weight: 600; color: var(--c-error); }
+.work-follow { font-weight: 600; color: var(--c-link); }
+.work-return { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 20px; }
+.work-inspector > h2 { overflow-wrap: anywhere; font-size: 21px; }
+.work-inspector .work-schedule { margin-top: 8px; }
+.work-inspector .compact-actions { margin: 16px 0 10px; }
+.work-inspector .metadata { font-size: 13px; }
+@media (max-width: 1030px) {
+  .work-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .work-filters .work-search { grid-column: 1; }
+  .work-filters .compact-actions { grid-column: 2; }
+}
+@media (max-width: 600px) {
+  .work-filters .work-search, .work-filters .compact-actions { grid-column: 1 / -1; grid-row: auto; }
+  .work-list .ref-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; }
+  .work-list .anticon { grid-column: 2; grid-row: 1; }
+  .work-list .row-main > .work-meta { white-space: normal; }
+  .work-list .work-schedule { grid-column: 1 / -1; align-items: flex-start; }
+}
+@media (max-width: 430px) {
+  .work-field-pair { grid-template-columns: minmax(0, 1fr); }
+}

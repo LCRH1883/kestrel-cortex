@@ -99,7 +99,7 @@ export function SourcePanel({
               <span className="num">{d.parse.generation}</span>
               <span className="muted"> · {d.parse.current ? "current" : "older"}</span>
             </Prop>
-            <Prop label={historical ? "Latest status" : "Status"}>
+            <Prop label={historical ? "Status of this reading" : "Status"}>
               <StatusMark status={d.parse.status} label={runStatusLabel(d.parse.status)} />
             </Prop>
             <Prop label="Finished">{utc(d.parse.finished_at) ?? "—"}</Prop>
@@ -138,7 +138,7 @@ export function SourcePanel({
             )}
           </PropertyList>
         ) : (
-          <p className="muted">Not read yet.</p>
+          <p className="muted">{d.status === "failed" && !d.pending ? "Reading failed. See Warnings below." : "Not read yet."}</p>
         )}
       </PanelSection>
 

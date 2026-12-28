@@ -1,6 +1,7 @@
 // Types and calls for the analysis workspace (server/analysis). The claim-element matrix.
 
 import { api, type ParagraphRef, type PositionDetail, type ProceedingParty, type Stance } from "@caseorg/api-client/api";
+import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
 import type { AuthorityUse } from "../authorities/types";
 import type { UseWithPaper } from "../claims/legalApi";
 
@@ -84,6 +85,24 @@ export function claimSidesText(c: MatrixClaim, shortName: (p: ProceedingParty) =
   return [by && `Brought by ${by}`, against].filter(Boolean).join(" · ");
 }
 
+export interface RegisterPleading extends ParagraphRef {
+  kind: "register";
+  family_id: number;
+  page: number | null;
+  anchor_id: number | null;
+  evidence_label: string | null;
+  evidence_version: number | null;
+}
+
+export interface MatrixPosition extends Omit<PositionDetail, "stance"> {
+  stance: Stance | "consents" | "opposes" | "no_position";
+  paragraph: (ParagraphRef & { kind?: "legacy" }) | RegisterPleading | null;
+  answers?: RegisterPleading;
+  /** The answer was given in an earlier version of the response, and nobody has said it still stands. */
+  amended_since?: { state: string; state_label: string; version_id: number; version_number: number; labels: string[] };
+  qualification_text?: string;
+}
+
 export interface MatrixClaim {
   id: number;
   local_id: string;
@@ -96,7 +115,8 @@ export interface MatrixClaim {
   /** "Jointly and severally" etc.; "" when not stated. */
   against_joinder?: string;
   pleaded: ParagraphRef[];
-  positions: PositionDetail[];
+  register_pleaded?: RegisterPleading[];
+  positions: MatrixPosition[];
   evidence: EvidenceGroups;
   counts: SourceCounts;
   authorities: AuthorityUse[];
@@ -113,6 +133,7 @@ export interface Matrix {
 }
 
 export interface PropositionDetail extends PropositionSummary {
+  evidence_uses: EvidenceUse[];
   positions: PropositionPosition[];
   links: { link_id: number; claim: string; element_id: number | null; role: LinkRole; reasoning: string; review_status: ReviewStatus }[];
 }
@@ -168,6 +189,8 @@ export const analysisApi = {
       `proceedings/${code}/analysis/propositions/${encodeURIComponent(localId)}/positions`,
       json("POST", body),
     ),
+  linkProposition: (code: string, localId: string, body: NonNullable<PropositionInput["link"]>) =>
+    api<{ claim: string }>(`proceedings/${code}/analysis/propositions/${encodeURIComponent(localId)}/links`, json("POST", body)),
   updateLink: (code: string, linkId: number, body: { role?: LinkRole; reasoning?: string; review_status?: ReviewStatus }) =>
     api<unknown>(`proceedings/${code}/analysis/proposition-links/${linkId}`, json("PATCH", body)),
 };
@@ -210,6 +233,12 @@ export interface GraphNode {
   dispute_state: DisputeState | null;
   href: string | null;
   detail?: Record<string, unknown> | null;
+  date_start?: string | null;
+  date_end?: string | null;
+  date_precision?: string;
+  date_qualifier?: string;
+  evidence_type?: string;
+  party_sides?: string[];
 }
 
 export interface GraphSource {
@@ -218,7 +247,11 @@ export interface GraphSource {
   version: number;
   page_start: number | null;
   page_end: number | null;
+  /** "PDF p. 5", "TR-0002 45:4". */
+  where?: string;
   quote: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
   direction: RelationDirection;
   note: string;
 }
@@ -264,6 +297,7 @@ export interface GraphRequest {
   families: EdgeFamily[];
   review: "all" | "reviewed";
   include_rejected: boolean;
+  display?: Record<string, string | undefined>;
 }
 
 export interface PathHop {

@@ -33,8 +33,8 @@ export function errorText(e: unknown): string {
 
 export const timelineKeys = {
   all: (code: string) => [...chatKeys.all(code), "timeline"] as const,
-  window: (code: string, sources: string, origin: Origin, layers = "") =>
-    [...timelineKeys.all(code), "window", sources, origin, layers] as const,
+  window: (code: string, sources: string, origin: Origin, layers = "", reveal = "", scopeOpen = "") =>
+    [...timelineKeys.all(code), "window", sources, origin, layers, reveal, scopeOpen] as const,
   density: (code: string, sources: string, tz: string) => [...timelineKeys.all(code), "density", sources, tz] as const,
   search: (code: string, sources: string, q: string) => [...timelineKeys.all(code), "search", sources, q] as const,
   views: (code: string) => [...chatKeys.all(code), "views"] as const,
@@ -47,15 +47,17 @@ type PageParam = { around: string } | { around_msg: string } | { after: string }
  * The merged stream of the chats in `sources` (labels in column order), loaded in both
  * directions from `origin`. A new origin is a new window (a jump); the old one stays cached.
  * `layers`: the translation layer shown per column ("12,,7", see layerChoice.ts), "" for none.
+ * `reveal`: ids of private imports' sections shown message by message ("4,9"); the others are folded bars.
+ * `scopeOpen`: keys of the case scope's out-of-scope stretches shown message by message; the others are folded.
  */
-export function useTimeline(code: string, sources: string[], origin: Origin, layers = "") {
+export function useTimeline(code: string, sources: string[], origin: Origin, layers = "", reveal = "", scopeOpen = "") {
   const key = sources.join(",");
   const first: PageParam = !origin ? null : "at" in origin ? { around: origin.at } : { around_msg: origin.msg };
   return useInfiniteQuery({
-    queryKey: timelineKeys.window(code, key, origin, layers),
+    queryKey: timelineKeys.window(code, key, origin, layers, reveal, scopeOpen),
     enabled: sources.length > 0,
     initialPageParam: first as PageParam,
-    queryFn: ({ pageParam }) => api<TimelinePage>(`${P(code)}/timeline${qs({ sources: key, layers, limit: PAGE, ...pageParam })}`),
+    queryFn: ({ pageParam }) => api<TimelinePage>(`${P(code)}/timeline${qs({ sources: key, layers, reveal, scope_open: scopeOpen, limit: PAGE, ...pageParam })}`),
     getNextPageParam: (last): PageParam | undefined =>
       last.has_after && last.after_cursor ? { after: last.after_cursor } : undefined,
     getPreviousPageParam: (head): PageParam | undefined =>

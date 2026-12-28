@@ -1,31 +1,36 @@
-import { RecordLinks } from "@caseorg/core-web/features/links/RecordLinks";
-import { DeleteOutlined, NodeIndexOutlined, PlusOutlined } from "@ant-design/icons";
+import { DiffOutlined, FieldTimeOutlined, NodeIndexOutlined, PlusOutlined, PrinterOutlined, SearchOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Popconfirm, Result, Skeleton } from "antd";
+import { Alert, App as AntApp, Button, Result, Skeleton } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { PanelSection, Prop, PropertyList, Toolbar } from "@caseorg/ui/shell/parts";
-import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { sourceWhere, type SourceRef } from "@caseorg/core-web/features/chronology/types";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState, PanelSection } from "@caseorg/ui/shell/parts";
+import { LeftPanelLead, Workspace } from "@caseorg/ui/shell/Workspace";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
-import { EventDetail } from "@caseorg/core-web/features/chronology/EventDetail";
-import { AddAccountForm } from "@caseorg/core-web/features/chronology/EventForms";
-import type { SourceRef } from "@caseorg/core-web/features/chronology/types";
-import "../analysis.css";
+import { copyLinkItem, useMenuKit } from "../../claims/menuKit";
+import { usePresentHref } from "../AnalysisLayout";
 import { analysisHref } from "../selection";
+import { useChronologyAiJobs } from "../suggestions/FindJobs";
 import { allMembers, incidentApi, sectionsOf, spanLabel, writeError, type FindKind, type IncidentSource, type RelationRow } from "./api";
 import { FIND_LABEL, FindPanel } from "./FindPanel";
-import { IncidentList } from "./IncidentList";
+import { IncidentDetails } from "./IncidentDetails";
+import { useIncidentPanel } from "./IncidentList";
 import { IncidentSummaryView } from "./IncidentSummary";
 import { AddEventForm, type FormContext } from "./MemberForms";
+import "../../claims/claims.css";
+import "../analysis.css";
+import "../timeline/timeline.css";
 import "./incidents.css";
 
 type RightTab = "details" | "find" | "source";
 
 /**
  * Incident workspace.
- * Left: incidents (children under their parent) and "New incident" · centre: the chronological incident summary
- * (before / during / after / competing / undated, then participants, legal issues, sources, relations) · right:
+ * Left: incidents (parts under their parent) and "New incident" · centre: the incident in order (before, during,
+ * after), then competing accounts, undated events, people, legal issues, sources and relations · right:
  * Details (EventDetail for ?event=, else the incident) | Find | Source.
  * URL: /c/:code/analysis/incidents/:localId?event=&compare=&mode= (shared keys, see ../selection.ts), plus the
  * reader's ?source=&v=&page=&anchor=.
@@ -36,6 +41,8 @@ export function IncidentsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
+  const kit = useMenuKit();
+  const present = usePresentHref();
   const source = useSourceParams();
   const selectedEvent = Number(params.get("event")) || undefined;
   const compare = params.getAll("compare");
@@ -44,7 +51,6 @@ export function IncidentsPage() {
   const [findKind, setFindKind] = useState<FindKind>();
   const [findCount, setFindCount] = useState(0);
   const [addingEvent, setAddingEvent] = useState(false);
-  const [addingAccount, setAddingAccount] = useState(false);
   // Set while an incident is being deleted, so its detail is not re-fetched (a 404) on the way out.
   const [deleting, setDeleting] = useState<string>();
 
@@ -66,6 +72,7 @@ export function IncidentsPage() {
     enabled: !!proceeding && !!selectedEvent,
     retry: false,
   });
+  useChronologyAiJobs(code, { incident: localId, event: selectedEvent });
   // Older servers do not send `relations` on the detail; fall back to the case's relation list.
   const relationsFallback = useQuery({
     queryKey: ["incident-relations", code],
@@ -127,7 +134,6 @@ export function IncidentsPage() {
   }
   function selectEvent(id: number | undefined) {
     update({ event: id ? String(id) : undefined });
-    setAddingAccount(false);
     if (id) setRightTab("details");
   }
   function runFind(kind: FindKind) {
@@ -193,6 +199,19 @@ export function IncidentsPage() {
   });
 
   const inc = detail.data;
+  const left = useIncidentPanel({
+    code,
+    incidents: list.data,
+    loading: list.isPending,
+    error: list.isError ? (list.error as Error).message : undefined,
+    selected: localId,
+    onSelect: openIncident,
+    onCreated: (created) => {
+      refresh();
+      message.success(`${created.local_id} created.`);
+      openIncident(created.local_id);
+    },
+  });
   const anchors = useAnchors(inc?.sources, chronology.data?.events);
 
   if (proceedings.isSuccess && !proceeding) {
@@ -221,126 +240,35 @@ export function IncidentsPage() {
   const notFound = detail.error instanceof ApiError && detail.error.status === 404;
 
   const details = (
-    <div className="inc-details">
-      {selectedEvent ? (
-        event.isPending ? (
-          <Skeleton active style={{ padding: 12 }} />
-        ) : event.isError ? (
-          <Alert
-            type="info"
-            showIcon
-            banner
-            title={
-              event.error instanceof ApiError && event.error.status === 404
-                ? "That event is not visible in this case."
-                : (event.error as Error).message
-            }
-          />
-        ) : (
-          <>
-            {!memberEventIds.has(event.data.id) && inc && (
-              <p className="an-pad an-note">Not a member of {inc.local_id}.</p>
-            )}
-            <EventDetail
-              event={event.data}
-              code={code}
-              multiCase={compare.length > 0}
-              others={others}
-              known={memberEventIds}
-              onOpenSource={(src, inCase) => openSource(src, inCase)}
-              onAddAccount={() => setAddingAccount(true)}
-              onShare={(to) => share.mutate({ id: event.data.id, to })}
-              onSelect={(id) => selectEvent(id)}
-            />
-            {addingAccount && (
-              <PanelSection title="Add account">
-                <div className="u5-pad">
-                  <AddAccountForm
-                    key={event.data.id}
-                    code={code}
-                    event={event.data}
-                    parties={chronology.data?.party_options ?? []}
-                    onDone={() => {
-                      setAddingAccount(false);
-                      refresh();
-                    }}
-                    onCancel={() => setAddingAccount(false)}
-                  />
-                </div>
-              </PanelSection>
-            )}
-            {inc && (
-              <div className="an-pad">
-                <button type="button" className="cl-act" onClick={() => selectEvent(undefined)}>
-                  Show {inc.local_id} details instead
-                </button>
-              </div>
-            )}
-          </>
-        )
-      ) : inc ? (
-        <PanelSection title="Incident">
-          <PropertyList labelWidth={96}>
-            <Prop label="ID">
-              <span className="id">{inc.local_id}</span>
-            </Prop>
-            <Prop label="Name">{inc.label}</Prop>
-            <Prop label="Span">{span}</Prop>
-            <Prop label="Events">{members.length}</Prop>
-            <Prop label="Part of">{inc.parent ? `${inc.parent.local_id} · ${inc.parent.label}` : null}</Prop>
-            <Prop label="Parts">{inc.children.length ? inc.children.map((c) => c.local_id).join(", ") : null}</Prop>
-            <Prop label="Revision">
-              <span className="num">{inc.revision}</span>
-            </Prop>
-          </PropertyList>
-          <p className="an-pad an-note">Select an event in the summary to see its accounts, people and sources here.</p>
-          <div className="an-pad">
-            <Popconfirm
-              title={`Delete ${inc.local_id}?`}
-              description="The grouping is removed. Its events, accounts and sources are kept; parts become top-level incidents."
-              okText="Delete"
-              okButtonProps={{ danger: true }}
-              onConfirm={() => remove.mutate()}
-            >
-              <Button size="small" danger icon={<DeleteOutlined />} loading={remove.isPending}>
-                Delete incident
-              </Button>
-            </Popconfirm>
-          </div>
-        </PanelSection>
-      ) : (
-        <p className="an-pad an-note">Choose an incident on the left.</p>
-      )}
-    </div>
+    <IncidentDetails
+      code={code}
+      inc={inc}
+      span={span}
+      members={members}
+      event={selectedEvent ? event : undefined}
+      parties={chronology.data?.party_options ?? []}
+      others={others}
+      multiCase={compare.length > 0}
+      deleting={remove.isPending}
+      onDelete={() => remove.mutate()}
+      onOpenSource={openSource}
+      onShare={(id, to) => share.mutate({ id, to })}
+      onSelectEvent={selectEvent}
+      onChanged={refresh}
+    />
   );
 
   return (
+    <LeftPanelLead.Provider value={null}>
     <Workspace
       id="analysis-incidents"
-      limits={{ left: { def: 300, max: 480 }, right: { def: 420, min: 320, max: 900 } }}
+      limits={{ left: { def: 260, max: 480 }, right: { def: 320, min: 320, max: 900 } }}
       reveal={{ right: [source.label, source.anchor, selectedEvent, findCount].filter(Boolean).join("|") || undefined }}
-      left={{
-        label: "Incidents",
-        title: "Incidents",
-        content: (
-          <IncidentList
-            code={code}
-            incidents={list.data}
-            loading={list.isPending}
-            error={list.isError ? (list.error as Error).message : undefined}
-            selected={localId}
-            onSelect={openIncident}
-            onCreated={(created) => {
-              refresh();
-              message.success(`${created.local_id} created.`);
-              openIncident(created.local_id);
-            }}
-          />
-        ),
-      }}
+      left={left}
       right={{
         label: "Details, finders and source",
         title: "Details",
+        popOut: rightTab === "details" && selectedEvent ? { kind: "event", code, id: String(selectedEvent) } : undefined,
         tabs: [
           { key: "details", label: "Details", children: details },
           {
@@ -371,60 +299,34 @@ export function IncidentsPage() {
       }}
     >
       <div className="an-centre">
-        <Toolbar>
-          {inc && <RecordLinks code={code} source={`incident:${inc.local_id}`} />}
-          {inc ? (
-            <span className="an-tb-title an-tb-claim" title={`${inc.local_id} · ${inc.label}`}>
-              <span className="id">{inc.local_id}</span> {inc.label}
-            </span>
-          ) : (
-            <>
-              <span className="an-tb-title">Incidents</span>
-              {list.data && (
-                <span className="cl-meta">
-                  <span className="num">{list.data.length}</span> {list.data.length === 1 ? "incident" : "incidents"}
-                </span>
-              )}
-            </>
-          )}
-          {inc && (
-            <span className="inc-tb-actions">
-              <Link className="inc-tb-link" to={timelineHref}>
-                Open in timeline
-              </Link>
-              {mapHref && (
-                <Link className="inc-tb-link" to={mapHref}>
-                  <NodeIndexOutlined aria-hidden /> Open on map
-                </Link>
-              )}
-              {(["earlier", "later", "common"] as FindKind[]).map((k) => (
-                <Button key={k} size="small" aria-pressed={rightTab === "find" && findKind === k} onClick={() => runFind(k)}>
-                  {FIND_LABEL[k]}
-                </Button>
-              ))}
-              <Button size="small" type="primary" icon={<PlusOutlined />} aria-expanded={addingEvent} onClick={() => setAddingEvent((a) => !a)}>
-                Add event
-              </Button>
-            </span>
-          )}
-        </Toolbar>
+        <PageHeader title="Incidents" sub={list.data && `${list.data.length} in this case`} actions={inc && <>
+          <Link className="an-present" to={`/c/${code}/analysis/incidents/${encodeURIComponent(inc.local_id)}/compare`}>
+            <DiffOutlined aria-hidden /> Compare source chains
+          </Link>
+          <Button type="primary" icon={<PlusOutlined />} aria-expanded={addingEvent} onClick={() => setAddingEvent((a) => !a)}>
+            Add event
+          </Button>
+          <MoreMenu label={`More for ${inc.local_id}`} items={[
+            { key: "timeline", label: "Open in timeline", icon: <FieldTimeOutlined />, onSelect: () => navigate(timelineHref) },
+            ...(mapHref ? [{ key: "map", label: "Open on map", icon: <NodeIndexOutlined />, onSelect: () => navigate(mapHref) }] : []),
+            { type: "divider" as const },
+            ...(["earlier", "later", "common"] as FindKind[]).map((k) => ({
+              key: k, label: FIND_LABEL[k], icon: <SearchOutlined />, onSelect: () => runFind(k),
+            })),
+            { type: "divider" as const },
+            ...(present ? [{ key: "present", label: "Prepare presentation", icon: <PrinterOutlined />, onSelect: () => navigate(present) }] : []),
+            copyLinkItem(kit, `/c/${code}/analysis/incidents/${encodeURIComponent(inc.local_id)}`),
+          ]} />
+        </>} />
         <div className="an-body inc-body">
           {!localId ? (
-            <div className="inc-empty">
-              <p>
-                {list.data?.length === 0
-                  ? "No incidents yet. Create one with “New incident”."
-                  : "Choose an incident on the left, or create one with “New incident”."}
-              </p>
-              <p className="an-note">
-                An incident groups events for review: conditions before, what happened during, later consequences,
-                competing accounts and undated context. It is not an assumed wrong.
-              </p>
-            </div>
+            <EmptyState title={list.data?.length === 0 ? "No incidents yet" : "Choose an incident"}>
+              An incident groups events for review: what came before, what happened, what followed, and competing accounts.
+            </EmptyState>
           ) : notFound ? (
             <Result status="404" title="No such incident in this proceeding" subTitle={`${localId} is not an incident of ${code}.`} />
           ) : detail.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
+            <div className="u5-pad"><Skeleton active /></div>
           ) : detail.isError ? (
             <Alert type="error" showIcon banner title={(detail.error as Error).message} />
           ) : (
@@ -454,6 +356,7 @@ export function IncidentsPage() {
         </div>
       </div>
     </Workspace>
+    </LeftPanelLead.Provider>
   );
 }
 
@@ -464,11 +367,11 @@ function useAnchors(
 ): FormContext["anchors"] {
   return useMemo(() => {
     const seen = new Map<number, FormContext["anchors"][number]>();
-    for (const s of sources ?? []) seen.set(s.anchor_id, { anchor_id: s.anchor_id, label: s.label, page_start: s.page_start });
+    for (const s of sources ?? []) seen.set(s.anchor_id, { anchor_id: s.anchor_id, label: s.label, where: sourceWhere(s) });
     for (const e of events ?? [])
       for (const a of e.accounts ?? [])
         if (a.source && !seen.has(a.source.anchor_id))
-          seen.set(a.source.anchor_id, { anchor_id: a.source.anchor_id, label: a.source.label, page_start: a.source.page_start });
+          seen.set(a.source.anchor_id, { anchor_id: a.source.anchor_id, label: a.source.label, where: sourceWhere(a.source) });
     return [...seen.values()];
   }, [sources, events]);
 }

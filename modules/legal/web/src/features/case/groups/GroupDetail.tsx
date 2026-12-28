@@ -1,108 +1,90 @@
+import { DeleteOutlined, TeamOutlined } from "@caseorg/ui/icons";
+import { BoxProp, PickProp, TextProp } from "@caseorg/core-web/features/things/editProps";
+import { IconMark } from "@caseorg/core-web/features/things/ItemTable";
+import { PanelWho } from "@caseorg/core-web/features/things/PanelWho";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { refreshCase } from "../refresh";
-import { Alert, App as AntApp, Button, Form, Popconfirm, Typography } from "antd";
-import { useEffect, useState } from "react";
+import { Alert, App as AntApp } from "antd";
 import { ApiError } from "@caseorg/api-client/api";
-import { groupsApi, type PartyGroupRow } from "@caseorg/ui/parties/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import { groupsApi, type GroupBody, type PartyGroupRow } from "@caseorg/ui/parties/api";
+import { PartyIdsSelect } from "@caseorg/ui/parties/PartySelections";
+import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import type { SidePanel } from "@caseorg/ui/shell/Workspace";
 import type { CaseParty } from "../parties/api";
-import { GroupForm, groupBody, type GroupValues } from "./GroupForm";
+import { refreshCase } from "../refresh";
+import { eligibleMembers, parentChoices } from "./GroupForm";
 
-/** Right panel for a group: its details and members; custom groups can be changed or deleted. */
-export function GroupDetail({
-  code,
-  group: g,
-  groups,
-  parties,
-  onGone,
-}: {
+/** The details panel of a group, edited in place. Role groups follow the parties' roles; groups you made can be deleted (⋯). */
+export function useGroupPanel({ code, group: g, groups, parties, onGone }: {
   code: string;
-  group: PartyGroupRow;
+  group: PartyGroupRow | undefined;
   groups: PartyGroupRow[];
   parties: CaseParty[];
   onGone: () => void;
-}) {
-  const [form] = Form.useForm<GroupValues>();
-  const [error, setError] = useState<string | null>(null);
+}): SidePanel | null {
   const qc = useQueryClient();
-  const { message } = AntApp.useApp();
-  const isRole = g.kind === "role";
-
-  useEffect(() => {
-    setError(null);
-    form.setFieldsValue({
-      name: g.name,
-      defined_term: g.defined_term,
-      parent_id: g.parent_id,
-      member_ids: g.member_ids,
-      notes: g.notes,
-    });
-  }, [g, form]);
-
+  const { message, modal } = AntApp.useApp();
   // Members decide who a claim, relief item or application covers.
   const refresh = () => refreshCase(qc, code, "parties");
-  const save = useMutation({
-    mutationFn: (v: GroupValues) => groupsApi.update(code, g.id, groupBody(v, isRole)),
-    onSuccess: async () => {
-      setError(null);
-      await refresh();
-      message.success("Saved");
-    },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Could not save."),
-  });
   const remove = useMutation({
-    mutationFn: () => groupsApi.remove(code, g.id),
+    mutationFn: (id: number) => groupsApi.remove(code, id),
     onSuccess: async () => {
       await refresh();
       onGone();
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Could not delete."),
+    onError: (err) => message.error(err instanceof ApiError ? err.message : "Could not delete."),
   });
-  const members = parties.filter((p) => g.member_ids.includes(p.id));
+  if (!g) return null;
+  return {
+    title: "Group",
+    label: "Group details",
+    menu: g.kind === "role" ? undefined : [{
+      key: "delete", label: "Delete group…", icon: <DeleteOutlined />, danger: true, disabled: g.used_by > 0,
+      reason: "Claims or relief choose this group. Choose other parties there before deleting it.",
+      onSelect: () => modal.confirm({
+        title: `Delete ${g.name}?`, content: "Deletes the group only; its members stay in the case.",
+        okText: "Delete", okButtonProps: { danger: true }, onOk: () => remove.mutateAsync(g.id),
+      }),
+    }],
+    content: <Group key={g.id} code={code} group={g} groups={groups} parties={parties} refresh={refresh} />,
+  };
+}
 
+function Group({ code, group: g, groups, parties, refresh }: {
+  code: string;
+  group: PartyGroupRow;
+  groups: PartyGroupRow[];
+  parties: CaseParty[];
+  refresh: () => Promise<unknown>;
+}) {
+  const save = useMutation({ mutationFn: (body: GroupBody) => groupsApi.update(code, g.id, body), onSuccess: refresh });
+  const isRole = g.kind === "role";
+  const members = parties.filter((p) => g.member_ids.includes(p.id));
+  const names = members.length ? (
+    <ul className="case-lines">{members.map((p) => <li key={p.id}>{p.name}</li>)}</ul>
+  ) : undefined;
   return (
-    <div>
-      <div className="case-detail">
-        <Typography.Title level={5} style={{ margin: "4px 0 0" }}>
-          {g.name}
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          {isRole ? "Everyone in the role" : "Group"} · {members.length} {members.length === 1 ? "member" : "members"}
-        </Typography.Text>
-        {error && <Alert type="error" showIcon message={error} style={{ margin: "8px 0" }} />}
-      </div>
+    <>
+      <PanelWho mark={<IconMark><TeamOutlined /></IconMark>} name={g.name}
+        sub={`${isRole ? "Everyone in the role" : "Group"} · ${members.length} ${members.length === 1 ? "member" : "members"}`}>
+        {save.isError && <Alert type="error" showIcon title={save.error instanceof ApiError ? save.error.message : "Could not save."} />}
+      </PanelWho>
       <PanelSection title="Details">
-        <GroupForm form={form} formName="group-detail" group={g} groups={groups} parties={parties} onFinish={(v) => save.mutate(v)} />
-        <Button type="primary" size="small" loading={save.isPending} onClick={() => form.submit()}>
-          Save
-        </Button>
+        <PropertyList>
+          <TextProp label="Name" value={g.name} empty="Name the group" required maxLength={200} onSave={(name) => save.mutateAsync({ name })} />
+          <TextProp label="Defined term" value={g.defined_term} empty="Add the pleading's wording" maxLength={200}
+            onSave={(defined_term) => save.mutateAsync({ defined_term })} />
+          {!isRole && (
+            <PickProp<string> label="Sits inside" value={String(g.parent_id ?? "")} onSave={(id) => save.mutate({ parent_id: id ? Number(id) : null })}
+              options={[{ value: "", label: "Not inside another group" }, ...parentChoices(groups, g).map((x) => ({ value: String(x.id), label: x.name }))]} />
+          )}
+          {isRole ? <Prop label="Members">{names}<span className="muted">Follows the parties’ roles.</span></Prop> : (
+            <BoxProp<number[]> label="Members" value={names} empty="Choose the members" initial={g.member_ids}
+              edit={(ids, set) => <PartyIdsSelect label="Members" parties={eligibleMembers(parties)} value={ids} onChange={set} />}
+              onSave={(member_ids) => save.mutateAsync({ member_ids })} />
+          )}
+          <TextProp label="Notes" area value={g.notes} empty="Add a note" onSave={(notes) => save.mutateAsync({ notes })} />
+        </PropertyList>
       </PanelSection>
-      {isRole && (
-        <PanelSection title="Members" count={members.length}>
-          <p className="case-missing" style={{ marginTop: 0 }}>
-            Follows the parties' roles: a party given this role joins, and a removed party leaves.
-          </p>
-          <ul className="case-plain-list">
-            {members.map((p) => (
-              <li key={p.id}>{p.name}</li>
-            ))}
-          </ul>
-        </PanelSection>
-      )}
-      {!isRole && (
-        <PanelSection title="Delete group">
-          <p className="case-missing" style={{ marginTop: 0 }}>
-            {g.used_by
-              ? "Claims or relief choose this group. Choose other parties there before deleting it."
-              : "Deletes the group only; its members stay in the case."}
-          </p>
-          <Popconfirm title={`Delete ${g.name}?`} okText="Delete" onConfirm={() => remove.mutate()} disabled={g.used_by > 0}>
-            <Button size="small" danger loading={remove.isPending} disabled={g.used_by > 0}>
-              Delete group
-            </Button>
-          </Popconfirm>
-        </PanelSection>
-      )}
-    </div>
+    </>
   );
 }

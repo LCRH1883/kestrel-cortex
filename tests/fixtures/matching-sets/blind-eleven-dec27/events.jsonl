@@ -1,0 +1,60 @@
+{"lang": "ko", "text": "2022년 12월 22일자 단체 도시락 주문은 취소 건입니다. 조리나 배달은 없었습니다.", "expected": []}
+{"lang": "en", "text": "For the audit file, the landlord returned the security deposit in full on 30 April 2025.", "expected": [{"day": "2025-04-30", "anchor": "returned the security deposit"}]}
+{"lang": "ko", "text": "창고 자동문 설치 희망일은 2025년 2월 11일입니다. 시공업체의 답변을 기다리는 중입니다.", "expected": []}
+{"lang": "ko", "text": "2023년 3월 15일로 예정됐던 소방 훈련은 취소됐다. 별도 훈련은 없다.", "expected": []}
+{"lang": "en", "text": "The training team intends to hold a refresher session on 16 November 2022. We are still looking for a venue.", "expected": []}
+{"lang": "en", "text": "The annual stocktake planned for 26 January 2024 was postponed until further notice.", "expected": []}
+{"lang": "ko", "text": "2022년 9월 14일자로 남부 지점의 영업이 종료되었다. 기존 고객은 본점에서 담당한다.", "expected": [{"day": "2022-09-14", "anchor": "남부 지점의 영업이 종료되었다"}]}
+{"lang": "en", "text": "The dinner reservation for 20 December 2022 was cancelled at the request of the organiser.", "expected": []}
+{"lang": "ko", "text": "인쇄기 정기 점검 일정이 밀렸습니다. 기존 점검일인 2024년 12월 5일에는 점검을 실시하지 않습니다.", "expected": []}
+{"lang": "en", "text": "The new press is due to start production on 2024-07-16. The engineers completed the electrical tests on 2024-07-10.", "expected": [{"day": "2024-07-10", "anchor": "completed the electrical tests"}]}
+{"lang": "ko", "text": "고객지원실에서는 2024. 8. 16. 오후에 매장 직원의 접속 권한을 복구했습니다.", "expected": [{"day": "2024-08-16", "anchor": "접속 권한을 복구했습니다"}]}
+{"lang": "en", "text": "On June 18, 2024 the purchasing committee approved the revised supplier list by a unanimous vote.", "expected": [{"day": "2024-06-18", "anchor": "approved the revised supplier list"}]}
+{"lang": "en", "text": "The contractor plans to inspect the drainage channels on 18 March 2025, subject to site access.", "expected": []}
+{"lang": "en", "text": "We postponed the staff consultation originally set for 7 October 2024. A revised date will follow.", "expected": []}
+{"lang": "en", "text": "At the end of the afternoon shift on November 13, 2023, the supervisor locked the tool cage.", "expected": [{"day": "2023-11-13", "anchor": "locked the tool cage"}]}
+{"lang": "ko", "text": "2024년 3월 20일에는 도색을 시작할 계획입니다. 자재팀은 2024년 3월 13일 페인트 전량을 확보했습니다.", "expected": [{"day": "2024-03-13", "anchor": "페인트 전량을 확보했습니다"}]}
+{"lang": "en", "text": "The April 15, 2023 product demonstration was called off. No demonstration took place.", "expected": []}
+{"lang": "ko", "text": "2023년 4월 18일 물류팀이 북쪽 창고에서 냉장 상자 36개를 인수했다. 수량 차이는 없었다.", "expected": [{"day": "2023-04-18", "anchor": "냉장 상자 36개를 인수했다"}]}
+{"lang": "en", "text": "Our provisional launch date is 2023-05-08. Final approval is still pending.", "expected": []}
+{"lang": "en", "text": "The warehouse safety drill scheduled for 3 May 2024 was cancelled because of staffing shortages.", "expected": []}
+{"lang": "ko", "text": "2025년 3월 6일에 예정된 기계 반입이 다음 분기로 미뤄졌다. 새 날짜는 미정이다.", "expected": []}
+{"lang": "en", "text": "On 2022-12-19 the accounting department issued a credit note for the duplicate freight charge.", "expected": [{"day": "2022-12-19", "anchor": "issued a credit note"}]}
+{"lang": "en", "text": "The supplier sent the fabric samples on May 4, 2023. The design team plans to review them on May 11, 2023.", "expected": [{"day": "2023-05-04", "anchor": "sent the fabric samples"}]}
+{"lang": "ko", "text": "본사 이전은 2024년 4월 12일에서 2024년 4월 26일로 연기되었습니다. 아직 이사 전입니다.", "expected": []}
+{"lang": "en", "text": "The board meeting was pushed back from 2 February 2022 to 9 February 2022. Neither session has taken place.", "expected": []}
+{"lang": "ko", "text": "보증금 잔액 180만 원은 2025년 1월 7일에 임차인 계좌로 전액 반환되었습니다.", "expected": [{"day": "2025-01-07", "anchor": "임차인 계좌로 전액 반환되었습니다"}]}
+{"lang": "en", "text": "The opening of the branch has been moved from August 14, 2023 to August 28, 2023. The branch remains closed.", "expected": []}
+{"lang": "ko", "text": "시설 관리팀은 2025년 9월 12일에 옥상 방수 상태를 점검할 예정이다. 우천 시 일정은 다시 정한다.", "expected": []}
+{"lang": "ko", "text": "2025년 11월 3일로 잡혀 있던 방문 수리는 취소되었습니다. 고객은 2025년 11월 6일 서비스센터에서 수리비를 환불받았습니다.", "expected": [{"day": "2025-11-06", "anchor": "수리비를 환불받았습니다"}]}
+{"lang": "ko", "text": "마케팅 부서에서 2023년 6월 8일에 지역 대리점 설명회를 열 계획이라고 합니다.", "expected": []}
+{"lang": "ko", "text": "양쪽 담당자가 2025년 10월 21일 회의실에서 납품 단가 변경 합의서에 서명했다.", "expected": [{"day": "2025-10-21", "anchor": "납품 단가 변경 합의서에 서명했다"}]}
+{"lang": "ko", "text": "대관 신청자가 철회하여 2024년 5월 27일 강당 대관은 취소되었습니다.", "expected": []}
+{"lang": "ko", "text": "관리소는 2022년 8월 1일 안내문을 세대별로 배포했다. 2022년 8월 5일 정전 작업은 주민 요청으로 취소됐다.", "expected": [{"day": "2022-08-01", "anchor": "안내문을 세대별로 배포했다"}]}
+{"lang": "ko", "text": "회계팀은 잘못 청구된 운임을 확인한 뒤 2023년 12월 1일 수정 세금계산서를 발행했다.", "expected": [{"day": "2023-12-01", "anchor": "수정 세금계산서를 발행했다"}]}
+{"lang": "ko", "text": "협력사 초청 만찬은 2024년 10월 4일 저녁에 진행하기로 했습니다. 장소는 추후 안내하겠습니다.", "expected": []}
+{"lang": "en", "text": "Our field notes confirm that the technician replaced the turbine sensor on 7 September 2022.", "expected": [{"day": "2022-09-07", "anchor": "replaced the turbine sensor"}]}
+{"lang": "en", "text": "Please disregard the invitation. The client cancelled the site visit arranged for 2025-02-12.", "expected": []}
+{"lang": "ko", "text": "2023년 11월 8일 개최 예정이던 운영위원회 회의는 무기한 연기됐습니다.", "expected": []}
+{"lang": "en", "text": "Our team distributed the safety bulletin on February 9, 2024, but the briefing scheduled for February 13, 2024 was cancelled.", "expected": [{"day": "2024-02-09", "anchor": "distributed the safety bulletin"}]}
+{"lang": "ko", "text": "2025년 7월 11일로 예정됐던 공개 입찰 설명회는 취소됐다. 그 대신 담당 부서가 2025년 7월 14일 입찰 안내문을 게시했다.", "expected": [{"day": "2025-07-14", "anchor": "입찰 안내문을 게시했다"}]}
+{"lang": "ko", "text": "반품 기록을 전달드립니다. 2024년 6월 6일에 구매처에서 돌려보낸 무선 단말기 다섯 대가 본사에 도착했습니다.", "expected": [{"day": "2024-06-06", "anchor": "무선 단말기 다섯 대가 본사에 도착했습니다"}]}
+{"lang": "en", "text": "The outstanding travel allowance was paid by direct deposit on 2025-08-26.", "expected": [{"day": "2025-08-26", "anchor": "paid by direct deposit"}]}
+{"lang": "ko", "text": "시제품 표면에 흠집이 많았습니다. 가공업체는 2024년 2월 29일 대체 부품을 무상으로 발송했습니다.", "expected": [{"day": "2024-02-29", "anchor": "대체 부품을 무상으로 발송했습니다"}]}
+{"lang": "en", "text": "We originally planned to dispatch the goods on 4 December 2023. The goods actually left the warehouse on 6 December 2023.", "expected": [{"day": "2023-12-06", "anchor": "actually left the warehouse"}]}
+{"lang": "en", "text": "On 14 January 2024, the distribution office received twelve cartons of sample labels. All seals were intact.", "expected": [{"day": "2024-01-14", "anchor": "received twelve cartons"}]}
+{"lang": "ko", "text": "2023년 5월 2일에 현장 조사 보고서를 제출했습니다. 2023년 5월 17일에는 외부 자문단이 보고서를 검토할 예정입니다.", "expected": [{"day": "2023-05-02", "anchor": "현장 조사 보고서를 제출했습니다"}]}
+{"lang": "ko", "text": "장비 이력서에 따르면 기술자가 2022년 11월 3일 압축기의 낡은 밸브를 교체했다.", "expected": [{"day": "2022-11-03", "anchor": "낡은 밸브를 교체했다"}]}
+{"lang": "en", "text": "We have pencilled in September 9, 2024 for the dealer briefing. Please confirm availability.", "expected": []}
+{"lang": "en", "text": "We closed the service counter at the west entrance on July 1, 2025. The main desk remains open.", "expected": [{"day": "2025-07-01", "anchor": "closed the service counter"}]}
+{"lang": "ko", "text": "예산 부족으로 2025년 4월 9일에 열기로 했던 해외 판촉 행사를 취소했습니다.", "expected": []}
+{"lang": "en", "text": "Delivery of the spare batteries is scheduled for October 27, 2025. Please leave room in the loading bay.", "expected": []}
+{"lang": "en", "text": "The public workshop due to take place on June 6, 2025 has been cancelled. There is no replacement session.", "expected": []}
+{"lang": "ko", "text": "강사 사정으로 2024년 1월 30일 저녁 강의는 취소되었으며 보강도 없습니다.", "expected": []}
+{"lang": "en", "text": "The proposed installation date of 2025-03-19 no longer applies. The work has been deferred until next quarter.", "expected": []}
+{"lang": "en", "text": "The tenant and the property manager signed the inventory sheet on 29 February 2024. A copy is in the blue folder.", "expected": [{"day": "2024-02-29", "anchor": "signed the inventory sheet"}]}
+{"lang": "en", "text": "The client cancelled the tour scheduled for 12 September 2025. We refunded the booking fee on 15 September 2025.", "expected": [{"day": "2025-09-15", "anchor": "refunded the booking fee"}]}
+{"lang": "ko", "text": "교육센터 소식입니다. 2025년 5월 23일 오전에 신규 강사 대상 안전 교육을 마쳤습니다.", "expected": [{"day": "2025-05-23", "anchor": "안전 교육을 마쳤습니다"}]}
+{"lang": "ko", "text": "2024년 7월 19일로 잡아 둔 신제품 시연은 아직 확정 전입니다. 참석 가능 여부를 알려 주십시오.", "expected": []}
+{"lang": "ko", "text": "당초 2025년 6월 16일에 진행하려던 신입사원 면접은 추후로 미루기로 했다.", "expected": []}
+{"lang": "en", "text": "The workshop delivered the refurbished pump to the coastal depot on March 2, 2023.", "expected": [{"day": "2023-03-02", "anchor": "delivered the refurbished pump"}]}

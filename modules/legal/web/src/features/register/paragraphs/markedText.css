@@ -1,0 +1,12 @@
+/* An amended pleading as printed: removed text struck out, added text underlined. */
+.para-removed {
+  text-decoration: line-through;
+  color: var(--c-text-2);
+}
+.para-added {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.para-removed .para-added {
+  text-decoration: underline line-through;
+}

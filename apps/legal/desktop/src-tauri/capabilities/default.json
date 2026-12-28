@@ -10,6 +10,26 @@
     ]
   },
   "permissions": [
-    "core:default"
+    "core:default",
+    "allow-desktop-info",
+    "allow-show-updates",
+    "allow-create-support-bundle",
+    "allow-open-file-in-default-app",
+    "allow-check-edited-file",
+    "allow-restart-services",
+    "allow-restore-backup",
+    "allow-open-pop-window",
+    "allow-close-pop-window",
+    "allow-show-main-window",
+    "allow-share-status",
+    "allow-share-set",
+    "allow-share-invite",
+    "allow-share-cancel-invite",
+    "allow-share-remove",
+    "allow-connect-list",
+    "allow-connect-add",
+    "allow-connect-open",
+    "allow-connect-address",
+    "allow-connect-forget"
   ]
 }

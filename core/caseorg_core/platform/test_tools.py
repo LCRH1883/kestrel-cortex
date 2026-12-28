@@ -160,3 +160,10 @@ def test_health_endpoint_shows_tools_through_the_finder(clean, monkeypatch, djan
     assert body["checks"]["pg_tools"]["ok"] is True
     others = {k: c for k, c in body["checks"].items() if not c.get("optional")}
     assert body["ok"] == all(c["ok"] for c in others.values())  # a missing optional tool alone is not unhealthy
+
+
+def test_bundled_macos_word_renderer(clean, settings):
+    settings.TOOLS_DIR = str(clean)
+    executable = fake_program(clean / "LibreOffice.app" / "Contents" / "MacOS", "soffice")
+    assert tools.find("soffice") == executable
+    assert tools.lookup("soffice").source == "bundled"

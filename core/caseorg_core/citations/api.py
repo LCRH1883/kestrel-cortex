@@ -13,10 +13,12 @@ from rest_framework.response import Response
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import DocumentVersion
+from caseorg_core.documents.reading import is_spreadsheet
 from caseorg_core.extraction.models import SourceBlock
 from caseorg_core.review import policy
+from caseorg_core.transcripts import places
 
-from . import services
+from . import media, ocr_review, review_state, services
 from .models import Anchor, SourceComment
 
 
@@ -47,12 +49,20 @@ class InlineAnchorIn(serializers.Serializer):
     rect = serializers.ListField(child=serializers.FloatField(), min_length=4, max_length=4, required=False)
     description = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     units = serializers.ChoiceField(["codepoint", "utf16"], required=False, default="codepoint")
+    # Audio and video: [start, end] in seconds (citations.media)
+    time = serializers.ListField(child=serializers.FloatField(min_value=0, max_value=10**6), min_length=2,
+                                 max_length=2, required=False)
 
     def validate(self, data):
         has_range = "start" in data or "end" in data
-        modes = sum([bool(data.get("segments")), has_range, "rect" in data])
+        modes = sum([bool(data.get("segments")), has_range, "rect" in data, "time" in data])
         if modes != 1:
-            raise serializers.ValidationError("Send exactly one of: page/block+start+end, segments, or page+rect.")
+            raise serializers.ValidationError(
+                "Send exactly one of: page/block+start+end, segments, page+rect, or time.")
+        if "time" in data:
+            if "page" in data or "block" in data or "run_id" in data:
+                raise serializers.ValidationError("A time range names no page, section or reading.")
+            return data
         if "rect" in data and "page" not in data:
             raise serializers.ValidationError("page is required.")
         if "rect" in data and "run_id" in data:
@@ -69,13 +79,18 @@ class InlineAnchorIn(serializers.Serializer):
 class AnchorIn(InlineAnchorIn):
     label = serializers.CharField(max_length=30)
     version = serializers.IntegerField(min_value=1)
+    reuse = serializers.BooleanField(required=False, default=False)
 
 
 def _create_anchor(version, data, user) -> Anchor:
+    if "time" in data:
+        return media.create_media_anchor(version=version, start=data["time"][0], end=data["time"][1],
+                                         description=data.get("description", ""), user=user,
+                                         reuse=data.get("reuse", False))
     if "rect" in data:
         return services.create_region_anchor(
             version=version, page=data["page"], rect=data["rect"],
-            description=data.get("description", ""), user=user,
+            description=data.get("description", ""), user=user, reuse=data.get("reuse", False),
         )
     # Re-reading a CSV can change offsets while reusing the same row keys. Check
     # and pass through the exact run, even if a newer one finishes during the save.
@@ -89,6 +104,7 @@ def _create_anchor(version, data, user) -> Anchor:
     ]
     return services.create_text_anchor(
         version=version, segments=[services.Segment(**s) for s in raw], user=user, units=data["units"], run=run,
+        reuse=data.get("reuse", False),
     )
 
 
@@ -97,9 +113,7 @@ def anchor_in_scope(proceeding: Proceeding, anchor_id: int) -> Anchor:
     anchor = Anchor.objects.select_related("version__evidence_item", "run").filter(id=anchor_id).first()
     if anchor is None:
         raise Http404("No such passage")
-    version = scope.version_or_404(proceeding, anchor.version.evidence_item.label, anchor.version.number)
-    if version.id != anchor.version_id:
-        raise Http404("No such passage")
+    scope.require_version(proceeding, anchor.version)
     return anchor
 
 
@@ -128,7 +142,8 @@ def anchor_detail(request: Request, code: str, anchor_id: int) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
     anchor = anchor_in_scope(proceeding, anchor_id)
     _require_access(request.user, proceeding, anchor.version)
-    return Response(services.anchor_payload(anchor))
+    # Set while a passage waits for a person after its document was read again. It still opens as it was cited.
+    return Response({**services.anchor_payload(anchor), "review": review_state.waiting(proceeding, anchor)})
 
 
 # ------------------------------------------------------------------ source comments
@@ -198,6 +213,7 @@ def _comment_payload(comment: SourceComment, code: str, *, blocks=None) -> dict:
             "page_end": anchor.page_end,
             "locator_label": services.spreadsheet_label(anchor, blocks=blocks),
             "quote": anchor.quote,
+            **services.transcript_words(anchor),
             "description": anchor.description,
             "origin": anchor.origin,
             "segments": anchor.segments,
@@ -214,10 +230,7 @@ def _comment_in_scope(proceeding: Proceeding, comment_id: int) -> SourceComment:
     )
     if comment is None:
         raise Http404("No such comment")
-    version = comment.anchor.version
-    visible = scope.version_or_404(proceeding, version.evidence_item.label, version.number)
-    if visible.id != version.id:
-        raise Http404("No such comment")
+    scope.require_version(proceeding, comment.anchor.version)
     return comment
 
 
@@ -230,11 +243,12 @@ def version_comments(request: Request, code: str, label: str, number: int) -> Re
     if request.method == "GET":
         qs = SourceComment.objects.filter(
             proceeding=proceeding, anchor__version=version
-        ).select_related("anchor__version__evidence_item", "created_by")
+        ).select_related("anchor__version__evidence_item", "anchor__version__blob", "created_by")
         blocks = None
-        if version.kind in (DocumentVersion.Kind.XLSX, DocumentVersion.Kind.CSV):
+        if is_spreadsheet(version):
             ids = {s["block_id"] for c in qs for s in c.anchor.segments if s.get("block_id")}
             blocks = SourceBlock.objects.filter(run__version=version).defer("words").in_bulk(ids)
+        places.prime([c.anchor for c in qs])  # a transcript's words, looked up together
         return Response([_comment_payload(c, code, blocks=blocks) for c in qs])
 
     form = CommentCreateIn(data=request.data)
@@ -259,7 +273,7 @@ def version_comments(request: Request, code: str, label: str, number: int) -> Re
         created_by=request.user,
     )
     comment = (
-        SourceComment.objects.select_related("anchor__version__evidence_item", "created_by")
+        SourceComment.objects.select_related("anchor__version__evidence_item", "anchor__version__blob", "created_by")
         .get(pk=comment.pk)
     )
     return Response(_comment_payload(comment, code), status=201)
@@ -305,13 +319,16 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
     anchor = comment.anchor
     version = anchor.version
     item = version.evidence_item
-    pages = services.spreadsheet_label(anchor) or draft_services.page_label(anchor.page_start, anchor.page_end)
+    pages = (services.passage_place(version, anchor, anchor.page_start, anchor.page_end)
+             or draft_services.page_label(anchor.page_start, anchor.page_end))
     heading = " · ".join(p for p in [item.label, item.title, pages] if p)
     quote_text = anchor.quote or anchor.description or "(no text)"
     quote_lines = [f"> {ln}" for ln in quote_text.splitlines() if ln.strip()] or ["> (no text)"]
     citation = f"— {item.label} v{version.number}" + (f", {pages}" if pages else "")
     if anchor.origin == Anchor.Origin.OCR:
         citation += " (OCR text)"
+    elif anchor.kind == Anchor.Kind.MEDIA and anchor.quote:
+        citation += f" ({media.words_note(anchor)})"
 
     section_md = "\n".join([
         f"## {heading}",
@@ -349,7 +366,7 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
         if not decision.allowed:
             return Response({"detail": "This note is read-only because of a restricted source."}, status=403)
         existing_text = (doc.head.text if doc.head_id else "").rstrip("\n")
-        new_content = f"{existing_text}\n\n{section_md}" if existing_text else f"# {doc.title}\n\n{section_md}"
+        new_content = f"{existing_text}\n\n{section_md}" if existing_text else section_md
         result = draft_services.save_content(
             document_id=doc.id,
             user=request.user,
@@ -362,12 +379,11 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
         status_code = 200
     else:
         title = ((data.get("title") or "").strip() or f"Note from {item.label} {pages}".strip())[:300]
-        content = f"# {title}\n\n{section_md}"
         doc = draft_services.create_document(
             proceeding=proceeding,
             user=request.user,
             title=title,
-            content=content,
+            content=section_md,  # the title is kept, and shown, apart from the text
             origin=WorkingDocument.Origin.FROM_SOURCE,
             links=[{"position": 1, **link_spec}],
         )
@@ -384,3 +400,67 @@ def comment_save_as_note(request: Request, code: str, comment_id: int) -> Respon
         },
         status=status_code,
     )
+
+
+# ------------------------------------------------------------------ citation review after OCR changes
+
+
+class OcrReviewSegmentIn(serializers.Serializer):
+    page = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    block = serializers.CharField(max_length=200, required=False, allow_null=True, allow_blank=True)
+    start = serializers.IntegerField(min_value=0)
+    end = serializers.IntegerField(min_value=0)
+
+    def validate(self, data):
+        has_page = data.get("page") is not None
+        has_block = bool(data.get("block"))
+        if has_page == has_block:
+            raise serializers.ValidationError("Each segment names exactly one of page or block.")
+        return data
+
+
+class OcrReviewResolveIn(serializers.Serializer):
+    action = serializers.ChoiceField(choices=ocr_review.VALID_ACTIONS)
+    run_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    segments = OcrReviewSegmentIn(many=True, required=False, allow_null=True)
+    units = serializers.ChoiceField(["codepoint", "utf16"], required=False, default="codepoint")
+
+
+@api_view(["GET"])
+def ocr_citation_review_list(request: Request, code: str, label: str, number: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    version = scope.version_or_404(proceeding, label, number)
+    _require_access(request.user, proceeding, version)
+    include_reviewed = request.query_params.get("include_reviewed", "").lower() in ("1", "true", "yes")
+    return Response(
+        ocr_review.list_affected_citations(
+            proceeding,
+            version,
+            actor=request.user,
+            include_reviewed=include_reviewed,
+        )
+    )
+
+
+@api_view(["POST"])
+def ocr_citation_review_resolve(request: Request, code: str, label: str, number: int, anchor_id: int) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    version = scope.version_or_404(proceeding, label, number)
+    _require_access(request.user, proceeding, version)
+    form = OcrReviewResolveIn(data=request.data)
+    form.is_valid(raise_exception=True)
+    data = form.validated_data
+    try:
+        result = ocr_review.resolve_citation(
+            proceeding,
+            version,
+            anchor_id,
+            actor=request.user,
+            action=data["action"],
+            run_id=data["run_id"],
+            segments=data.get("segments"),
+            units=data["units"],
+        )
+    except services.AnchorError as exc:
+        return Response({"detail": str(exc)}, status=exc.status)
+    return Response(result)

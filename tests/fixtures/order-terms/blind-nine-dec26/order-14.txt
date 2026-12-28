@@ -1,0 +1,9 @@
+parties
+Fern Elwicke | Elwicke | claimant
+Cato Millbanke | Millbanke | defendant
+page
+1. The claimant sought an order in these terms, “The defendant shall stop using the old footbridge immediately.”
+2. The supporting survey describes a different footbridge.
+3. Interim relief is refused. The question of permanent relief remains open.
+4. A further report may be put in evidence with leave.
+expect

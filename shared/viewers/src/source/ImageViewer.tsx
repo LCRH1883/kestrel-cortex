@@ -1,4 +1,4 @@
-import { BorderOutlined, CheckOutlined } from "@ant-design/icons";
+import { BorderOutlined, CheckOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Input, InputNumber, Space, Tooltip, Typography } from "antd";
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
@@ -35,6 +35,7 @@ export function ImageViewer({ code, model, focus, uses, defaultClaim }: Props) {
     queryFn: () => pageText(code, label, v, 1),
   });
   const block = text.data?.blocks[0];
+  const runId = text.data?.run?.id;
   const [drawing, setDrawing] = useState(false);
   const [draft, setDraft] = useState<Rect | null>(null);
   const [description, setDescription] = useState("");
@@ -46,10 +47,10 @@ export function ImageViewer({ code, model, focus, uses, defaultClaim }: Props) {
 
   const onTextSelect = useCallback((s: PaneSelection | null, err?: string) => {
     setTextSel(s);
-    setPending(s?.pending ?? null);
+    setPending(s && runId ? { ...s.pending, body: { ...s.pending.body, run_id: runId } } : null);
     setError(err ?? null);
     if (s) setDraft(null);
-  }, []);
+  }, [runId]);
 
   function point(e: PointerEvent): [number, number] {
     const box = stage.current!.getBoundingClientRect();
@@ -291,7 +292,7 @@ export function ImageViewer({ code, model, focus, uses, defaultClaim }: Props) {
         )}
       </div>
       <div className="src-split">
-        <section className="src-pane" aria-label="Captured image" style={{ background: "#eceef1" }}>
+        <section className="src-pane src-pane--picture" aria-label="Captured image">
           <div className="src-pane__head">
             <span>Original image</span>
           </div>
@@ -341,7 +342,7 @@ export function ImageViewer({ code, model, focus, uses, defaultClaim }: Props) {
               currentClaim={defaultClaim}
               uses={uses}
               segmentFor={OCR_SEGMENT}
-              citable={model.citable && !!block}
+              citable={model.citable && !!block && !!runId && runId === model.run?.id}
               onSelect={onTextSelect}
               ariaLabel="OCR text of the image"
               emptyText="No OCR text. You can still mark a region on the image."

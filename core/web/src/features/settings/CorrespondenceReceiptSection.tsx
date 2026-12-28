@@ -1,9 +1,8 @@
-import { SaveOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Input, Select, Skeleton, Space, Switch } from "antd";
+import { Alert, App as AntApp, Button, Input, Select, Skeleton, Switch } from "antd";
 import { useEffect, useId, useState } from "react";
 import { api } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
+import { Field, SectionHead, SettingRow } from "./SettingsParts";
 
 export interface ReceiptSettingsData {
   enabled?: boolean;
@@ -103,100 +102,74 @@ export function CorrespondenceReceiptCentre({
     rollWeekends !== Boolean(data.roll_weekends);
 
   return (
-    <div className="settings-block">
-      <h2>Correspondence deemed receipt cutoff</h2>
-      <p className="settings-lead">
-        When you add an email or email attachment to Case Documents (such as a pleading or formal notice), Cortex Case
-        pre-fills its received date from the email&rsquo;s sent/received timestamp using this rule.
-      </p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 460 }}>
-        <div>
-          <label htmlFor={`${fid}-cutoff`} className="settings-field-label">
-            Daily cutoff time (24-hour HH:MM)
-          </label>
-          <Input
-            id={`${fid}-cutoff`}
-            type="time"
-            value={cutoffTime}
-            onChange={(e) => setCutoffTime(e.target.value)}
-            style={{ width: 160 }}
-          />
-          <p className="settings-note" style={{ marginTop: 4 }}>
-            Emails arriving strictly before this time on a weekday are deemed received that same day. At or after this
-            time rolls to the next {rollWeekends ? "weekday" : "day"}.
-          </p>
-        </div>
-
-        <div>
-          <label htmlFor={`${fid}-tz`} className="settings-field-label">
-            Jurisdiction / court time zone
-          </label>
-          <Select
-            id={`${fid}-tz`}
-            showSearch
-            style={{ width: "100%" }}
-            value={timezone}
-            onChange={setTimezone}
-            options={timezoneOptions(timezone)}
-          />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Switch id={`${fid}-wk`} checked={rollWeekends} onChange={setRollWeekends} />
-          <label htmlFor={`${fid}-wk`} style={{ fontSize: 13 }}>
-            Roll weekends (Saturday / Sunday) to the next weekday (Monday)
-          </label>
-        </div>
-        <p className="settings-note" style={{ margin: "-6px 0 0" }}>
-          {rollWeekends
-            ? `Weekend emails and emails at or after ${cutoffTime} (${timezone}) roll to the next weekday.`
-            : `Weekend emails stay on Saturday/Sunday; emails at or after ${cutoffTime} (${timezone}) roll to the next calendar day.`}
-        </p>
-
-        <Space>
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            loading={save.isPending}
-            disabled={!dirty}
-            onClick={() => save.mutate()}
-          >
-            Save receipt rule
-          </Button>
-          {dirty && (
-            <Button
-              onClick={() => {
-                setCutoffTime(data.cutoff_time);
-                setTimezone(data.timezone);
-                setRollWeekends(Boolean(data.roll_weekends));
-              }}
-            >
-              Reset
-            </Button>
-          )}
-        </Space>
+    <>
+      <SectionHead
+        title="Correspondence receipt"
+        lead="The time of day after which an email counts as received the next day."
+        how={<CorrespondenceReceiptHow />}
+      />
+      <div className="set-fields set-gap">
+        <Field label="Daily cutoff time" htmlFor={`${fid}-cutoff`}>
+          <Input id={`${fid}-cutoff`} type="time" value={cutoffTime} onChange={(e) => setCutoffTime(e.target.value)} />
+        </Field>
+        <Field label="Court time zone" htmlFor={`${fid}-tz`} wide>
+          <Select id={`${fid}-tz`} showSearch value={timezone} onChange={setTimezone} options={timezoneOptions(timezone)} />
+        </Field>
       </div>
-    </div>
+      <div className="set-gap">
+        <SettingRow
+          htmlFor={`${fid}-wk`}
+          label="Move weekends to the next weekday"
+          hint={
+            rollWeekends
+              ? `Weekend emails, and emails at or after ${cutoffTime} (${timezone}), count from the next weekday. Holidays are not skipped.`
+              : `Weekend emails stay on Saturday or Sunday; emails at or after ${cutoffTime} (${timezone}) count from the next day.`
+          }
+        >
+          <span className="set-switch-word">{rollWeekends ? "On" : "Off"}</span>
+          <Switch id={`${fid}-wk`} checked={rollWeekends} onChange={setRollWeekends} />
+        </SettingRow>
+      </div>
+      <div className="settings-actions">
+        <Button type="primary" loading={save.isPending} disabled={!dirty} onClick={() => save.mutate()}>
+          Save receipt rule
+        </Button>
+        {dirty && (
+          <Button
+            onClick={() => {
+              setCutoffTime(data.cutoff_time);
+              setTimezone(data.timezone);
+              setRollWeekends(Boolean(data.roll_weekends));
+            }}
+          >
+            Reset
+          </Button>
+        )}
+      </div>
+    </>
   );
 }
 
-export function CorrespondenceReceiptRight() {
+function CorrespondenceReceiptHow() {
   return (
-    <PanelSection title="How deemed receipt works">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
-        <p style={{ margin: "0 0 10px" }}>
+    <>
+        <p>
+          When you add an email or email attachment to Case Documents (such as a pleading or formal notice), Cortex Case
+          fills in its received date from the email&rsquo;s sent or received time, using this rule. Emails arriving before
+          the cutoff on a weekday count as received that same day.
+        </p>
+        <p>
           Under BC Supreme Court Civil Rules (and similar service rules), electronic delivery after{" "}
           <strong>4:00 PM</strong> on a business day — or at any time on a weekend — is deemed received on the{" "}
           <strong>next business day</strong>.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           The email&rsquo;s original header timestamp is never altered. This setting only calculates the suggested
           received date when filing an email or its attachments into Case Documents or Case Correspondence.
         </p>
-        <p style={{ margin: 0 }}>
+        <p>
           You can always edit the pre-filled date in the Add Document drawer before saving.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

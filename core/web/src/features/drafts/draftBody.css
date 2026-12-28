@@ -1,0 +1,110 @@
+/* An open draft: the editor beside its preview, and the Word pane. */
+
+.draft-editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-centre);
+}
+
+.draft-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.draft-pane {
+  height: 100%;
+  overflow: auto;
+}
+
+.draft-editor-cm {
+  height: 100%;
+}
+
+.draft-preview-pane {
+  background: var(--c-paper);
+}
+
+.md-preview {
+  padding: 12px 16px 32px;
+  max-width: 75ch;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.md-preview h1 {
+  font-size: 1.4em;
+}
+
+.md-preview h2 {
+  font-size: 1.1em;
+  border-bottom: 1px solid var(--c-line);
+  padding-bottom: 2px;
+}
+
+.md-preview blockquote {
+  margin: 8px 0;
+  padding: 4px 14px;
+  border-left: 3px solid var(--c-line-strong);
+  background: var(--c-paper);
+}
+
+.md-preview table {
+  border-collapse: collapse;
+}
+
+.md-preview th,
+.md-preview td {
+  border: 1px solid var(--c-line-strong);
+  padding: 4px 8px;
+}
+
+.md-preview code {
+  background: var(--c-ground);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.md-image-placeholder {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px dashed var(--c-line-ctl);
+  border-radius: 4px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+/* Word drafts (SuperDoc) */
+.word-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.word-toolbar {
+  border-bottom: 1px solid var(--c-line);
+  flex: none;
+}
+
+.word-host {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--c-ground);
+}
+
+.word-masked {
+  margin: 0;
+  padding: 16px;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  background: var(--c-paper);
+  height: 100%;
+  overflow: auto;
+}

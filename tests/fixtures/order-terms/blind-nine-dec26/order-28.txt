@@ -1,0 +1,18 @@
+parties
+Lora Kilnfield | Kilnfield | claimant
+Ira Gorsewell | Gorsewell | defendant
+page
+1. This order is made on the parties' joint request for a timetable for testing the water pump.
+2. The claimant is to nominate an independent tester by 5 March 2027.
+3. Within three days of nomination, Ira Gorsewell must inform the tester of the location of the spare parts.
+4. The tester shall issue a written report to both parties no later than 19 March 2027.
+5. The fee may be included in the eventual bill of costs.
+page
+6. Until testing is complete, both parties are restrained from adjusting the pressure valve.
+7. If a fault is found, the claimant must serve an estimate for repair within 14 days of receiving the report.
+expect
+2 | 2027-03-05 | Lora Kilnfield
+3 | - | Ira Gorsewell
+4 | 2027-03-19 | -
+6 | - | -
+7 | - | Lora Kilnfield

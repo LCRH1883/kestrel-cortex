@@ -23,12 +23,14 @@ re-defines them.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import cache
 
 from django.db.models import Q
 
 from caseorg_core.cases.models import Proceeding
-from caseorg_core.documents.models import Blob, EvidenceItem
+from caseorg_core.documents.flags import visible_flags
+from caseorg_core.documents.models import Blob, EvidenceFlag, EvidenceItem
 from caseorg_core.review import policy
 from caseorg_core.review.models import PrivilegeAssessment, Restriction
 
@@ -48,6 +50,20 @@ CONTROL_MODELS = frozenset({
 })
 
 
+_registered_scopes: dict[str, tuple[tuple[str, ...], tuple[str, ...], Callable[[set], set]]] = {}
+
+
+def register_model_scope(
+    model_label: str,
+    case_paths: tuple[str, ...],
+    item_paths: tuple[str, ...],
+    filter_ids: Callable[[set], set],
+) -> None:
+    """Supply ownership paths and further narrow export under a product's access rules."""
+    _registered_scopes[model_label] = case_paths, item_paths, filter_ids
+    owner_paths.cache_clear()
+
+
 @cache
 def owner_paths(model) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(lookups reaching a case, lookups reaching an evidence item) for ``values_list``."""
@@ -55,6 +71,13 @@ def owner_paths(model) -> tuple[tuple[str, ...], tuple[str, ...]]:
     items: list[str] = ["pk"] if model is EvidenceItem else []
     if cases or items:
         return tuple(cases), tuple(items)
+    if model._meta.label == "correspondence.AttachmentReceiptCorrection":
+        return ("proceeding",), ("parent_acquisition__evidence_item", "child_acquisition__evidence_item")
+
+    override = _registered_scopes.get(model._meta.label)
+    if override is not None:
+        return override[0], override[1]
+
     frontier, seen = [(model, "")], {model}
     for _ in range(MAX_DEPTH):
         nxt = []
@@ -179,4 +202,30 @@ class ExportScope:
             if items and not all(item_ok[i] for i in items[pk]):
                 continue
             out.add(pk)
+        override = _registered_scopes.get(model._meta.label)
+        if override is not None and out:
+            return out & override[2](out)
+        if model is EvidenceFlag and out:
+            # An item permitted in one case does not allow the flags from another.
+            proceeding_ids = set().union(*(cases[pk] for pk in out))
+            return {
+                pk
+                for proceeding in Proceeding.objects.filter(pk__in=proceeding_ids)
+                for pk in visible_flags(proceeding).filter(pk__in=out).values_list("pk", flat=True)
+            }
+        if model._meta.label == "correspondence.AttachmentReceiptCorrection" and out:
+            return {
+                correction.pk
+                for correction in model._base_manager.filter(pk__in=out).select_related(
+                    "proceeding", "parent_acquisition__evidence_item", "parent_version",
+                    "child_acquisition__evidence_item", "child_version",
+                )
+                if policy.decide(
+                    self.user, correction.proceeding, acquisition=correction.parent_acquisition,
+                    version=correction.parent_version,
+                ).allowed and policy.decide(
+                    self.user, correction.proceeding, acquisition=correction.child_acquisition,
+                    version=correction.child_version,
+                ).allowed
+            }
         return out

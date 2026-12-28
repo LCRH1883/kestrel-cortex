@@ -2,26 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "antd";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatUrl } from "@caseorg/ui/links/urls";
-import type { CompareMessage, CompareResult, CompareRow, CompareStatus } from "./compareApi";
-import { REVIEW_MARK } from "./savedApi";
+import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { dayLabel, localDay, localMinute, localTime } from "../format";
+import type { CompareMessage, CompareResult, CompareRow } from "./compareApi";
+import { CompareMark, ReviewMark } from "./marks";
 
-/** A shape for every status, always next to its word, so the lane reads without colour. */
-export const MARK: Record<CompareStatus, string> = {
-  media_differs: "≠",
-  media_unavailable: "?",
-  identical: "=",
-  text_differs: "≈",
-  time_differs: "⏱",
-  sender_differs: "👤",
-  order_differs: "↕",
-  only_a: "◀",
-  only_b: "▶",
-  outside_coverage: "…",
-  uncertain: "?",
-};
 const PAGE = 1000;
+type Diff = CompareRow["diff"];
 
-/** Rows: A on the left, the status lane in the middle, B on the right. */
+const rowDay = (r: CompareRow) => localDay(r.a?.local || r.b?.local || null);
+
+/** One row per message: the result, your export (A), their copy (B), under the day it was sent. */
 export function CompareRows({ rows, selected, onSelect, a, b }: {
   rows: CompareRow[];
   selected?: number;
@@ -40,33 +31,32 @@ export function CompareRows({ rows, selected, onSelect, a, b }: {
   return (
     <div className="cmp-rows" ref={ref} role="list" aria-label={`Comparison of ${a} and ${b}`}>
       <div className="cmp-head" aria-hidden>
-        <span>A · {a}</span>
-        <span>Status</span>
-        <span>B · {b}</span>
+        <span>Result</span>
+        <span>A: your export</span>
+        <span>B: their copy</span>
       </div>
-      {rows.slice(0, limit).map((r, n) => (
-        <div
-          key={n}
-          role="listitem"
-          tabIndex={0}
-          data-row={n}
-          className={`cmp-row is-${r.status}${n === selected ? " is-selected" : ""}`}
-          aria-current={n === selected}
-          onClick={() => onSelect(n)}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(n)}
-        >
-          <Cell m={r.a} />
-          <span className="cmp-status">
-            <span aria-hidden>{MARK[r.status]}</span> {r.label}
-            {r.review && (
-              <span className="cmp-review-state">
-                <span aria-hidden>{REVIEW_MARK[r.review.decision]}</span> {r.review.label}
-              </span>
-            )}
-          </span>
-          <Cell m={r.b} />
-        </div>
-      ))}
+      {rows.slice(0, limit).map((r, n) => {
+        const day = rowDay(r);
+        return <div key={n} role="presentation">
+          {day && (n === 0 || rowDay(rows[n - 1]) !== day) && <div className="cmp-day" role="presentation">{dayLabel(day)}</div>}
+          <div
+            role="listitem"
+            tabIndex={0}
+            data-row={n}
+            className={`cmp-row is-${r.status}${n === selected ? " is-selected" : ""}`}
+            aria-current={n === selected}
+            onClick={() => onSelect(n)}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect(n))}
+          >
+            <span className="cmp-status">
+              <CompareMark status={r.status} label={r.label} />
+              {r.review && <ReviewMark decision={r.review.decision} label={r.review.label} />}
+            </span>
+            <Cell m={r.a} diff={r.diff} side="delete" />
+            <Cell m={r.b} diff={r.diff} side="insert" />
+          </div>
+        </div>;
+      })}
       {rows.length > limit && (
         <Button className="cmp-more" onClick={() => setLimit((x) => x + PAGE)}>
           Show {Math.min(PAGE, rows.length - limit)} more of {rows.length - limit}
@@ -76,65 +66,63 @@ export function CompareRows({ rows, selected, onSelect, a, b }: {
   );
 }
 
-function Cell({ m }: { m: CompareMessage | null }) {
-  if (!m) return <span className="cmp-cell is-empty">—</span>;
-  if (m.missing) return <span className="cmp-cell is-empty">#{m.seq} · no longer in the reading that was compared</span>;
+const time = (m: CompareMessage) => localTime({ sent_local: m.local || null, precision: "minute" }) ?? "no time";
+
+function Cell({ m, diff, side }: { m: CompareMessage | null; diff?: Diff; side: "delete" | "insert" }) {
+  if (!m) return <span className="cmp-cell is-empty">Not in this copy</span>;
+  if (m.missing) return <span className="cmp-cell is-empty">{m.seq} · no longer in the reading that was compared</span>;
   return (
     <span className="cmp-cell">
-      <span className="cmp-meta">
-        #{m.seq} · {m.local ? m.local.replace("T", " ") : "no time"} · {m.sender || "(system)"}
+      <span className="cmp-meta num">{m.seq} · {m.sender || "(system)"} · {time(m)}</span>
+      <span className="cmp-text cmp-diff">
+        {diff ? <Words diff={diff.filter(([op]) => op === "equal" || op === side)} /> : m.text || <i>no text</i>}
       </span>
-      <span className="cmp-text">{m.text || <i>no text</i>}</span>
     </span>
   );
 }
 
-/** The selected row: both messages in full, where they are in the originals, and the word difference. */
-export function RowDetail({ code, d, row }: { code: string; d: CompareResult; row: CompareRow }) {
+function Words({ diff }: { diff: NonNullable<Diff> }) {
+  return <>{diff.map(([op, text], i) =>
+    op === "equal" ? <span key={i}>{text} </span>
+      : op === "delete" ? <span key={i}><del title="Only in A">{text}</del>{" "}</span>
+        : <span key={i}><ins title="Only in B">{text}</ins>{" "}</span>)}</>;
+}
+
+/** The selected row: the words that changed, both messages in full, and where they are in the originals. */
+export function RowDetail({ code, d, row, position }: { code: string; d: CompareResult; row: CompareRow; position: string }) {
+  const more = [
+    row.time_delta != null && `${row.time_delta} s apart after the offset`,
+    row.similarity != null && row.status !== "identical" && `text similarity ${Math.round(row.similarity * 100)}%`,
+    row.media && `[media] ${row.media.text}`,
+  ].filter(Boolean);
   return (
-    <div className="cmp-detail">
-      <p>
-        <b>
-          {MARK[row.status]} {row.label}
-        </b>
-        {row.time_delta != null && ` · ${row.time_delta} s apart after the offset`}
-        {row.similarity != null && row.status !== "identical" && ` · text similarity ${Math.round(row.similarity * 100)}%`}
-        {row.media && ` · [media] ${row.media.text}`}
-      </p>
+    <>
+      <div className="cmp-detail-head">
+        <CompareMark status={row.status} label={row.label} />
+        <span className="muted chat-small num">{position}</span>
+        {more.length > 0 && <p className="muted chat-small">{more.join(" · ")}</p>}
+      </div>
       {row.diff && (
-        <p className="cmp-diff" aria-label="Word difference">
-          {row.diff.map(([op, text], i) =>
-            op === "equal" ? (
-              <span key={i}>{text} </span>
-            ) : op === "delete" ? (
-              <del key={i} title="Only in A">
-                {text}{" "}
-              </del>
-            ) : (
-              <ins key={i} title="Only in B">
-                {text}{" "}
-              </ins>
-            ),
-          )}
-        </p>
+        <PanelSection title="Words that changed">
+          <p className="cmp-diff" aria-label="Word difference"><Words diff={row.diff} /></p>
+          <p className="cmp-diff muted chat-small"><del>Crossed out</del> only in A &nbsp; <ins>Underlined</ins> only in B</p>
+        </PanelSection>
       )}
-      <Side code={code} side="A" chat={d.a} m={row.a} />
-      <Side code={code} side="B" chat={d.b} m={row.b} />
-    </div>
+      <Side code={code} title="A: your export" chat={d.a} m={row.a} />
+      <Side code={code} title="B: their copy" chat={d.b} m={row.b} />
+    </>
   );
 }
 
-function Side({ code, side, chat, m }: {
+function Side({ code, title, chat, m }: {
   code: string;
-  side: string;
+  title: string;
   chat: CompareResult["a"];
   m: CompareMessage | null;
 }) {
   return (
-    <section className="cmp-side" aria-label={`Side ${side}`}>
-      <h4 className="chat-prof-h">
-        {side} · {chat.label}
-      </h4>
+    <PanelSection title={title} extra={m && !m.missing &&
+      <RefLink to={chatUrl(code, chat.label, { v: chat.version, msg: m.seq, gen: chat.generation })} title={`Open in ${chat.label}`}>Open</RefLink>}>
       {m?.missing ? (
         <p className="muted">
           Message {m.seq} ({m.sha256.slice(0, 16)}…) is no longer in the reading that was compared.
@@ -142,20 +130,16 @@ function Side({ code, side, chat, m }: {
       ) : m ? (
         <>
           <p className="cmp-text">{m.text}</p>
-          <p className="muted chat-small">
-            Message {m.seq} · {m.sender || "(system)"} · {m.local.replace("T", " ") || "no time"} · lines {m.lines[0]}
-            {m.lines[1] !== m.lines[0] ? `–${m.lines[1]}` : ""} of the original
-          </p>
-          <p className="muted chat-small mono" title="sha256 of the message's original bytes">
-            {m.sha256.slice(0, 16)}…
-          </p>
-          <RefLink to={chatUrl(code, chat.label, { v: chat.version, msg: m.seq, gen: chat.generation })}>
-            Open in {chat.label}
-          </RefLink>
+          <PropertyList labelWidth={96}>
+            <Prop label="Message">{m.seq}, {m.sender || "(system)"}</Prop>
+            <Prop label="Phone time">{localMinute(m.local || null) ?? "no time"}</Prop>
+            <Prop label="Lines">{m.lines[0]}{m.lines[1] !== m.lines[0] ? `–${m.lines[1]}` : ""} of the original</Prop>
+            <Prop label="sha256"><span className="mono" title="sha256 of the message's original bytes">{m.sha256.slice(0, 16)}…</span></Prop>
+          </PropertyList>
         </>
       ) : (
         <p className="muted">Not in this copy.</p>
       )}
-    </section>
+    </PanelSection>
   );
 }

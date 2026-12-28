@@ -1,0 +1,11 @@
+parties
+Lark Pennocke | Pennocke | applicant
+Tevin Broadhill | Broadhill | respondent
+page
+1. The respondent attended by telephone. The broken sluice has been made safe.
+2. IT IS ORDERED that the respondent pay Lark Pennocke £640 by 30 November 2026.
+3. Interest on that sum is refused.
+4. Within fourteen days of receipt of payment the applicant must file a signed acknowledgment with the court.
+expect
+2 | 2026-11-30 | Tevin Broadhill
+4 | - | Lark Pennocke

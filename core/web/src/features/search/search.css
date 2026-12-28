@@ -1,59 +1,61 @@
-/* Search screen on the workbench shell: filters (left), hits (centre), preview (right). No cards. */
+/* Search: one row of tools, results under a heading per place in the app, and the chosen result's preview. */
 
-/* ------------------------------------------------------------ left */
+/* ---------------------------------------------------------------- tools */
 
-.srch-modes.ant-radio-group {
-  display: grid;
-  gap: 2px;
+.srch-box.ant-input-affix-wrapper {
+  flex: 0 1 230px;
+  min-width: 120px;
 }
 
-.srch-modes .ant-radio-wrapper {
-  min-height: 24px;
-  align-items: center;
+.srch-gap {
+  flex: 1;
 }
 
+.srch-changed {
+  color: var(--c-text-2);
+  font-weight: 400;
+}
+
+.srch-pop {
+  width: 340px;
+  max-width: 80vw;
+  max-height: 65vh;
+  overflow: auto;
+}
+
+.srch-options h2,
+.srch-start h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.srch-modes.ant-radio-group,
 .srch-kinds {
   display: grid;
-  gap: 2px;
-}
-
-.srch-kinds .ant-checkbox-wrapper {
-  min-height: 24px;
-  align-items: center;
-}
-
-/* The label text spans the row so the count lines up on the right. */
-.srch-kinds .ant-checkbox-wrapper > span:last-child {
-  flex: 1;
-  padding-inline-end: 0;
-}
-
-.srch-kind {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
 }
 
 .srch-hint {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 16px;
+  margin: 6px 0 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
 }
 
-/* ------------------------------------------------------------ centre */
-
-.srch-input.ant-input-affix-wrapper {
-  flex: 1 1 320px;
-  max-width: 640px;
+.srch-more {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
 }
 
-.srch-summary {
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+.srch-more > summary {
+  cursor: pointer;
+  margin-bottom: 6px;
 }
+
+/* ---------------------------------------------------------------- results */
 
 .srch-scroll {
   flex: 1;
@@ -64,7 +66,20 @@
 
 .srch-pad {
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 20px;
+}
+
+.srch-start {
+  max-width: 680px;
+  padding: 16px 20px;
+}
+
+.srch-start p {
+  margin: 0;
+}
+
+.srch-start > h2 {
+  margin-top: 20px;
 }
 
 .srch-inline.ant-btn {
@@ -74,110 +89,230 @@
 
 .srch-notices {
   display: grid;
-  gap: 4px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--c-line);
-  font-size: 12px;
-  line-height: 16px;
+  gap: 8px;
+  padding: 10px 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
-.srch-group + .srch-group {
-  border-top: 1px solid var(--c-line);
-}
-
-.srch-group-title {
+.srch-notices p {
   margin: 0;
-  padding: 10px 16px 4px;
-  font-size: 12px;
-  line-height: 16px;
+}
+
+.srch-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-ctl);
+  background: var(--c-paper);
+  color: var(--c-text-2);
+}
+
+.srch-notice > .anticon,
+.srch-notice > svg {
+  flex: none;
+  color: var(--c-warn);
+}
+
+.srch-notice-text {
+  flex: 1 1 60%;
+}
+
+.srch-gaps {
+  flex-basis: 100%;
+  display: grid;
+  gap: 4px;
+}
+
+.srch-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 13px 0 20px;
+  border-block: 1px solid var(--c-line);
+  background: var(--c-paper);
+}
+
+.srch-group h2 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
   color: var(--c-text-2);
 }
 
-.srch-group-title .num {
-  font-weight: 400;
+.srch-group-count {
+  flex: 1;
+  font-size: 13px;
   color: var(--c-text-3);
-  margin-left: 4px;
 }
 
-/* Two-line hit: label + title + locator, then the snippet (up to two lines). */
-.lr.srch-hit {
-  padding: 6px 16px 6px 14px;
+/* Label, then the title over the words found, then where. The title's button is stretched over the row; links sit above it. */
+.srch-hit {
+  position: relative;
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 20px;
+  border-bottom: 1px solid var(--c-line-soft);
 }
 
-.srch-hit + .srch-hit {
-  box-shadow: inset 0 1px 0 var(--c-line);
+.srch-hit:hover {
+  background: var(--c-row-hover);
 }
 
-.srch-label {
-  margin-right: 8px;
-  color: var(--c-text-2);
+.srch-hit[aria-current] {
+  background: var(--c-selected);
 }
 
-.srch-hit .lr-title {
+.srch-hit[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+
+.srch-ref {
+  overflow-wrap: anywhere;
+}
+
+.srch-hit a {
+  position: relative;
+  z-index: 1;
+}
+
+.srch-hit-main {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.srch-hit-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.srch-hit-main:focus-visible {
+  outline: none;
+}
+
+.srch-hit-main:focus-visible::after {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.srch-hit-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 500;
 }
 
-.srch-hit .lr-secondary {
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  margin-top: 2px;
-}
-
 .srch-snippet {
-  color: var(--c-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 18px;
+  color: var(--c-text-2);
 }
 
-.srch-snippet.quote-like {
-  font-family: var(--font-serif);
-}
-
-.srch-match {
-  font-size: 12px;
-  line-height: 16px;
+.srch-where {
+  max-width: 200px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: right;
   color: var(--c-text-3);
 }
 
+.srch-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
 .srch-pager {
-  padding: 12px 16px 0;
+  padding: 12px 20px 0;
 }
 
 .srch-snippet mark,
 .srch-preview mark {
-  background: #fde68a;
-  color: inherit;
-  padding: 0 1px;
-  border-radius: 2px;
-}
-
-/* ------------------------------------------------------------ right */
-
-.srch-preview {
-  display: grid;
-  gap: 12px;
-  padding: 12px;
-}
-
-.srch-preview-title {
-  font-size: 14px;
-  line-height: 20px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--c-found);
+  color: var(--c-found-text);
   font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- preview */
+
+.srch-passage {
+  max-height: 420px;
+  overflow-y: auto;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.srch-quote.quote {
-  padding: 8px 12px;
-  white-space: pre-wrap;
-  max-height: 420px;
-  overflow-y: auto;
+.srch-passage.quote-like {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
 }
 
-.srch-plain {
-  white-space: pre-wrap;
+.srch-links {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------------------------------------------------------------- help */
+
+.srch-ops,
+.srch-filters {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.srch-filters dl,
+.srch-filters dd {
+  margin: 0;
+}
+
+.srch-filters dl {
+  display: grid;
+  gap: 8px;
+}
+
+.srch-filters p {
+  margin: 10px 0 0;
+}
+
+.srch-ops kbd,
+.srch-filters kbd {
+  padding: 0 4px;
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  background: var(--c-paper);
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--c-text);
   overflow-wrap: anywhere;
 }

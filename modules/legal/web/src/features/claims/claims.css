@@ -7,35 +7,35 @@
 .dot.d-supporting,
 .dot.d-admits,
 .dot.d-corroborating {
-  background: #2e7d4f;
+  background: var(--c-ok);
 }
 .dot.d-contradicts,
 .dot.d-distinguishing {
-  background: #7b4fb8;
+  background: var(--c-contradicts);
 }
 .dot.d-context,
 .dot.d-no_knowledge,
 .dot.d-original {
-  background: #8c96a1;
+  background: var(--c-text-3);
 }
 .dot.d-denies,
 .dot.d-adverse,
 .dot.d-competing {
-  background: #b42318;
+  background: var(--c-error);
 }
 .dot.d-partly,
 .dot.d-limiting,
 .dot.d-warn {
-  background: #b7791f;
+  background: var(--c-warn);
 }
 .dot.d-alleges,
 .dot.d-later_account {
-  background: #57606a;
+  background: var(--c-text-3);
 }
 /* Not answered: an empty ring, so it reads differently from every filled dot. */
 .dot.d-not_answered {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px #6e7781;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-3);
 }
 
 .sr-only {
@@ -100,41 +100,7 @@
   max-width: 75ch;
 }
 
-/* ---------------------------------------------------------------- left: allegation list */
-
-.cl-list {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  container-type: inline-size;
-}
-.cl-filter {
-  flex: none;
-  display: grid;
-  gap: 6px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--c-line);
-}
-.cl-filter-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.cl-rows {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 0;
-}
-.cl-id {
-  display: inline-block;
-  min-width: 40px;
-  color: var(--c-text-2);
-}
-.lr[aria-current="true"] .cl-id {
-  color: var(--c-text);
-  font-weight: 500;
-}
+/* A stance as a dot and its word, inside a line of text. */
 .cl-stance {
   display: inline-flex;
   align-items: center;
@@ -142,166 +108,7 @@
   font-size: 12px;
   color: var(--c-text-2);
 }
-.cl-counts {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 36px;
-  justify-content: flex-end;
-}
-.cl-counts {
-  font-size: 12px;
-  font-weight: 500;
-}
-.cl-counts .dot {
-  width: 10px;
-  height: 10px;
-  margin-left: 2px;
-}
-@container (max-width: 300px) {
-  .cl-stance-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-}
-.cl-foot {
-  flex: none;
-  padding: 4px 12px;
-  border-top: 1px solid var(--c-line);
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--c-text-3);
-}
-.kbd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 16px;
-  padding: 0 4px;
-  border: 1px solid var(--c-line-strong);
-  border-radius: 3px;
-  background: #fff;
-  color: var(--c-text-2);
-}
-
-/* ---------------------------------------------------------------- centre: worksheet */
-
-.cl-sheet {
-  min-height: 100%;
-}
-.cl-head {
-  padding: 6px 12px 6px 16px;
-  border-bottom: 1px solid var(--c-line);
-}
-.cl-head-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.cl-head h1 {
-  flex: 1 1 auto;
-  margin: 0;
-  min-width: 0;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Second line: who advances it. */
-.cl-head .cl-by {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
-  white-space: nowrap;
-}
-.cl-head-line > .mono,
-.cl-head-line > .cl-stance {
-  flex: none;
-}
-/* Previous / next stay beside the title; the actions get their own row so neither is clipped in a narrow centre. */
-.cl-head .cl-step {
-  flex: none;
-  display: inline-flex;
-  gap: 4px;
-}
-.cl-head .cl-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 6px 0 2px;
-}
-
-/* Sections in the centre line up with 16px content padding. */
-.cl-sections .ps-head {
-  padding: 4px 12px 0 10px;
-}
-.cl-sections .ps-body {
-  padding: 0 16px 12px;
-}
-.cl-para + .cl-para {
-  margin-top: 8px;
-}
-.cl-para-meta {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
-}
-.cl-pleaded {
-  max-width: 75ch;
-}
-.cl-disclose {
-  margin-top: 8px;
-}
-.cl-gap {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  line-height: 20px;
-}
-.cl-gap .dot {
-  transform: translateY(-1px);
-}
-.cl-pos-val {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-}
-.cl-pos-summary {
-  margin-top: 4px;
-  font-size: 14px;
-  line-height: 22px;
-}
-
-/* Centre tab bar: stays at the top while the tab content scrolls. */
-.cl-tabs > .ant-tabs-nav {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin: 0 !important;
-  padding: 0 16px;
-  background: var(--c-centre);
-}
-.cl-tabs > .ant-tabs-nav::before {
-  border-bottom-color: var(--c-line) !important;
-}
-.cl-tabs .ant-tabs-tab .num {
-  margin-left: 4px;
-  color: var(--c-text-3);
-}
-.cl-tabs .ant-tabs-tab-active .num {
-  color: var(--c-text-2);
-}
+/* ---------------------------------------------------------------- rows and tabs of the worksheet */
 
 /* A tab's own one-line toolbar (hint + actions). */
 .cl-tabbar {
@@ -310,9 +117,9 @@
   align-items: center;
   gap: 4px 8px;
   min-height: 36px;
-  padding: 4px 12px 4px 16px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--c-line);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-text-2);
 }
 .cl-tabbar .cl-hint {
@@ -325,11 +132,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 12px 16px 4px;
-  font-size: 12px;
-  line-height: 16px;
+  padding: 12px 0 6px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  color: var(--c-text-2);
+  color: var(--c-text);
   border-bottom: 1px solid var(--c-line);
 }
 .cl-group-h .num {
@@ -356,7 +163,7 @@
   border-bottom: 1px solid var(--c-line);
 }
 .cl-row[aria-current="true"] {
-  background: #f3f7fb;
+  background: var(--c-selected);
 }
 .cl-row[aria-current="true"]::before {
   content: "";
@@ -374,7 +181,10 @@
   gap: 2px 8px;
   min-width: 0;
 }
-.cl-line .cl-strong {
+.cl-line--acts {
+  margin-left: -4px;
+}
+.cl-strong {
   font-weight: 600;
 }
 .cl-meta {
@@ -392,6 +202,13 @@
   display: grid;
   gap: 4px;
   padding-left: 16px;
+}
+.cl-sub--flush {
+  padding-left: 0;
+}
+.cl-stack {
+  display: grid;
+  gap: 2px;
 }
 .cl-sub-h {
   margin-top: 4px;
@@ -442,29 +259,6 @@
   gap: 8px;
   padding-top: 4px;
 }
-.cl-vlist {
-  display: grid;
-  gap: 12px;
-}
-.cl-vrow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(70px, 20%);
-  align-items: baseline;
-  gap: 4px 12px;
-  line-height: 20px;
-}
-.cl-vrow .cl-meta {
-  text-align: right;
-}
-@container inspector (width < 440px) {
-  .cl-vrow {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .cl-vrow > :first-child {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Relief tab: remedies linked to the claim. */
 .cl-relief {
   list-style: none;
@@ -478,4 +272,60 @@
 }
 .cl-relief-wording {
   margin: 2px 0 4px;
+}
+
+/* The record a Created record link points to (Inbox → AI suggestions): fill + 3px bar. */
+.cl-target {
+  position: relative;
+  margin-left: -8px;
+  padding-left: 8px;
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.cl-gap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+
+/* An answer or a direction as a chip: the tint and the shape both say it. */
+.status-chip.stance--admits {
+  --status-mark: var(--m-ok);
+  background: var(--c-ok-bg);
+  color: var(--c-ok);
+}
+.status-chip.stance--denies {
+  --status-mark: var(--m-slash);
+  background: var(--c-error-bg);
+  color: var(--c-error);
+}
+.status-chip.stance--partly {
+  --status-mark: var(--m-half);
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+.status-chip.stance--alleges {
+  --status-mark: var(--m-diamond);
+  background: var(--c-info-bg);
+  color: var(--c-info);
+}
+.status-chip:is(.stance--no_knowledge, .stance--not_answered) {
+  --status-mark: var(--m-dashed);
+}
+.status-chip.use--supports {
+  --status-mark: var(--m-plus);
+  background: var(--c-ok-bg);
+  color: var(--c-supports);
+}
+.status-chip.use--contradicts {
+  --status-mark: var(--m-minus);
+  background: var(--c-contradicts-bg);
+  color: var(--c-contradicts);
+}
+.cl-link.cl-act {
+  font-size: 13px;
+  color: var(--c-link);
 }

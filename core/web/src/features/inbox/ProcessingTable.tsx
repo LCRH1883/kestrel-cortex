@@ -1,12 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Select, Switch, Table, Tooltip } from "antd";
-import { useState } from "react";
+import { useListSetting } from "@caseorg/ui/lists/useListSetting";
+import { RecordTable } from "@caseorg/ui/lists/RecordTable";
+import { useQuery } from "@tanstack/react-query";
+import { Button, Checkbox, Tooltip } from "antd";
+import type { ReactNode } from "react";
 import { api } from "@caseorg/api-client/api";
-import { Toolbar } from "@caseorg/ui/shell/parts";
+import { FilterBar } from "@caseorg/ui/lists/FilterBar";
 import { StatusDot } from "../evidence/StatusDot";
 import "../evidence/dense.css";
 import { JOB_STATUS, type JobStatus, type ProcessingJob } from "./types";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { useRetryJob } from "./useRetryJob";
+import "./inboxRows.css";
 
 function when(s: string | null) {
   return formatDateTime(s, { fallback: "—" });
@@ -16,14 +20,15 @@ function when(s: string | null) {
 export function ProcessingTable({
   scope = "all",
   proceeding,
+  scopeMenu,
 }: {
   scope?: "case" | "unassigned" | "all";
   proceeding?: string;
+  /** Which cases to show. */
+  scopeMenu?: ReactNode;
 }) {
-  const queryClient = useQueryClient();
-  const { message } = App.useApp();
-  const [status, setStatus] = useState<JobStatus[]>([]);
-  const [all, setAll] = useState(false);
+  const [status, setStatus] = useListSetting<JobStatus[]>("ProcessingTable:status", []);
+  const [all, setAll] = useListSetting("ProcessingTable:all", false);
 
   const params = new URLSearchParams();
   if (scope === "case" && proceeding) params.set("proceeding", proceeding);
@@ -35,46 +40,28 @@ export function ProcessingTable({
     queryFn: () => api<ProcessingJob[]>(`processing-jobs?${params}`),
     refetchInterval: (q) => (q.state.data?.some((j) => ["queued", "running"].includes(j.status)) ? 3000 : false),
   });
-  const retry = useMutation({
-    mutationFn: (id: number) => api(`processing-jobs/${id}/retry`, { method: "POST" }),
-    onSuccess: () => {
-      message.success("Queued again");
-      queryClient.invalidateQueries({ queryKey: ["processing-jobs"] });
-      queryClient.invalidateQueries({ queryKey: ["inbox"] });
-    },
-    onError: (e: Error) => message.error(e.message),
-  });
+  const retry = useRetryJob();
 
   return (
     <>
-      <Toolbar>
-        <span style={{ fontWeight: 600 }}>Processing jobs</span>
-        <span className="muted num" style={{ fontSize: 12 }}>
-          {jobs.data ? `${jobs.data.length} job(s)` : ""}
-        </span>
-        <span style={{ flex: 1 }} />
-        <Select
-          size="small"
-          mode="multiple"
-          allowClear
-          aria-label="Filter by job status"
-          placeholder="Any status"
-          style={{ minWidth: 200 }}
-          value={status}
-          onChange={setStatus}
-          options={JOB_STATUS.map((s) => ({ value: s.value, label: s.label }))}
-        />
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-          <Switch size="small" checked={all} onChange={setAll} aria-label="Show earlier attempts" />
-          Show earlier attempts
-        </label>
-      </Toolbar>
-      <p className="note" style={{ margin: 0, padding: "4px 12px", borderBottom: "1px solid var(--c-line)" }}>
-        Processing is separate from review: a file can be sorted while its text is still failing, and the other way
-        round.
-      </p>
+      <div className="inbox-bar">
+        <FilterBar label="Text reading job filters"
+          fields={[{ key: "status", label: "Status", options: JOB_STATUS.map((s) => ({ value: s.value, label: s.label })) }]}
+          value={{ status }} onChange={(next) => setStatus((next.status ?? []) as JobStatus[])}
+          onClearAll={status.length ? () => setStatus([]) : undefined}
+          trailing={<>
+            <span className="inbox-bar-lead">
+              {scopeMenu}
+              <Checkbox checked={all} onChange={(e) => setAll(e.target.checked)}>Show earlier attempts</Checkbox>
+            </span>
+            <span className="muted num" role="status">{jobs.data ? `${jobs.data.length} ${jobs.data.length === 1 ? "job" : "jobs"}` : ""}</span>
+          </>} />
+      </div>
+      <p className="inbox-notice">A file can be sorted while its text still fails to read, and the other way round.</p>
       <div className="dense-table">
-        <Table<ProcessingJob>
+        <RecordTable<ProcessingJob>
+          listName="processing jobs"
+          fields={{ File: r => [r.title, r.original_name].join(" "), Problem: r => r.error, Run: r => r.generation, Status: r => JOB_STATUS.find(s => s.value === r.status)?.label ?? r.status }}
           rowKey="id"
           size="small"
           loading={jobs.isPending}
@@ -108,7 +95,7 @@ export function ProcessingTable({
               render: (_, r) =>
                 r.error ? (
                   <Tooltip title={`${r.failed_step ? `${r.failed_step}: ` : ""}${r.error}`}>
-                    <span className="cell-ellipsis" style={{ fontSize: 12, color: r.status === "blocked" ? "var(--c-text-3)" : "#8a5a00" }}>
+                    <span className={`cell-ellipsis ${r.status === "blocked" ? "muted" : "inbox-cell-warn"}`}>
                       {r.failed_step ? `${r.failed_step}: ` : ""}
                       {r.error}
                     </span>
@@ -137,7 +124,6 @@ export function ProcessingTable({
                   <Button
                     type="link"
                     size="small"
-                    style={{ padding: 0, height: 20 }}
                     aria-label={`Retry ${r.label}`}
                     loading={retry.isPending && retry.variables === r.id}
                     onClick={() => retry.mutate(r.id)}

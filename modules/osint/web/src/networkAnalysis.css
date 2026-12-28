@@ -1,0 +1,11 @@
+.network-analysis { overflow-wrap: anywhere; }
+.network-analysis > p { margin-block: 8px 12px; }
+.network-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px 24px;
+}
+.network-columns > div { min-width: 0; }
+.network-columns select { width: 100%; min-height: 36px; }
+.network-analysis h3 { margin-block: 16px 6px; }
+.network-analysis li { margin-bottom: 5px; }

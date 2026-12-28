@@ -1,0 +1,24 @@
+parties
+Mina Rook | Rook | plaintiff
+Swellpoint Housing Society | Swellpoint | defendant
+page
+No. S-771867
+Vancouver Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: MINA ROOK, PLAINTIFF
+AND: SWELLPOINT HOUSING SOCIETY, DEFENDANT
+ORDER
+The plaintiff's application for further production came on for hearing on January 12, 2026.
+THIS COURT ORDERS THAT:
+1. The plaintiff shall provide the unit number for each complaint listed in the schedule to her letter of November 19, 2025.
+2. The defendant's objection on the ground of relevance is dismissed.
+page
+3. Swellpoint must send the plaintiff copies of the maintenance logs no later than January 30, 2026.
+4. The names of residents other than the plaintiff may be obscured.
+5. Rook shall deliver any revised request for inspection within five business days of receiving the logs.
+BY THE COURT
+Registrar
+expect
+1 | - | Mina Rook
+3 | 2026-01-30 | Swellpoint Housing Society
+5 | - | Mina Rook

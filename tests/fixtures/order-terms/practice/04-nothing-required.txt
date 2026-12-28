@@ -1,0 +1,12 @@
+parties
+Robin Tran | Tran | plaintiff
+Coastal Ferries Co-op | Coastal | defendant
+page
+ORDER
+THIS COURT ORDERS that:
+1. The application of the defendant to strike paragraphs 12 to 19 of the notice of civil claim is dismissed.
+2. The plaintiff has leave to amend the notice of civil claim in the form attached as Schedule A.
+3. The affidavit of Kim Sorel sworn May 4, 2026 may be relied on at trial.
+4. Costs are to the plaintiff in any event of the cause.
+5. The need for approval of the form of this order by the defendant is dispensed with.
+expect

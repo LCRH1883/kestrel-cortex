@@ -12,8 +12,10 @@ from django.http import Http404
 from caseorg_core.cases.models import Proceeding, ProceedingParty
 from caseorg_core.documents import scope
 
+from . import filers
+from .endings import is_addition
 from .models import DocumentFamily, DocumentFamilyVersion, ProceduralEvent
-from .services import _parse_date, _parse_time, _visible_version_for_item, write_recipients
+from .services import _parse_date, _parse_time, _visible_version_for_item, replacing_family, write_recipients
 
 
 def _family(proceeding: Proceeding, family_id: int) -> DocumentFamily:
@@ -79,6 +81,8 @@ def update_family_version(proceeding: Proceeding, family_id: int, version_id: in
         fields |= {"document_version", "acquisition"}
 
     if payload.get("make_current") and not dfv.is_current:
+        if is_addition(dfv):
+            raise ValueError("A supplement is read together with the current version, so it can't take its place.")
         family.versions.filter(is_current=True).exclude(id=dfv.id).update(
             is_current=False, status=DocumentFamilyVersion.Status.HISTORICAL
         )
@@ -123,6 +127,9 @@ def update_procedural_event(proceeding: Proceeding, family_id: int, event_id: in
             raise ValueError("Invalid procedural event kind.")
         ev.event_kind = payload["event_kind"]
         fields.add("event_kind")
+    if "event_kind" in payload or "replaced_by_id" in payload:
+        ev.replaced_by = replacing_family(proceeding, family, ev.event_kind, payload.get("replaced_by_id", ev.replaced_by_id))
+        fields.add("replaced_by")
     if "family_version_id" in payload:
         vid = payload.get("family_version_id")
         ev.family_version = family.versions.filter(id=vid).first() if vid else None
@@ -150,7 +157,7 @@ def update_procedural_event(proceeding: Proceeding, family_id: int, event_id: in
     if "actor_id" in payload:
         pid = payload.get("actor_id")
         ev.actor = ProceedingParty.objects.filter(proceeding=proceeding, id=pid).first() if pid else None
-        ev.actor_label = ev.actor.party.display_name if ev.actor else (payload.get("actor_label") or "").strip()
+        ev.actor_label = filers.name_of(ev.actor) if ev.actor else (payload.get("actor_label") or "").strip()
         fields |= {"actor", "actor_label"}
     if "source_correspondence_label" in payload:
         label = (payload.get("source_correspondence_label") or "").strip()

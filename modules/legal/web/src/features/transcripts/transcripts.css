@@ -1,0 +1,70 @@
+/* Evidence › Transcripts. Colours and sizes come from the shared roles only. */
+.tr-pad { padding: 16px 20px; overflow: auto; }
+.tr-h2 { margin: 20px 0 6px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.tr-ct { margin-left: 2px; color: var(--c-text-3); font-size: 12px; }
+.tr-note { color: var(--c-text-3); font-size: 12px; line-height: 18px; }
+
+.tr-gap { flex: 1; }
+
+/* The list */
+.tr-table { flex: 1; min-height: 0; overflow: auto; }
+.tr-title { display: block; }
+.is-selected .tr-title { font-weight: 600; }
+.tr-from { color: var(--c-text-3); font-size: 12px; line-height: 16px; }
+.tr-from .id { font-size: 12px; }
+.tr-split { display: block; color: var(--c-text-3); font-size: 12px; line-height: 16px; }
+.tr-hint { margin: 0; padding: 14px 20px; color: var(--c-text-3); font-size: 13px; }
+
+/* The reader: a paper page on a grey ground */
+.tr-reader { display: flex; flex: 1; flex-direction: column; min-height: 0; height: 100%; }
+.tr-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 8px; box-sizing: border-box;
+  min-height: var(--s-bar); padding: 6px 16px; border-bottom: 1px solid var(--c-line-pane); }
+.tr-goto { width: 76px; text-align: center; }
+.tr-find { display: inline-flex; align-items: center; gap: 6px; }
+.tr-find .ant-input-affix-wrapper { width: 180px; }
+.tr-ground { flex: 1; min-height: 0; overflow: auto; padding: 20px 20px 0; background: var(--c-ground); }
+.tr-page { box-sizing: border-box; max-width: 680px; min-height: 480px; margin: 0 auto; padding: 24px 40px 40px 24px;
+  border: 1px solid var(--c-line); border-radius: var(--c-radius-tag); background: var(--c-centre); }
+.tr-pagehead { margin: 0 0 12px 62px; color: var(--c-text-2); font-size: 12px; font-weight: 600; }
+.tr-ln { display: grid; grid-template-columns: 34px 16px 1fr; gap: 0 6px; }
+.tr-no { padding: 0; border: 0; background: none; color: var(--c-text-3); font: 12px/26px var(--font-mono); text-align: right; }
+button.tr-no { cursor: pointer; }
+button.tr-no:hover { color: var(--c-link); text-decoration: underline; }
+.tr-no:focus-visible, .tr-ref:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+.tr-mb { display: flex; justify-content: center; gap: 2px; }
+.tr-mb i, .tr-key i { display: inline-block; width: 5px; border-radius: 1px; }
+.tr-text { font: 15px/26px var(--font-serif); white-space: pre-wrap; word-break: break-word; }
+.tr-text.cited, .tr-key .cited { text-decoration: underline; text-decoration-color: var(--c-text-3); text-underline-offset: 4px; }
+.tr-ln.muted .tr-text { color: var(--c-text-3); }
+.tr-ln.target .tr-text, .tr-ln.sel .tr-text { background: var(--c-selected); }
+.tr-ln.target .tr-no, .tr-ln.sel .tr-no { color: var(--c-link); font-weight: 600; }
+.tr-ln.hit .tr-text { background: var(--c-found); color: var(--c-found-text); }
+.tr-ours { background: var(--c-accent); }
+.tr-theirs { background: repeating-linear-gradient(45deg, var(--c-text-2) 0 2px, var(--c-paper) 2px 5px);
+  outline: 1px solid var(--c-text-2); }
+.tr-key { display: flex; flex-wrap: wrap; gap: 4px 16px; max-width: 680px; margin: 0 auto; padding: 10px 0 20px; font-size: 12px; }
+.tr-key i { height: 13px; margin-right: 6px; vertical-align: -2px; }
+.tr-shift { font-size: 12px; opacity: 0.8; }
+
+.tr-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tr-dir { display: inline-flex; align-items: center; gap: 6px; color: var(--c-text-2); }
+.tr-quote { overflow-wrap: anywhere; }
+
+/* The one-time layout check */
+.tr-check { flex: 1; min-height: 0; max-width: 760px; }
+.tr-check .tr-sample { max-height: 320px; padding: 8px 10px; overflow: auto; border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-ctl); }
+.tr-sample .tr-ln { grid-template-columns: 64px 4px 1fr; }
+.tr-form { max-width: 420px; margin-top: 20px; }
+.tr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* The right panel */
+.tr-about { padding: 0 16px 8px; }
+.tr-side > .muted, .tr-side > .tr-item { margin: 0 16px; }
+.tr-side > .muted { margin-top: 14px; }
+.tr-item { padding: 10px 0; border-bottom: 1px solid var(--c-line-soft); }
+.tr-item-top { display: flex; align-items: center; gap: 8px; }
+.tr-ref { padding: 0; margin-right: 6px; border: 0; border-bottom: 1px solid var(--c-accent-line); background: none; color: var(--c-link);
+  cursor: pointer; }
+.tr-ref:hover { border-bottom-color: currentColor; }
+.tr-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

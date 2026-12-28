@@ -22,7 +22,7 @@ _VERSION_FILE = Path(os.environ.get("CASEORG_VERSION_FILE", str(Path(__file__).r
 
 def _read_version() -> str:
     try:
-        text = _VERSION_FILE.read_text().strip()
+        text = _VERSION_FILE.read_text(encoding="utf-8").strip()
         if text:
             return text
     except OSError:

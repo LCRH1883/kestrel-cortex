@@ -1,0 +1,78 @@
+.reg-hist {
+  padding: 4px 20px 12px;
+}
+
+.reg-hist-top {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding: 12px 20px 8px;
+}
+
+.reg-hist-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.reg-hist-pick {
+  flex: 1 1 320px;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.reg-hist-notes {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.reg-hist-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.reg-hist-table th,
+.reg-hist-table td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.reg-hist-table th {
+  border-bottom-color: var(--c-line);
+  font-weight: 600;
+}
+
+.reg-hist-table th:nth-child(2) {
+  width: 24%;
+}
+
+.reg-hist-linked td:first-child {
+  padding-left: 8px;
+  border-left: 3px solid var(--c-accent);
+}
+
+.reg-hist-mark {
+  color: var(--c-accent);
+  font-weight: 600;
+}
+
+.reg-hist-now + .reg-hist-now {
+  margin-top: 8px;
+}
+
+.reg-hist-head {
+  margin: 16px 0 6px;
+  font-size: 14px;
+}
+
+.reg-hist-added {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}

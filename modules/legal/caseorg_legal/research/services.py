@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from caseorg_legal.authorities import canlii_links
 from caseorg_legal.authorities import services as authority_services
+from caseorg_legal.authorities.decision_text import A2AJ_COPY
 from caseorg_legal.authorities.models import Authority
 from caseorg_core.cases.models import Proceeding
 
@@ -450,7 +451,10 @@ def save(*, user, proceeding: Proceeding, citation: str, doc_type: str, case_not
 
 
 def _import_copy(authority: Authority, meta: dict, text: str, license_text: str, lang: str, *, user,
-                 proceeding: Proceeding) -> str:
+                 proceeding: Proceeding, replace=None,
+                 failed: str = "The copy couldn't be imported, so the decision wasn't saved. Try again, or save it "
+                               "without a copy.") -> str:
+    """Save the text as the authority's copy; with ``replace``, as a new version of that item."""
     from caseorg_core.documents.intake import ImportMeta, import_file
     from caseorg_core.documents.models import Acquisition
 
@@ -466,13 +470,14 @@ def _import_copy(authority: Authority, meta: dict, text: str, license_text: str,
             meta=ImportMeta(
                 title=title,
                 method=Acquisition.Method.PUBLIC,
-                received_from="A2AJ (api.a2aj.ca), unofficial copy",
+                received_from=A2AJ_COPY,
                 received_on=timezone.localdate(),
             ),
+            attach_to=replace,
+            replace_file=replace is not None,
         )
     except Exception as exc:  # noqa: BLE001 - roll back the authority with it
-        raise ImportFailed("The copy couldn't be imported, so the decision wasn't saved. Try again, or "
-                           "save it without a copy.") from exc
+        raise ImportFailed(failed) from exc
     item = result.acquisition.evidence_item
     authority.evidence_item = item
     authority.save(update_fields=["evidence_item", "updated_at"])

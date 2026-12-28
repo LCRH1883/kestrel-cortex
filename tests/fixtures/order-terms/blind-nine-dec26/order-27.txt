@@ -1,0 +1,9 @@
+parties
+Meri Asterbrook | Asterbrook | plaintiff
+Olin Hurstvale | Hurstvale | defendant
+page
+1. At the last hearing the court directed the defendant to deposit the seed samples by 16 February 2026.
+2. That direction lapsed when the underlying claim was withdrawn.
+3. Today's application to revive it is dismissed without a hearing.
+4. No one is required to produce further samples.
+expect

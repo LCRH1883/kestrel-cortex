@@ -1,0 +1,18 @@
+parties
+Riley Stone | Stone | plaintiff
+Maple Annex Holdings Ltd. | Maple Annex | defendant
+page
+CASE PLAN ORDER
+1. The parties will attend mediation before the end of May 2027.
+2. The plaintiff shall deliver expert reports by February 19, 2027. The defendant shall deliver responding reports by April 9, 2027.
+3. A further case planning conference is set for April 20, 2027 at 9:00 a.m.
+4. Each party shall file a trial brief by May 10, 2027.
+5. The trial management conference is to be heard by the trial judge.
+6. The defendant's application to adjourn the trial is dismissed.
+7. Maple Annex is ordered to give the plaintiff access to the basement on February 3, 2027.
+expect
+1 | ? | -
+2 | 2027-02-19 | Riley Stone
+2 | 2027-04-09 | Maple Annex Holdings Ltd.
+4 | 2027-05-10 | -
+7 | 2027-02-03 | Maple Annex Holdings Ltd.

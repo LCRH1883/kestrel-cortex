@@ -9,6 +9,7 @@ export type SuggestionKind =
   | "date_assertion"
   | "event_relation"
   | "proposition"
+  | "claim_event"
   | "incident_link"
   | "inference"
   | "common_origin"
@@ -30,7 +31,9 @@ export interface SuggestionCitation {
   version: number | null;
   page_start: number | null;
   page_end: number | null;
+  place?: string; // where it is when that is not a page: "TR-0002 45:4–45:5"
   quote: string; // server-resolved passage text
+  words?: string; // a transcript's lines without the file's line numbers, to show instead of quote
   reader_href: string | null; // /c/C1/read/EV-0042?v=1&page=5&anchor=52
 }
 
@@ -65,11 +68,18 @@ export interface SuggestionDetail extends SuggestionSummary {
     kind: "reported_event" | "promise" | "deadline";
     stance: "reported" | "denied" | "hypothetical" | "alleged";
     fields: Partial<Record<"actor" | "action" | "recipient" | "amount" | "date" | "deadline" | "condition" | "attribution", string>>;
-    message_date?: { written: string; utc: string | null; timezone_status: string | null } | null;
+    message_date?: { sender?: string; written: string; utc: string | null; timezone_status: string | null } | null;
+    /** CF7: "matches", or "corrected" with the extractor's own wording in ai_quote. */
+    quote_check?: "matches" | "corrected" | "not_found";
+    /** The passage was read by the computer from a picture of the page. */
+    scan?: boolean;
+    ai_quote?: string;
   } | null;
   preview: { label: string; value: string; href?: string }[]; // readable rows of what accepting would create
   rationale: string;
   unresolved_questions: string[];
+  /** Set when the source's date has two readings, such as 03/04/2026: the user picks one when accepting. */
+  date_choices?: { label: string; date: Record<string, unknown> }[];
   problems: { code: string; message: string }[];
   citations: SuggestionCitation[];
   provenance: {
@@ -81,7 +91,13 @@ export interface SuggestionDetail extends SuggestionSummary {
     destination: string;
     idempotency_key: string;
   };
+  /** What the AI run that made it was not given, because the text is addressed to an AI. */
+  left_out?: unknown;
+  left_out_text?: unknown;
+  some_left_out?: boolean;
   edited: boolean;
+  /** CF7: why it was rejected ("" when no reason was given). */
+  reject_reason?: string;
   accepted: { kind: string; id: number; label: string; href: string } | null;
   reviews: SuggestionReviewRow[];
   editable_fields: string[]; // payload keys the user may edit before accepting (plus "rationale")
@@ -142,7 +158,7 @@ export interface SuggestionRun {
   run_id: string;
   status: "queued" | "running" | "done" | "failed";
   profile: { id: number; name: string; destination: string } | null;
-  scope: { kind: "claim" | "incident" | "event" | "document_facts"; id: string | number };
+  scope: { kind: "claim" | "incident" | "event" | "document_facts" | "order_terms"; id: string | number; left_out?: unknown; left_out_text?: unknown; some_left_out?: boolean };
   has_more?: boolean;
   created_count: number;
   error: string;

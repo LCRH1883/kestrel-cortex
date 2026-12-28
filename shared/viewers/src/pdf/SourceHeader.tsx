@@ -1,10 +1,11 @@
-import { BookOutlined } from "@ant-design/icons";
+import { BookOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Tooltip } from "antd";
 import type { ReactNode } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { binderLocationUrl, readerUrl } from "@caseorg/ui/links/urls";
 import "./pdf.css";
+import "./sourceHeader.css";
 import { binderSummary, type BinderSummary } from "./types";
 
 interface Props {

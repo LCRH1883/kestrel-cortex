@@ -1,31 +1,31 @@
+import { keepOpenRow } from "@caseorg/core-web/features/keepOpenRow";
 import { RecordLinks } from "@caseorg/core-web/features/links/RecordLinks";
-import { CloseOutlined, DownOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Input, Segmented, Select, Spin, Tag, Tooltip, type InputRef } from "antd";
-import { forwardRef, useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { BookOutlined, CloseOutlined, DisplayIcon, PlusOutlined, PrinterOutlined } from "@caseorg/ui/icons";
+import { useListTools } from "@caseorg/ui/lists/useListTools";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState, ListRow, PanelSection } from "@caseorg/ui/shell/parts";
+import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { useQuery } from "@tanstack/react-query";
+import { Alert, Button, Spin, type InputRef } from "antd";
+import { useCallback, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "@caseorg/api-client/api";
-import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
-import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { ListRow, PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
-import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { AddLeavesForm } from "./AddLeavesForm";
+import { BinderTree } from "./BinderTree";
+import { useBinderMenus } from "./binderMenus";
+import { EditionState, leaves, useEditionRefresh } from "./binderParts";
+import { CandidateDetails } from "./CandidateDetails";
 import { AliasForm, AliasList, ExhibitForm, ExhibitList } from "./CaseLabels";
 import { ChatExhibitCopies, useChatExhibitCopies } from "./ChatExhibitCopies";
-import { AddLeavesForm, EditionDetails, Field, LeafDetails, LeafMap, StatusDot, useEditionRefresh } from "./EditionPanel";
-import { CandidateDetails, FieldLookup, LookupBox, LookupResults } from "./PaperLookup";
-import { useBinderMenus } from "./binderMenus";
+import { EditionDetails } from "./EditionPanel";
+import { LeafDetails, LeafMap } from "./LeafMap";
+import { LookupResults } from "./LookupResults";
+import { NewBinderForm } from "./NewBinderForm";
+import { FieldLookup, LookupBox } from "./PaperLookup";
 import { PrintIndex } from "./PrintIndex";
-import {
-  RECORD_PROFILE_OPTIONS,
-  type AliasRow,
-  type BinderRow,
-  type Candidate,
-  type EditionDetail,
-  type EditionSummary,
-  type ExhibitRow,
-  type RecordProfile,
-  type ResolveResult,
-} from "./types";
+import { RuleChecklist } from "./RuleChecklist";
+import type { AliasRow, BinderRow, Candidate, EditionDetail, ExhibitRow, ResolveResult } from "./types";
 import "./binders.css";
 
 /*
@@ -42,7 +42,7 @@ export function BinderDeskPage() {
   const print = Number(params.get("print"));
   if (print) {
     return (
-      <div style={{ position: "absolute", inset: 0, overflow: "auto", background: "#fff" }}>
+      <div className="bl-print">
         <PrintIndex code={code} editionId={print} />
       </div>
     );
@@ -53,7 +53,7 @@ export function BinderDeskPage() {
 type Selection = { kind: "leaf"; id: number } | { kind: "candidate"; candidate: Candidate } | null;
 type RightTab = "selection" | "edition" | "add";
 
-/** Binders and lookup (left) · leaf map or lookup results (centre) · leaf, edition and add forms (right). */
+/** Binders, labels and exhibits (left) · paper lookup over the leaf map or its results (centre) · leaf, edition and add forms (right). */
 function BinderDesk({ code }: { code: string }) {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -64,6 +64,7 @@ function BinderDesk({ code }: { code: string }) {
   const [selection, setSelection] = useState<Selection>(null);
   const [rightTab, setRightTab] = useState<RightTab>(() => (params.get("export") === "1" ? "edition" : "selection"));
   const [reveal, setReveal] = useState(() => (params.get("export") === "1" ? 1 : 0));
+  const [fields, setFields] = useState(false);
   const newBinderTitle = useRef<InputRef>(null);
 
   const binders = useQuery({
@@ -157,48 +158,40 @@ function BinderDesk({ code }: { code: string }) {
 
   // ---------------------------------------------------------------- left
 
+  const tools = useListTools(binders.data ?? [], {
+    Title: b => b.title, Purpose: b => b.purpose, Audience: b => b.audience, Editions: b => b.editions.length,
+  }, "binders");
+  const selectedEdition = view !== "copies" && (view === "map" || !query) ? shownEdition : null;
+  const visibleBinders = keepOpenRow(binders.data ?? [], tools.rows, b => b.editions.some(e => e.id === selectedEdition));
+  const newBinder = () => {
+    open("add");
+    requestAnimationFrame(() => {
+      newBinderTitle.current?.input?.scrollIntoView({ block: "center" });
+      newBinderTitle.current?.focus();
+    });
+  };
   const left = (
     <>
-      <LookupBox code={code} query={query} onQuery={runQuery} />
-      <PanelSection title="Find by fields" defaultOpen={false}>
-        <FieldLookup code={code} onQuery={runQuery} />
-      </PanelSection>
-      <PanelSection
-        title="Binders"
-        count={binders.data?.length}
-        extra={
-          <Tooltip title="New binder">
-            <Button
-              size="small"
-              type="text"
-              icon={<PlusOutlined />}
-              aria-label="New binder"
-              onClick={() => {
-                open("add");
-                requestAnimationFrame(() => {
-                  newBinderTitle.current?.input?.scrollIntoView({ block: "center" });
-                  newBinderTitle.current?.focus();
-                });
-              }}
-            />
-          </Tooltip>
-        }
-      >
-        {binders.isError && <Alert type="error" title="Could not load binders" description={String(binders.error)} />}
-        {binders.isPending ? (
-          <Spin style={{ margin: 12 }} />
-        ) : (
-          <BinderTree
-            rows={binders.data ?? []}
-            selected={view !== "copies" && (view === "map" || !query) ? shownEdition : null}
-            onSelect={showEdition}
-            binderMenu={menus.binder}
-            editionMenu={menus.edition}
-            onBuildFirst={menus.buildFirstEdition}
-            building={menus.building}
-          />
-        )}
-      </PanelSection>
+      {visibleBinders !== tools.rows && (
+        <div className="u4-pad" role="status">
+          Open binder shown outside filters.
+          <Button size="small" type="link" onClick={tools.clearFilters}>Clear filters</Button>
+        </div>
+      )}
+      {binders.isError && <Alert type="error" title="Could not load binders" description={String(binders.error)} />}
+      {binders.isPending ? (
+        <div className="u4-pad"><Spin /></div>
+      ) : (
+        <BinderTree
+          rows={visibleBinders}
+          selected={selectedEdition}
+          onSelect={showEdition}
+          binderMenu={menus.binder}
+          editionMenu={menus.edition}
+          onBuildFirst={menus.buildFirstEdition}
+          building={menus.building}
+        />
+      )}
       <PanelSection title="Case labels" count={aliases.data?.length}>
         <AliasList code={code} rows={aliases.data ?? []} onQuery={runQuery} />
       </PanelSection>
@@ -210,7 +203,6 @@ function BinderDesk({ code }: { code: string }) {
           selected={view === "copies"}
           aria-pressed={view === "copies"}
           title="List of copies"
-          secondary="Sources, what was printed, changes since"
           onClick={() => setView(view === "copies" ? "map" : "copies")}
         />
       </PanelSection>
@@ -219,85 +211,90 @@ function BinderDesk({ code }: { code: string }) {
 
   // ---------------------------------------------------------------- centre
 
-  const toggle = query.trim() !== "" && (
-    <Segmented
-      size="small"
-      aria-label="Show"
-      value={view}
-      onChange={(v) => setView(v as typeof view)}
-      options={[
-        { label: "Lookup", value: "lookup" },
-        { label: "Leaf map", value: "map", disabled: !shownEdition },
-      ]}
+  const summary = shownBinder?.editions.find((e) => e.id === shownEdition);
+  const header = view === "copies" ? (
+    <PageHeader title="Exhibit copies of chats" sub={copies.data ? `${copies.data.count} made in ${code}` : undefined}
+      actions={<Button onClick={() => setView("map")}>Back to binders</Button>} />
+  ) : ed ? (
+    <PageHeader
+      title={`${ed.binder.title} · Edition ${ed.number}`}
+      sub={
+        <span className="bl-sub">
+          <EditionState frozen={ed.frozen} />
+          <span className="u4-ell" title={ed.binder.audience_label}>{ed.binder.record_profile_label} · {leaves(ed.leaf_count)}</span>
+          <RecordLinks code={code} source={`binder:${shownEdition}`} />
+        </span>
+      }
+      actions={<>
+        <Button icon={<PrinterOutlined />} aria-label={`Print index of edition ${ed.number}`}
+          onClick={() => window.open(`/c/${code}/binders?print=${ed.id}`, "_blank", "noopener")}>
+          Print index
+        </Button>
+        {ed.frozen
+          ? <Button type="primary" icon={<PlusOutlined />} loading={menus.building === ed.binder.id} onClick={() => menus.buildFirstEdition(ed.binder.id)}>New edition</Button>
+          : <Button type="primary" icon={<PlusOutlined />} onClick={() => open("add")}>Add leaves</Button>}
+        {summary && shownBinder && (
+          <MoreMenu label={`More actions for edition ${ed.number}`} items={[
+            // New edition and Print index are buttons here; the rest is the same as a right-click on the edition and its binder.
+            ...menus.binder(shownBinder).filter((i) => "key" in i && (i.key === "copy" || (i.key === "new" && !ed.frozen))),
+            ...menus.edition(summary, shownBinder).filter((i) => !("key" in i) || (i.key !== "open" && i.key !== "print")),
+          ]} />
+        )}
+      </>}
     />
+  ) : (
+    <PageHeader title="Binders" actions={<Button type="primary" icon={<PlusOutlined />} onClick={newBinder}>New binder</Button>} />
   );
 
   const centre = view === "copies" ? (
     <ChatExhibitCopies code={code} />
-  ) : lookupActive ? (
-    <>
-      <Toolbar>
-        <strong>Lookup</strong>
-        <span className="mono u4-ell">{query}</span>
-        <Tooltip title="Clear the lookup and show the leaf map">
-          <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Clear lookup" onClick={() => runQuery("")} />
-        </Tooltip>
-        <span className="u4-grow" />
-        {toggle}
-      </Toolbar>
-      <div className="u4-scroll">
-        <LookupResults
-          code={code}
-          result={result.data}
-          pending={result.isPending}
-          error={result.error}
-          selected={selection?.kind === "candidate" ? selection.candidate.leaf_id : null}
-          onSelect={(c) => {
-            setSelection({ kind: "candidate", candidate: c });
-            open("selection");
-          }}
-          menuFor={menus.candidate}
-        />
-      </div>
-    </>
   ) : (
     <>
-      <Toolbar>
-        {ed ? (
-          <>
-            <strong className="u4-ell">
-              {ed.binder.title} · <span className="num">Edition {ed.number}</span>
-            </strong>
-            <RecordLinks code={code} source={`binder:${shownEdition}`} />
-            <Tag className="u4-profile-badge" color={ed.binder.record_profile === "private_prep" ? undefined : "blue"}>
-              {ed.binder.record_profile_label}
-            </Tag>
-            <StatusDot frozen={ed.frozen} />
-            <span className="muted num">{ed.leaf_count} {ed.leaf_count === 1 ? "leaf" : "leaves"}</span>
-            <span className="muted u4-ell">{ed.binder.audience_label}</span>
-          </>
-        ) : (
-          <strong>Leaf map</strong>
-        )}
-        <span className="u4-grow" />
-        {toggle}
-      </Toolbar>
+      <div className="bl-bar">
+        <LookupBox code={code} query={query} onQuery={runQuery} />
+        <Button type="text" icon={<DisplayIcon />} aria-expanded={fields} onClick={() => setFields((v) => !v)}>Find by fields</Button>
+        <span className="bl-exact">Exact match, no AI</span>
+      </div>
+      {fields && <FieldLookup code={code} onQuery={runQuery} />}
+      {query.trim() !== "" && (
+        <div className="bl-lookup-line">
+          <span className="u4-ell">{lookupActive ? "Results for" : "Last lookup:"} <span className="mono">{query}</span></span>
+          {lookupActive
+            ? <Button size="small" disabled={!shownEdition} onClick={() => setView("map")}>Show the leaf map</Button>
+            : <Button size="small" onClick={() => setView("lookup")}>Show the results</Button>}
+          <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Clear lookup" title="Clear the lookup and show the leaf map" onClick={() => runQuery("")} />
+        </div>
+      )}
       <div className="u4-scroll">
-        {!shownEdition ? (
-          binders.isPending ? null : (
-            <p className="muted u4-empty">
-              {binders.data?.length
-                ? "None of these binders has an edition yet. Choose Build first edition under a binder on the left."
-                : `No binders in ${code} yet. Create one with + in the left panel.`}
-            </p>
+        {lookupActive ? (
+          <LookupResults
+            code={code}
+            result={result.data}
+            pending={result.isPending}
+            error={result.error}
+            selected={selection?.kind === "candidate" ? selection.candidate.leaf_id : null}
+            onSelect={(c) => {
+              setSelection({ kind: "candidate", candidate: c });
+              open("selection");
+            }}
+            menuFor={menus.candidate}
+          />
+        ) : !shownEdition ? (
+          binders.isPending ? null : binders.data?.length ? (
+            <EmptyState icon={<BookOutlined />} title="No edition yet">Choose Build first edition under a binder on the left.</EmptyState>
+          ) : (
+            <EmptyState icon={<BookOutlined />} title={`No binders in ${code} yet`}
+              actions={<Button onClick={newBinder}>New binder</Button>}>
+              A binder keeps the volume, tab and leaf of every printed page.
+            </EmptyState>
           )
         ) : edition.isPending ? (
-          <Spin style={{ margin: 16 }} />
+          <div className="u4-empty"><Spin /></div>
         ) : edition.isError ? (
           <Alert type="error" banner title="Could not load the edition" description={String(edition.error)} />
         ) : ed ? (
           <>
-            <RuleProfileChecklist key={ed.binder.id} binder={ed.binder} />
+            <RuleChecklist key={ed.binder.id} binder={ed.binder} />
             <LeafMap
               code={code}
               edition={ed}
@@ -318,7 +315,6 @@ function BinderDesk({ code }: { code: string }) {
 
   const selectionTab =
     selection?.kind === "candidate" ? (
-      <div className="u4-pad">
         <CandidateDetails
           code={code}
           candidate={selection.candidate}
@@ -328,11 +324,8 @@ function BinderDesk({ code }: { code: string }) {
             setSelection({ kind: "leaf", id: c.leaf_id });
           }}
         />
-      </div>
     ) : leaf && ed ? (
-      <div className="u4-pad">
-        <LeafDetails code={code} edition={ed} leaf={leaf} onFindElsewhere={runQuery} onRemoved={() => setSelection(null)} />
-      </div>
+      <LeafDetails code={code} edition={ed} leaf={leaf} onFindElsewhere={runQuery} onRemoved={() => setSelection(null)} />
     ) : (
       <p className="muted u4-pad">Choose a leaf in the map, or a lookup result, to see it here.</p>
     );
@@ -352,7 +345,7 @@ function BinderDesk({ code }: { code: string }) {
 
   const addTab = (
     <>
-      <PanelSection title={ed ? `Map leaves · edition ${ed.number}` : "Map leaves"}>
+      <PanelSection title={ed ? `Leaves of edition ${ed.number}` : "Leaves"}>
         {ed && !ed.frozen ? (
           <AddLeavesForm code={code} editionId={ed.id} onAdded={refreshEdition} />
         ) : (
@@ -381,7 +374,15 @@ function BinderDesk({ code }: { code: string }) {
     <Workspace
       id="binders"
       reveal={{ right: reveal || undefined }}
-      left={{ label: "Binders and lookup", title: `${code} binders`, content: left }}
+      left={{
+        label: "Binders",
+        title: <>Binders {visibleBinders.length > 0 && <span className="view-tab-count">{visibleBinders.length}</span>}</>,
+        extra: <>
+          <Button size="small" type="text" icon={<PlusOutlined />} aria-label="New binder" title="New binder" onClick={newBinder} />
+          {tools.controls}
+        </>,
+        content: left,
+      }}
       right={{
         label: "Binder details",
         activeTab: rightTab,
@@ -393,229 +394,8 @@ function BinderDesk({ code }: { code: string }) {
         ],
       }}
     >
+      {header}
       {centre}
     </Workspace>
   );
 }
-
-/** Binder → editions, two levels. ↑/↓ move between rows. */
-function BinderTree({
-  rows,
-  selected,
-  onSelect,
-  binderMenu,
-  editionMenu,
-  onBuildFirst,
-  building,
-}: {
-  rows: BinderRow[];
-  selected: number | null;
-  onSelect: (id: number) => void;
-  binderMenu: (b: BinderRow) => ContextMenuItem[];
-  editionMenu: (e: EditionSummary, b: BinderRow) => ContextMenuItem[];
-  /** Create edition 1 of a binder that has none. */
-  onBuildFirst: (binderId: number) => void;
-  /** Binder whose first edition is being built. */
-  building: number | null;
-}) {
-  const [closed, setClosed] = useState<Record<number, boolean>>({});
-  const ref = useRef<HTMLUListElement>(null);
-  const rowMenu = useContextMenuAt();
-  if (!rows.length) return <p className="muted u4-p">No binders yet.</p>;
-
-  function onKey(e: KeyboardEvent<HTMLUListElement>) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const items = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("button.u4-tree-item") ?? []);
-    const at = items.findIndex((b) => b === document.activeElement);
-    if (at < 0) return;
-    e.preventDefault();
-    items[Math.min(items.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)))].focus();
-  }
-
-  return (
-    <>
-      <ul className="u4-plain u4-tree" ref={ref} onKeyDown={onKey} aria-label="Binders and editions">
-        {rows.map((b) => {
-          const open = !closed[b.id];
-          return (
-            <li key={b.id}>
-              <button
-                type="button"
-                className="u4-tree-item u4-tree-binder"
-                aria-expanded={open}
-                onClick={() => setClosed((c) => ({ ...c, [b.id]: open }))}
-                title={b.purpose || undefined}
-                {...rowMenu.bind(() => binderMenu(b))}
-              >
-                {open ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
-                <span className="u4-ell">{b.title}</span>
-                {b.audience === "private" && <span className="dot privileged" title="Private work product" aria-label="Private work product" />}
-              </button>
-              {open && (
-                <ul className="u4-plain">
-                  {b.editions.map((e) => (
-                    <li key={e.id}>
-                      <ListRow
-                        className="u4-tree-item u4-tree-edition"
-                        selected={selected === e.id}
-                        title={<span className="num">Edition {e.number}</span>}
-                        meta={<span className="num">{e.leaf_count} {e.leaf_count === 1 ? "leaf" : "leaves"}</span>}
-                        trailing={<StatusDot frozen={e.frozen} />}
-                        onClick={() => onSelect(e.id)}
-                        {...rowMenu.bind(() => editionMenu(e, b))}
-                      />
-                    </li>
-                  ))}
-                  {b.editions.length === 0 && (
-                    <li className="u4-tree-none">
-                      <span className="muted">No editions yet</span>
-                      <Button
-                        size="small"
-                        type="link"
-                        icon={<PlusOutlined />}
-                        loading={building === b.id}
-                        onClick={() => onBuildFirst(b.id)}
-                        aria-label={`Build first edition of ${b.title}`}
-                      >
-                        Build first edition
-                      </Button>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {rowMenu.menu}
-    </>
-  );
-}
-
-/** Collapsible rule-profile checklist shown above the leaf map. */
-function RuleProfileChecklist({ binder }: { binder: Omit<BinderRow, "editions"> }) {
-  const [open, setOpen] = useState(binder.record_profile !== "private_prep");
-  const guidance = binder.profile_guidance;
-  if (!guidance) return null;
-
-  return (
-    <section className="u4-profile-card" aria-label="Rule profile checklist">
-      <button
-        type="button"
-        className="u4-profile-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}
-        <span className="u4-profile-title">Rule profile checklist</span>
-        <span className="muted">{guidance.rule_ref}</span>
-        <span className="u4-grow" />
-        <span className="muted num">
-          {guidance.required_sections.length} required · {guidance.excluded_items.length} excluded
-        </span>
-      </button>
-      {open && (
-        <div className="u4-profile-body">
-          <div className="u4-profile-col">
-            <div className="u4-profile-h">Required sections</div>
-            <ul className="u4-profile-list">
-              {guidance.required_sections.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="u4-profile-col">
-            <div className="u4-profile-h u4-amber">Excluded / not permitted</div>
-            <ul className="u4-profile-list">
-              {guidance.excluded_items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** Right (Add tab): a new binder with BC Supreme Court record profile selection; edition 1 is created as a draft. */
-const NewBinderForm = forwardRef<InputRef, { code: string; onCreated: (editionId: number) => void }>(
-  function NewBinderForm({ code, onCreated }, ref) {
-    const qc = useQueryClient();
-    const [title, setTitle] = useState("");
-    const [purpose, setPurpose] = useState("");
-    const [hearing, setHearing] = useState("");
-    const [recordProfile, setRecordProfile] = useState<RecordProfile>("private_prep");
-    const [audience, setAudience] = useState<"private" | "shareable">("private");
-    const create = useMutation({
-      mutationFn: () =>
-        api<BinderRow>(`proceedings/${code}/binders`, {
-          method: "POST",
-          body: JSON.stringify({ title, purpose, hearing, audience, record_profile: recordProfile }),
-        }),
-      onSuccess: (b) => {
-        qc.invalidateQueries({ queryKey: ["binders", code] });
-        setTitle("");
-        setPurpose("");
-        setHearing("");
-        setRecordProfile("private_prep");
-        setAudience("private");
-        if (b.editions[0]) onCreated(b.editions[0].id);
-      },
-    });
-    return (
-      <form
-        className="u4-form"
-        aria-label={`New binder in ${code}`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (title.trim()) create.mutate();
-        }}
-      >
-        <div className="u4-grid">
-          <Field label="Title" htmlFor="nb-title" wide>
-            <Input ref={ref} id="nb-title" size="small" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Trial record" />
-          </Field>
-          <Field label="Record profile" htmlFor="nb-profile" wide>
-            <Select
-              id="nb-profile"
-              size="small"
-              value={recordProfile}
-              onChange={(value: RecordProfile) => {
-                setRecordProfile(value);
-                const opt = RECORD_PROFILE_OPTIONS.find((o) => o.value === value);
-                if (opt) setAudience(opt.audienceDefault);
-              }}
-              options={RECORD_PROFILE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-            />
-          </Field>
-          <Field label="Purpose" htmlFor="nb-purpose" wide>
-            <Input id="nb-purpose" size="small" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-          </Field>
-          <Field label="Hearing" htmlFor="nb-hearing" wide>
-            <Input id="nb-hearing" size="small" value={hearing} onChange={(e) => setHearing(e.target.value)} />
-          </Field>
-          <Field label="Audience" htmlFor="nb-audience" wide>
-            <Select
-              id="nb-audience"
-              size="small"
-              value={audience}
-              onChange={setAudience}
-              options={[
-                { value: "private", label: "Private work product" },
-                { value: "shareable", label: "Shareable with the court and parties" },
-              ]}
-            />
-          </Field>
-        </div>
-        <p className="muted u4-help">Edition 1 is created as a draft. Map its leaves, then freeze it.</p>
-        {create.isError && <Alert type="error" showIcon title={(create.error as Error).message} />}
-        <div>
-          <Button size="small" htmlType="submit" loading={create.isPending} disabled={!title.trim()}>
-            Create binder
-          </Button>
-        </div>
-      </form>
-    );
-  },
-);

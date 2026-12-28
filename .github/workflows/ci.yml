@@ -51,6 +51,65 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:web
+      - run: node --test modules/osint/web/src/textSelection.test.ts modules/osint/web/src/timelineCsvDate.test.ts modules/osint/web/src/reportDraft.test.ts
+      - run: node --test modules/osint/web/src/HypothesisMatrix.test.ts modules/osint/web/src/transcriptData.test.ts modules/osint/web/src/mapLayers.test.ts
+      - run: node --test shared/ui/src/graph/directedLayout.test.ts shared/ui/src/geo/geography.test.ts
+      - run: node --test apps/osint/browser/handoff.test.cjs
+
+  osint:
+    name: Standalone OSINT (image, clean database, workspace)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: osint-ci
+      COMPOSE_FILE: apps/osint/server/compose.yaml
+      OSINT_VERSION: ci
+      OSINT_PORT: "0"
+      OSINT_SECRET_KEY: synthetic-osint-ci-signing-key
+      OSINT_DB_PASSWORD: synthetic-osint-ci-database
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: build/osint/Dockerfile
+          tags: kestrel-cortex-osint:ci
+          load: true
+          cache-from: type=gha,scope=osint-image
+          cache-to: type=gha,scope=osint-image,mode=max
+      - name: Start the app and worker on an empty PostgreSQL volume
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: Check independent runtime, schema and workspace routes
+        run: |
+          docker compose exec -T app python - <<'PY'
+          from importlib.util import find_spec
+
+          for package in ("caseorg_legal", "caseorg_core.cases", "caseorg_core.chronology"):
+              assert find_spec(package) is None, f"Unexpected package in OSINT image: {package}"
+          PY
+          docker compose exec -T app python manage.py migrate --check
+          docker compose exec -T app python manage.py makemigrations --check --dry-run
+          docker compose exec -T app python -m unittest caseorg_core.workspaces.test_vault
+          docker compose exec -T app python manage.py test caseorg_osint.tests caseorg_osint.test_originals caseorg_osint.test_reports caseorg_osint.test_source_assessment caseorg_osint.test_repeat_evidence --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_browser_capture caseorg_osint.test_public_csv --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_wacz_format caseorg_osint.test_wacz_render caseorg_osint.test_wacz_api --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_wacz_compare caseorg_osint.test_wacz_compare_api caseorg_osint.test_archive_change_reports --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_entities caseorg_osint.test_relationships caseorg_osint.test_timeline caseorg_osint.test_places --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_local_search caseorg_osint.test_review_queues --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_investigation_templates caseorg_osint.test_work_items caseorg_osint.test_hypotheses caseorg_osint.test_entity_profiles --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_explorer caseorg_osint.test_evidence_tools caseorg_osint.test_workspace_tools --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_journal caseorg_osint.test_source_directory caseorg_osint.test_csv_export --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_file_comparison caseorg_osint.test_visual --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_document_readings caseorg_osint.test_backup --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_trash caseorg_osint.test_attachments caseorg_osint.test_recognition caseorg_osint.test_photos caseorg_osint.test_recordings --noinput
+          docker compose exec -T app python manage.py test caseorg_osint.test_speech_models caseorg_osint.test_transcription --noinput
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down --volumes
 
   image:
     name: Build app image (fills the layer cache)

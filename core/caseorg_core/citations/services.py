@@ -13,19 +13,24 @@ and reports "unresolved" with a reason; it never substitutes a near match.
 """
 
 import hashlib
+import re
 from dataclasses import dataclass
 
 from django.db import transaction
 
 from caseorg_core.documents.models import DocumentVersion
+from caseorg_core.documents.reading import SECTION_READERS, is_spreadsheet, reader_kind
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 
+from . import chat_blocks, media
 from .models import Anchor
 from .spreadsheets import pinned_ranges
 
 CONTEXT_CHARS = 64
 MAX_QUOTE_CHARS = 20_000
 MAX_SEGMENTS = 50
+# Files with no pages of their own; one read as a transcript gets a page block per transcript page.
+TEXT_KINDS = (DocumentVersion.Kind.OTHER, DocumentVersion.Kind.MARKDOWN)
 # Runs an explicitly pinned anchor may point at (a chat parse that needs review still has its messages).
 PINNABLE = (ExtractionRun.Status.READY, ExtractionRun.Status.NEEDS_REVIEW)
 
@@ -62,19 +67,22 @@ def utf16_to_codepoints(text: str, offset: int) -> int:
     raise AnchorError(f"Selection is outside the stored text (UTF-16 length {units}).")
 
 
-def current_run_ids(version_ids) -> dict[int, int]:
+def current_ready_runs(version_ids):
     """Newest ready reading per already permitted version, including when a retry is pending."""
-    return dict(
-        ExtractionRun.objects.filter(version_id__in=version_ids, status=ExtractionRun.Status.READY)
+    return (
+        ExtractionRun.readings().filter(version_id__in=version_ids, status=ExtractionRun.Status.READY)
         .order_by("version_id", "-generation")
         .distinct("version_id")
-        .values_list("version_id", "pk")
     )
+
+
+def current_run_ids(version_ids) -> dict[int, int]:
+    return dict(current_ready_runs(version_ids).values_list("version_id", "pk"))
 
 
 def current_run(version: DocumentVersion) -> ExtractionRun | None:
     return (
-        version.extraction_runs.filter(status=ExtractionRun.Status.READY)
+        ExtractionRun.readings().filter(version=version, status=ExtractionRun.Status.READY)
         .select_related("rendition")
         .order_by("-generation")
         .first()
@@ -139,10 +147,24 @@ def _convert(block: SourceBlock, seg: Segment, units: str) -> tuple[int, int]:
     return seg.start, seg.end
 
 
+def _save_anchor(*, reuse: bool, **fields) -> Anchor:
+    if not reuse:
+        return Anchor.objects.create(**fields)
+    with transaction.atomic():
+        # Two viewers selecting the same exact passage must get the same anchor ID.
+        DocumentVersion.objects.select_for_update(no_key=True).get(pk=fields["version"].pk)
+        existing = Anchor.objects.filter(
+            version=fields["version"], run=fields["run"], rendition=fields["rendition"],
+            kind=fields["kind"], segments=fields["segments"],
+            description=fields.get("description", ""), quote_sha256=fields.get("quote_sha256", ""),
+        ).order_by("id").first()
+        return existing if existing is not None else Anchor.objects.create(**fields)
+
+
 @transaction.atomic
 def create_text_anchor(
     *, version: DocumentVersion, segments: list[Segment], user, units: str = "codepoint",
-    run: ExtractionRun | None = None, max_segments: int = MAX_SEGMENTS,
+    run: ExtractionRun | None = None, max_segments: int = MAX_SEGMENTS, reuse: bool = False,
 ) -> Anchor:
     """`run` pins an older finished generation of `version` (default: the newest READY one).
     `max_segments` lets a caller that builds segments itself (whole chat messages) allow more."""
@@ -163,6 +185,10 @@ def create_text_anchor(
 
     if all(by_block):
         keys = [s.block for s in segments]
+        if not all(keys):
+            # Unkeyed mail sections are for search. A blank key could resolve
+            # to an arbitrary header, body or fixed page of the same reading.
+            raise AnchorError("Select text with a section key or a physical page.")
         found = {b.block_key: b for b in run.blocks.filter(block_key__in=keys)}
         missing = [k for k in keys if k not in found]
         if missing:
@@ -210,7 +236,8 @@ def create_text_anchor(
     if len(quote) > MAX_QUOTE_CHARS:
         raise AnchorError(f"Passage is too long ({len(quote)} characters; limit {MAX_QUOTE_CHARS}).")
     first, last = pairs[0][1], pairs[-1][1]
-    return Anchor.objects.create(
+    return _save_anchor(
+        reuse=reuse,
         version=version,
         run=run,
         rendition=run.rendition,
@@ -245,7 +272,7 @@ def _page_count(version: DocumentVersion, run: ExtractionRun | None) -> int | No
 
 @transaction.atomic
 def create_region_anchor(
-    *, version: DocumentVersion, page: int, rect: list[float], description: str, user
+    *, version: DocumentVersion, page: int, rect: list[float], description: str, user, reuse: bool = False,
 ) -> Anchor:
     description = (description or "").strip()
     if not description:
@@ -264,7 +291,8 @@ def create_region_anchor(
     block = run.blocks.filter(page=page).first() if run else None
     # Image regions are drawn on the captured original, not on the OCR copy.
     on_original = version.kind == DocumentVersion.Kind.IMAGE
-    return Anchor.objects.create(
+    return _save_anchor(
+        reuse=reuse,
         version=version,
         run=None,
         rendition=None if on_original or not run else run.rendition,
@@ -279,7 +307,7 @@ def create_region_anchor(
     )
 
 
-def verify_anchor(anchor: Anchor, *, blocks=None) -> dict:
+def verify_anchor(anchor: Anchor, *, blocks=None, chat_by_key=None) -> dict:
     """Re-check a text anchor against the exact stored blocks it pinned.
 
     {"status": "resolved" | "unresolved" | "not_text", "reason": str}. Never
@@ -288,6 +316,10 @@ def verify_anchor(anchor: Anchor, *, blocks=None) -> dict:
     if anchor.kind != Anchor.Kind.TEXT:
         return {"status": "not_text", "reason": ""}
     segments = anchor.segments or []
+    if anchor.version.kind == DocumentVersion.Kind.CHAT:
+        by_key = chat_by_key if chat_by_key is not None else chat_blocks.blocks_by_key(anchor)
+        segments = chat_blocks.local_segments(segments, by_key)
+        blocks = {block.pk: block for block in by_key.values()}
     ids = [s.get("block_id") for s in segments]
     if not segments or None in ids:
         return {"status": "unresolved", "reason": "The passage has no stored text position."}
@@ -318,28 +350,40 @@ def _section_blocks(anchor: Anchor, *, spreadsheet: bool):
     fields = ["id", "heading_path", "line_start", "line_end", "block_type", "page_hint"]
     if spreadsheet:
         fields += ["block_key", "run_id", "geometry", "text"]
+    elif anchor.version.kind == DocumentVersion.Kind.HTML:
+        fields.append("geometry")
     ids = [s.get("block_id") for s in anchor.segments or []]
     return SourceBlock.objects.filter(run_id=anchor.run_id, pk__in=ids).only(*fields).in_bulk()
 
 
 def spreadsheet_label(anchor: Anchor | None, *, blocks=None) -> str:
     """A1 ranges from pinned cells, optionally using preloaded blocks for a bulk export."""
-    if not anchor or anchor.version.kind not in (DocumentVersion.Kind.XLSX, DocumentVersion.Kind.CSV):
+    if not anchor or not is_spreadsheet(anchor.version):
         return ""
     if blocks is None:
         blocks = _section_blocks(anchor, spreadsheet=True)
     return ", ".join(location["label"] for location in pinned_ranges(anchor, blocks))
 
 
-def _section_locator(anchor: Anchor) -> dict:
+def _section_locator(anchor: Anchor, *, chat_by_key=None) -> dict:
     keys = [s.get("block_key") for s in anchor.segments or [] if s.get("block_key")]
-    spreadsheet = anchor.version.kind in (DocumentVersion.Kind.XLSX, DocumentVersion.Kind.CSV)
-    blocks = _section_blocks(anchor, spreadsheet=spreadsheet)
-    first = blocks.get((anchor.segments or [{}])[0].get("block_id"))
-    last = blocks.get((anchor.segments or [{}])[-1].get("block_id"))
+    spreadsheet = is_spreadsheet(anchor.version)
+    if anchor.version.kind == DocumentVersion.Kind.CHAT:
+        by_key = chat_by_key if chat_by_key is not None else chat_blocks.blocks_by_key(anchor)
+        first = by_key.get(keys[0]) if keys else None
+        last = by_key.get(keys[-1]) if keys else None
+    else:
+        blocks = _section_blocks(anchor, spreadsheet=spreadsheet)
+        first = blocks.get((anchor.segments or [{}])[0].get("block_id"))
+        last = blocks.get((anchor.segments or [{}])[-1].get("block_id"))
     lines = None
     if first and first.line_start:
         lines = [first.line_start, (last or first).line_end or first.line_start]
+    cell = None
+    if first and len(keys) == 1 and anchor.version.kind == DocumentVersion.Kind.HTML:
+        position = first.geometry.get("html_cell") if isinstance(first.geometry, dict) else None
+        if isinstance(position, list) and len(position) == 4 and all(type(i) is int and i > 0 for i in position):
+            cell = position[:3]
     return {
         "kind": "section",
         "block_key": keys[0] if keys else None,
@@ -348,6 +392,7 @@ def _section_locator(anchor: Anchor) -> dict:
         "heading_path": first.heading_path if first else [],
         "lines": lines,
         "page_hint": first.page_hint if first else None,
+        **({"table_cell": cell} if cell else {}),
         **({"sheet_ranges": pinned_ranges(anchor, blocks)} if spreadsheet else {}),
     }
 
@@ -358,8 +403,28 @@ def chat_seqs(anchor: Anchor) -> tuple[int, int] | None:
     return (min(seqs), max(seqs)) if seqs else None
 
 
+def _reading_place(keys: list[str]) -> str:
+    """These are positions in the reading, not paragraph numbers printed in the original."""
+    if len(keys) == 1 and re.fullmatch(r"t\d+\.r\d+\.c\d+(?:/t\d+\.r\d+\.c\d+)*", keys[0]):
+        return " / ".join(_table_place(*match) for match in re.findall(r"t(\d+)\.r(\d+)\.c(\d+)", keys[0]))
+    parts = {"p": "paragraph", "h": "heading", "t": "table"}
+    if not keys or any(key[:1] not in parts or not key[1:].isdigit() for key in keys):
+        return "section"
+    start, end = keys[0], keys[-1]
+    place = f"reading {parts[start[0]]} {start[1:]}"
+    return place if start == end else f"{place} to {parts[end[0]]} {end[1:]}"
+
+
+def _table_place(table, row, column):
+    return f"table {table}, row {row}, column {column}"
+
+
 def locator_label(version: DocumentVersion, anchor: Anchor, locator: dict) -> str:
     kind = version.kind
+    if anchor.kind == Anchor.Kind.MEDIA:
+        return media.label(anchor)
+    if locator["kind"] == "transcript":
+        return f"{locator['label']} {locator['range']}"
     if kind == DocumentVersion.Kind.CHAT and (span := chat_seqs(anchor)):
         return f"message {span[0]}" if span[0] == span[1] else f"messages {span[0]}–{span[1]}"
     if locator["kind"] == "section":
@@ -368,20 +433,58 @@ def locator_label(version: DocumentVersion, anchor: Anchor, locator: dict) -> st
         if locator.get("lines"):
             a, b = locator["lines"]
             where = f"line {a}" if a == b else f"lines {a}–{b}"
+        elif locator.get("table_cell"):
+            where = _table_place(*locator["table_cell"])
+        elif kind == DocumentVersion.Kind.DOCX or reader_kind(version) in SECTION_READERS:
+            where = _reading_place(locator.get("block_keys") or [])
         else:
             where = "section"
         path = " › ".join(locator.get("heading_path") or [])
         return f"{where}{f' (§ {path})' if path else ''}"
     if kind == DocumentVersion.Kind.IMAGE:
         return "image region" if anchor.kind == Anchor.Kind.REGION else "image, OCR text"
+    if kind in TEXT_KINDS:
+        return text_pages(anchor.page_start, anchor.page_end)
     pages = f"p. {anchor.page_start}" if anchor.page_start == anchor.page_end else f"pp. {anchor.page_start}–{anchor.page_end}"
     return f"fixed PDF {pages}" if kind == DocumentVersion.Kind.DOCX else f"PDF {pages}"
 
 
-def anchor_locator(anchor: Anchor) -> dict:
+def text_pages(start: int | None, end: int | None) -> str:
+    """Pages of a plain-text file as it was cut up for reading: neither PDF pages nor its printed page numbers."""
+    if start is None:
+        return ""
+    return f"page {start} of the text" if end in (None, start) else f"pages {start}–{end} of the text"
+
+
+def passage_place(version: DocumentVersion, anchor: Anchor | None, start: int | None, end: int | None) -> str:
+    """Where a quoted passage is when that is not a page of a PDF: a recording's time, an image, cells, or a
+    transcript's page:line. Blank for sources read as PDF pages."""
+    if anchor is not None and (anchor.kind == Anchor.Kind.MEDIA or version.kind in TEXT_KINDS):
+        return locator_label(version, anchor, anchor_locator(anchor))
+    if version.kind in TEXT_KINDS:
+        return text_pages(start, end)
+    if anchor is not None and version.kind == DocumentVersion.Kind.IMAGE:
+        return "image region" if anchor.kind == Anchor.Kind.REGION else "image"
+    return spreadsheet_label(anchor)
+
+
+def origin_label(anchor: Anchor) -> str:
+    if anchor.kind == Anchor.Kind.MEDIA:
+        return media.words_label(anchor)
+    return anchor.get_origin_display()
+
+
+def anchor_locator(anchor: Anchor, *, chat_by_key=None) -> dict:
     version = anchor.version
+    if anchor.kind == Anchor.Kind.MEDIA:
+        return media.locator(anchor)
     if anchor.page_start is None and any(s.get("block_key") for s in anchor.segments or []):
-        return _section_locator(anchor)
+        return _section_locator(anchor, chat_by_key=chat_by_key)
+    if version.kind in TEXT_KINDS and anchor.page_start is not None:
+        from caseorg_core.transcripts import places
+
+        if place := places.place_of(anchor):
+            return place.locator(anchor)
     if version.kind == DocumentVersion.Kind.IMAGE:
         return {"kind": "image", "page": 1, "page_end": 1, "copy": "original" if not anchor.rendition_id else "reading",
                 "rendition": anchor.rendition_id}
@@ -395,14 +498,23 @@ def anchor_locator(anchor: Anchor) -> dict:
     }
 
 
+def transcript_words(anchor: Anchor) -> dict:
+    """``{"words": …}`` for a transcript's lines: what a screen shows instead of ``quote`` (``transcripts.places``)."""
+    from caseorg_core.transcripts import places
+
+    return places.words_field(anchor)
+
+
 def anchor_payload(anchor: Anchor) -> dict:
     version = anchor.version
     run = anchor.run
-    locator = anchor_locator(anchor)
+    chat_by_key = chat_blocks.blocks_by_key(anchor) if version.kind == DocumentVersion.Kind.CHAT else None
+    locator = anchor_locator(anchor, chat_by_key=chat_by_key)
     return {
         "id": anchor.id,
         "kind": anchor.kind,
         "quote": anchor.quote,
+        **transcript_words(anchor),
         "description": anchor.description,
         "label": version.evidence_item.label,
         "title": version.evidence_item.title,
@@ -410,15 +522,17 @@ def anchor_payload(anchor: Anchor) -> dict:
         "version_kind": version.kind,
         "page_start": anchor.page_start,
         "page_end": anchor.page_end,
-        "segments": anchor.segments,
+        "segments": chat_blocks.local_segments(anchor.segments, chat_by_key)
+        if chat_by_key is not None else anchor.segments,
         "origin": anchor.origin,
-        "origin_label": anchor.get_origin_display(),
+        "origin_label": origin_label(anchor),
+        "transcript_change": media.transcript_change(anchor),
         "prefix": anchor.prefix,
         "suffix": anchor.suffix,
         "quote_sha256": anchor.quote_sha256,
         "run": {"id": run.id, "generation": run.generation} if run else None,
         "locator": locator,
         "locator_label": locator_label(version, anchor, locator),
-        "alignment": verify_anchor(anchor),
+        "alignment": verify_anchor(anchor, chat_by_key=chat_by_key),
         "created_at": anchor.created_at,
     }

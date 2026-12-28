@@ -1,17 +1,23 @@
 """Iterate an MBOX archive from a read-only staging copy.
 
-Python's mailbox.mbox finds message boundaries at lines that start with
-"From " after a blank line. Body lines escaped as ">From " stay exactly as
-they are in the archive (mboxo and mboxrd escaping are indistinguishable, so
-nothing is un-escaped). Each member's bytes are the exact archive slice
-without its From_ separator line.
+A From_ envelope can follow a non-blank body line. A sentence starting with
+"From " is not an envelope. Escaped ">From " lines stay exactly as stored.
+The member is a byte slice without the envelope or the separating blank line.
 """
 
-import mailbox
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 MAX_MESSAGES = 20000
+_ENVELOPE = re.compile(
+    rb"From [^ \t\r\n]+[ \t]+(?:[A-Za-z]{3},?[ \t]+)?"
+    rb"(?:[A-Za-z]{3}[ \t]+\d{1,2}|\d{1,2}[ \t]+[A-Za-z]{3}|\d{4}-\d{2}-\d{2})"
+    rb"[ \t]+(?:\d{4}[ \t]+)?\d{1,2}:\d{2}(?::\d{2})?(?:[ \t].*)?$"
+)
+# Some exporters include only the sender or an unconventional date.
+_SENDER = re.compile(rb"From (?:[^ \t\r\n]+@[^ \t\r\n]+|MAILER-DAEMON|<>|-)(?:[ \t].*)?$")
+_HEADER = re.compile(rb"[!-9;-~]+:")
 
 
 @dataclass
@@ -23,28 +29,38 @@ class Member:
     error: str = ""
 
 
+def _envelopes(raw):
+    while True:
+        offset = raw.tell()
+        line = raw.readline()
+        if not line:
+            return
+        if not line.startswith(b"From "):
+            continue
+        line = line.rstrip(b"\r\n")
+        if _ENVELOPE.fullmatch(line) or (_SENDER.fullmatch(line) and _HEADER.match(raw.peek(256))):
+            yield offset, raw.tell(), line.decode("latin-1").replace("\x00", "\ufffd")
+
+
 def iterate(path: Path):
-    box = mailbox.mbox(str(path), create=False)
-    try:
-        keys = box.keys()
-        toc = getattr(box, "_toc", {}) or {}
-        with open(path, "rb") as raw:
-            for index, key in enumerate(keys):
-                if index >= MAX_MESSAGES:
-                    yield Member(index=index, offset=None, data=b"",
-                                 error=f"Archive has more than {MAX_MESSAGES} messages; the rest were not extracted")
-                    return
-                start = toc.get(key, (None, None))[0]
-                from_line = ""
-                if start is not None:
-                    raw.seek(start)
-                    from_line = raw.readline().decode("latin-1").rstrip("\r\n")
-                try:
-                    data = box.get_bytes(key)
-                except Exception as exc:  # noqa: BLE001
-                    yield Member(index=index, offset=start, data=b"",
-                                 error=f"Message {index + 1} could not be read ({type(exc).__name__})")
-                    continue
-                yield Member(index=index, offset=start, data=data, from_line=from_line)
-    finally:
-        box.close()
+    with path.open("rb") as scan, path.open("rb") as raw:
+        envelopes = _envelopes(scan)
+        current = next(envelopes, None)
+        if current is None:
+            yield Member(0, None, b"", error="No message envelopes were found in this MBOX archive")
+            return
+        for index in range(MAX_MESSAGES):
+            offset, start, envelope = current
+            current = next(envelopes, None)
+            end = current[0] if current else scan.tell()
+            raw.seek(start)
+            data = raw.read(end - start)
+            if data.endswith(b"\r\n\r\n"):
+                data = data[:-2]
+            elif data.endswith(b"\n\n"):
+                data = data[:-1]
+            yield Member(index, offset, data, envelope, "" if data else f"Message {index + 1} is empty")
+            if current is None:
+                return
+        yield Member(MAX_MESSAGES, None, b"",
+                     error=f"Archive has more than {MAX_MESSAGES} messages; the rest were not extracted")

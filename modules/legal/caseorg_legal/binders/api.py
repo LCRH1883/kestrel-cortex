@@ -162,7 +162,7 @@ def _item_for_label(proceeding, label: str):
             alias = a
             break
     if alias is not None:
-        return scope.item_or_404(proceeding, alias.evidence_item.label)
+        return scope.require_item(proceeding, alias.evidence_item)
     return scope.item_or_404(proceeding, label.strip().upper())
 
 

@@ -48,12 +48,14 @@ def snapshot() -> dict:
     tables = {}
     with connection.cursor() as cur:
         cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")
-        for (name,) in cur.fetchall():
+        names = [name for (name,) in cur.fetchall()]
+        for name in names:
             q = sql.SQL("SELECT count(*), md5(coalesce(string_agg(t::text, E'\\n' ORDER BY t::text), '')) FROM {} t")
             q = q.format(sql.Identifier("public", name))
             if name == "audit_auditevent":
                 cur.execute(q + sql.SQL(" WHERE t.action <> %s"), [UPGRADE])
-            elif name in {"sync_identity", "sync_syncchange"}:
+            # The first release predates the audit app. Compare every sync row there.
+            elif name in {"sync_identity", "sync_syncchange"} and "audit_auditevent" in names:
                 # The append-only audit event also produces an identity and an outbox row.
                 cur.execute(q + sql.SQL("""
                     WHERE NOT EXISTS (

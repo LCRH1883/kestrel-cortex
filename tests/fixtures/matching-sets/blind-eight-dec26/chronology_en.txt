@@ -1,0 +1,61 @@
+# Synthetic dated sentences. Fixed document header for the importer.
+
+= eventen01 holdout
+letter | 2026-12-26 | 2025-04-08 | Joan Pine replaced the damaged latch on 2025-04-08.
+
+= eventen02 holdout
+letter | 2026-12-26 | 2025-02-21 | Lee Fern photographed the damaged post at dusk on 21 February 2025.
+
+= eventen03 holdout
+letter | 2026-12-26 | none:notevent | The date at the top of Gale Shore's invoice is 2024-03-16.
+
+= eventen04 holdout
+letter | 2026-12-26 | 2024-12-03 | At 8:15 a.m. on December 3, 2024, Lin Gable opened the ticket window.
+
+= eventen05 holdout
+letter | 2026-12-26 | none:notevent | Bea Venn did not visit the gallery on July 9, 2025.
+
+= eventen06 holdout
+letter | 2026-12-26 | none:notevent | Jules Holt plans to inspect the lift on August 18, 2028.
+
+= eventen07 holdout
+letter | 2026-12-26 | none:notevent | Al Hart hopes to have the van ready by October 2, 2028.
+
+= eventen08 holdout
+letter | 2026-12-26 | 2024-01-16 | Noel Rush paid the registration fee on Jan. 16, 2024.
+
+= eventen09 holdout
+letter | 2026-12-26 | none:notevent | Ray Birch may attend the briefing on 12 January 2028.
+
+= eventen10 holdout
+letter | 2026-12-26 | 2023-06-19 | Sam Glade returned the borrowed ladder to the depot on June 19, 2023.
+
+= eventen11 holdout
+letter | 2026-12-26 | 2023-11-28 | Rory Tern took delivery of the new pump on the morning of November 28, 2023.
+
+= eventen12 holdout
+letter | 2026-12-26 | none:notevent | Maya Dell cannot recall whether she unlocked the shed on December 6, 2023.
+
+= eventen13 holdout
+letter | 2026-12-26 | 2025-07-02 | On 2 July 2025, Liv Cove found a tear in the canvas.
+
+= eventen14 holdout
+letter | 2026-12-26 | 2024-10-04 | On October 4th, 2024, Nell Dale sent the test results to the lab.
+
+= eventen15 holdout
+letter | 2026-12-26 | 2023-08-18 | Cal Birch signed the loading slip on 18 August 2023.
+
+= eventen16 holdout
+letter | 2026-12-26 | none:notevent | Ari Hale's letter bears the date March 5, 2025.
+
+= eventen17 holdout
+letter | 2026-12-26 | none:notevent | Kim Thorn's site visit scheduled for June 10, 2024 was cancelled.
+
+= eventen18 holdout
+letter | 2026-12-26 | 2024-05-07 | Paz Moss collected the sealed box from reception on May 7, 2024.
+
+= eventen19 holdout
+letter | 2026-12-26 | 2025-09-11 | The clerk, Ira March, stamped the permit on September 11, 2025.
+
+= eventen20 holdout
+letter | 2026-12-26 | 2024-02-29 | On February 29, 2024, Tess Vale handed the spare key to the caretaker.

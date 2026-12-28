@@ -1,0 +1,24 @@
+parties
+Perry Fen | Fen | plaintiff
+Saltmeadow Freight Inc. | Saltmeadow | defendant
+page
+No. S-577705
+Vancouver Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: PERRY FEN, PLAINTIFF
+AND: SALTMEADOW FREIGHT INC., DEFENDANT
+ORDER MADE AFTER APPLICATION
+Upon hearing counsel for both sides on May 5, 2025,
+THIS COURT ORDERS THAT:
+1. The defendant shall deliver legible copies of the weigh slips for March 3, 2024 by May 16, 2025.
+2. Fen must identify the driver of the borrowed van in writing no later than 4:00 p.m. on May 20, 2025.
+page
+3. The request for an inspection of the depot is adjourned generally.
+4. Within one week of receipt of the driver's name, Saltmeadow is required to produce the relevant gate footage.
+5. Each side has liberty to seek further directions.
+BY THE COURT
+Registrar
+expect
+1 | 2025-05-16 | Saltmeadow Freight Inc.
+2 | 2025-05-20 | Perry Fen
+4 | - | Saltmeadow Freight Inc.

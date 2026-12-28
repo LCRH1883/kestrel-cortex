@@ -30,16 +30,33 @@ from caseorg_core.drafts.models import RevisionRendition, WorkingRevision
 from caseorg_core.extraction.models import Rendition
 from caseorg_core.review import policy
 from caseorg_core.review.models import PrivilegeAssessment, Restriction
+from caseorg_core.platform import files
 
 from .identity import uuids_for
 from .models import SyncBlobUpload, SyncCasePolicy
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_SAFE_REL_RE = re.compile(
+    r"^(?:(?:cases/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)|(?:inbox/))?blobs/([0-9a-f]{2})/([0-9a-f]{2})/([0-9a-f]{64})$"
+)
 MAX_BATCH = 500
 
 
 def is_sha256(value) -> bool:
     return isinstance(value, str) and bool(SHA256.match(value))
+
+
+def safe_relative_path(relative_path: str | None, sha256: str) -> str | None:
+    """Return ``relative_path`` if it is a valid vault blob path for ``sha256``, else None."""
+    if not isinstance(relative_path, str) or not is_sha256(sha256):
+        return None
+    m = _SAFE_REL_RE.match(relative_path)
+    if not m:
+        return None
+    a, b, tail = m.groups()
+    if tail != sha256 or a != sha256[:2] or b != sha256[2:4]:
+        return None
+    return relative_path
 
 
 # --------------------------------------------------------------------------- policy
@@ -74,6 +91,21 @@ def is_blob_sync_allowed(blob: Blob, user) -> bool:
     item_ids = set(Acquisition.objects.filter(blob=blob).values_list("evidence_item_id", flat=True))
     item_ids |= set(DocumentVersion.objects.filter(id__in=versions).values_list("evidence_item_id", flat=True))
     copies = {blob.pk} | set(DocumentVersion.objects.filter(id__in=versions).values_list("blob_id", flat=True))
+    item_cases = cases_of_items(item_ids)
+    derivative_cases = []
+    for derivative in DocumentVersion.objects.filter(pk__in=versions, requires_parent_access=True):
+        cases = Proceeding.objects.filter(pk__in=item_cases[derivative.evidence_item_id])
+        allowed_cases = {
+            case.pk for case in cases if policy.decide(user, case, version=derivative, destination=policy.UI).allowed
+        }
+        if not allowed_cases:
+            return False
+        derivative_cases.append(allowed_cases)
+        source = derivative.parent
+        while source is not None:
+            versions.add(source.pk)
+            copies.add(source.blob_id)
+            source = source.parent if source.requires_parent_access else None
     draft_cases = set(WorkingRevision.objects.filter(blob=blob).values_list("document__proceeding_id", flat=True))
     draft_cases |= set(
         RevisionRendition.objects.filter(blob=blob).values_list("revision__document__proceeding_id", flat=True)
@@ -91,9 +123,12 @@ def is_blob_sync_allowed(blob: Blob, user) -> bool:
         Q(version__isnull=True) | Q(version_id__in=versions),
         Q(acquisition__isnull=True) | Q(acquisition__blob_id__in=copies),
     ).values_list("item_id", "proceeding_id"))
-    item_cases = cases_of_items(item_ids)
     all_cases = draft_cases.union(*item_cases.values())
+    if blob.proceeding_id:
+        all_cases.add(blob.proceeding_id)
     policies = case_policies(all_cases | {pid for _, pid in holding if pid})
+    if any(all(policies[case_id].keep_local_only for case_id in cases) for cases in derivative_cases):
+        return False
 
     for item_id, proceeding_id in holding:
         # A case-scoped tag applies in that case; an unscoped one in every case using the item.
@@ -184,13 +219,24 @@ def finish(upload: SyncBlobUpload) -> Blob:
         abort(upload)
         raise UploadError("SHA-256 mismatch: the file received is not the file announced.")
     temp = vault.TempFile(path=path, sha256=digest, size=upload.expected_size)
-    existing = Blob.objects.filter(sha256=digest).first()
-    if existing is not None and existing.volume_id is None and not existing.path.exists():
+    missing_rows = [
+        b for b in Blob.objects.filter(sha256=digest, volume__isnull=True)
+        if not b.path.exists()
+    ]
+    if missing_rows:
         # The row exists but its file was lost: put the verified bytes back (nothing is overwritten).
-        existing.path.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(path, existing.path)
-        os.chmod(existing.path, 0o444)
-        blob = existing
+        first = missing_rows[0]
+        first.path.parent.mkdir(parents=True, exist_ok=True)
+        files.store(path, first.path)
+        for extra in missing_rows[1:]:
+            extra.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_copy = vault.tmp_dir() / f"sync-restore-{upload.upload_id.hex}.part"
+            try:
+                tmp_copy.write_bytes(first.path.read_bytes())
+                files.store(tmp_copy, extra.path)
+            finally:
+                tmp_copy.unlink(missing_ok=True)
+        blob = first
     else:
         blob, _ = vault.commit(temp, upload.media_type)
     upload.completed_at = timezone.now()

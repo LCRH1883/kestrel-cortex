@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+export const evidenceAccessKey = (code: string) => ["evidence-access", code] as const;
+
 /** A linked file can feed many chats, comparisons, exhibits and searches. Drop cached data before refetching.
  * A grant is case-specific. Trash and global restrictions can affect every case on this client. */
 export function resetChatAccess(client: QueryClient, code?: string) {
@@ -10,9 +12,13 @@ export function resetChatAccess(client: QueryClient, code?: string) {
       area === "evidence" && (code == null || proceeding === code) &&
       (item === "chat-exhibit-copies" || part === "chat-exhibits"),
   });
+  client.setQueriesData<number>({
+    queryKey: code == null ? ["evidence-access"] : evidenceAccessKey(code),
+  }, (version) => (version ?? 0) + 1);
   return client.resetQueries({
-    predicate: ({ queryKey: [area, proceeding] }) =>
-      (code == null || proceeding === code) && (area === "chats" || area === "search"),
+    predicate: ({ queryKey: [area, proceeding], meta }) =>
+      (code == null || proceeding === code) &&
+      (area === "chats" || area === "search" || meta?.dependsOnEvidenceAccess === true),
   });
 }
 

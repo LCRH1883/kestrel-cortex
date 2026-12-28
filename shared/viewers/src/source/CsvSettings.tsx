@@ -104,7 +104,8 @@ function CsvDialog({ code, model, close }: Props & { close: () => void }) {
             <Select aria-label="Quoting" options={quoteOptions} value={options.quoting ?? "double"} disabled={busy}
               onChange={(quoting: keyof typeof quotes) => change({ ...options, quoting })} />
           </label>
-          <Button disabled={busy} loading={preview.isPending} onClick={() => { apply.reset(); preview.mutate(); }}>
+          <Button aria-label="Preview" aria-busy={preview.isPending}
+            disabled={busy} loading={preview.isPending} onClick={() => { apply.reset(); preview.mutate(); }}>
             Preview
           </Button>
         </div>

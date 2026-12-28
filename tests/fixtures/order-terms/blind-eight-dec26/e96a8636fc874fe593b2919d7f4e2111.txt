@@ -1,0 +1,23 @@
+parties
+Cyra Mead | Mead | plaintiff
+Trestle Stone Ltd. | Trestle Stone | defendant
+page
+No. S-160386
+Kelowna Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: CYRA MEAD, PLAINTIFF
+AND: TRESTLE STONE LTD., DEFENDANT
+ORDER MADE AFTER APPLICATION
+On the application of Trestle Stone made on 3 March 2025,
+THIS COURT ORDERS THAT:
+1. The defendant shall arrange access to its sample room by 12 March 2025.
+2. Mead is to attend at the sample room at 9:30 a.m. on 17 March 2025.
+3. An expert retained by the plaintiff may attend the inspection.
+4. The plaintiff must deliver the expert's photographs to Trestle Stone within 48 hours of the inspection.
+5. The application is otherwise dismissed.
+BY THE COURT
+Registrar
+expect
+1 | 2025-03-12 | Trestle Stone Ltd.
+2 | 2025-03-17 | Cyra Mead
+4 | - | Cyra Mead

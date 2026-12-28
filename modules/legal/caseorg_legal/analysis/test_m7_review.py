@@ -95,6 +95,9 @@ def test_late_visible_attachment_updates_open_reference_without_revealing_hidden
     proceeding = Proceeding.objects.get(code="C1")
     url = f"{ROOT}/intelligence/references/{anchor.pk}"
     hidden = ingest(user, b"date,other\n2026-01-01,hidden", "packet.csv", code="C2")
+    # Each case numbers its own files: give the hidden one a label the visible letter can't also have.
+    hidden.evidence_item.label = "EV-7777"
+    hidden.evidence_item.save(update_fields=["label"])
     FamilyLink.objects.create(parent_version=anchor.version, child_item=hidden.evidence_item, child_version=hidden,
                               role=FamilyLink.Role.ATTACHMENT, filename="packet.csv", locator="1.1")
     response = client.get(url)

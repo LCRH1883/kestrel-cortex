@@ -1,0 +1,558 @@
+# Final check for facts shown only by several passages together (English).
+# Everything here is made up: no real people, companies or cases.
+# Written blind, without looking at the program or at any other set.
+# Use once. Do not tune on it.
+
+= fe01 holdout adjacent
+T | Colleen Abara agreed that Devraj Pillay could leave the flat two weeks early without paying rent for those weeks.
+P | chat | Devraj Pillay | 2025-02-03 | Could I hand the flat back on the 14th instead of the 28th, and not be charged for the last two weeks?
+P | chat | Colleen Abara | 2025-02-03 | No trouble at all. Just drop the keys through the letterbox when you go.
+N:refusal | 2 | chat | Colleen Abara | 2025-02-03 | Sorry, I can't do that. The lease runs to the end of the month and so does the rent.
+
+= fe02 holdout adjacent
+T | Wendell Hoxha admitted that he drove the forklift into the loading door.
+P | chat | Marguerite Stroud | 2024-11-19 | Wendell, was it you who put the forklift through the loading door last night?
+P | chat | Wendell Hoxha | 2024-11-19 | Yeah. I'm really sorry, I was reversing and didn't look.
+N:negated | 2 | chat | Wendell Hoxha | 2024-11-19 | Wasn't me. I was reversing the van out front when I heard the bang.
+
+= fe03 holdout adjacent
+T | Oren Vasquith received the 4,200 dollar deposit for the kitchen from Philippa Lund.
+P | chat | Philippa Lund | 2025-04-08 | Has the 4,200 deposit for the kitchen landed with you yet?
+P | chat | Oren Vasquith | 2025-04-08 | Came through this morning, thank you.
+N:othermatter | 2 | chat | Oren Vasquith | 2025-04-08 | The tile samples came through this morning, thank you. I haven't looked at the bank yet.
+
+= fe04 holdout adjacent
+T | Tamsin Okoro signed for the parcel that went missing from the lobby.
+P | chat | Bertrand Quill | 2025-01-22 | The courier says someone signed for my missing parcel in the lobby on Monday. Was that you?
+P | chat | Tamsin Okoro | 2025-01-22 | It was, yes. I left it on the shelf by the lifts and thought you'd see it.
+N:otherperson | 2 | chat | Tamsin Okoro | 2025-01-22 | That was the new concierge. He told me he left it on the shelf by the lifts.
+
+= fe05 holdout adjacent
+T | Lucan Brightwater was at the building site on 6 March 2025.
+P | chat | Ines Marchetti | 2025-03-10 | The inspector needs to know who was on site on Thursday, 6 March. Were you there?
+P | chat | Lucan Brightwater | 2025-03-10 | All day, from seven until we locked up.
+N:otherdate | 2 | chat | Lucan Brightwater | 2025-03-10 | I was there on the Friday, from seven until we locked up. I can't speak for the day before.
+
+= fe06 holdout adjacent
+T | Harrow Vale Supplies cancelled invoice HV-3308.
+P | email | Joslyn Teague | 2024-09-16 | We never ordered the goods on invoice HV-3308. Please withdraw it and confirm.
+P | email | Harrow Vale Supplies | 2024-09-17 | You are quite right, our mistake. It has been voided and you owe nothing on it.
+N:otherreference | 2 | email | Harrow Vale Supplies | 2024-09-17 | We have voided HV-3380, which was our mistake. We are still looking into the other one you mention.
+
+= fe07 holdout adjacent
+T | Rosalind Achterberg refused to lower the price of the boat.
+P | chat | Kofi Demetriou | 2025-05-12 | I like the boat but 18,000 is steep. Would you take 15,500?
+P | chat | Rosalind Achterberg | 2025-05-12 | Not a chance. It's the asking price or nothing.
+N:missing | 2 | chat | Rosalind Achterberg | 2025-05-12 | Saw your message, I'm out on the water. Will read it properly tonight.
+
+= fe08 holdout adjacent
+T | Principal Yvette Sandoval gave permission for Milo Farrant to miss school from 3 to 7 February.
+P | email | Dana Farrant | 2025-01-20 | I am asking for leave for Milo from 3 to 7 February so he can attend his aunt's wedding overseas.
+P | email | Yvette Sandoval | 2025-01-21 | That is approved. I hope the family has a lovely time.
+N:condition | 2 | email | Yvette Sandoval | 2025-01-21 | I could approve that only if his teacher first confirms in writing that he has caught up on his missed work. I have heard nothing from the teacher.
+
+= fe09 holdout adjacent
+T | Anselm Krige repaid Beatrix Nwosu the 900 dollars he had borrowed.
+P | chat | Beatrix Nwosu | 2024-12-02 | Hi, any news on the 900 I lent you in October?
+P | chat | Anselm Krige | 2024-12-02 | It's back in your account as of ten minutes ago. Thanks for being patient.
+N:plan | 2 | chat | Anselm Krige | 2024-12-02 | I'm going to put it back in your account when I get paid on Friday. Thanks for being patient.
+
+= fe10 holdout adjacent
+T | Garrick Osei refused to move his car out of Lena Whitcombe's parking space.
+P | chat | Lena Whitcombe | 2025-06-01 | You're parked in my space, number 12. Please move the car now.
+P | chat | Garrick Osei | 2025-06-01 | Nope. Go find somewhere else.
+N:otherperson | 2 | chat | Garrick Osei | 2025-06-01 | That's not my car, it's my cousin's, and he's the one refusing to budge. I don't have the keys.
+
+= fe11 holdout adjacent
+T | Delphine Marsh knew that the dog Bruno had bitten someone before she let the children play with him.
+P | chat | Ivor Castellan | 2025-07-05 | Before you pick Bruno up this morning, you should know he bit the postman last month.
+P | chat | Delphine Marsh | 2025-07-05 | Thanks for the warning. We're home now and the kids are out in the garden throwing his ball for him.
+N:negated | 2 | chat | Delphine Marsh | 2025-07-05 | Thanks for the warning. We're home now and he's shut in the utility room, I haven't let the kids anywhere near him.
+
+= fe12 holdout adjacent
+T | Stellan Brooke agreed to pay half the cost of the new fence.
+P | chat | Noor Haddad | 2025-03-18 | The fence quote is 3,600. Shall we split it down the middle?
+P | chat | Stellan Brooke | 2025-03-18 | Seems fair to me. Tell me where to send my share.
+N:othermatter | 2 | chat | Stellan Brooke | 2025-03-18 | For the hedge trimming, that seemed fair and I've sent my share. The fence I need to think about.
+
+= fe13 holdout adjacent
+T | Pemberly Dental told Augustin Reyes that his crown was not covered by his plan.
+P | email | Augustin Reyes | 2024-10-07 | Before I book the crown on tooth 14, will my plan pay for it?
+P | email | Pemberly Dental | 2024-10-08 | Unfortunately not. You would have to pay the whole amount yourself.
+N:missing | 2 | email | Pemberly Dental | 2024-10-08 | Thank you for writing. A member of our billing team will look at your question and come back to you.
+
+= fe14 holdout adjacent
+T | Marisol Teng took the company laptop home without permission.
+P | chat | Hugh Pellerin | 2025-02-24 | The spare laptop isn't in the cupboard. Did you take it home?
+P | chat | Marisol Teng | 2025-02-24 | I did, on Friday night. It's on my kitchen table.
+P | chat | Hugh Pellerin | 2025-02-24 | Did you clear that with anyone first?
+P | chat | Marisol Teng | 2025-02-24 | No, sorry.
+N:refusal | 4 | chat | Marisol Teng | 2025-02-24 | I'm not getting into that by text. Ask me in the meeting if you must.
+
+= fe15 holdout adjacent
+T | Fenwick Adeyemi paid the May rent on 9 May 2025.
+P | chat | Greta Lindqvist | 2025-05-20 | For my records, what day did you send the May rent?
+P | chat | Fenwick Adeyemi | 2025-05-20 | The 9th. I've got the bank slip if you want it.
+N:otherdate | 2 | chat | Fenwick Adeyemi | 2025-05-20 | The 19th. I've got the bank slip if you want it.
+
+= fe16 holdout adjacent
+T | Corvane Insurance accepted Thea Baptiste's claim CL-70412.
+P | email | Thea Baptiste | 2025-01-13 | Could you tell me where things stand with my burst pipe claim, CL-70412?
+P | email | Corvane Insurance | 2025-01-14 | Good news, it has been approved and payment will follow within ten days.
+N:otherreference | 2 | email | Corvane Insurance | 2025-01-14 | Good news, your windscreen claim CL-70421 has been approved. The other file is still with the assessor.
+
+= fe17 holdout adjacent
+T | Jasper Mulcahy agreed to work the Sunday shift on 13 April.
+P | chat | Renata Voss | 2025-04-10 | I'm short on Sunday the 13th. Could you cover ten to six?
+P | chat | Jasper Mulcahy | 2025-04-10 | Count me in.
+N:condition | 2 | chat | Jasper Mulcahy | 2025-04-10 | Only if you can get someone to take my Monday. If not, I'm out.
+
+= fe18 holdout adjacent
+T | Odette Farrow had told the landlord's agent about the mould before the agent asked for the April rent increase.
+P | chat | Odette Farrow | 2025-03-02 | There's black mould spreading across the bedroom wall, here are the photos.
+P | chat | Simon Agbaje | 2025-03-09 | Separately, the owner would like to put the rent up by 80 from April.
+N:plan | 1 | chat | Odette Farrow | 2025-03-02 | I'm going to send you some photos of the flat this week. There's a problem I'll tell you about after the holiday.
+
+= fe19 holdout adjacent
+T | Cressida Vaughn turned down the job at Larkmoor Printing.
+P | email | Larkmoor Printing | 2024-08-26 | We are pleased to offer you the post of press operator. Please let us have your answer by Friday.
+P | email | Cressida Vaughn | 2024-08-28 | Thank you, but I have decided to stay where I am. I wish you well with your search.
+N:missing | 2 | email | Cressida Vaughn | 2024-08-28 | Thank you for this. Could you tell me what the hours would be and whether there is parking?
+
+= fe20 holdout adjacent
+T | Bram Okonjo denied breaking the window of Pearl Yarrow's greenhouse.
+P | chat | Pearl Yarrow | 2025-06-15 | Someone smashed a pane in my greenhouse. My grandson says he saw you do it.
+P | chat | Bram Okonjo | 2025-06-15 | Absolute rubbish, I was nowhere near it.
+N:othermatter | 2 | chat | Bram Okonjo | 2025-06-15 | If this is about your bins again, absolute rubbish, I never touched them. What's this about a greenhouse?
+
+= fe21 holdout adjacent
+T | Linnea Corrigan was told that the car had been in an accident before she paid for it.
+P | chat | Linnea Corrigan | 2025-02-11 | One thing before I transfer the money: has the car ever been in a crash?
+P | chat | Tobias Wren | 2025-02-11 | It had a knock in 2021, the front wing was replaced.
+P | chat | Linnea Corrigan | 2025-02-11 | OK, thanks for being straight with me. Money sent just now.
+N:negated | 2 | chat | Tobias Wren | 2025-02-11 | Never. Not a scratch on it since the day I bought it.
+
+= fe22 holdout adjacent
+T | Quentin Sorrell agreed to let Amara Lisk keep a cat in the flat.
+P | chat | Amara Lisk | 2025-05-06 | Would you be OK with me having a cat here? She's quiet and house-trained.
+P | chat | Quentin Sorrell | 2025-05-06 | Go ahead, I'm fond of them myself.
+N:refusal | 2 | chat | Quentin Sorrell | 2025-05-06 | I'm fond of them myself, but no animals in the building, I'm afraid.
+
+= fe23 holdout adjacent
+T | Ruben Hallgarth received the notice to end the tenancy.
+P | chat | Isolde Penhaligon | 2025-03-31 | Did you get the notice ending the tenancy that I pushed under your door last night?
+P | chat | Ruben Hallgarth | 2025-03-31 | Yes, it's in front of me now. I'm not happy about it.
+N:otherperson | 2 | chat | Ruben Hallgarth | 2025-03-31 | The lady downstairs says one came under her door. I've been away since Saturday and haven't been back.
+
+= fe24 holdout adjacent
+T | Maeve Tillotson accepted Dorian Achebe's apology and dropped her complaint against him.
+P | chat | Dorian Achebe | 2024-10-29 | I'm sorry for what I said in the staff room. It was out of order. Would you withdraw the complaint?
+P | chat | Maeve Tillotson | 2024-10-30 | Thank you, that means a lot. I told HR this morning that I'm taking it back.
+N:plan | 2 | chat | Maeve Tillotson | 2024-10-30 | Thank you, that means a lot. I'm planning to speak to HR at some point next week about what to do with it.
+
+= fe25 holdout adjacent
+T | Sabine Orloff asked Hector Mbeki twice to return her ladder.
+P | chat | Sabine Orloff | 2025-04-02 | Could I have my ladder back please? I need it for the gutters.
+P | chat | Sabine Orloff | 2025-04-16 | Hector, it's been two weeks and it's still in your garage. I need it back, please.
+N:othermatter | 2 | chat | Sabine Orloff | 2025-04-16 | Hector, are you coming to the street party on Saturday? We need someone for the barbecue.
+
+= fe26 holdout adjacent
+T | Nerys Applegarth agreed to extend the repayment date of the loan to 30 September 2025.
+P | email | Caspian Rowe | 2025-06-23 | I will not manage to repay the loan by 30 June. May I have until 30 September instead?
+P | email | Nerys Applegarth | 2025-06-24 | Very well, but please do not ask me again after that.
+N:otherdate | 2 | email | Nerys Applegarth | 2025-06-24 | I can give you until 31 July, not a day longer.
+
+= fe27 holdout adjacent
+T | The Bellweather Clinic lost the test sample taken from Ottilie Granger.
+P | email | Ottilie Granger | 2025-01-29 | It is three weeks since you took my blood and I still have no result. Did something happen to the sample?
+P | email | Bellweather Clinic | 2025-01-30 | We are very sorry. We cannot find it anywhere and will need you to come in again.
+N:missing | 2 | email | Bellweather Clinic | 2025-01-30 | We are very sorry for the wait. The nurse who deals with this is back on Monday and will call you.
+
+= fe28 holdout adjacent
+T | Leopold Sunderam agreed to finish the bathroom by 15 August 2025.
+P | chat | Harriet Olufemi | 2025-07-21 | My parents arrive on 16 August. Can the bathroom be finished by the 15th at the latest?
+P | chat | Leopold Sunderam | 2025-07-21 | You have my word.
+N:condition | 2 | chat | Leopold Sunderam | 2025-07-21 | If the tiles turn up this week, maybe. Without them I can't promise you anything.
+
+= fe29 holdout adjacent
+T | Greenholt Garage returned the 350 dollars charged under receipt GG-118 to Percival Ahn.
+P | email | Percival Ahn | 2024-12-09 | You charged me 350 on receipt GG-118 for brake pads you never fitted. I want that money back.
+P | email | Greenholt Garage | 2024-12-11 | Our apologies. The full amount went back to your card today.
+N:otherreference | 2 | email | Greenholt Garage | 2024-12-11 | Our apologies. The amount on receipt GG-181 for the wipers went back to your card today. We are checking the brakes with the mechanic.
+
+= fe30 holdout adjacent
+T | Saoirse Kettleman refused to give Alaric Dunmore a reference.
+P | chat | Alaric Dunmore | 2025-03-05 | Would you be willing to write me a reference for the bakery job?
+P | chat | Saoirse Kettleman | 2025-03-05 | I'd rather not, after the way you left. Please ask somebody else.
+N:condition | 2 | chat | Saoirse Kettleman | 2025-03-05 | Once you've handed back the uniform and keys, sure, I'll write you one.
+
+= fe31 holdout adjacent
+T | Ephraim Costello knew that the boiler was unsafe when he turned it back on.
+P | chat | Viola Santangelo | 2025-01-07 | I've switched the boiler off. It's leaking gas and it is dangerous, so nobody should run it.
+P | chat | Ephraim Costello | 2025-01-07 | Understood, I've read that.
+P | chat | Ephraim Costello | 2025-01-08 | It was freezing in here last night so I fired it up again after supper.
+N:otherperson | 3 | chat | Ephraim Costello | 2025-01-08 | It was freezing last night. My flatmate fired it up again after supper while I was at work, I've only just found out.
+
+= fe32 holdout adjacent
+T | Imelda Frost bought the piano from Casimir Boone for 1,100 dollars.
+P | chat | Casimir Boone | 2025-02-17 | Lowest I can go on the piano is 1,100.
+P | chat | Imelda Frost | 2025-02-18 | Deal. The cash is on your kitchen table and the movers have just driven off with it.
+N:refusal | 2 | chat | Imelda Frost | 2025-02-18 | Too much for me, sorry, I'll pass. The cash on your kitchen table is what I owed you for the lamp.
+
+= fe33 holdout thread
+T | Ondine Mercier agreed to look after Felix Tarrant's shop while he was in hospital.
+P | chat | Felix Tarrant | 2025-02-05 | I go into hospital on Monday for a week. Would you run the shop while I'm in there?
+D | chat | Felix Tarrant | 2025-02-05 | It's only the knee, nothing dramatic.
+D | chat | Ondine Mercier | 2025-02-05 | Poor you! My uncle had the same thing.
+P | chat | Ondine Mercier | 2025-02-05 | And of course I will. Leave me the alarm code.
+N:refusal | 2 | chat | Ondine Mercier | 2025-02-05 | And I'm afraid I can't, I've got my own work that week. Try Lionel.
+
+= fe34 holdout thread
+T | Barnaby Kesh admitted that he had not checked the smoke alarms before signing the safety form.
+P | email | Priya Lockhart | 2024-11-04 | You signed the safety form for Block C. Did you test the smoke alarms before you signed it?
+D | email | Priya Lockhart | 2024-11-04 | The fire officer visits on Thursday, so I am going through the folder.
+D | email | Barnaby Kesh | 2024-11-05 | I will be in the office on Thursday if the officer wants me.
+P | email | Barnaby Kesh | 2024-11-05 | As to your question, no. I ran out of time and put my name to it anyway.
+N:negated | 2 | email | Barnaby Kesh | 2024-11-05 | As to your question, yes, every one of them, floor by floor, with the caretaker holding the ladder.
+
+= fe35 holdout thread
+T | Zelda Imrie agreed to sell the caravan to Rufus Calloway for 6,000.
+D | chat | Rufus Calloway | 2025-04-21 | Lovely to meet you and the dogs yesterday.
+P | chat | Rufus Calloway | 2025-04-21 | I've thought it over. I can offer you 6,000 for the caravan.
+D | chat | Rufus Calloway | 2025-04-21 | I'd tow it away myself.
+P | chat | Zelda Imrie | 2025-04-22 | You've got yourself a bargain. It's yours.
+N:othermatter | 2 | chat | Zelda Imrie | 2025-04-22 | You left your scarf here, by the way. It's yours, I assume? Still mulling over the other thing.
+
+= fe36 holdout thread
+T | Cedric Alabaster told the residents' association that he had cut down the shared oak tree.
+P | email | Wilhelmina Drax | 2025-03-24 | On behalf of the residents' association I must ask: did you have the shared oak felled on Saturday?
+D | email | Wilhelmina Drax | 2025-03-24 | Several residents are upset and there will be a meeting on 2 April.
+D | email | Cedric Alabaster | 2025-03-25 | I cannot come on 2 April, I am away.
+P | email | Cedric Alabaster | 2025-03-25 | I did it myself with a chainsaw, because it was blocking my light.
+N:otherperson | 2 | email | Cedric Alabaster | 2025-03-25 | My neighbour at number 9 did it with a chainsaw, because it was blocking the light there. I only watched.
+
+= fe37 holdout thread
+T | Tilda Rasmus was told on 12 May 2025 that her hours would be cut.
+P | chat | Tilda Rasmus | 2025-05-26 | When we sat down on 12 May, what exactly was it you wanted me to take away from it? I want it in writing.
+D | chat | Gordon Ashby | 2025-05-26 | You're very formal today.
+D | chat | Tilda Rasmus | 2025-05-26 | I'm just keeping notes.
+P | chat | Gordon Ashby | 2025-05-26 | What I said to you that day: from June you drop from 35 hours a week to 20.
+N:otherdate | 2 | chat | Gordon Ashby | 2025-05-26 | That day was just the holiday rota. The drop from 35 hours to 20 I only told you about last Friday, the 23rd.
+
+= fe38 holdout thread
+T | Mirek Halloway returned the hired cement mixer to Dunfold Hire.
+P | email | Dunfold Hire | 2024-08-12 | Our records show that you still have our cement mixer, due back on Friday. Has it been returned?
+D | email | Dunfold Hire | 2024-08-12 | Our yard is open until five on weekdays.
+D | email | Mirek Halloway | 2024-08-13 | Your phone line was busy all morning.
+P | email | Mirek Halloway | 2024-08-13 | I left it with your man Curtis in the yard on Friday, he gave me a slip.
+N:plan | 2 | email | Mirek Halloway | 2024-08-13 | I am hoping to run it over to your yard on Thursday when I have the trailer.
+
+= fe39 holdout thread
+T | Harper Lindgren never answered Joaquin Belmore's question about whether the roof leaked, although he asked twice.
+P | chat | Joaquin Belmore | 2025-01-15 | Does the roof leak at all?
+P | chat | Harper Lindgren | 2025-01-15 | The garden gets the sun until six, you'll love it.
+D | chat | Joaquin Belmore | 2025-01-16 | Is the street quiet at night?
+D | chat | Harper Lindgren | 2025-01-16 | Very.
+P | chat | Joaquin Belmore | 2025-01-17 | Any leaks in the roof?
+P | chat | Harper Lindgren | 2025-01-17 | Must dash, viewing at two. Let me know if you want to make an offer!
+N:negated | 4 | chat | Harper Lindgren | 2025-01-17 | Yes, a small one over the landing when it rains hard. Let me know if you still want to make an offer.
+
+= fe40 holdout thread
+T | Constance Adair agreed that Yusuf Penrose could pay the 1,500 debt in three instalments.
+P | chat | Yusuf Penrose | 2025-03-03 | I can't find the whole 1,500 I owe you. Could I do 500 a month for three months?
+D | chat | Yusuf Penrose | 2025-03-03 | Work has been slow since Christmas.
+D | chat | Constance Adair | 2025-03-03 | I'm sorry to hear that, how's Leila?
+D | chat | Yusuf Penrose | 2025-03-03 | She's well, thanks.
+P | chat | Constance Adair | 2025-03-03 | About what you asked, that works for me. First one by the end of March.
+N:missing | 2 | chat | Constance Adair | 2025-03-03 | About what you asked, let me talk to my husband. I'll ring you at the weekend.
+
+= fe41 holdout thread
+T | Lorcan Whitfield allowed Annika Sorensen to use his driveway during the building work.
+P | chat | Annika Sorensen | 2025-06-09 | The builders start tomorrow. Could they use your driveway for the van until they finish?
+D | chat | Annika Sorensen | 2025-06-09 | It's about two weeks, all being well.
+D | chat | Lorcan Whitfield | 2025-06-09 | New kitchen, is it?
+D | chat | Annika Sorensen | 2025-06-09 | Kitchen and utility room!
+P | chat | Lorcan Whitfield | 2025-06-09 | Exciting. Be my guest, I'm not using it.
+N:condition | 2 | chat | Lorcan Whitfield | 2025-06-09 | Exciting. If you pay me 20 a day up front I'll think about it, otherwise no.
+
+= fe42 holdout thread
+T | Vernon Attwater refused to repair the heating in Paloma Reid's flat.
+P | chat | Paloma Reid | 2024-12-16 | The heating has been dead since Friday. Will you send someone to repair it?
+D | chat | Paloma Reid | 2024-12-16 | It's 11 degrees in the living room.
+D | chat | Vernon Attwater | 2024-12-16 | It's cold everywhere, love.
+P | chat | Vernon Attwater | 2024-12-16 | And no, I won't. Buy yourself a fan heater.
+N:missing | 2 | chat | Vernon Attwater | 2024-12-16 | I'm driving, speak later.
+
+= fe43 holdout thread
+T | Esme Calvino knew that the green ladder was damaged before she used it.
+P | chat | Roland Beke | 2025-05-15 | Whatever you do, don't use the green ladder, two of the rungs are cracked.
+D | chat | Roland Beke | 2025-05-15 | And the paint is in the shed.
+P | chat | Esme Calvino | 2025-05-15 | Noted, thanks.
+D | chat | Esme Calvino | 2025-05-15 | Which white is for the ceiling?
+P | chat | Esme Calvino | 2025-05-16 | I've hurt my back. I was up on the green one doing the ceiling and it gave way.
+N:othermatter | 3 | chat | Esme Calvino | 2025-05-16 | I've hurt my back. I was carrying the paint tins in from the shed and slipped on the step.
+
+= fe44 holdout thread
+T | Ignatius Thorne denied taking money from the club's cash box.
+P | email | Beryl Nakamura | 2024-10-14 | The cash box is 240 short and you had the key all weekend. Did you take it?
+D | email | Beryl Nakamura | 2024-10-14 | The committee meets on Wednesday at seven.
+D | email | Ignatius Thorne | 2024-10-15 | I will be there on Wednesday.
+P | email | Ignatius Thorne | 2024-10-15 | As for your accusation, I did no such thing and I am hurt that you would ask.
+N:negated | 2 | email | Ignatius Thorne | 2024-10-15 | As for your question, I did, and I am ashamed. I meant to put it back before anyone counted.
+
+= fe45 holdout thread
+T | Juniper Falk received her final pay late, after the agreed date of 31 January 2025.
+P | email | Oswin Trent | 2025-01-10 | As agreed, your final pay will reach you by 31 January at the latest.
+D | email | Juniper Falk | 2025-01-10 | Thank you. Where should I leave my pass?
+D | email | Oswin Trent | 2025-01-10 | With reception, please.
+P | email | Juniper Falk | 2025-02-19 | At last, the final pay you promised showed up in my account this morning.
+N:otherdate | 2 | email | Juniper Falk | 2025-01-29 | The final pay you promised showed up in my account this morning, thank you.
+
+= fe46 holdout thread
+T | Clio Vantongeren received the spare office key from Thaddeus Orme.
+P | chat | Clio Vantongeren | 2025-04-28 | Can you let me have the spare office key for the weekend?
+D | chat | Thaddeus Orme | 2025-04-28 | What are you working on?
+D | chat | Clio Vantongeren | 2025-04-28 | The tender, due Monday.
+P | chat | Thaddeus Orme | 2025-04-28 | Ouch. Just put it in your pigeonhole.
+P | chat | Clio Vantongeren | 2025-04-28 | Got it, you're a star.
+N:refusal | 2 | chat | Thaddeus Orme | 2025-04-28 | Ouch. I'm not allowed to hand it out, sorry. I've put my tender notes in your pigeonhole instead.
+
+= fe47 holdout thread
+T | Magnus Eriksholm agreed to be named as guarantor for his niece's lease.
+P | chat | Freya Eriksholm | 2025-07-14 | Uncle Magnus, the letting agent wants a guarantor on my lease. Would you do it?
+D | chat | Freya Eriksholm | 2025-07-14 | It's the flat by the canal, the one with the blue door.
+D | chat | Magnus Eriksholm | 2025-07-14 | I remember it, very nice.
+P | chat | Magnus Eriksholm | 2025-07-14 | Put my name down, I'm happy to help you.
+N:otherperson | 2 | chat | Magnus Eriksholm | 2025-07-14 | Ask your aunt, she says she's happy to be put down. I'd sooner keep out of these things.
+
+= fe48 holdout thread
+T | Brightoak Tutors cancelled the lesson on 11 March 2025.
+P | email | Lachlan Oduya | 2025-03-12 | My son waited an hour online yesterday, 11 March, and nobody came. What happened to his lesson?
+D | email | Lachlan Oduya | 2025-03-12 | He has an exam on the 20th, so this matters to us.
+D | email | Brightoak Tutors | 2025-03-12 | We wish him the best of luck with the exam.
+P | email | Brightoak Tutors | 2025-03-12 | We called it off because the tutor was ill, and forgot to let you know. We apologise.
+N:missing | 2 | email | Brightoak Tutors | 2025-03-12 | We have asked the tutor for an explanation and will write again when we know more.
+
+= fe49 holdout thread
+T | Silas Brannigan paid invoice BP-2204 from Bluepeak Roofing.
+P | email | Bluepeak Roofing | 2024-11-25 | A reminder that invoice BP-2204 for the ridge tiles is still open on our side.
+D | email | Bluepeak Roofing | 2024-11-25 | If you were happy with our work, please leave us a review.
+D | email | Silas Brannigan | 2024-11-26 | The lads did a tidy job, I will write something nice.
+P | email | Silas Brannigan | 2024-11-26 | On the bill you mention, I settled it on the 20th. The transfer slip is attached.
+N:otherreference | 2 | email | Silas Brannigan | 2024-11-26 | I settled BP-2240 for the gutters on the 20th, slip attached. The one for the tiles I have not looked at yet.
+
+= fe50 holdout thread
+T | Dr Halvard Quist advised Petra Oyelaran not to fly after her operation.
+P | email | Petra Oyelaran | 2025-02-20 | Doctor, I am booked to fly to Lisbon four days after the operation. Is that all right?
+D | email | Petra Oyelaran | 2025-02-20 | I also wanted to thank your nurses, they were so kind.
+D | email | Halvard Quist | 2025-02-21 | I will pass your thanks on to them.
+P | email | Halvard Quist | 2025-02-21 | I would strongly urge you to stay at home. The risk of a clot is too high so soon.
+N:othermatter | 2 | email | Halvard Quist | 2025-02-21 | I would strongly urge you to stop the red tablets before the operation. We can talk about the rest when I see you.
+
+= fe51 holdout thread
+T | Gwendolyn Sato agreed to take back the faulty washing machine.
+P | chat | Emeka Harcourt | 2025-05-19 | The washing machine you sold me floods every time. Will you take it back?
+D | chat | Emeka Harcourt | 2025-05-19 | I've put a video up so you can see.
+D | chat | Gwendolyn Sato | 2025-05-19 | Oh no, your poor floor!
+P | chat | Gwendolyn Sato | 2025-05-19 | Yes, that's only right. My brother will collect it tomorrow evening.
+N:condition | 2 | chat | Gwendolyn Sato | 2025-05-19 | I would if a repairman says in writing that it was like that when you bought it. Until then it stays with you.
+
+= fe52 holdout thread
+T | Alistair Munro opened the letter addressed to his neighbour Sunniva Dahl.
+P | chat | Sunniva Dahl | 2024-09-23 | My letter from the bank was put through your door by mistake. It's been torn open. Did you do that?
+D | chat | Sunniva Dahl | 2024-09-23 | The post here is hopeless.
+D | chat | Alistair Munro | 2024-09-23 | Agreed, I get number 40's all the time.
+P | chat | Alistair Munro | 2024-09-23 | I did, sorry, I didn't check the name on the front.
+N:otherperson | 2 | chat | Alistair Munro | 2024-09-23 | My wife did, sorry, she didn't check the name on the front.
+
+= fe53 holdout thread
+T | Bettina Crowe rejected the 2,000 settlement offer from Ashgrove Kennels.
+P | email | Ashgrove Kennels | 2025-06-17 | Without accepting blame, we are willing to pay you 2,000 to bring this to an end.
+D | email | Ashgrove Kennels | 2025-06-17 | We were all very fond of Biscuit.
+D | email | Bettina Crowe | 2025-06-19 | Please send me his collar and blanket.
+P | email | Bettina Crowe | 2025-06-19 | You can keep your money. I will see you in court.
+N:negated | 2 | email | Bettina Crowe | 2025-06-19 | I will take it. I just want this to be over. My bank details are below.
+
+= fe54 holdout thread
+T | Conrad Vasey knew on 1 April 2025 that the contract had been signed.
+P | chat | Lavinia Pope | 2025-04-01 | It's official: both sides signed the contract at noon today.
+D | chat | Lavinia Pope | 2025-04-01 | Not an April fool, I promise!
+D | chat | Lavinia Pope | 2025-04-01 | Lunch is on me this week.
+P | chat | Conrad Vasey | 2025-04-01 | Ha! Just read this on the train. Wonderful, well done to the whole team.
+N:otherdate | 2 | chat | Conrad Vasey | 2025-04-08 | I've been in the hills with no signal since March, just got back and read this. Wonderful, well done to the whole team.
+
+= fe55 holdout thread
+T | Ingrid Pascoe let Desmond Achterlo borrow her camera, and he returned it damaged.
+P | chat | Desmond Achterlo | 2025-03-14 | Could I borrow your camera for the wedding tomorrow?
+P | chat | Ingrid Pascoe | 2025-03-14 | Course you can, it's on the hall table, help yourself.
+D | chat | Desmond Achterlo | 2025-03-14 | Lifesaver. What should I wear?
+D | chat | Ingrid Pascoe | 2025-03-14 | The grey suit.
+P | chat | Desmond Achterlo | 2025-03-17 | It's back on your hall table. I'm afraid it got cracked when I dropped it at the reception.
+N:refusal | 2 | chat | Ingrid Pascoe | 2025-03-14 | Not this time, sorry, I need it myself. You could take my old tripod from the hall table.
+
+= fe56 holdout thread
+T | Oakhurst School told Bianca Dunne that Rafael was suspended for two days.
+P | email | Bianca Dunne | 2025-01-31 | Rafael came home at eleven and will not say why. Is he in trouble?
+D | email | Bianca Dunne | 2025-01-31 | I am at work until four but I can read emails.
+D | email | Oakhurst School | 2025-01-31 | We tried your mobile but it went to voicemail.
+P | email | Oakhurst School | 2025-01-31 | I am afraid so. After a fight at break he may not attend on Monday or Tuesday. He can return on Wednesday.
+N:plan | 2 | email | Oakhurst School | 2025-01-31 | There was a fight at break. The head will decide on Monday whether to take any action and will write to you then.
+
+= fe57 holdout thread
+T | Theodora Blaise agreed to give up her claim to the family cottage.
+P | email | Julius Blaise | 2024-10-21 | Will you sign over your share in Mum's cottage to me, as we discussed at Easter?
+D | email | Julius Blaise | 2024-10-21 | The apples are ready, by the way, there are crates of them.
+D | email | Theodora Blaise | 2024-10-23 | Save me a crate.
+P | email | Theodora Blaise | 2024-10-23 | I signed the papers yesterday and posted them to you. I want nothing more to do with the place.
+N:condition | 2 | email | Theodora Blaise | 2024-10-23 | I will sign the day you pay me half of what the place is worth, and not one day before.
+
+= fe58 holdout thread
+T | Northquay Movers admitted that their crew broke Hester Valdane's mirror.
+P | email | Hester Valdane | 2025-05-27 | The hall mirror was whole when your crew wrapped it and in pieces when I opened it. Did they break it?
+D | email | Hester Valdane | 2025-05-27 | The rest of the move went well.
+D | email | Northquay Movers | 2025-05-28 | Thank you for the kind words about the rest of the move.
+P | email | Northquay Movers | 2025-05-28 | Yes, it was our fault. One of the men let it slip on the stairs and should have told you.
+N:refusal | 2 | email | Northquay Movers | 2025-05-28 | We do not accept that. We will not discuss breakages unless they are noted on the day.
+
+= fe59 holdout thread
+T | Fairlight Travel confirmed that booking FT-5519 had been changed to 8 August 2025.
+P | email | Nikolai Brandt | 2025-06-30 | Please move my booking FT-5519 from 1 August to 8 August.
+D | email | Nikolai Brandt | 2025-06-30 | Do I still get breakfast with the room?
+D | email | Fairlight Travel | 2025-07-01 | Breakfast is included on all our stays.
+P | email | Fairlight Travel | 2025-07-01 | The change you asked for has been made and your new tickets are attached.
+N:otherreference | 2 | email | Fairlight Travel | 2025-07-01 | The change to booking FT-5591 for your parents has been made and their new tickets are attached. Yours is still in the queue.
+
+= fe60 holdout thread
+T | Winifred Astor asked Duncan Ferreira three times to turn his music down.
+P | chat | Winifred Astor | 2025-02-07 | Hi Duncan, it's gone midnight. Could you turn the music down, please?
+D | chat | Winifred Astor | 2025-02-08 | Your bin is still out, by the way.
+P | chat | Winifred Astor | 2025-02-14 | Music again, and I'm up at five. Please turn it down.
+D | chat | Duncan Ferreira | 2025-02-15 | Thanks for taking my bin in.
+P | chat | Winifred Astor | 2025-02-21 | The bass is shaking my wall. Lower it, please, I'm begging you.
+N:negated | 3 | chat | Winifred Astor | 2025-02-21 | Lovely and quiet tonight, thank you. I had nothing to complain about this week.
+
+= fe61 holdout cross
+T | Ludovic Farr was told about the damp in the house before he bought it.
+P | email | Agnes Thorburn | 2024-05-03 | Dear Mr Farr, before you decide on 8 Mill Rise you should know that there is serious damp in the back wall.
+P | affidavit | Ludovic Farr | 2025-02-10 | I bought 8 Mill Rise from Agnes Thorburn on 24 May 2024 and moved in that weekend.
+N:otherdate | 2 | affidavit | Ludovic Farr | 2025-02-10 | I bought 8 Mill Rise from Agnes Thorburn on 24 April 2024 and moved in that weekend.
+
+= fe62 holdout cross
+T | Marlowe Fitch paid the repair bill RB-6617 from Tidewell Marine after its due date.
+P | letter | Tidewell Marine | 2024-07-01 | Please find our repair bill RB-6617 for your engine. Payment is due no later than 31 July 2024.
+P | email | Marlowe Fitch | 2024-09-05 | I have today sent you the money for RB-6617. Sorry that it took me so long.
+N:otherreference | 2 | email | Marlowe Fitch | 2024-09-05 | I have today sent you the money for RB-6671, the mooring fee. Sorry that it took me so long.
+
+= fe63 holdout cross
+T | The man who hit Celeste Varga's parked car was Osric Pell.
+P | affidavit | Celeste Varga | 2025-03-20 | On 2 March 2025 a grey van with the plate KTR 482 hit my parked car on Dock Street and drove off.
+P | email | Osric Pell | 2025-03-06 | I had the grey van, KTR 482, all day on 2 March. Nobody else drove it.
+N:otherperson | 2 | email | Osric Pell | 2025-03-06 | My partner Jens had the grey van, KTR 482, all day on 2 March. Nobody else drove it.
+
+= fe64 holdout cross
+T | Kingsmere Foods dismissed Abel Whitacre after he had reported the broken guard on the slicing machine.
+P | email | Abel Whitacre | 2025-01-09 | To the safety officer at Kingsmere Foods: the guard on the slicing machine is broken and someone will lose a finger.
+P | letter | Kingsmere Foods | 2025-01-16 | Dear Mr Whitacre, your employment with us ends today. Please return your overalls and locker key.
+N:plan | 2 | letter | Kingsmere Foods | 2025-01-16 | Dear Mr Whitacre, we are considering changes to our staffing in the spring. We will invite you to a meeting to talk about your role.
+
+= fe65 holdout cross
+T | Hollis Reinhart received the 7,500 loan from Odalys Finch.
+P | letter | Odalys Finch | 2024-06-10 | Dear Hollis, as we agreed, I am lending you 7,500. It will come by bank transfer with the reference WILLOW.
+P | chat | Hollis Reinhart | 2024-06-12 | Just saw a payment marked WILLOW on my statement, that's a weight off my mind.
+N:missing | 2 | chat | Hollis Reinhart | 2024-06-12 | How's your garden doing after the storm? Mine is a swamp.
+
+= fe66 holdout cross
+T | Verity Langstrom refused the arbitration that Copperline Builders had proposed.
+P | letter | Copperline Builders | 2025-04-04 | Regarding file CB-29, we propose that our dispute be decided by an independent arbitrator.
+P | email | Verity Langstrom | 2025-04-10 | I have read your letter of 4 April on file CB-29. I want nothing to do with that idea. A judge can decide.
+N:condition | 2 | email | Verity Langstrom | 2025-04-10 | I have read your letter of 4 April on file CB-29. If you pay the fees, I have no objection to it.
+
+= fe67 holdout cross
+T | Dr Imogen Sayle prescribed Lucius Bannerman a medicine that she knew he was allergic to.
+P | email | Lucius Bannerman | 2024-11-11 | Dr Sayle, for your notes before my first visit: I am allergic to Penvoral.
+P | email | Imogen Sayle | 2024-11-12 | Thank you, Lucius, I have added this to your notes.
+P | letter | Imogen Sayle | 2024-11-18 | To the pharmacist: please supply Lucius Bannerman with Penvoral tablets, two a day for seven days.
+N:othermatter | 3 | letter | Imogen Sayle | 2024-11-18 | To the pharmacist: please supply Lucius Bannerman with Calmurin cream for his elbow, twice a day for seven days.
+
+= fe68 holdout cross
+T | The bicycle that Rowena Stiles bought online was the one stolen from Matthias Keene.
+P | affidavit | Matthias Keene | 2025-05-02 | My blue bicycle, frame number WX90417, was stolen from outside the library on 12 April 2025.
+P | chat | Rowena Stiles | 2025-04-19 | Picked up the bike I bought online! Blue, hardly used. The number on the frame is WX90417 if you want it for the insurance.
+N:otherreference | 2 | chat | Rowena Stiles | 2025-04-19 | Picked up the bike I bought online! Blue, hardly used. The number on the frame is WX90741 if you want it for the insurance.
+
+= fe69 holdout cross
+T | Ferdinand Osgood gave notice to leave the flat less than the 60 days ahead that his lease required.
+P | letter | Tallgrass Homes | 2024-03-01 | Your lease of Flat 5 begins today. If you wish to leave, you must tell us in writing at least 60 days ahead.
+P | email | Ferdinand Osgood | 2025-04-10 | To Tallgrass Homes: this is my notice for Flat 5. I will be out on 30 April 2025.
+N:otherdate | 2 | email | Ferdinand Osgood | 2025-04-10 | To Tallgrass Homes: this is my notice for Flat 5. I will be out on 31 July 2025.
+
+= fe70 holdout cross
+T | Gideon Marchbanks gave the client list of Silverfern Events to a competitor after promising to keep it confidential.
+P | letter | Gideon Marchbanks | 2024-02-05 | I confirm to Silverfern Events that I will keep its client list secret and show it to no one outside the company.
+P | email | Gideon Marchbanks | 2024-10-17 | Hello Petal and Pine, here is the Silverfern client list. You could undercut them on every one of these.
+N:plan | 2 | email | Gideon Marchbanks | 2024-10-17 | Hello Petal and Pine, I may be looking for a new job in the new year. Would you have time for a coffee?
+
+= fe71 holdout cross
+T | Sybil Hargrove's insurer, Merrowgate Mutual, refused to pay for the damage caused by the fallen tree.
+P | letter | Sybil Hargrove | 2025-02-03 | To Merrowgate Mutual: a tree came down on my garage on 1 February. I am claiming the cost under my policy, claim 88-T.
+P | letter | Merrowgate Mutual | 2025-02-21 | Claim 88-T: we have finished our review. We will not be making any payment.
+N:otherperson | 2 | letter | Merrowgate Mutual | 2025-02-21 | Claim 88-P, Mr Dennis Hargrove: we have finished our review. We will not be making any payment.
+
+= fe72 holdout cross
+T | Percy Longbourne was at work when the break-in at Tessaly Grant's flat took place.
+P | affidavit | Tessaly Grant | 2025-04-14 | The break-in at my flat happened between 2 and 3 in the afternoon on 27 March 2025. A neighbour heard the door go.
+P | email | Radnor Bakery | 2025-04-22 | Our time clock shows that Percy Longbourne worked here on 27 March 2025 from noon until 8 in the evening, without leaving.
+N:otherdate | 2 | email | Radnor Bakery | 2025-04-22 | Our time clock shows that Percy Longbourne worked here on 28 March 2025 from noon until 8 in the evening. He was off the day before.
+
+= fe73 holdout cross
+T | Eudora Pinkney paid Calder Glazing in full for the windows.
+P | letter | Calder Glazing | 2024-08-05 | The price for your four windows is 5,000 in all, half now and half when they are fitted.
+P | email | Eudora Pinkney | 2024-08-06 | I have sent Calder Glazing the first 2,500 for the windows today.
+P | chat | Calder Glazing | 2024-09-13 | Your 2,500 for the half due on fitting came in today, thank you. Enjoy the view!
+N:plan | 3 | chat | Calder Glazing | 2024-09-13 | Your windows are in! We'll be sending you the bill for the second half next week.
+
+= fe74 holdout cross
+T | Lysander Croft admitted that he had written the anonymous letter to the school about Nadia Bellweather.
+P | affidavit | Nadia Bellweather | 2025-01-15 | An unsigned letter dated 9 December 2024 reached my school. It called me a drunk and was typed on yellow paper.
+P | chat | Lysander Croft | 2024-12-20 | The one on yellow paper was me. I typed it on the 9th after our row. I feel sick about it.
+N:negated | 2 | chat | Lysander Croft | 2024-12-20 | People think the one on yellow paper was me. It wasn't, I swear, though we did have a row on the 9th.
+
+= fe75 holdout cross
+T | The parcel that Ambrose Tully sent to Linden Craft Fair was delivered on 14 June 2025, after the entry deadline.
+P | email | Linden Craft Fair | 2025-05-01 | Entries must be in our hands by 10 June 2025. Anything later cannot be judged.
+P | email | Ambrose Tully | 2025-06-07 | Dear Linden Craft Fair, my vase is on its way to you, parcel number PN-30558.
+P | letter | Swiftlark Couriers | 2025-06-23 | Parcel PN-30558 was handed over at the reception of Linden Craft Fair on 14 June 2025.
+N:otherreference | 3 | letter | Swiftlark Couriers | 2025-06-23 | Parcel PN-30585 was handed over at the reception of Linden Craft Fair on 14 June 2025. We are still tracing the other number you gave us.
+
+= fe76 holdout cross
+T | Jocasta Wilder accepted the 12,000 redundancy payment offered by Penhallow Textiles.
+P | letter | Penhallow Textiles | 2024-10-02 | As your post is ending, we offer you a redundancy payment of 12,000. Please reply under reference PT-JW.
+P | email | Jocasta Wilder | 2024-10-08 | Reference PT-JW: I am content with what you propose. The signed form is attached.
+N:refusal | 2 | email | Jocasta Wilder | 2024-10-08 | Reference PT-JW: after 19 years, what you propose is an insult. The form is attached, unsigned.
+
+= fe77 holdout cross
+T | Bertil Hansard sold the same horse to two different buyers.
+P | email | Cordelia Nash | 2025-03-04 | Bertil, a note to confirm that I bought your mare Juno from you yesterday. I will fetch her at the end of the month.
+P | letter | Bertil Hansard | 2025-03-11 | Received today from Mr Alban Reeve, 4,800 in full payment for my mare Juno, who now belongs to him.
+N:othermatter | 2 | letter | Bertil Hansard | 2025-03-11 | Received today from Mr Alban Reeve, 4,800 in full payment for my gelding Saturn, who now belongs to him.
+
+= fe78 holdout cross
+T | Crestmont Properties knew that the balcony railing was loose before Zuri Fairbank fell.
+P | email | Hamish Dole | 2025-04-03 | To Crestmont Properties: the balcony railing at flat 3B is loose, I could wobble it with one hand. It needs fixing.
+P | email | Crestmont Properties | 2025-04-04 | Thank you, Hamish, your report on 3B has been read and passed to our repair team.
+P | affidavit | Zuri Fairbank | 2025-07-30 | On 19 April 2025 I leaned on the balcony railing at flat 3B, it gave way, and I fell to the garden below.
+N:missing | 2 | email | Crestmont Properties | 2025-04-04 | Automatic reply: this mailbox has been closed since 1 March and nobody reads it. Please use the tenant website.
+
+= fe79 holdout cross
+T | Phineas Garlock moved the money out of the joint account after Isadora Garlock had asked for a divorce.
+P | chat | Isadora Garlock | 2024-11-02 | Phineas, I want a divorce. I've seen a lawyer. Please don't call me tonight.
+P | email | Phineas Garlock | 2024-11-05 | To the bank: please move the whole balance of our joint account to my own account ending 771 today.
+P | letter | Stonebridge Bank | 2024-11-06 | Dear Mr Garlock, as you asked, 31,400 went yesterday to your account ending 771.
+N:condition | 3 | letter | Stonebridge Bank | 2024-11-06 | Dear Mr Garlock, we have your request. Nothing can be moved until both holders have signed the enclosed form.
+
+= fe80 holdout cross
+T | Rosamund Keel's application for the allotment was sent before the closing date.
+P | letter | Hazelbeck Allotments | 2025-02-01 | The list for plot 17 closes on 28 February 2025. Forms posted after that day will not be considered.
+P | affidavit | Terence Abbott | 2025-05-08 | On 25 February 2025 I went with Rosamund Keel to the post office and saw her post the form for plot 17.
+N:otherreference | 2 | affidavit | Terence Abbott | 2025-05-08 | On 25 February 2025 I went with Rosamund Keel to the post office and saw her post the form for plot 71 on the other site.
+

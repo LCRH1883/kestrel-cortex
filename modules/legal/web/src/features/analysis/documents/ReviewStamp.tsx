@@ -1,3 +1,5 @@
+import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+
 interface ReviewStampProps {
   reviewer?: string | null;
   at: string;
@@ -6,6 +8,6 @@ interface ReviewStampProps {
 export function ReviewStamp({ reviewer, at }: ReviewStampProps) {
   return <small className="di-review-stamp">
     {reviewer ? <>Reviewed by <bdi>{reviewer}</bdi></> : "Reviewer unavailable"}
-    {" · "}<time dateTime={at}>{new Date(at).toLocaleString()}</time>
+    {" · "}<time dateTime={at}>{formatDateTime(at)}</time>
   </small>;
 }

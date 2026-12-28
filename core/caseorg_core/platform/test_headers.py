@@ -74,3 +74,13 @@ def test_a_file_response_keeps_its_own_stricter_policy(client):
     assert resp["Content-Security-Policy"].startswith("default-src 'none'") and "sandbox" in resp[
         "Content-Security-Policy"]
     assert_common(resp)
+
+
+def test_only_a_file_to_save_may_be_loaded_in_a_frame(client):
+    """The web app saves through a hidden frame. WebKit drops even an attachment there when framing is denied."""
+    Proceeding.objects.create(code="HDR2", title="Synthetic v. Frame", is_synthetic=True)
+    saved = client.get("/api/proceedings/HDR2/people.csv")
+    assert saved.status_code == 200 and saved["Content-Disposition"].startswith("attachment")
+    assert saved["X-Frame-Options"] == "SAMEORIGIN"
+    refused = client.get("/api/proceedings/NOPE/people.csv")
+    assert refused.status_code == 404 and refused["X-Frame-Options"] == "DENY"

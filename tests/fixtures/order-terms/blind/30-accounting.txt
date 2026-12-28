@@ -1,0 +1,42 @@
+parties
+Tarquin Mbeki-Shaw | Mr. Mbeki-Shaw | plaintiff
+Ridgeline Property Managers Ltd. | Ridgeline | defendant
+page
+SUPERIOR COURT OF MARROWFIELD
+Court File No. CV-27-02054
+
+ORDER (ACCOUNTING)
+Associate Justice Benedek, 6 December 2027
+
+THIS COURT ORDERS that:
+
+1. The defendant shall deliver to the plaintiff a written accounting of the rents
+of 19 Tansy Street. The accounting shall state, for each month:
+(a) the rent received;
+(b) the repairs paid for; and
+(c) the fee kept by the defendant.
+
+2. The accounting shall be verified by the affidavit of an officer of the
+defendant.
+
+3. The defendant shall:
+(a) by 21 January 2028, deliver the accounting;
+(b) by 28 January 2028, make its bookkeeper available for one hour to answer the
+plaintiff's questions; and
+(c) keep all receipts in their present order until the trial.
+
+4. If the plaintiff objects to any entry he shall deliver a list of objections,
+with brief reasons, within 30 days of receiving the accounting.
+
+5. The reference to the assessment officer is adjourned without a date.
+
+6. The plaintiff's claim for an interim payment is dismissed.
+page
+7. The costs of this motion shall be to the plaintiff in the cause.
+expect
+1 | - | Ridgeline Property Managers Ltd.
+2 | - | -
+3(a) | 2028-01-21 | Ridgeline Property Managers Ltd.
+3(b) | 2028-01-28 | Ridgeline Property Managers Ltd.
+3(c) | - | Ridgeline Property Managers Ltd.
+4 | - | Tarquin Mbeki-Shaw

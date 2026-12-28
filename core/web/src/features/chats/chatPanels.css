@@ -1,0 +1,189 @@
+/* The right panel of the Chats screen: one message, the source, the settings. */
+
+.chat-orig {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chat-orig-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chat-orig-lines {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-ctl);
+  background: var(--c-paper);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.chat-orig-line {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  position: relative;
+}
+
+.chat-orig-no {
+  padding: 0 6px 0 4px;
+  text-align: right;
+  color: var(--c-text-3);
+  border-right: 1px solid var(--c-line);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.chat-orig-text {
+  padding: 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* This message's lines: tint + bar + marker glyph + weight. */
+.chat-orig-line.is-mine {
+  background: var(--c-selected);
+  font-weight: 600;
+}
+
+.chat-orig-line.is-mine::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--c-accent);
+}
+
+.chat-orig-mark {
+  margin-right: 4px;
+  color: var(--c-accent);
+}
+
+.chat-warnings,
+.chat-people,
+.chat-parses,
+.chat-preview {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.chat-warnings li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.chat-warnings .dot {
+  align-self: center;
+}
+
+.chat-people li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chat-person.ant-btn {
+  padding: 0;
+  height: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-owner {
+  font-weight: 600;
+}
+
+.chat-people-count {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.chat-parses li[aria-current="true"] .chat-parse-viewing {
+  font-weight: 600;
+}
+
+.chat-parses {
+  margin-bottom: 8px;
+}
+
+.chat-form {
+  display: grid;
+  gap: 6px;
+}
+
+.chat-form > label {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.chat-form > p {
+  margin: 0;
+}
+
+.chat-preview li {
+  padding: 4px 0;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.chat-preview-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chat-reply {
+  display: block;
+}
+
+/* Integrity checks of one chat (Source tab): a list of flags, each a mark plus words. */
+
+.chat-integrity {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+/* The language of a message, as a word. */
+.chat-language {
+  font-style: italic;
+}
+
+.chat-language-counts {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The top of the Message tab. */
+.chat-lead { padding: 14px 16px 6px; }
+.chat-lead h3 { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.chat-lead h3 .muted { font-size: 12px; font-weight: 400; }
+.chat-lead blockquote {
+  margin: 0 0 10px;
+  max-height: 160px;
+  overflow: auto;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 15px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -95,10 +95,8 @@ fn show(app: &AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn show_updates(app: AppHandle, window: WebviewWindow, choose_file: Option<bool>) -> Result<(), String> {
-    if window.label() != "main" {
-        return Err("Open updates from the main window.".into());
-    }
-    if choose_file == Some(true) && cfg!(target_os = "macos") && app.state::<AppState>().updater_configured {
+    crate::updater::require_main_origin(&window, &app.state::<AppState>(), false)?;
+    if choose_file == Some(true) && desktop_updates::installed_as(&app).is_some() && app.state::<AppState>().updater_configured {
         return desktop_updates::show(&app, true);
     }
     show(&app)

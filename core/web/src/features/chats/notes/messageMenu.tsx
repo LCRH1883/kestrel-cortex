@@ -1,5 +1,6 @@
 import {
   CalendarOutlined,
+  CloseOutlined,
   ColumnWidthOutlined,
   CommentOutlined,
   CopyOutlined,
@@ -13,12 +14,15 @@ import {
   MessageOutlined,
   TagOutlined,
   FilePdfOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
 import { Button } from "antd";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import type { SeqMarks, SeqRange } from "./api";
 import { NotForCourtTag } from "../marks/CourtMarks";
 import { rangeLabel } from "./NoteDialogs";
+import { ChatEvidenceButtons, type ChatEvidenceAction } from "./ChatEvidenceActions";
+import "./notes.css";
 
 /** A run of messages being selected in one chat: where it started and where it now ends. */
 export interface MsgRange {
@@ -58,10 +62,9 @@ export interface MessageMenuActions {
   target: SeqRange;
   /** A run is being selected in this chat (so "Extend selection to here" applies). */
   canExtend: boolean;
-  onNote: () => void;
-  onTag: () => void;
-  onEvidence: () => void;
-  onEvent: () => void;
+  onNote?: () => void;
+  onTag?: () => void;
+  evidenceActions?: ChatEvidenceAction[];
   /** "Mark not for court" / "Remove mark": `marked` = how many messages of the target carry a mark. */
   court?: { marked: number; onMark: () => void; onRemove: () => void };
   onStart: () => void;
@@ -78,10 +81,12 @@ export function messageMenuItems(a: MessageMenuActions): ContextMenuItem[] {
   const many = a.target.from !== a.target.to;
   const what = many ? ` to ${rangeLabel(a.target)}` : "";
   return [
-    { key: "note", label: `Add note${what}…`, icon: <CommentOutlined />, onSelect: a.onNote },
-    { key: "tag", label: `Add tag${what}…`, icon: <TagOutlined />, onSelect: a.onTag },
-    { key: "evidence", label: `Link to claim or proposition${many ? ` (${rangeLabel(a.target)})` : ""}…`, icon: <PaperClipOutlined />, onSelect: a.onEvidence },
-    { key: "event", label: `Make an event${many ? ` from ${rangeLabel(a.target)}` : ""}…`, icon: <CalendarOutlined />, onSelect: a.onEvent },
+    ...(a.onNote ? [{ key: "note", label: `Add note${what}…`, icon: <CommentOutlined />, onSelect: a.onNote }] : []),
+    ...(a.onTag ? [{ key: "tag", label: `Add tag${what}…`, icon: <TagOutlined />, onSelect: a.onTag }] : []),
+    ...(a.evidenceActions ?? []).map((action) => ({
+      ...action,
+      label: many ? `${action.label.replace(/…$/, "")} (${rangeLabel(a.target)})…` : action.label,
+    })),
     ...(a.court
       ? ([
           { type: "divider" },
@@ -96,7 +101,7 @@ export function messageMenuItems(a: MessageMenuActions): ContextMenuItem[] {
           },
         ] satisfies ContextMenuItem[])
       : []),
-    { type: "divider" },
+    ...(a.onNote || a.onTag || a.evidenceActions?.length || a.court ? [{ type: "divider" } as const] : []),
     { key: "start", label: "Start selection here", icon: <VerticalAlignTopOutlined />, onSelect: a.onStart },
     {
       key: "extend",
@@ -119,6 +124,40 @@ export function messageMenuItems(a: MessageMenuActions): ContextMenuItem[] {
       onSelect: a.open.onSelect,
     },
     { key: "original", label: "Show in original", icon: <FileTextOutlined />, onSelect: a.onOriginal },
+  ];
+}
+
+/**
+ * The context menu of a private import's message side by side. Notes, tags, events and court marks belong to
+ * filed chats; add a private message to evidence from its import first.
+ */
+export function privateMenuItems(a: {
+  target: SeqRange;
+  canExtend: boolean;
+  onStart: () => void;
+  onExtend: () => void;
+  onCopyText: () => void;
+  onCopyLink: () => void;
+  onOpen: () => void;
+  onDetails: () => void;
+}): ContextMenuItem[] {
+  const many = a.target.from !== a.target.to;
+  return [
+    { key: "open", label: "Open in private import", icon: <MessageOutlined />, onSelect: a.onOpen },
+    { key: "details", label: "Show details", icon: <FileTextOutlined />, onSelect: a.onDetails },
+    { type: "divider" },
+    { key: "start", label: "Start selection here", icon: <VerticalAlignTopOutlined />, onSelect: a.onStart },
+    {
+      key: "extend",
+      label: "Extend selection to here (Shift+click)",
+      icon: <ColumnHeightOutlined />,
+      disabled: !a.canExtend,
+      reason: "Start a selection in this chat first",
+      onSelect: a.onExtend,
+    },
+    { type: "divider" },
+    { key: "copy", label: many ? `Copy text of ${rangeLabel(a.target)}` : "Copy text", icon: <CopyOutlined />, onSelect: a.onCopyText },
+    { key: "link", label: "Copy link to this message", icon: <LinkOutlined />, onSelect: a.onCopyLink },
   ];
 }
 
@@ -158,8 +197,7 @@ export function RangeBar({
   range,
   onNote,
   onTag,
-  onEvidence,
-  onEvent,
+  evidenceActions = [],
   onCourt,
   onExhibit,
   onCopy,
@@ -167,52 +205,32 @@ export function RangeBar({
 }: {
   chatName: string;
   range: SeqRange;
-  onNote: () => void;
-  onTag: () => void;
-  onEvidence: () => void;
-  onEvent: () => void;
+  onNote?: () => void;
+  onTag?: () => void;
+  evidenceActions?: ChatEvidenceAction[];
   onCourt?: () => void;
   onExhibit?: () => void;
   onCopy: () => void;
   onClear: () => void;
 }) {
   const n = range.to - range.from + 1;
+  const actions = [
+    ...(onNote ? [{ key: "note", label: "Add note…", icon: <CommentOutlined />, onSelect: onNote }] : []),
+    ...(onTag ? [{ key: "tag", label: "Add tag…", icon: <TagOutlined />, onSelect: onTag }] : []),
+    ...evidenceActions,
+    ...(onCourt ? [{ key: "court", label: "Mark not for court…", icon: <LockOutlined />, onSelect: onCourt }] : []),
+    ...(onExhibit ? [{ key: "exhibit", label: "Make exhibit PDF…", icon: <FilePdfOutlined />, onSelect: onExhibit }] : []),
+    { key: "copy", label: "Copy text", icon: <CopyOutlined />, onSelect: onCopy },
+  ];
+  // Two buttons in the bar; the rest under ⋯.
+  const first = actions.filter(({ key }) => key === "evidence" || key === "exhibit");
+  const shown = first.length ? first : actions.filter(({ key }) => key === "copy");
   return (
-    <div className="chat-rangebar" role="status">
-      <span className="chat-rangebar-mark" aria-hidden />
-      <span>
-        <b>Selected:</b> {rangeLabel(range)} in {chatName} ({n} {n === 1 ? "message" : "messages"})
-      </span>
-      <span className="chat-rangebar-actions">
-        <Button size="small" icon={<CommentOutlined />} onClick={onNote}>
-          Add note…
-        </Button>
-        <Button size="small" icon={<TagOutlined />} onClick={onTag}>
-          Add tag…
-        </Button>
-        <Button size="small" icon={<PaperClipOutlined />} onClick={onEvidence}>
-          Link to claim or proposition…
-        </Button>
-        <Button size="small" icon={<CalendarOutlined />} onClick={onEvent}>
-          Make an event…
-        </Button>
-        {onCourt && (
-          <Button size="small" icon={<LockOutlined />} onClick={onCourt}>
-            Mark not for court…
-          </Button>
-        )}
-        {onExhibit && (
-          <Button size="small" icon={<FilePdfOutlined />} onClick={onExhibit}>
-            Make exhibit PDF…
-          </Button>
-        )}
-        <Button size="small" icon={<CopyOutlined />} onClick={onCopy}>
-          Copy text
-        </Button>
-        <Button size="small" type="text" onClick={onClear}>
-          Clear
-        </Button>
-      </span>
+    <div className="bulk-bar chat-rangebar" role="group" aria-label="Selected messages">
+      <span role="status"><b>{n} selected</b> <span className="chat-rangebar-where">{rangeLabel(range)} in {chatName}</span></span>
+      <ChatEvidenceButtons actions={shown} />
+      <MoreMenu label="More actions for the selected messages" items={actions.filter((x) => !shown.includes(x))} />
+      <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Clear" title="Clear the selection" onClick={onClear} />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 from urllib.parse import quote
 
 from caseorg_core.cases.links import linked_cases
-from caseorg_core.documents import scope
+from caseorg_core.documents import scope, shared_items
 from caseorg_core.documents.api_links import related_types
 
 from .api_overview import overview_groups
@@ -34,11 +34,14 @@ def destinations(catalog, kind, obj, ids):
             ids["file"].add(item.copied_from_id)
 
     for _, other in linked_cases(case):
-        if not scope.visible_items(other).filter(pk=item.pk).exists() or scope.flags_for(other, item):
-            continue
+        there = [match.item for match in shared_items.in_case(case, item, other)]
+        flags = scope.flags_for_items(other, there)
         route = "correspondence" if kind in ("mail", "file") else "evidence"
-        yield {"group": "Other cases", "url": f"/c/{other.code}/{route}/{quote(item.label, safe='')}",
-               "title": other.label or other.title or "Linked case", "reference": other.code}
+        for copy in there:
+            if flags.get(copy.pk):
+                continue
+            yield {"group": "Other cases", "url": f"/c/{other.code}/{route}/{quote(copy.label, safe='')}",
+                   "title": other.label or other.title or "Linked case", "reference": f"{other.code} · {copy.label}"}
 
     if kind in ("evidence", "chat"):
         yield from source_links(catalog, item, ids["person"])

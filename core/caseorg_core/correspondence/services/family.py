@@ -38,6 +38,33 @@ def derive_request_id(prefix: str, acquisition_id: int, locator: str) -> str:
     return f"{prefix}-{digest}"
 
 
+def part_request_id(parent: Acquisition, locator: str) -> str:
+    """Keep MIME identities stable across replicas while replaying legacy local imports."""
+    stable = hashlib.sha256(f"{parent.request_id}:{locator}".encode()).hexdigest()[:40]
+    return f"mp2-{stable}"
+
+
+def existing_part(parent: Acquisition, locator: str, item: EvidenceItem, *, blob_id=None, acquisitions=None):
+    """Resolve a child of this acquisition, never the first receipt of the same bytes."""
+    if acquisitions is None:
+        acquisitions = Acquisition.objects.all()
+    choices = acquisitions.filter(evidence_item=item).select_related("evidence_item")
+    if blob_id is not None:
+        choices = choices.filter(blob_id=blob_id)
+    current = part_request_id(parent, locator)
+    legacy = derive_request_id("mp", parent.pk, locator)
+    found = {a.request_id: a for a in choices.filter(request_id__in=[current, legacy])}
+    if current in found:
+        return found[current]
+    # A legacy key contains a machine-local PK. Never use it against conflicting provenance.
+    previous = found.get(legacy)
+    if previous and all(getattr(previous, field) == getattr(parent, field) for field in (
+        "received_from", "received_on", "conditions", "origin_proceeding_id", "method",
+    )):
+        return previous
+    return None
+
+
 def sanitize_filename(raw: str, content_type: str, locator: str) -> str:
     """A storage-safe display name. Never a path: directories, drive letters and dot-names go."""
     name = unicodedata.normalize("NFC", raw or "")

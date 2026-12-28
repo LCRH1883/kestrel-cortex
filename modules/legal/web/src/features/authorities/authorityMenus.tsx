@@ -7,7 +7,7 @@ import {
   FileTextOutlined,
   LinkOutlined,
   PlusOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { useNavigate } from "react-router-dom";
@@ -17,6 +17,7 @@ import { runTreatmentCheck } from "./research/treatmentTypes";
 import { isDisabled, researchError } from "./research/types";
 import { absoluteUrl, copyText, openInNewTab } from "@caseorg/ui/menus/copy";
 import type { AuthorityRow } from "./types";
+import { OPEN_NEW } from "@caseorg/core-web/features/settings/newWindow";
 
 /** Copy text to the clipboard and say so ("Citation copied"). */
 export function useCopy() {
@@ -62,7 +63,7 @@ export function useAuthorityMenu(code: string, a: AuthorityMenuActions) {
     const cite = citationOf(r);
     const items: ContextMenuItem[] = [
       { key: "open", label: "Open", onSelect: () => a.open(r.id) },
-      { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(authorityUrl(code, r.id)) },
+      { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => openInNewTab(authorityUrl(code, r.id)) },
     ];
     if (r.copy) {
       const label = r.copy.label;

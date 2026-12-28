@@ -1,4 +1,4 @@
-import { UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Checkbox, Input } from "antd";
 import { useId, useRef, useState } from "react";
 import { PanelSection } from "@caseorg/ui/shell/parts";

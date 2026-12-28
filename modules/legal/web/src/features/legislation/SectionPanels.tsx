@@ -1,11 +1,12 @@
-import { DeleteOutlined, EditOutlined, ExportOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, ExportOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Form, Input, Popconfirm, Select, Tooltip, type GetRef } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { argumentUrl, claimUrl } from "@caseorg/ui/links/urls";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { PanelSection, Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
+import { RoleChip } from "../authorities/caseLawParts";
 import type { ArgumentRow } from "../claims/legalApi";
 import {
   addNote,
@@ -25,52 +26,37 @@ import { formatDate, formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 export const contextKey = (code: string, sectionId: number) => ["legislation-context", code, sectionId];
 
-/** The section's identity and the Official version link. */
-export function SectionFacts({ section }: { section: SectionDetail }) {
+/** Top of Details: which section this is, and "Repealed" when it is. */
+export function SectionHead({ section }: { section: SectionDetail }) {
   return (
-    <>
-      <div className="au-detail-head">
-        <div style={{ fontWeight: 600 }}>
-          {section.instrument.short_title} <span className="mono">s. {section.label}</span>
-        </div>
-        {section.heading && <div>{section.heading}</div>}
-        <div className="mono muted">{section.instrument.citation}</div>
-      </div>
-      <div className="chr-actions">
-        {section.instrument.official_url && (
-          <Button
-            size="small"
-            type="text"
-            icon={<ExportOutlined />}
-            href={section.instrument.official_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={section.instrument.official_url}
-          >
-            Official version
-          </Button>
-        )}
-      </div>
-      <PanelSection title="Section">
-        <PropertyList>
-          <Prop label="Instrument">
-            <span className="mono">{section.instrument.code}</span>
-          </Prop>
-          <Prop label="Section">
-            <span className="mono">{section.label}</span>
-          </Prop>
-          <Prop label="Part">{section.path || null}</Prop>
-          {section.repealed && (
-            <Prop label="Status">
-              <span className="u5-flag">
-                <span className="dot m-ring" aria-hidden />
-                Repealed
-              </span>
-            </Prop>
-          )}
-        </PropertyList>
-      </PanelSection>
-    </>
+    <div className="lg-detail-head">
+      <div className="muted"><span className="mono">s. {section.label}</span></div>
+      <h2>{section.heading || section.instrument.short_title}</h2>
+      {section.missing_from_source && <StatusChip tone="warn">Earlier copy</StatusChip>}
+      {section.repealed && <StatusChip>Repealed</StatusChip>}
+    </div>
+  );
+}
+
+/** Foot of Details: where the section comes from, and the Official version link. */
+export function SectionAbout({ section }: { section: SectionDetail }) {
+  const { instrument: i } = section;
+  return (
+    <PanelSection title="About this section">
+      <PropertyList>
+        <Prop label="Law">{i.short_title}</Prop>
+        <Prop label="Citation"><span className="mono">{i.citation || i.code}</span></Prop>
+        {i.citation && i.code && i.code !== i.citation && <Prop label="Code"><span className="mono">{i.code}</span></Prop>}
+        <Prop label="Part">{section.path || null}</Prop>
+        {!section.missing_from_source && i.currency_date && <Prop label="Current to">{formatDate(i.currency_date)}</Prop>}
+        {!section.missing_from_source && i.fetched_at && <Prop label="Updated here">{formatDate(i.fetched_at)}</Prop>}
+      </PropertyList>
+      {i.official_url && (
+        <Button className="lg-official" icon={<ExportOutlined />} href={i.official_url} target="_blank" rel="noopener noreferrer" title={i.official_url}>
+          Official version
+        </Button>
+      )}
+    </PanelSection>
   );
 }
 
@@ -94,17 +80,14 @@ export function SectionUses({ code, sectionId, context }: { code: string; sectio
   });
   const uses = context?.uses ?? [];
   return (
-    <PanelSection title={`Used in ${code}`} count={uses.length}>
-      {uses.length === 0 && <p className="u5-hint" style={{ padding: "0 0 4px" }}>Not pinned in {code} yet.</p>}
+    <PanelSection title={`Pinned in ${code}`} count={uses.length}>
+      {uses.length === 0 && <p className="lg-none">Not pinned in {code} yet.</p>}
       {uses.map((u) => {
         const arg = argumentOf(u);
         return (
           <div key={u.id} className="au-note">
             <div className="au-note-head">
-              <span className="u5-flag">
-                <span className={`dot au-dot-${u.role}`} aria-hidden />
-                {roleLabel(u.role)}
-              </span>
+              <RoleChip role={u.role}>{roleLabel(u.role)}</RoleChip>
               <span className="lg-use-target">
                 {u.claim && (
                   <RefLink to={`${claimUrl(code, u.claim)}?tab=${arg ? "arguments" : "authorities"}`} title="Open the allegation">
@@ -137,11 +120,8 @@ export function SectionUses({ code, sectionId, context }: { code: string; sectio
             {u.note && <div className="muted">{u.note}</div>}
             {u.changed_since_pinned && (
               <div className="lg-changed">
-                <span className="u5-flag">
-                  <span className="dot warn" aria-hidden />
-                  Changed since pinned
-                </span>
-                <span className="muted"> — the section text differs from when it was pinned; re-read it.</span>
+                <StatusChip tone="warn">Changed since pinned</StatusChip>
+                <span className="muted">Read the section again.</span>
               </div>
             )}
           </div>
@@ -215,10 +195,7 @@ export function SectionNotes({
   const notes = context?.notes ?? [];
   return (
     <PanelSection title="Notes for this case" count={notes.length}>
-      <div className="au-sub">
-        Only visible in <span className="mono">{code}</span>; not shown to AI
-      </div>
-      {notes.length === 0 && <p className="u5-hint" style={{ margin: "4px 0", padding: 0 }}>No notes for {code} yet.</p>}
+      <p className="lg-none">{notes.length === 0 ? "None yet. " : ""}Only {code} sees these; AI does not.</p>
       {notes.map((n) => (
         <div key={n.id} className="au-note">
           <div className="au-note-head">
@@ -369,7 +346,7 @@ export function PinSectionForm({ code, section, onDone }: { code: string; sectio
         />
       </Form.Item>
       <Form.Item label="Role">
-        <Select aria-label="Role" value={role} onChange={setRole} options={SECTION_ROLES} style={{ width: 180 }} />
+        <Select aria-label="Role" value={role} onChange={setRole} options={SECTION_ROLES} />
       </Form.Item>
       <Form.Item
         label="What it stands for, in your own words"

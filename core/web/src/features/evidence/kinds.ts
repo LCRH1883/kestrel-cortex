@@ -1,12 +1,15 @@
 import type { VersionSummary } from "@caseorg/api-client/api";
-import { chatUrl, readerUrl } from "@caseorg/ui/links/urls";
-import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { chatUrl, readerUrl } from "@caseorg/ui/links/urls.ts";
+import { formatDate } from "@caseorg/ui/time/zoneTime.ts";
 
 /** Display names for version kinds. */
 export const KIND: Record<string, string> = {
   pdf: "PDF",
   csv: "CSV",
   xlsx: "Excel",
+  ods: "OpenDocument spreadsheet",
+  odt: "OpenDocument text",
+  rtf: "Rich Text",
   docx: "Word",
   html: "HTML",
   markdown: "Markdown",
@@ -14,13 +17,21 @@ export const KIND: Record<string, string> = {
   email: "Email",
   chat: "Chat",
   mailbox: "Mailbox",
+  audio: "Audio",
+  video: "Video",
   other: "Other",
 };
+
+/** The short format tag before a file's title: "PDF", "DOCX", "JPG". */
+export function fileTag(name: string | null | undefined, kind: string | null | undefined): string {
+  const ext = /\.([a-z0-9]{1,5})$/i.exec(name ?? "")?.[1];
+  return (ext ?? kind ?? "file").toUpperCase();
+}
 
 export const kindLabel = (k: string | null | undefined) => (k ? KIND[k] ?? k : "—");
 
 // Kinds the in-app reader (/c/:code/read/:label) opens; others open as the original file.
-const READABLE = new Set(["csv", "xlsx", "pdf", "docx", "html", "markdown", "image"]);
+const READABLE = new Set(["csv", "xlsx", "ods", "odt", "rtf", "pdf", "docx", "html", "markdown", "image", "audio", "video"]);
 
 export function bytes(n: number) {
   if (n < 1024) return `${n} B`;
@@ -34,7 +45,12 @@ export function shortDate(s: string | null | undefined) {
 }
 
 export function canRead(v: VersionSummary) {
-  return READABLE.has(v.kind) || v.kind === "chat" || (v.kind === "email" && v.extraction?.has_reading_copy);
+  return READABLE.has(v.reader_kind ?? v.kind) || v.kind === "chat" || (v.kind === "email" && v.extraction?.has_reading_copy);
+}
+
+/** A PDF or a plain-text file can be read as pages of numbered lines (Evidence › Transcripts). */
+export function canReadAsTranscript(v: VersionSummary) {
+  return v.kind === "pdf" || ((v.kind === "other" || v.kind === "markdown") && /\.txt$/i.test(v.original_name));
 }
 
 export function readerLink(code: string, label: string, v: VersionSummary) {

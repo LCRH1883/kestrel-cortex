@@ -1,0 +1,63 @@
+.atlas { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.atlas-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.atlas-row > * { max-width: 100%; min-width: 0; }
+.atlas-row button, .atlas-row input:not([type="checkbox"]), .atlas-row select {
+  background: var(--c-raised);
+  border: 1px solid var(--c-line-ctl);
+  border-radius: var(--c-radius-ctl);
+  color: var(--c-text);
+  padding: 5px 9px;
+  min-height: 32px;
+  font: inherit;
+}
+.atlas-row button[aria-pressed="true"] { color: var(--c-link); background: var(--c-selected); border-color: var(--c-accent); }
+.atlas-row button:hover:not(:disabled) { background: var(--c-hover); }
+.atlas-row output { font-variant-numeric: tabular-nums; margin-inline-start: auto; }
+.atlas-search { position: relative; flex: 1 1 230px; }
+.atlas-search input { width: 100%; }
+.atlas-results {
+  position: absolute;
+  z-index: 3;
+  inset: 100% 0 auto;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px;
+  background: var(--c-raised);
+  border: 1px solid var(--c-line-pane);
+  border-radius: var(--c-radius-panel);
+}
+.atlas-results button { display: block; width: 100%; text-align: start; border: none; overflow-wrap: anywhere; }
+.atlas-key, .atlas small, .atlas-files p { margin: 0; font-size: 12px; color: var(--c-text-2); overflow-wrap: anywhere; }
+.atlas-files { display: grid; gap: 10px; padding: 12px; background: var(--c-ground); grid-template-columns: minmax(0, 1fr); }
+.atlas-files label { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; margin-right: auto; }
+.atlas-overlay path { stroke: var(--c-text); fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.atlas-overlay .street { stroke: var(--c-text-2); stroke-width: 2.5; }
+.atlas-overlay .landmark { stroke: var(--c-ok); stroke-width: 7; }
+.atlas-overlay .water { stroke: var(--c-link); color: var(--c-link); stroke-width: 2; }
+.atlas-overlay .building { stroke: var(--c-text-3); color: var(--c-text-3); }
+.atlas-overlay .park { stroke: var(--c-ok); color: var(--c-ok); }
+.atlas-overlay .measurement, .atlas-overlay .area { stroke: var(--c-warn); color: var(--c-warn); stroke-width: 3; }
+.atlas-overlay .filled { fill: currentColor; fill-opacity: 0.22; }
+.atlas-overlay circle { fill: var(--c-warn); stroke: var(--c-paper); stroke-width: 1.5; }
+.atlas-overlay text {
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--c-paper);
+  stroke-width: 3px;
+  fill: var(--c-text);
+  font: 12px var(--font-sans);
+}
+
+.atlas-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.atlas-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-top: 3px solid var(--c-text-2);
+}
+.atlas-legend span:nth-child(2)::before { border-color: var(--c-ok); }
+.atlas-legend span:nth-child(3)::before { border-color: var(--c-link); }
+.atlas-legend span:nth-child(4)::before { border-color: var(--c-warn); }
+.atlas-observations { margin: 0; max-height: 260px; overflow: auto; overflow-wrap: anywhere; }

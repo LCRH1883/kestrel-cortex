@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@caseorg/api-client/api";
 import type {
   ConflictChoice,
+  MergePicks,
   DevicesOverview,
   FileMode,
   NewPairingCode,
@@ -12,7 +13,10 @@ import type {
   SyncDevice,
   SyncPeer,
   SyncStatus,
+  Tone,
 } from "./sync";
+import { isSharedWindow } from "./desktopBridge";
+import { peerLabel, peerTone } from "./syncPause";
 
 export const SYNC_STATUS_KEY = ["sync-status"] as const;
 
@@ -23,9 +27,16 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 export const getSyncStatus = () => api<SyncStatus>("settings/sync/status");
 
-/** This computer's connection; refreshed every minute so the top bar follows background pulls. */
+/** This computer's connection; refreshed every minute so the top bar follows background pulls.
+ * A window that shows another computer's app never asks: sync belongs to that computer. */
 export function useSyncStatus() {
-  return useQuery({ queryKey: SYNC_STATUS_KEY, queryFn: getSyncStatus, refetchInterval: 60_000 });
+  return useQuery({ queryKey: SYNC_STATUS_KEY, queryFn: getSyncStatus, refetchInterval: 60_000, enabled: !isSharedWindow() });
+}
+
+/** Sync in one word and a mark, for the sidebar; null on a computer without a server. */
+export function useSidebarSync(): { label: string; tone: Tone } | null {
+  const peer = useSyncStatus().data?.peer;
+  return peer ? { label: peerLabel(peer), tone: peerTone(peer) } : null;
 }
 
 export const pairWithServer = (body: { server_url: string; pairing_code: string; device_name?: string }) =>
@@ -36,6 +47,15 @@ export const updatePeer = (
 ) => api<SyncPeer>("settings/sync/peer", json("PUT", body));
 
 export const syncNow = () => api<{ peer: SyncPeer | null; result: PullResult }>("settings/sync/pull", json("POST"));
+
+/** "Compare and continue", after the server was restored from an older backup. */
+export const rejoinServer = () => api<SyncPeer>("settings/sync/rejoin", json("POST"));
+
+/** Pause until a time, or (null) until someone resumes. */
+export const pauseSync = (until: Date | null) =>
+  api<SyncPeer>("settings/sync/pause", json("POST", { until: until?.toISOString() ?? null }));
+
+export const resumeSync = () => api<SyncPeer>("settings/sync/resume", json("POST"));
 
 export const disconnect = () => api<{ peer: null }>("settings/sync/disconnect", json("POST"));
 
@@ -53,5 +73,7 @@ export const setCasePolicy = (uuid: string, body: Partial<Pick<SyncCase, "keep_l
 
 export const getConflicts = () => api<{ conflicts: SyncConflict[] }>("settings/sync/conflicts");
 
-export const resolveConflict = (id: number, choice: ConflictChoice) =>
-  api<SyncConflict>(`settings/sync/conflicts/${id}/resolve`, json("POST", { choice }));
+export const resolveConflict = (id: number, choice: ConflictChoice, reviewToken?: string, shownToken?: string | null,
+  picks?: MergePicks) =>
+  api<SyncConflict>(`settings/sync/conflicts/${id}/resolve`,
+    json("POST", { choice, review_token: reviewToken, shown_token: shownToken, picks }));

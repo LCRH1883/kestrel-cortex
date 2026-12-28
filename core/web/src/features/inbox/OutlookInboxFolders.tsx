@@ -1,5 +1,5 @@
-import { FolderOutlined } from "@ant-design/icons";
-import { ListRow, PanelSection } from "@caseorg/ui/shell/parts";
+import { FolderOutlined } from "@caseorg/ui/icons";
+import { ListRow } from "@caseorg/ui/shell/parts";
 import type { OutlookFolderSelection } from "./inboxFolderPreference";
 
 export interface OutlookFolder {
@@ -21,11 +21,11 @@ export function OutlookInboxFolders({ accounts, selected, onSelect }: {
   onSelect: (value?: OutlookFolderSelection) => void;
 }) {
   return (
-    <PanelSection title="Outlook folders">
+    <>
       <ListRow title="All correspondence" selected={!selected} onClick={() => onSelect()} />
       {accounts.map((account) => (
         <div key={account.account_id}>
-          <div className="note" style={{ margin: "4px 12px", overflowWrap: "anywhere" }}>
+          <div className="filter-menu-heading">
             {account.mailbox || account.name}
           </div>
           {account.folders.map((folder) => (
@@ -40,6 +40,6 @@ export function OutlookInboxFolders({ accounts, selected, onSelect }: {
           ))}
         </div>
       ))}
-    </PanelSection>
+    </>
   );
 }

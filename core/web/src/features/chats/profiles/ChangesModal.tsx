@@ -1,5 +1,6 @@
 import { Alert, Modal, Spin } from "antd";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { targetHref } from "@caseorg/viewers/pdf/types";
 import { chatUrl } from "@caseorg/ui/links/urls";
 import { useChanges, type ChatRef } from "../api";
 import { localFull, plural, utc } from "../format";
@@ -36,7 +37,7 @@ const KIND: Record<string, string> = {
 const seqs = (a: number, b: number) => (a === b ? `message ${a}` : `messages ${a}–${b}`);
 
 /**
- * What moved between two readings of a chat. Notes, tags and events stay on the reading they were made on;
+ * What moved between two readings of a chat. Notes, tags, events and uses stay on the reading they were made on;
  * the list says which of them still point at the same messages in the newer reading.
  */
 export function ChangesModal({
@@ -57,7 +58,9 @@ export function ChangesModal({
     <Modal open title="What changed between readings" footer={null} width={760} onCancel={onClose} destroyOnHidden>
       {q.isPending && <Spin />}
       {q.isError && <Alert type="error" showIcon title={q.error.message} />}
-      {q.data && <Report code={chat.code} label={chat.label} version={version} c={q.data} profiles={profiles} />}
+      {q.data && (
+        <Report code={chat.code} label={chat.label} version={version} c={q.data} profiles={profiles} onClose={onClose} />
+      )}
     </Modal>
   );
 }
@@ -68,12 +71,14 @@ function Report({
   version,
   c,
   profiles,
+  onClose,
 }: {
   code: string;
   label: string;
   version: number;
   c: ChatChanges;
   profiles: FormatProfile[];
+  onClose: () => void;
 }) {
   const moved = c.counts.changed + c.counts.gone + c.counts.new;
   const fmt = (p: ChatChanges["old"]["profile"]) =>
@@ -101,7 +106,7 @@ function Report({
 
       {c.work.length > 0 && (
         <>
-          <h4 className="chat-prof-h">Your notes, tags and events on the older reading</h4>
+          <h4 className="chat-prof-h">Notes, tags, events and evidence uses on the older reading</h4>
           <ul className="chat-changes-work">
             {c.work.map((w) => (
               <li key={w.anchor_id}>
@@ -112,6 +117,7 @@ function Report({
                     gen: c.old.generation,
                     anchor: w.anchor_id,
                   })}
+                  onClick={onClose}
                 >
                   {seqs(w.from_seq, w.to_seq)}
                 </RefLink>{" "}
@@ -120,6 +126,7 @@ function Report({
                     w.notes && plural(w.notes, "note"),
                     w.tags && plural(w.tags, "tag"),
                     w.events && plural(w.events, "event"),
+                    w.uses.length && plural(w.uses.length, "evidence use"),
                   ]
                     .filter(Boolean)
                     .join(", ")}
@@ -127,11 +134,21 @@ function Report({
                 <div className="chat-small">
                   {w.unchanged ? (
                     <>Same messages in the newer reading: {seqs(w.new_from_seq!, w.new_to_seq!)}.</>
-                  ) : (
-                    <>These messages read differently now. Check them and add the note again if needed.</>
-                  )}
+                  ) : [
+                    w.statuses.includes("changed") && "Cited messages read differently in the newer reading.",
+                    w.statuses.includes("gone") && "Cited messages are missing from the newer reading.",
+                  ].filter(Boolean).join(" ")}
                 </div>
                 {w.quote && <div className="muted chat-small chat-changes-quote">{w.quote}</div>}
+                {w.uses.length > 0 && (
+                  <ul aria-label="Evidence uses">
+                    {w.uses.map((use) => (
+                      <li key={use.id}>
+                        {use.direction_label} <RefLink to={targetHref(code, use)} onClick={onClose}>{use.target}</RefLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

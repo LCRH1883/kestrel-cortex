@@ -1,0 +1,31 @@
+parties
+Severine Holloway | Holloway | plaintiff
+Tunstall Grain Cooperative | Cooperative | defendant
+page
+IN THE CIRCUIT COURT OF PELL COUNTY
+Case No. 27-CV-0881
+
+SEVERINE HOLLOWAY v. TUNSTALL GRAIN COOPERATIVE
+
+AGREED ORDER EXTENDING TIME AND FOR INSPECTION
+
+On the agreement of the parties, and the Court being satisfied that good cause is shown:
+
+The time for the Cooperative to respond to the First Amended Complaint, which would otherwise expire on December 20, 2027, is extended to and including January 19, 2028.
+
+Representatives of the plaintiff, not more than three in number, may enter Elevator No. 2 on January 6, 2028 between 8:00 a.m. and noon. The Cooperative shall first give the plaintiff a copy of its safety rules. All persons entering shall obey the instructions of the elevator superintendent.
+
+The Cooperative shall not dispose of the broken auger shaft before trial.
+
+The hearing on the Cooperative's motion for a protective order is continued to February 8, 2028.
+
+The Court retains jurisdiction.
+
+So ordered this 15th day of December, 2027.
+
+Circuit Judge
+expect
+- | 2028-01-19 | Tunstall Grain Cooperative
+- | - | Tunstall Grain Cooperative
+- | - | -
+- | - | Tunstall Grain Cooperative

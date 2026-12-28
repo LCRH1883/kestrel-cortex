@@ -1,24 +1,28 @@
-import { ExpandOutlined, ZoomInOutlined, ZoomOutOutlined } from "@ant-design/icons";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Result, Skeleton, Tooltip } from "antd";
+import { Alert, App as AntApp, Result, Skeleton } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chronologyEventUrl, readerUrl } from "@caseorg/ui/links/urls";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
-import { Toolbar } from "@caseorg/ui/shell/parts";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { CanvasControls } from "@caseorg/ui/shell/CanvasControls";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
-import type { ChronEvent, SourceRef, Timeline as ChronTimeline } from "@caseorg/core-web/features/chronology/types";
+import { sourceWhere, type ChronEvent, type SourceRef, type Timeline as ChronTimeline } from "@caseorg/core-web/features/chronology/types";
 import { graphApi } from "../api";
+import "../../claims/claims.css";
 import "../analysis.css";
 import { analysisHref, sharedContext } from "../selection";
 import { TimelineInspector } from "../timeline/TimelineInspector";
-import { asTimelineItem, focusParam, readStorylineRequest, storylineApi, type StorylineRequest } from "./api";
-import { FocusPanel } from "./FocusPanel";
-import { PatternPane, type PatternContext } from "./PatternPane";
-import { StorylineCanvas, storylineTags, type StorylineCanvasHandle } from "./StorylineCanvas";
+import { asTimelineItem, focusParam, readStorylineRequest, storylineApi } from "./api";
+import { TimelineHeader } from "../timeline/TimelineHeader";
+import { OnStoryline } from "./OnStoryline";
+import type { PatternContext } from "./PatternForms";
+import { PatternList } from "./PatternList";
+import { PatternPane } from "./PatternPane";
+import { StorylineBar } from "./StorylineBar";
+import { StorylineCanvas, type StorylineCanvasHandle } from "./StorylineCanvas";
+import { StorylineLegend } from "./StorylineLegend";
 import { StorylineLists } from "./StorylineLists";
 import "../timeline/timeline.css";
 import "./storyline.css";
@@ -120,8 +124,6 @@ function StorylineScreen({ code }: { code: string }) {
     out.delete(selId);
     return out;
   }, [selId, data]);
-  const selLinks = useMemo(() => (data?.links ?? []).filter((l) => l.from === selId || l.to === selId), [data, selId]);
-  const selLanes = useMemo(() => [...(data?.items ?? []), ...(data?.undated ?? [])].filter((i) => i.id === selId), [data, selId]);
   const knownEvents = useMemo(() => new Set([...byId.values()].map((i) => i.event_id)), [byId]);
 
   const eventCase = !selItem || selItem.cases.includes(code) ? code : (selItem.cases[0] ?? code);
@@ -137,7 +139,6 @@ function StorylineScreen({ code }: { code: string }) {
   }, [source.label, source.anchor]);
   useEffect(() => {
     if (patternFocus && !eventId && !source.label) setRightTab("pattern");
-    if (!patternFocus) setRightTab((t) => (t === "pattern" ? "event" : t));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patternFocus]);
 
@@ -154,14 +155,6 @@ function StorylineScreen({ code }: { code: string }) {
       },
       { replace },
     );
-  }
-  function changeRequest(c: Partial<Pick<StorylineRequest, "compare" | "mode" | "from" | "to">>) {
-    const out: Record<string, string | string[] | undefined> = {};
-    if ("compare" in c) out.compare = c.compare;
-    if ("mode" in c) out.mode = c.mode === "strict" ? "strict" : undefined;
-    if ("from" in c) out.from = c.from;
-    if ("to" in c) out.to = c.to;
-    update(out);
   }
   function setFocus(kind: StorylineFocus, id?: string) {
     update({ focus: id ? focusParam(kind, id) : undefined });
@@ -250,14 +243,14 @@ function StorylineScreen({ code }: { code: string }) {
   }
 
   const anchors = useMemo(() => {
-    const seen = new Map<number, { anchor_id: number; label: string; page_start: number | null }>();
+    const seen = new Map<number, { anchor_id: number; label: string; where: string }>();
     for (const e of chronology.data?.events ?? [])
       for (const a of e.accounts ?? [])
         if (a.source && !seen.has(a.source.anchor_id))
           seen.set(a.source.anchor_id, {
             anchor_id: a.source.anchor_id,
             label: a.source.label,
-            page_start: a.source.page_start,
+            where: sourceWhere(a.source),
           });
     return [...seen.values()];
   }, [chronology.data]);
@@ -332,7 +325,6 @@ function StorylineScreen({ code }: { code: string }) {
       ? "This pattern is not recorded in this case."
       : (pattern.error as Error).message
     : undefined;
-  const laneLabel = (id: string) => data?.lanes.find((l) => l.id === id)?.label ?? id;
 
   const rightTabs = [
     {
@@ -340,39 +332,6 @@ function StorylineScreen({ code }: { code: string }) {
       label: "Event",
       children: (
         <div>
-          {selItem && (
-            <PanelSection title="On this storyline">
-              <div className="an-pad">
-                <PropertyList>
-                  {selLanes.map((it) => (
-                    <Prop key={it.lane} label="Lane">
-                      {[...new Set([laneLabel(it.lane), ...storylineTags(it)])].join(" · ")}
-                    </Prop>
-                  ))}
-                </PropertyList>
-                {selLinks.length > 0 && (
-                  <div className="tl-linked-list">
-                    <div className="cl-meta">Recorded links</div>
-                    {selLinks.map((l) => {
-                      const other = byId.get(l.from === selId ? l.to : l.from);
-                      return (
-                        <button
-                          key={l.id}
-                          type="button"
-                          className="chr-rel"
-                          onClick={() => other && selectItem(other.id)}
-                          disabled={!other}
-                        >
-                          {l.from === selId ? "→ " : "← "}
-                          {l.label}: <span className="num">{other?.date_label}</span> {other?.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </PanelSection>
-          )}
           <TimelineInspector
             code={code}
             event={event.data}
@@ -393,49 +352,23 @@ function StorylineScreen({ code }: { code: string }) {
             onAddAccount={() => eventId && navigate(chronologyEventUrl(code, eventId))}
             onShare={(to) => eventId && share.mutate({ id: eventId, to })}
           />
+          {selItem && <OnStoryline selected={selItem.id} data={data} byId={byId} onSelect={(id) => selectItem(id)} />}
         </div>
       ),
     },
-    ...(patternFocus
-      ? [
-          {
-            key: "pattern",
-            label: "Pattern",
-            children: <PatternPane pattern={pattern.data} loading={pattern.isLoading} error={patternError} ctx={patternCtx} />,
-          },
-        ]
-      : []),
-    { key: "source", label: "Source", children: <SourcePane code={code} /> },
-  ];
-
-  return (
-    <Workspace
-      id="analysis-storyline"
-      limits={{
-        left: { def: 300, max: 480 },
-        right: { def: 440, min: 320, max: 900 },
-      }}
-      reveal={{
-        right: [source.label, source.anchor, eventId].filter(Boolean).join("|") || undefined,
-      }}
-      left={{
-        label: "Focus",
-        title: "Focus",
-        content: (
-          <FocusPanel
+    {
+      key: "pattern",
+      label: "Patterns",
+      children: (
+        <>
+          <PatternList
             code={code}
-            req={req}
-            onFocus={setFocus}
-            onChange={changeRequest}
-            parties={partyOptions}
-            incidents={(incidents.data ?? []).map((i) => ({
-              value: i.local_id,
-              label: `${i.local_id} · ${i.label}`,
-            }))}
+            current={patternFocus}
             patterns={patterns.data}
             patternsLoading={patterns.isLoading}
             patternsError={patterns.isError ? (patterns.error as Error).message : undefined}
             patternHref={patternHref}
+            onFocus={(id) => setFocus("pattern", id)}
             onCreated={(d) => {
               qc.setQueryData(["pattern", code, d.local_id], d);
               qc.invalidateQueries({ queryKey: ["patterns", code] });
@@ -443,56 +376,48 @@ function StorylineScreen({ code }: { code: string }) {
               setRightTab("pattern");
             }}
           />
-        ),
+          {patternFocus && <PatternPane pattern={pattern.data} loading={pattern.isLoading} error={patternError} ctx={patternCtx} />}
+        </>
+      ),
+    },
+    { key: "source", label: "Source", children: <SourcePane code={code} /> },
+  ];
+
+  return (
+    <Workspace
+      id="analysis-storyline"
+      limits={{
+        right: { def: 380, min: 320, max: 900 },
+      }}
+      reveal={{
+        right: [source.label, source.anchor, eventId].filter(Boolean).join("|") || undefined,
       }}
       right={{
         label: "Details and source",
         title: "Details and source",
         tabs: rightTabs,
-        activeTab: rightTabs.some((t) => t.key === rightTab) ? rightTab : "event",
+        activeTab: rightTab,
         onTabChange: (k) => setRightTab(k as RightTab),
       }}
     >
       <div className="an-centre" ref={centre}>
-        <Toolbar>
-          <span className="an-tb-title">Storyline</span>
-          <span className="an-tb-claim tl-tb-lens cl-meta" title={focusText}>
-            {focusText ?? "Choose a focus"}
-          </span>
-          <Tooltip title="Fit the storyline">
-            <Button
-              size="small"
-              icon={<ExpandOutlined />}
-              aria-label="Fit"
-              onClick={() => canvas.current?.fit()}
-              disabled={!placed.length}
-            />
-          </Tooltip>
-          <Button
-            size="small"
-            icon={<ZoomInOutlined />}
-            aria-label="Zoom in"
-            onClick={() => canvas.current?.zoomIn()}
-            disabled={!placed.length}
-          />
-          <Button
-            size="small"
-            icon={<ZoomOutOutlined />}
-            aria-label="Zoom out"
-            onClick={() => canvas.current?.zoomOut()}
-            disabled={!placed.length}
-          />
-          <RefLink to={timelineHref} className="sl-back" title="Back to the timeline, keeping the selection">
-            <span aria-hidden>← </span>Timeline
-          </RefLink>
-        </Toolbar>
+        {/* Timeline and Table go back keeping the selection. */}
+        <TimelineHeader view="storyline" sub={focusText}
+          onView={(v) => navigate(v === "table" ? `${timelineHref}${timelineHref.includes("?") ? "&" : "?"}show=table`
+            : v === "compare" ? `/c/${code}/analysis/compare` : timelineHref)} />
+        <StorylineBar req={req} count={data && placed.length} onFocus={setFocus} onWindow={(w) => update({ from: w.from, to: w.to })}
+          choices={{
+            party: partyOptions,
+            incident: (incidents.data ?? []).map((i) => ({ value: i.local_id, label: `${i.local_id} · ${i.label}` })),
+            pattern: (patterns.data ?? []).map((x) => ({ value: x.local_id, label: `${x.local_id} · ${x.label}` })),
+          }} />
         <div className="an-body tl-body sl-body">
           {!ready ? (
-            <div className="mp-empty">
-              <p>Choose a person or organisation, an incident or a pattern under Focus to follow it over time.</p>
-            </div>
+            <EmptyState title="Choose who or what to follow">
+              Pick a person or organisation, an incident or a pattern in the bar above to see it over time.
+            </EmptyState>
           ) : storyline.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
+            <div className="u5-pad"><Skeleton active /></div>
           ) : storyline.isError ? (
             <Alert
               type={storyline.error instanceof ApiError && storyline.error.status < 500 ? "info" : "error"}
@@ -519,25 +444,32 @@ function StorylineScreen({ code }: { code: string }) {
                   <p className="an-note">Nothing dated to show in this window. Undated items are listed below.</p>
                 )}
               </div>
-              <StorylineCanvas
-                key={focusParam(req.focusKind!, req.focusId!)}
-                ref={canvas}
-                items={placed}
-                lanes={data.lanes}
-                links={data.links}
-                selected={selId}
-                linked={linked}
-                from={req.from}
-                to={req.to}
-                onSelect={(id) => selectItem(id, true)}
-                onRange={(from, to) => update({ from, to }, true)}
-                summary={summary}
-              />
-              <p className="mp-legend">
-                Each lane is one strand of the focus. Hatched with a “month”, “year” or “between” tag: the date is only known that
-                far. “⚠ Disputed”: accounts disagree. Thin arrows: recorded relations between items (listed under Links); a bold
-                arrow with its label touches the selection. Dashed outline: linked to the selection.
-              </p>
+              <div className="cv-wrap">
+                <StorylineCanvas
+                  key={focusParam(req.focusKind!, req.focusId!)}
+                  ref={canvas}
+                  items={placed}
+                  lanes={data.lanes}
+                  links={data.links}
+                  selected={selId}
+                  linked={linked}
+                  from={req.from}
+                  to={req.to}
+                  onSelect={(id) => selectItem(id, true)}
+                  onRange={(from, to) => update({ from, to }, true)}
+                  summary={summary}
+                  code={code}
+                  onOpenIncident={(id) => navigate(patternCtx.incidentHref(id))}
+                />
+                {placed.length > 0 && (
+                  <CanvasControls
+                    label="Storyline controls"
+                    onZoomIn={() => canvas.current?.zoomIn()}
+                    onZoomOut={() => canvas.current?.zoomOut()}
+                    onFit={() => canvas.current?.fit()}
+                  />
+                )}
+              </div>
               <StorylineLists
                 code={code}
                 data={data}
@@ -555,6 +487,7 @@ function StorylineScreen({ code }: { code: string }) {
             </>
           ) : null}
         </div>
+        {data && ready && <StorylineLegend />}
       </div>
     </Workspace>
   );

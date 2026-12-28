@@ -1,0 +1,25 @@
+parties
+Harbourline Foods Inc. | Harbourline | plaintiff
+Ridley Storage Ltd. | Ridley | defendant
+Marta Olsen | Olsen | defendant
+page
+CASE PLAN ORDER
+THIS COURT ORDERS that:
+1. The trial is set for 10 days starting June 7, 2027.
+2. Ridley Storage Ltd. shall:
+(a) produce the temperature logs for May 2025 by February 12, 2027;
+(b) deliver an affidavit describing its search for documents by February 26, 2027; and
+(c) preserve the freezer controller in its present state.
+3. Harbourline must provide particulars of:
+(a) each shipment said to be spoiled;
+(b) the price paid for it; and
+(c) the date it was thrown away,
+on or before March 5, 2027.
+4. Examinations for discovery are limited to seven hours for each party.
+5. The defendants shall share the cost of the mediator equally.
+expect
+2(a) | 2027-02-12 | Ridley Storage Ltd.
+2(b) | 2027-02-26 | Ridley Storage Ltd.
+2(c) | - | Ridley Storage Ltd.
+3 | 2027-03-05 | Harbourline Foods Inc.
+5 | - | -

@@ -2,6 +2,7 @@
 // (server/citations, server/arguments, server/documents version_text).
 
 import { api, ApiError, type RunSummary } from "@caseorg/api-client/api";
+import { shortCitation } from "./cite";
 
 export type Direction = "supports" | "contradicts" | "context";
 
@@ -28,6 +29,9 @@ export interface AnchorSegment {
 export type AnchorLocator =
   | { kind: "pdf_page"; page: number; page_end: number; copy: "reading" | "original" | "fixed"; rendition: number | null }
   | { kind: "image"; page: 1; page_end: 1; copy: "reading" | "original"; rendition: number | null }
+  | { kind: "media"; start_s: number; end_s: number }
+  /** Lines of a plain-text transcript, by printed page and line; page is the place in the stored text. */
+  | { kind: "transcript"; transcript_id: number; label: string; range: string; page: number; page_end: number }
   | {
       kind: "section";
       block_key: string | null;
@@ -36,6 +40,7 @@ export type AnchorLocator =
       heading_path: string[];
       lines: [number, number] | null;
       page_hint: number | null;
+      table_cell?: [number, number, number];
     };
 
 /** Server re-check of a text anchor against the exact stored block it pinned. */
@@ -46,16 +51,19 @@ export interface AnchorAlignment {
 
 export interface Anchor {
   id: number;
-  kind: "text" | "region" | "pages";
+  /** "media": a time range of an audio or video recording (segments are [{start_s, end_s}]). */
+  kind: "text" | "region" | "pages" | "media";
   quote: string;
+  /** A transcript's lines without the file's line numbers, to show instead of `quote`. */
+  words?: string;
   description: string;
   label: string;
   title: string;
   version: number;
   version_kind?: string;
-  /** Null for section anchors (HTML, Markdown). */
-  page_start: number;
-  page_end: number;
+  /** Sections are cited by text offsets, even when the file has a fixed PDF. */
+  page_start: number | null;
+  page_end: number | null;
   segments: AnchorSegment[];
   origin: "embedded" | "ocr" | "mixed" | "transcription";
   origin_label: string;
@@ -65,6 +73,11 @@ export interface Anchor {
   /** e.g. "PDF p. 5", "fixed PDF p. 2", "lines 3–4 (§ Notes)", "image region". */
   locator_label?: string;
   alignment?: AnchorAlignment;
+  /** A recording's transcript reads differently now from the words saved here; "" when it has no words there now. */
+  transcript_change?: { now: string } | null;
+  /** Set while the passage waits for a person, because its document was read again or its file replaced.
+   *  `version` is where it is checked. */
+  review?: { why: "new_reading" | "new_version"; version: number } | null;
   /** The reading (parse) the anchor's text is from; chat anchors pin one. */
   run?: { id: number; generation: number } | null;
 }
@@ -82,6 +95,8 @@ export interface EvidenceUse {
   explanation: string;
   review_status: "draft" | "reviewed";
   quote: string;
+  /** A transcript's lines without the file's line numbers: shown in lists instead of `quote`, never cited. */
+  words?: string;
   label: string;
   version: number;
   /** Null for section anchors (HTML, Markdown, Word sections). */
@@ -92,6 +107,7 @@ export interface EvidenceUse {
   anchor_id: number;
   anchor_kind: Anchor["kind"];
   origin: Anchor["origin"];
+  origin_label?: string;
   segments: AnchorSegment[];
   acquisition_id: number;
   author: string;
@@ -153,7 +169,7 @@ export function pageTextQuery(code: string, label: string, v: number, page: numb
 export function createAnchor(code: string, label: string, v: number, sel: PendingSelection, runId: number) {
   return api<Anchor>(`proceedings/${code}/anchors`, {
     method: "POST",
-    body: JSON.stringify({ label, version: v, run_id: runId, page: sel.page, start: sel.start, end: sel.end }),
+    body: JSON.stringify({ label, version: v, run_id: runId, page: sel.page, start: sel.start, end: sel.end, reuse: true }),
   });
 }
 
@@ -187,6 +203,13 @@ export function createUse(
   body: { claim?: string; proposition?: string; anchor_id: number; direction: Direction; explanation: string },
 ) {
   return api<EvidenceUse>(`proceedings/${code}/evidence-uses`, { method: "POST", body: JSON.stringify(body) });
+}
+
+/** The use that already links the same passage of the same file through another item (a refused link). */
+export function existingUseOf(error: unknown): EvidenceUse | undefined {
+  return error instanceof ApiError && error.data?.code === "same_file_linked"
+    ? (error.data.existing_use as EvidenceUse)
+    : undefined;
 }
 
 export function deleteUse(code: string, id: number) {
@@ -241,11 +264,11 @@ export function readerHref(code: string, label: string, v: number, page?: number
 /** Where a passage is, for people: "PDF p. 5", "lines 3–4 (§ Notes)", "image region". */
 export function anchorWhere(a: Anchor) {
   if (a.locator_label) return a.locator_label;
+  if (!a.page_start) return "section";
   return a.page_start === a.page_end ? `PDF p. ${a.page_start}` : `PDF pp. ${a.page_start}–${a.page_end}`;
 }
 
-export function citationText(a: Anchor, code: string) {
-  const origin = a.origin === "ocr" ? ", OCR text" : a.origin === "mixed" ? ", partly OCR" : "";
-  const link = `${window.location.origin}${readerHref(code, a.label, a.version, a.page_start, a.id)}`;
-  return `“${a.quote || a.description}” (${a.label} v${a.version}, ${anchorWhere(a)}${origin}) ${link}`;
+/** What "Copy citation" puts on the clipboard: “quote” (EV-0012 p. 2). `code` is kept for callers. */
+export function citationText(a: Anchor, _code?: string) {
+  return shortCitation(a);
 }

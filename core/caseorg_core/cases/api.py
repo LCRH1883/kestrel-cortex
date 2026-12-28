@@ -10,13 +10,12 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from caseorg_legal.arguments import services as evidence_services
-from caseorg_legal.arguments.sources import SourceScope
-from caseorg_legal.authorities import services as authority_services
-from caseorg_legal.register.claim_paragraphs import claim_register_paragraphs
 from caseorg_core.chronology import services as chronology_services
 
+from . import claim_order, extensions
+from . import hooks as case_hooks
 from . import parties as party_services
+from .roles import counted, show_kept, with_doubles
 from .groups import claim_sides
 from .models import (
     ClaimIssue,
@@ -53,8 +52,13 @@ class ProceedingSerializer(serializers.ModelSerializer):
         model = Proceeding
         fields = [
             "id", "code", "label", "court_file_number", "court", "registry", "title",
-            "title_is_custom", "notes", "status", "is_synthetic", "parties", "claim_count",
+            "title_is_custom", "notes", "status", "is_synthetic", "parties", "claim_count", "stage", "stage_name",
         ]
+
+    stage_name = serializers.SerializerMethodField()
+
+    def get_stage_name(self, p: Proceeding) -> str:
+        return p.stage.name if p.stage_id else ""
 
 
 class ParagraphRefSerializer(serializers.ModelSerializer):
@@ -91,19 +95,33 @@ class ClaimListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ClaimIssue
-        fields = ["id", "local_id", "title", "status", "advanced_by", "positions", "pleaded_at", "evidence"]
+        fields = [
+            "id", "local_id", "title", "status", "order", "advanced_by", "positions", "pleaded_at", "evidence",
+            "event_count",
+        ]
+
+    event_count = serializers.SerializerMethodField()
+
+    def get_event_count(self, claim: ClaimIssue) -> int:
+        return self.context.get("event_counts", {}).get(claim.id, 0)
 
     def get_positions(self, claim: ClaimIssue) -> list[dict]:
         return [
             {"party_id": p.party_id, "party": p.party.party.display_name, "stance": p.stance}
             for p in claim.positions.all()
+            if p.party.proceeding_id == claim.proceeding_id
+            and (p.paragraph_id is None or p.paragraph_id in self.context["legacy_ids"])
         ]
 
     def get_pleaded_at(self, claim: ClaimIssue) -> str | None:
-        current = [l.paragraph for l in claim.paragraph_links.all() if l.paragraph.version.is_current]
+        current = [
+            link.paragraph for link in claim.paragraph_links.all()
+            if link.paragraph_id in self.context["legacy_ids"] and link.paragraph.version.is_current
+        ]
         if not current:
             reg = [
-                l.paragraph for l in claim.register_paragraph_links.all() if l.paragraph.family_version.is_current
+                link.paragraph for link in claim.register_paragraph_links.all()
+                if link.paragraph_id in self.context["register_ids"] and link.paragraph.family_version.is_current
             ]
             if not reg:
                 return None
@@ -136,9 +154,10 @@ def _claims_queryset():
 def _proceedings_queryset():
     return (
         Proceeding.objects.annotate(claim_count=Count("claims", distinct=True))
+        .select_related("stage")
         .prefetch_related(
-            Prefetch("parties", queryset=ProceedingParty.objects.select_related("party").exclude(
-                role__in=party_services.NOT_A_PARTY_ROLES))
+            Prefetch("parties", queryset=counted(ProceedingParty.objects.select_related("party").exclude(
+                role__in=party_services.NOT_A_PARTY_ROLES)))
         )
     )
 
@@ -317,6 +336,7 @@ def proceedings(request: Request) -> Response:
                 _, err = _attach_party(proceeding, spec)
                 if err:
                     raise ValueError(err)
+            case_hooks.case_started(proceeding, request.user)
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
     except IntegrityError:
@@ -447,8 +467,15 @@ def _create_claim(request: Request, proceeding: Proceeding) -> Response:
             notes=notes or "",
         )
     row = _claims_queryset().get(pk=claim.pk)
-    counts = evidence_services.counts_by_claim(proceeding)
-    return Response(ClaimListSerializer(row, context={"evidence_counts": counts}).data, status=201)
+    return Response(ClaimListSerializer(row, context=_claim_list_context(proceeding, [row])).data, status=201)
+
+
+def _claim_list_context(proceeding, claims):
+    legacy, register = extensions.claim_source_ids(proceeding, claims)
+    return {
+        "legacy_ids": legacy, "register_ids": register, "evidence_counts": extensions.evidence_counts(proceeding),
+        "event_counts": claim_order.event_counts(proceeding),
+    }
 
 
 @api_view(["GET", "POST"])
@@ -465,15 +492,17 @@ def proceeding_claims(request: Request, code: str) -> Response:
         if pp is None:
             qs = qs.none()
         else:
+            same = with_doubles(pp)
             qs = qs.filter(
-                Q(advanced_by_id=pp.id)
-                | Q(party_links__party_id=pp.id)
+                Q(advanced_by_id__in=same)
+                | Q(party_links__party_id__in=same)
                 | Q(party_links__group_id__in=party_services.groups_covering(pp))
             ).distinct()
     if status := request.query_params.get("status"):
         qs = qs.filter(status=status)
-    counts = evidence_services.counts_by_claim(proceeding)
-    return Response(ClaimListSerializer(qs, many=True, context={"evidence_counts": counts}).data)
+    claims = list(qs)
+    show_kept((claims, "advanced_by"), ([p for c in claims for p in c.positions.all()], "party"))
+    return Response(ClaimListSerializer(claims, many=True, context=_claim_list_context(proceeding, claims)).data)
 
 
 @api_view(["GET"])
@@ -484,15 +513,21 @@ def claim_brief(request: Request, code: str, local_id: str) -> Response:
     another proceeding cannot be used to reach it.
     """
     claim = get_object_or_404(_claims_queryset(), proceeding__code=code, local_id=local_id)
+    proceeding = claim.proceeding
+    legacy_ids, _ = extensions.claim_source_ids(proceeding, [claim])
     paragraphs = sorted(
-        (l.paragraph for l in claim.paragraph_links.all()),
+        (link.paragraph for link in claim.paragraph_links.all() if link.paragraph_id in legacy_ids),
         key=lambda p: (not p.version.is_current, p.version.filed_on or p.version.created_at.date()),
     )
-    proceeding = claim.proceeding
-    uses = evidence_services.visible_uses(proceeding, claim=claim)
-    sc = SourceScope(proceeding)
-    arguments = evidence_services.arguments_for(proceeding, request.user, claim=claim)
-    authorities = authority_services.uses_for_claim(proceeding, claim, sc)
+    positions = [
+        position for position in claim.positions.all()
+        if position.party.proceeding_id == proceeding.id and (position.paragraph_id is None or position.paragraph_id in legacy_ids)
+    ]
+    show_kept(([claim], "advanced_by"), (positions, "party"))
+    targets, rows, uses, requires_fact = extensions.worksheet_evidence(claim, request.user)
+    sc = extensions.source_scope(proceeding)
+    arguments = extensions.arguments_for(proceeding, request.user, claim=claim)
+    authorities = extensions.authorities_for_claim(proceeding, claim, sc)
     events = chronology_services.claim_events(proceeding, claim)
     return Response(
         {
@@ -506,21 +541,23 @@ def claim_brief(request: Request, code: str, local_id: str) -> Response:
             "sides": claim_sides(claim),
             "pleaded": ParagraphRefSerializer(paragraphs, many=True).data,
             # Paragraphs of imported pleadings (document register) linked to this allegation.
-            "register_pleaded": claim_register_paragraphs(claim, {p.id for p in paragraphs}),
-            "positions": PositionSerializer(claim.positions.all(), many=True).data,
+            "register_pleaded": extensions.claim_register_paragraphs(claim, {p.id for p in paragraphs}),
+            "positions": PositionSerializer(positions, many=True).data,
             # Each use carries "paper": the binder leaves in this proceeding that print its page.
-            "evidence_uses": [evidence_services.use_payload_with_paper(u, request.user) for u in uses],
+            "evidence_targets": targets,
+            "evidence_requires_fact": requires_fact,
+            "evidence_uses": rows,
             "arguments": arguments,
             "authorities": authorities,
             "events": events,
-            "gaps": _gaps(claim, uses, arguments, authorities, events),
+            "gaps": _gaps(positions, uses, arguments, authorities, events),
         }
     )
 
 
-def _gaps(claim: ClaimIssue, uses: list, arguments: list, authorities: list, events: list) -> list[str]:
+def _gaps(positions: list[Position], uses: list, arguments: list, authorities: list, events: list) -> list[str]:
     gaps = [] if uses else ["No evidence linked yet"]
-    if any(p.stance == Position.Stance.NOT_ANSWERED for p in claim.positions.all()):
+    if any(p.stance == Position.Stance.NOT_ANSWERED for p in positions):
         gaps.append("A party has not answered this allegation")
     if uses and not any(u.direction == "contradicts" for u in uses):
         gaps.append("No contrary evidence linked: check what the other side relies on")

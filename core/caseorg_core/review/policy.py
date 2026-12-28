@@ -74,6 +74,7 @@ from django.utils import timezone
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents.models import Acquisition, DocumentVersion, EvidenceItem, FamilyLink, UseGrant
+from caseorg_core.platform.access import READ_EVIDENCE, can
 
 from .models import PrivilegeAssessment, Restriction
 
@@ -172,15 +173,67 @@ def granted_acquisitions(proceeding: Proceeding) -> QuerySet[Acquisition]:
     return Acquisition.objects.filter(Exists(approved_grants(proceeding).filter(acquisition=OuterRef("pk"))))
 
 
-def ui_acquisitions(proceeding: Proceeding, *, review_mode: bool = False) -> QuerySet[Acquisition]:
-    """What documents.scope exposes for ordinary case work: rules (a), (d), (e). Items in the Trash are hidden."""
+def _ui_candidate_acquisitions(proceeding, *, review_mode=False):
     qs = granted_acquisitions(proceeding).filter(evidence_item__trashed_at__isnull=True)
-    if not review_mode:
-        qs = qs.filter(not_sealed_acquisitions(proceeding))
-    return qs
+    return qs if review_mode else qs.filter(not_sealed_acquisitions(proceeding))
+
+
+def ui_acquisitions(proceeding: Proceeding, *, review_mode: bool = False) -> QuerySet[Acquisition]:
+    """What documents.scope exposes for ordinary case work, including exact source access for derivatives."""
+    qs = _ui_candidate_acquisitions(proceeding, review_mode=review_mode)
+    derived = DocumentVersion.objects.filter(requires_parent_access=True).filter(Exists(qs.filter(
+        evidence_item_id=OuterRef("evidence_item_id"), blob_id=OuterRef("blob_id"),
+    ))).select_related("parent")
+    blocked = [
+        Q(evidence_item_id=version.evidence_item_id, blob_id=version.blob_id)
+        for version in derived.iterator() if _source_denial(proceeding, version, UI) is not None
+    ]
+    return qs.exclude(Q(*blocked, _connector=Q.OR)) if blocked else qs
 
 
 # ---------------------------------------------------------------- decide
+
+
+def readable_versions(actor, proceeding, versions, destination):
+    """Bulk allow/deny for scoped versions. Match the same copy's grant, restrictions and assessments.
+
+    UI and AI only. Family notices and private-use flags do not deny access here.
+    Call decide() for the reasons or to check a single source again before use.
+    """
+    if not proceeding or not can(actor, READ_EVIDENCE, proceeding):
+        return versions.none()
+    if destination not in (UI, LOCAL_AI, HOSTED_AI):
+        raise ValueError("Unsupported destination for bulk evidence reads")
+    acquisitions = ui_acquisitions(proceeding) if destination == UI else _ui_candidate_acquisitions(proceeding)
+    copies = acquisitions.filter(evidence_item_id=OuterRef("evidence_item_id"), blob_id=OuterRef("blob_id"))
+    if destination == HOSTED_AI or (
+        destination == LOCAL_AI and not getattr(settings, "REVIEW_POLICY_LOCAL_AI_PROTECTED", False)
+    ):
+        restrictions = active_restrictions(proceeding)
+        if destination == LOCAL_AI:
+            restrictions = restrictions.filter(audience=Restriction.Audience.ALL)
+        copies = copies.exclude(Exists(restrictions.filter(
+            Q(acquisition_id=OuterRef("pk")) | Q(item_id=OuterRef("evidence_item_id"))
+        )))
+    if destination == HOSTED_AI:
+        # This subquery sits inside the acquisition query, two levels below the version.
+        holds = current_assessments().filter(
+            Q(acquisition__isnull=True) | Q(acquisition_id=OuterRef("pk")),
+            Q(proceeding__isnull=True) | Q(proceeding=proceeding),
+            Q(version__isnull=True) | Q(version_id=OuterRef(OuterRef("pk"))),
+            item_id=OuterRef("evidence_item_id"), state__in=PrivilegeAssessment.HOLDING,
+        )
+        copies = copies.exclude(Exists(holds))
+    visible = versions.filter(Exists(copies))
+    if destination == UI:
+        return visible
+    # Normal versions stay on the bulk query. A derived version needs its
+    # exact source chain checked against the same destination.
+    blocked = [
+        v.pk for v in visible.filter(requires_parent_access=True).select_related("parent").iterator()
+        if _source_denial(proceeding, v, destination) is not None
+    ]
+    return visible.exclude(pk__in=blocked)
 
 
 def decide(
@@ -191,12 +244,13 @@ def decide(
     version: DocumentVersion | None = None,
     acquisition: Acquisition | None = None,
     destination: str = UI,
+    # Accepted for older callers only. Historical waivers never authorize access.
     override_item_ids: set[int] | frozenset[int] | None = None,
     override_version_ids: set[int] | frozenset[int] | None = None,
 ) -> Decision:
     if destination not in DESTINATIONS:
         raise ValueError(f"Unknown destination {destination!r}")
-    if actor is None or not getattr(actor, "is_authenticated", False):
+    if not can(actor, READ_EVIDENCE, proceeding):
         return Decision(False, NOT_AUTHENTICATED)
     return _decide(
         proceeding,
@@ -204,31 +258,7 @@ def decide(
         version=version,
         acquisition=acquisition,
         destination=destination,
-        override_item_ids=override_item_ids,
-        override_version_ids=override_version_ids,
     )
-
-
-def _is_overridden(
-    acq: Acquisition,
-    version: DocumentVersion | None,
-    destination: str,
-    override_item_ids: set[int] | frozenset[int] | None,
-    override_version_ids: set[int] | frozenset[int] | None,
-) -> bool:
-    if destination != HOSTED_AI:
-        return False
-    if override_item_ids and acq.evidence_item_id in override_item_ids:
-        return True
-    if override_version_ids:
-        if version is not None:
-            return version.id in override_version_ids
-        return DocumentVersion.objects.filter(
-            id__in=override_version_ids,
-            evidence_item_id=acq.evidence_item_id,
-            blob_id=acq.blob_id,
-        ).exists()
-    return False
 
 
 def _decide(
@@ -238,8 +268,7 @@ def _decide(
     version=None,
     acquisition=None,
     destination=UI,
-    override_item_ids: set[int] | frozenset[int] | None = None,
-    override_version_ids: set[int] | frozenset[int] | None = None,
+    check_sources=True,
 ) -> Decision:
     candidates = _candidates(item, version, acquisition)
 
@@ -255,18 +284,44 @@ def _decide(
     if not granted:
         return Decision(False, NO_GRANT)
 
-    results = [
-        _apply(
-            _evaluate(a, proceeding, version),
-            destination,
-            override_allowed=_is_overridden(a, version, destination, override_item_ids, override_version_ids),
-        )
-        for a in granted
-    ]
+    # Derivatives retain the source's current restrictions and require an
+    # independently approved grant for their own bytes.
+    if version is not None:
+        inherited = _source_denial(proceeding, version, destination) if check_sources else None
+        if inherited is not None:
+            return inherited
+        source_by_blob = {}
+    else:
+        source_by_blob = {
+            (v.evidence_item_id, v.blob_id): v
+            for v in DocumentVersion.objects.filter(
+                evidence_item_id=granted[0].evidence_item_id,
+                blob_id__in=[a.blob_id for a in granted],
+                requires_parent_access=True,
+            ).select_related("parent")
+        }
+    results = []
+    for candidate in granted:
+        derivative = source_by_blob.get((candidate.evidence_item_id, candidate.blob_id))
+        inherited = _source_denial(proceeding, derivative, destination) if derivative else None
+        decision = _apply(_evaluate(candidate, proceeding, version), destination) if inherited is None else inherited
+        results.append(decision)
     allowed = [d for d in results if d.allowed]
     if allowed:
         return min(allowed, key=lambda d: (len(d.flags), d.acquisition_id or 0))
     return min(results, key=lambda d: PRIORITY.index(d.reason_code) if d.reason_code in PRIORITY else 99)
+
+
+def _source_denial(proceeding, version, destination):
+    while version.requires_parent_access:
+        parent = version.parent
+        if parent is None or parent.evidence_item_id != version.evidence_item_id or parent.number >= version.number:
+            return Decision(False, NO_GRANT)
+        decision = _decide(proceeding, version=parent, destination=destination, check_sources=False)
+        if not decision.allowed:
+            return Decision(False, decision.reason_code, decision.flags)
+        version = parent
+    return None
 
 
 def _candidates(item, version, acquisition) -> list[Acquisition]:
@@ -349,7 +404,7 @@ def _evaluate(acq: Acquisition, proceeding: Proceeding | None, version: Document
     )
 
 
-def _apply(state: _State, destination: str, *, override_allowed: bool = False) -> Decision:
+def _apply(state: _State, destination: str) -> Decision:
     acq_id = state.acquisition.id
     flags = state.flags
 
@@ -378,10 +433,6 @@ def _apply(state: _State, destination: str, *, override_allowed: bool = False) -
         return allow()
 
     # HOSTED_AI and EXPORT_SHARED: fail closed on anything protected.
-    # An explicit per-run override (HOSTED_AI only) lifts privilege and non-sealed
-    # restrictions for the named items/versions while preserving their flags.
-    if destination == HOSTED_AI and override_allowed:
-        return allow()
     if state.privilege:
         return deny(state.privilege)
     if state.restricted_shared:
@@ -679,8 +730,10 @@ def marked_in_anchor(anchor) -> list[int]:
 
     if anchor is None or anchor.run_id is None:
         return []
-    block_ids = [s.get("block_id") for s in anchor.segments or [] if s.get("block_id")]
-    seqs = list(ChatMessage.objects.filter(run_id=anchor.run_id, block_id__in=block_ids).values_list("seq", flat=True))
+    block_keys = [s["block_key"] for s in anchor.segments or [] if s.get("block_key")]
+    seqs = list(ChatMessage.objects.filter(
+        run_id=anchor.run_id, block__run_id=anchor.run_id, block__block_key__in=block_keys,
+    ).values_list("seq", flat=True))
     if not seqs:
         return []
     source = _chat_of(anchor.version_id)

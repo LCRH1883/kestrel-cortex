@@ -9,7 +9,7 @@ from django.contrib.auth import authenticate, get_user_model, login, logout, upd
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connection
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -21,6 +21,8 @@ from rest_framework.response import Response
 from caseorg_core import audit
 from caseorg_core.audit import actions
 
+from . import network_share, session_limits, sign_in_wait, two_step
+from .disk_encryption import disk_encryption_checks
 from .tool_health import tool_checks
 
 
@@ -30,22 +32,58 @@ from .tool_health import tool_checks
 def session(request: Request) -> Response:
     user = request.user
     if user and user.is_authenticated:
-        return Response({"authenticated": True, "username": user.get_username(), "needs_setup": False})
+        from caseorg_core.platform import version
+
+        # server_owner: may install server updates (Settings › General asks only then, so others get no 403).
+        response = Response({"authenticated": True, "username": user.get_username(), "needs_setup": False,
+                             "server_owner": version.EDITION == "server" and user.is_superuser,
+                             "limits": session_limits.state(request)})
+        # Also here, so a browser signed in before this existed, or after a change of name, is known too.
+        sign_in_wait.remember_browser(request, response, user)
+        return response
     return Response({"authenticated": False, "needs_setup": not get_user_model().objects.exists()})
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def login_view(request: Request) -> Response:
+    username = request.data.get("username", "")
+    attempt = sign_in_wait.begin_sign_in(request, username)
+    if attempt.wait_s:
+        return _must_wait(attempt)
     user = authenticate(
         request,
-        username=request.data.get("username", ""),
+        username=username,
         password=request.data.get("password", ""),
     )
     if user is None:
         return Response({"detail": "Incorrect username or password."}, status=400)
+    attempt.succeeded()
+    refused = two_step.refuse_sign_in(request, user)
+    if refused is not None:
+        return refused
     login(request, user)
-    return Response({"authenticated": True, "username": user.get_username()})
+    response = Response({"authenticated": True, "username": user.get_username()})
+    sign_in_wait.remember_browser(request, response, user, two_step.enrolment(user))
+    return response
+
+
+def _must_wait(attempt: sign_in_wait.Attempt) -> Response:
+    return Response(sign_in_wait.refusal(attempt), status=429, headers={"Retry-After": str(attempt.wait_s)})
+
+
+def _wrong_current_password(request: Request, password) -> Response | None:
+    """The refusal when the signed-in user's current password is wrong or must wait; None when it is right."""
+    wrong = Response({"detail": "Current password is incorrect."}, status=400)
+    if not password:
+        return wrong
+    attempt = sign_in_wait.begin_password_check(request, request.user)
+    if attempt.wait_s:
+        return _must_wait(attempt)
+    if not request.user.check_password(password):
+        return wrong
+    attempt.succeeded()
+    return None
 
 
 @api_view(["POST"])
@@ -75,6 +113,7 @@ def meta(request: Request) -> Response:
         {
             "version": version.APP_VERSION,
             "edition": version.EDITION,
+            "shared": network_share.is_shared(),
             "api_version": version.API_VERSION,
             "sync_protocol": version.SYNC_PROTOCOL,
             "commit": version.GIT_COMMIT,
@@ -166,14 +205,15 @@ def health(request: Request) -> Response:
     try:
         vault.mkdir(parents=True, exist_ok=True)
         probe = vault / ".write-probe"
-        probe.write_text("ok")
-        probe.unlink()
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)  # the share process may be checking too
         free_gb = shutil.disk_usage(vault).free / 1e9
         checks["vault"] = {"ok": True, "detail": f"{vault} writable, {free_gb:.1f} GB free"}
     except OSError as exc:
         checks["vault"] = {"ok": False, "detail": f"{vault}: {exc.strerror}"}
 
     from caseorg_core.ai.services.agent_data_dir import configured_agent_dir, data_dir_problem
+    from caseorg_core.ai.services.agent_health import agent_checks
 
     agent_problem = data_dir_problem()
     checks["agent_data"] = {
@@ -181,7 +221,9 @@ def health(request: Request) -> Response:
         "detail": agent_problem or f"AI agent data folder {configured_agent_dir()} is outside the vault and backups",
     }
 
+    checks.update(disk_encryption_checks())
     checks.update(tool_checks())
+    checks.update(agent_checks())
 
     checks["ai"] = {"ok": True, "detail": "Not configured (optional)"}
 
@@ -257,8 +299,9 @@ def account_change_username_view(request: Request) -> Response:
     """Change the signed-in user's username after verifying their current password."""
     user = request.user
     current_password = request.data.get("current_password") or ""
-    if not current_password or not user.check_password(current_password):
-        return Response({"detail": "Current password is incorrect."}, status=400)
+    refused = _wrong_current_password(request, current_password)
+    if refused is not None:
+        return refused
 
     new_username = str(request.data.get("username") or "").strip()
     if not new_username:
@@ -295,8 +338,9 @@ def account_change_password_view(request: Request) -> Response:
     new_password = request.data.get("new_password") or ""
     confirm_password = request.data.get("confirm_password")
 
-    if not current_password or not user.check_password(current_password):
-        return Response({"detail": "Current password is incorrect."}, status=400)
+    refused = _wrong_current_password(request, current_password)
+    if refused is not None:
+        return refused
     if not new_password:
         return Response({"detail": "New password is required."}, status=400)
     if confirm_password is not None and new_password != confirm_password:
@@ -315,6 +359,7 @@ def account_change_password_view(request: Request) -> Response:
     user.set_password(new_password)
     user.save(update_fields=["password"])
     update_session_auth_hash(request, user)
+    session_limits.end_others(user, keep=request.session.session_key)
     audit.record(user, actions.ACCOUNT_PASSWORD, target=("user", user.pk, user.get_username()))
     return Response({"ok": True, "username": user.get_username()})
 
@@ -345,13 +390,10 @@ def backups_schedule_view(request: Request) -> Response:
             return Response({"detail": f"Invalid frequency. Choose one of: {', '.join(sorted(valid))}."}, status=400)
         cfg.frequency = freq
     if "retention_count" in data:
-        try:
-            count = int(data["retention_count"])
-        except (TypeError, ValueError):
-            return Response({"detail": "retention_count must be an integer between 1 and 365."}, status=400)
-        if not 1 <= count <= 365:
-            return Response({"detail": "retention_count must be between 1 and 365."}, status=400)
-        cfg.retention_count = count
+        count = str(data["retention_count"])
+        if count not in ("1", "2"):
+            return Response({"detail": "Choose 1 or 2 backups to keep."}, status=400)
+        cfg.retention_count = int(count)
     # Backups always include evidence and files (vault + connected drives).
     cfg.include_vault = True
     if "backup_dir" in data:
@@ -411,6 +453,19 @@ def backups_download_view(request: Request, backup_id: int) -> FileResponse | Re
     )
 
 
+@api_view(["POST"])
+def backups_check_view(request: Request, backup_id: int) -> Response:
+    """Read a stored backup to the end and say whether it is good (staff). Nothing is changed."""
+    from rest_framework.exceptions import PermissionDenied
+
+    from caseorg_core.platform import backups
+    from caseorg_core.platform.models import BackupRecord
+
+    if not request.user.is_staff:
+        raise PermissionDenied("Only staff can check a backup.")
+    return Response(backups.check_backup(get_object_or_404(BackupRecord, pk=backup_id), user=request.user))
+
+
 @api_view(["DELETE"])
 def backups_delete_view(request: Request, backup_id: int) -> Response:
     """Delete a stored backup archive and its record.
@@ -444,7 +499,7 @@ def backups_delete_view(request: Request, backup_id: int) -> Response:
 @api_view(["GET"])
 def updates_status_view(request: Request) -> Response:
     """Return version, schema status, and recent AppUpgrade history for Settings."""
-    from caseorg_core.platform import version
+    from caseorg_core.platform import newer_version, version
     from caseorg_core.platform.models import AppUpgrade
 
     try:
@@ -479,6 +534,8 @@ def updates_status_view(request: Request) -> Response:
             "commit": version.GIT_COMMIT,
             "schema": schema,
             "history": history,
+            # Before an upgrade has run, the columns this reads may not exist yet.
+            "newer": newer_version.newer(request.user) if schema["status"] == "up_to_date" else None,
         }
     )
 
@@ -491,30 +548,26 @@ def diagnostics_view(request: Request) -> Response:
     """Settings → Diagnostics (staff): recent errors from the local error log, and what the desktop app restarted."""
     from rest_framework.exceptions import PermissionDenied
 
-    from . import resilience
+    from . import diagnostics_report, resilience
 
     if not request.user.is_staff:
         raise PermissionDenied("Only staff can see diagnostics.")
-    restarts = []
-    data_dir = getattr(settings, "DATA_DIR", None)
-    if data_dir:
-        from pathlib import Path
-
-        desktop_log = Path(data_dir) / "logs" / "desktop.log"
-        try:
-            lines = desktop_log.read_text(encoding="utf-8", errors="replace").splitlines()[-4000:]
-        except OSError:
-            lines = []
-        for line in reversed(lines):
-            if "[watchdog]" in line:
-                at, _, text = line.partition("] ")
-                restarts.append({"at": at.lstrip("["), "text": text.replace("[watchdog] ", "", 1)})
-                if len(restarts) >= 50:
-                    break
     try:
         with connection.cursor() as cur:
             cur.execute("SELECT 1")
         database_ok = True
     except Exception:  # noqa: BLE001
         database_ok = False
-    return Response({"database_ok": database_ok, "errors": resilience.recent(50), "restarts": restarts})
+    return Response({"database_ok": database_ok, "errors": resilience.recent(50), "restarts": diagnostics_report.restarts()})
+
+
+@api_view(["GET"])
+def diagnostics_report_view(request: Request) -> HttpResponse:
+    """Settings → Diagnostics → Copy report (staff): plain text without names, file names or addresses."""
+    from rest_framework.exceptions import PermissionDenied
+
+    from . import diagnostics_report
+
+    if not request.user.is_staff:
+        raise PermissionDenied("Only staff can see diagnostics.")
+    return HttpResponse(diagnostics_report.build(), content_type="text/plain; charset=utf-8")

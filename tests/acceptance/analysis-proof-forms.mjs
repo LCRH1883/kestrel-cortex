@@ -68,11 +68,13 @@ let created = null; // local id of the step this run created
 let challengeId = null;
 
 try {
-  // 1. Open the map; nothing selected shows the legend and "Add a reasoning step".
+  // 1. Open the map; the header offers "Add reasoning step" and the map says how it is read.
   await page.goto(`${base}/c/C1/analysis/proof?claim=A12`);
   await page.getByText("What this map shows").first().waitFor({ timeout: 30000 });
-  check("overview shows a legend in words", (await page.getByText("Jointly required", { exact: false }).count()) > 0);
-  check("overview offers Add a reasoning step", (await page.getByRole("button", { name: "Add a reasoning step" }).count()) === 1);
+  await page.getByRole("button", { name: "How to read this map" }).click();
+  check("the map explains its boxes and lines in words", (await page.locator(".pf-reading").innerText()).includes("Jointly required"));
+  await page.getByRole("button", { name: "How to read this map" }).click();
+  check("header offers Add reasoning step", (await page.getByRole("button", { name: "Add reasoning step" }).count()) === 1);
   check("no cards", (await page.locator(".ant-card").count()) === 0);
   await page.screenshot({ path: `${out}/proof-forms-1-overview.png` });
 
@@ -84,7 +86,8 @@ try {
     check("element selected on the canvas", true);
   }
   else {
-    await page.getByText("Table", { exact: true }).click();
+    await page.getByRole("button", { name: "View: Map" }).click();
+    await page.getByRole("menuitem", { name: "Table" }).click();
     await page.locator("tr", { hasText: element.label }).first().click();
   }
   const concludeHere = page.getByRole("button", { name: "Add a reasoning step concluding here" });
@@ -96,7 +99,8 @@ try {
   await concludeHere.click();
   const form = page.getByRole("form", { name: "New reasoning step" });
   await form.waitFor();
-  check("conclusion prefilled with the element", (await form.locator(".ant-select").filter({ hasText: element.label.slice(0, 30) }).count()) > 0);
+  const prefilled = form.locator(".ant-select").filter({ hasText: element.label.slice(0, 30) }).first();
+  check("conclusion prefilled with the element", await prefilled.waitFor({ timeout: 10000 }).then(() => true, () => false));
   check("form says it is saved as proposed, not a finding", (await form.getByText(/Saved as “proposed”.*not a finding/).count()) === 1);
   await form.getByLabel("Reasoning", { exact: true }).fill(`Acceptance check: ${p1.local_id} and ${p2.local_id} together lead to the element.`);
   await pick(form, "Add premise to group A", p1.local_id);
@@ -118,13 +122,14 @@ try {
   check("source cited", body.sources.length === 1 && body.sources[0].evidence_use_id === cited.id);
 
   // The new step is selected and shown.
-  await page.getByText(`Reasoning step ${created}`).first().waitFor({ timeout: 15000 });
+  await page.locator(".item-top .id", { hasText: created }).waitFor({ timeout: 15000 });
   check("new step selected in the inspector", true, created);
   check("group shown in words", (await page.getByText("Jointly required").count()) > 0);
   await page.screenshot({ path: `${out}/proof-forms-4-step.png` });
 
   // 4. Challenge one premise (contrary premise), raised by nothing in particular, put forward by the defendant.
-  await page.getByRole("button", { name: "Challenge this premise" }).first().click();
+  await page.getByRole("button", { name: /^More actions for the premise/ }).first().click();
+  await page.getByRole("menuitem", { name: "Challenge this premise…" }).click();
   const cform = page.getByRole("form", { name: `Challenge ${created}` });
   await cform.waitFor();
   check("challenge form explains it is not a finding", (await cform.getByText(/does not decide the claim/).count()) === 1);
@@ -159,21 +164,23 @@ try {
   if (challengeId) {
     await page.locator(".pfi-challenge-row button").first().click();
     await page.getByText("Contrary premise").first().waitFor();
-    await page.locator(".pfi-inspector button.cl-act", { hasText: /^\s*Delete\s*$/ }).click();
+    await page.getByRole("button", { name: "More actions for this challenge" }).click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith(`/api/${A}/challenges/${challengeId}`) && r.request().method() === "DELETE"),
-      page.locator(".ant-popconfirm-buttons .ant-btn-primary").click(),
+      page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click(),
     ]);
     const gone = await ctx.request.get(`${base}/api/${A}/challenges/${challengeId}`);
     check("challenge deleted via inspector", gone.status() === 404, String(gone.status()));
     if (gone.status() === 404) challengeId = null;
   }
   await page.goto(`${base}/c/C1/analysis/proof?claim=A12&sel=${encodeURIComponent(`inference:${body.id}`)}`);
-  await page.getByText(`Reasoning step ${created}`).first().waitFor({ timeout: 20000 });
-  await page.locator(".pfi-inspector button.cl-act", { hasText: /^\s*Delete\s*$/ }).click();
+  await page.locator(".item-top .id", { hasText: created }).waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: `More actions for ${created}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith(`/api/${A}/inferences/${created}`) && r.request().method() === "DELETE"),
-    page.locator(".ant-popconfirm-buttons .ant-btn-primary").click(),
+    page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click(),
   ]);
   const goneStep = await ctx.request.get(`${base}/api/${A}/inferences/${created}`);
   check("step deleted via inspector", goneStep.status() === 404, String(goneStep.status()));

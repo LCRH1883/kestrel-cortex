@@ -1,0 +1,61 @@
+# Synthetic dated sentences. Fixed document header for the importer.
+
+= eventko01 holdout
+letter | 2026-12-26 | 2024-06-14 | 오민호 씨는 2024년 6월 14일 저녁에 회의록을 이메일로 보냈다.
+
+= eventko02 holdout
+letter | 2026-12-26 | none:notevent | 민태호는 2025년 2월 17일에 서류를 제출했는지 기억하지 못합니다.
+
+= eventko03 holdout
+letter | 2026-12-26 | 2025-05-09 | 강서준이 마지막으로 가게에 들른 것은 2025년 5월 9일이다.
+
+= eventko04 holdout
+letter | 2026-12-26 | 2024-03-22 | 김하린은 2024년 3월 22일에 관리실에 열쇠를 맡겼습니다.
+
+= eventko05 holdout
+letter | 2026-12-26 | 2024-11-07 | 정은유는 2024년 11월 7일 오후에 원본 영수증을 돌려줬다.
+
+= eventko06 holdout
+letter | 2026-12-26 | 2025-08-13 | 최다온 씨가 수리비를 송금한 날은 2025년 8월 13일이었어요.
+
+= eventko07 holdout
+letter | 2026-12-26 | 2023-12-19 | 2023년 12월 19일, 임도겸이 주차장 입구에서 깨진 유리 조각을 발견했다.
+
+= eventko08 holdout
+letter | 2026-12-26 | 2023-04-05 | 2023년 4월 5일 오전 아홉 시에 박예찬이 창고 문을 열었다.
+
+= eventko09 holdout
+letter | 2026-12-26 | none:notevent | 장시온은 2028년 8월 19일에 설명회에 참석할 수도 있어요.
+
+= eventko10 holdout
+letter | 2026-12-26 | none:notevent | 박현준은 2024년 5월 21일에 차를 운전하지 않았습니다.
+
+= eventko11 holdout
+letter | 2026-12-26 | none:notevent | 서유나의 편지 상단에는 2024년 10월 2일이라는 날짜가 적혀 있다.
+
+= eventko12 holdout
+letter | 2026-12-26 | 2025-01-08 | 한소율은 2025년 1월 8일에 택배 기사에게 상자를 건넸습니다.
+
+= eventko13 holdout
+letter | 2026-12-26 | 2025-10-23 | 조유림은 2025-10-23에 점검표에 서명했다.
+
+= eventko14 holdout
+letter | 2026-12-26 | none:notevent | 정수아가 받은 견적서의 기재 날짜는 2023년 11월 8일이다.
+
+= eventko15 holdout
+letter | 2026-12-26 | 2023-07-17 | 2023년 7월 17일 아침에 윤건우가 전시대 높이를 쟀습니다.
+
+= eventko16 holdout
+letter | 2026-12-26 | none:notevent | 홍세린은 2028년 1월 14일까지 공사를 마치고 싶어 한다.
+
+= eventko17 holdout
+letter | 2026-12-26 | 2024-02-29 | 2024년 2월 29일에 이지아 씨가 대여한 카메라를 반납했어요.
+
+= eventko18 holdout
+letter | 2026-12-26 | 2023-09-26 | 문해진은 2023년 9월 26일 오후 3시쯤 현장 사진을 찍었다.
+
+= eventko19 holdout
+letter | 2026-12-26 | none:notevent | 2025년 3월 6일로 잡혀 있던 차지한의 면담은 취소됐다.
+
+= eventko20 holdout
+letter | 2026-12-26 | none:notevent | 이예솔 씨는 2028년 4월 12일에 작업장을 방문할 예정이다.

@@ -25,7 +25,7 @@ ALL_AB = ["0:1", "0:2", "0:3", "1:1", "1:2", "0:4", "1:3"]
 
 def _chat(client, text, name, proceeding="C1"):
     result = upload(client, text, name=name, proceeding=proceeding, timezone="UTC", timezone_confirmed="true")
-    run = process(source_for(result["label"]))
+    run = process(source_for(result["label"], proceeding=proceeding))
     assert run.status == ExtractionRun.Status.READY, (run.failed_step, run.error)
     return result["label"]
 
@@ -254,6 +254,14 @@ def test_clock_correction_log_and_validation(client, two):
 @pytest.fixture
 def hidden(client, two):
     """A chat in the Inbox and one in proceeding C2: neither is visible in C1."""
+    from caseorg_core.cases.models import Proceeding
+    from caseorg_core.documents import numbering
+
+    # Advance inbox and C2 per-case counters past C1's labels so their labels are absent from C1.
+    c2 = Proceeding.objects.get(code="C2")
+    for _ in range(2):
+        numbering.next_label("", proceeding=None)
+        numbering.next_label("", proceeding=c2)
     inbox = _chat(client, CHAT_B.replace("Thanks", "Thank you"), "WhatsApp Chat - Inbox.txt", proceeding="")
     other = _chat(client, CHAT_A.replace("Morning", "Evening"), "WhatsApp Chat - Other.txt", proceeding="C2")
     return inbox, other
@@ -295,3 +303,53 @@ def test_counts_never_include_hidden_chats(client, two, hidden):
     assert listed[0]["columns"] == [a] and listed[0]["hidden_columns"] == 2
     body = client.get(f"{P}/views").content.decode()
     assert inbox not in body and other not in body
+
+
+# ------------------------------------------------------------------ private imports
+
+
+def _review(client, text, name="Private.txt"):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    resp = client.post(f"{P}/reviews", {"file": SimpleUploadedFile(name, text.encode())}, format="multipart")
+    assert resp.status_code == 201, resp.content
+    return f"review:{resp.data['id']}"
+
+
+def test_private_imports_side_by_side_with_filed_chat(client, two):
+    a, _ = two
+    r = _review(client, CHAT_B)
+    resp = tl(client, [a, r])
+    assert ids(resp) == ALL_AB
+    data = resp.json()
+    assert data["columns"][1]["private"] is True and data["columns"][1]["platform_label"] == "Private import"
+    assert data["columns"][1]["message_count"] == 3
+    assert data["messages"][3]["at"] == "2024-10-13T10:05:00Z" and data["messages"][3]["name"] == "Cy Moreau"
+    # Colour keys match the import's People & colours: every private sender is listed, each message names one.
+    keys = {s["key"] for s in data["columns"][1]["senders"]}
+    private = [m for m in data["messages"] if m["col"] == 1 and m["kind"] != "system"]
+    assert private and all(m["sender_key"] in keys for m in private)
+    assert all("sender_key" not in m for m in data["messages"] if m["col"] == 0)
+    # Keyset pages and jumps work the same way.
+    first = tl(client, [a, r], limit=3).json()
+    rest = tl(client, [a, r], after=first["after_cursor"]).json()
+    assert [m["id"] for m in first["messages"] + rest["messages"]] == ALL_AB
+    assert tl(client, [a, r], around_msg="1:2", limit=2).json()["anchor"] == "1:2"
+    found = client.get(f"{P}/timeline/search", {"sources": f"{a},{r}", "q": "budget"}).json()
+    assert [h["id"] for h in found["hits"]] == ["0:2", "0:3", "1:1"] and found["total"] == 3
+    days = client.get(f"{P}/density", {"sources": r, "tz": "UTC"}).json()["buckets"]
+    assert days == [{"start": "2024-10-13", "counts": [2]}, {"start": "2024-10-15", "counts": [1]}]
+
+
+def test_private_import_hides_blocked_messages_and_other_owners(client):
+    from django.contrib.auth import get_user_model
+
+    from caseorg_core.chats.models import ChatReview
+
+    r = _review(client, CHAT_A)
+    pk = int(r.split(":")[1])
+    ChatReview.objects.filter(pk=pk).update(marks={"2": "restricted"})
+    assert ids(tl(client, [r])) == ["0:1", "0:3", "0:4"]
+    ChatReview.objects.filter(pk=pk).update(owner=get_user_model().objects.create_user(username="someone-else"))
+    assert tl(client, [r]).status_code == 404
+    assert tl(client, ["review:x"]).status_code == 404

@@ -15,6 +15,7 @@ from __future__ import annotations
 from django.db import transaction
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.cases.roles import show_kept
 
 from ..models import InferenceChallenge, InferencePremise, InferenceStep, ReasoningSource, ReviewStatus
 from .common import AnalysisError, bump, check_revision, party_payload
@@ -61,7 +62,7 @@ def list_challenges(proceeding: Proceeding, *, target: str | None = None) -> lis
     qs = _qs().filter(proceeding=proceeding, id__in=rs.challenge_ids)
     if target:
         qs = qs.filter(target=inference_or_404(proceeding, target, rs))
-    return [challenge_payload(c) for c in qs.order_by("id")]
+    return payloads(qs.order_by("id"))
 
 
 # ------------------------------------------------------------------ validation
@@ -213,7 +214,17 @@ def challenger_payload(c: InferenceChallenge) -> dict | None:
     return None
 
 
+def payloads(challenges) -> list[dict]:
+    rows = list(challenges)
+    show_kept((rows, "proponent"))
+    return [_payload(c) for c in rows]
+
+
 def challenge_payload(c: InferenceChallenge) -> dict:
+    return payloads([c])[0]
+
+
+def _payload(c: InferenceChallenge) -> dict:
     return {
         "id": c.id,
         "revision": c.revision,

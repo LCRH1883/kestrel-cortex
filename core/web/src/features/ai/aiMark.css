@@ -1,0 +1,53 @@
+/* "Written by AI" (AiMark.tsx) and the teal Accept beside an AI suggestion. */
+.ai-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: var(--c-ai-bg);
+  color: var(--c-ai);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ai-mark--plain {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+}
+.ai-mark--plain > :first-child {
+  color: var(--c-ai);
+}
+
+/* The buttons that decide an AI suggestion: they stay at the foot of the panel, and Accept is teal. */
+.ai-decide {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  padding: 12px var(--inspector-gutter, 16px);
+  border-top: 1px solid var(--c-line);
+  background: var(--c-centre);
+}
+.ai-decide p {
+  margin: 0;
+}
+.ai-decide-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai-decide .ant-btn-primary:not(:disabled) {
+  border-color: var(--c-ai);
+  background: var(--c-ai) !important; /* as in the shared .ai-box */
+  color: var(--c-centre);
+}
+.ai-decide .ant-btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--c-ai) 88%, var(--c-text)) !important;
+  color: var(--c-centre) !important; /* the library turns it white, too pale on the dark theme's teal */
+}

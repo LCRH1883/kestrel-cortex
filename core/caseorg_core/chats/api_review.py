@@ -12,6 +12,8 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from caseorg_core import audit
+from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import intake, scope
 from caseorg_core.documents.models import DocumentVersion
@@ -21,6 +23,7 @@ from .api_colours import review_people
 from .models import ChatReview, ChatReviewBookmark, DateOrder
 from .parsers import dates, engine, profiles
 from .services import parse
+from .services import sections as section_svc
 from .services.marks import runs_of
 from .services.sources import ChatFileError, open_chat_file
 
@@ -35,8 +38,11 @@ class Upload(serializers.Serializer):
 class Change(serializers.Serializer):
     title = serializers.CharField(required=False, max_length=300, allow_blank=True)
     revision = serializers.IntegerField(min_value=0)
-    action = serializers.ChoiceField(choices=["ignore", "confidential", "restricted", "restore", "preview", "file"])
+    action = serializers.ChoiceField(choices=["ignore", "confidential", "restore", "preview", "file"])
+    name = serializers.CharField(required=False, max_length=200, allow_blank=True, default="")
     selection = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False)
+    include = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, default=list,
+                                    max_length=1000, help_text="Confidential sections ticked to go into evidence")
 
 
 @api_view(["GET", "POST"])
@@ -57,9 +63,9 @@ def reviews(request, code):
         return Response({"detail": "Choose a transcript under 16 MiB."}, status=413)
     raw = upload.read()
     try:
-        with NamedTemporaryFile() as tmp:
+        with NamedTemporaryFile(delete_on_close=False) as tmp:
             tmp.write(raw)
-            tmp.flush()
+            tmp.close()  # Windows cannot open it a second time while it is open here
             chat = open_chat_file(Path(tmp.name))
         if len(chat.data) > LIMIT:
             return Response({"detail": "Transcript exceeds 16 MiB."}, status=413)
@@ -106,11 +112,13 @@ def review(request, code, pk):
     if request.method == "GET":
         visible = scope.all_visible_versions(draft.proceeding)
         links = draft.bookmarks.filter(version__in=visible).select_related("version__evidence_item")
+        by_seq = {r["seq"]: r for r in draft.rows}
         flags = scope.flags_for_items(draft.proceeding, [b.version.evidence_item for b in links])
         filed = [{"label": b.version.evidence_item.label, "title": b.version.evidence_item.title,
                   "ranges": b.ranges or [[b.first_seq, b.first_seq]]} for b in links if not flags.get(b.version.evidence_item_id)]
         return Response({"filed": filed, **review_people(draft), "name": draft.name, "revision": draft.revision,
-                         "rows": draft.rows, "marks": draft.marks}, headers={"Cache-Control": "private, no-store"})
+                         "rows": draft.rows, "marks": draft.marks,
+                         "sections": [section_svc.payload(x, by_seq) for x in draft.sections.all()]}, headers={"Cache-Control": "private, no-store"})
     form = Change(data=request.data)
     form.is_valid(raise_exception=True)
     data = form.validated_data
@@ -122,12 +130,15 @@ def review(request, code, pk):
         return Response({"detail": "Unknown message."}, status=400)
     action = data["action"]
     keys = [str(r["seq"]) for r in rows]
-    if action != "restore" and any(k in draft.marks for k in keys):
-        return Response({"detail": "Selection contains blocked messages."}, status=409)
     if action in ("preview", "file"):
+        try:
+            picked = section_svc.chosen(draft, selected, set(data["include"]))
+        except section_svc.SectionChoice as exc:
+            return Response({"detail": str(exc)}, status=409)
         content = transcript(draft, rows)
         if action == "preview":
-            return Response({"text": content.decode()}, headers={"Cache-Control": "no-store"})
+            return Response({"text": content.decode(), "confidential": sum(len(v) for v in picked.values())},
+                            headers={"Cache-Control": "no-store"})
         title = data.get("title") or f"Chat {pk} · {len(rows)} messages"
         token = hashlib.sha256(f"{draft.pk}:{draft.revision}:{title}\0".encode() + content).hexdigest()
         try:
@@ -142,12 +153,18 @@ def review(request, code, pk):
             version=result.version, review=draft, defaults={"first_seq": rows[0]["seq"], "message_count": len(rows),
                                                             "ranges": runs_of(selected)},
         )
+        if picked and not result.replayed:  # a retried request files nothing new, so logs nothing new
+            section_svc.log_filed(picked, item.label, request.user)
+            audit.record(request.user, actions.CHAT_CONFIDENTIAL_FILED, target=item, detail={
+                "review": draft.pk, "sections": sorted(x.id for x in picked),
+                "messages": sum(len(v) for v in picked.values())})
         return Response({"label": item.label})
-    for key in keys:
-        if action == "restore":
-            draft.marks.pop(key, None)
-        else:
-            draft.marks[key] = action
+    if action != "restore" and any(k in draft.marks for k in keys):
+        return Response({"detail": "Selection contains blocked messages."}, status=409)
+    if action == "restore":
+        section_svc.restore(draft, selected, request.user)
+    else:
+        section_svc.mark(draft, selected, action, request.user, data["name"])
     draft.revision += 1
     draft.save(update_fields=["marks", "revision"])
     return Response({"revision": draft.revision})

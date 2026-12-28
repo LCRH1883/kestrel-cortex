@@ -1,3 +1,4 @@
+import hashlib
 import os
 
 import pytest
@@ -196,6 +197,30 @@ def test_damaged_index_rows_are_skipped_and_rebuilt(world, fake_model):
     assert find(client, "C1", "Related wording", mode="semantic", kinds="evidence_passage")["total"] == len(sources)
 
 
+def test_weak_meaning_hits_abstain_without_suppressing_lexical_or_exact_hits(world, fake_model, monkeypatch):
+    user, proceeding, client = world
+    label = "EV-3121"
+    passage = "Workshop staff assembled oak shelving."
+    make_text_source(user, proceeding, label, [passage])
+    tail = [0.0] * (BGE_DIMENSIONS - 2)
+
+    def embed(self, texts):
+        return [[1.0, 0.0, *tail] if text in (passage, "workshop storage") else [0.4, 0.9, *tail] for text in texts]
+
+    monkeypatch.setattr(BgeM3, "embed", embed)
+    assert client.post(INDEX_URL).json()["indexed"] == 1
+    for mode in ("semantic", "hybrid"):
+        absent = find(client, "C1", "missing invoice", mode=mode, kinds="evidence_passage")
+        assert absent["results"] == [] and "semantic" in absent["effective_modes"]
+        [strong] = find(client, "C1", "workshop storage", mode=mode, kinds="evidence_passage")["results"]
+        assert strong["label"] == label and strong["match"] == ["meaning"]
+        exact = find(client, "C1", label, mode=mode, limit=1)["results"][0]
+        assert exact["label"] == label and exact["match"] == ["exact_label"]
+
+    [lexical] = find(client, "C1", "oak shelving", mode="hybrid", kinds="evidence_passage")["results"]
+    assert lexical["label"] == label and lexical["match"] == ["keyword"]
+
+
 def test_entirely_damaged_index_falls_back_without_embedding_query(world, fake_model):
     user, proceeding, client = world
     make_text_source(user, proceeding, "EV-3121", ["The maintenance approval was pending."])
@@ -212,7 +237,7 @@ def test_entirely_damaged_index_falls_back_without_embedding_query(world, fake_m
 
 def test_capped_index_reports_partial_after_every_eligible_window_is_indexed(world, fake_model, monkeypatch):
     user, proceeding, client = world
-    monkeypatch.setattr(semantic, "MAX_CHUNKS", 2)
+    monkeypatch.setattr(semantic, "MAX_SOURCE", 2000)
     make_text_source(user, proceeding, "EV-3120", ["Synthetic text. " * 210])
     state = client.post(INDEX_URL).json()
     assert state["indexed"] == state["eligible"] == 2
@@ -367,3 +392,44 @@ def test_real_bge_m3_retrieves_rephrased_bilingual_and_tail_queries(world):
     revoke("EV-3141", "C1")
     hits = find(client, "C1", "refund after a late shipment", mode="semantic")["results"]
     assert not any(hit.get("label") == "EV-3141" for hit in hits)
+
+
+def test_semantic_index_continues_after_512_windows_and_ranks_across_pages(world, fake_model):
+    user, proceeding, client = world
+    pages = [f"Inspection {n}" for n in range(512)] + ["Unique tail"]
+    version = make_text_source(user, proceeding, "EV-3150", pages)
+    blocks = list(version.extraction_runs.get().blocks.order_by("order"))
+    other = [0.0, 1.0] + [0.0] * (BGE_DIMENSIONS - 2)
+    ChunkEmbedding.objects.bulk_create([
+        ChunkEmbedding(block=block, index_revision=semantic.INDEX_REVISION,
+                       source_hash=hashlib.sha256(block.text.encode()).hexdigest(),
+                       start=0, end=len(block.text), vector=other)
+        for block in blocks[:-1]
+    ], batch_size=32)
+    state = client.post(INDEX_URL).json()
+    assert state["added"] == 1 and state["eligible"] == state["indexed"] == len(pages)
+    assert not state["partial"] and fake_model == ["Unique tail"]
+    hits, coverage = semantic.ranked(user, proceeding, [1.0] + [0.0] * (BGE_DIMENSIONS - 1),
+                                     block_ids=None, limit=1)
+    assert hits[0][0].block_id == blocks[-1].pk and coverage["indexed"] == len(pages)
+
+
+def test_embedded_index_does_not_reuse_ollama_rows(world, fake_model, monkeypatch):
+    user, proceeding, client = world
+    version = make_text_source(user, proceeding, "EV-3151", ["The synthetic report describes a garden."])
+    block = version.extraction_runs.get().blocks.get()
+    assert client.post(INDEX_URL).json()["added"] == 1
+
+    use_embedded = True
+    monkeypatch.setattr(semantic, "_embedded_enabled", lambda: use_embedded)
+    monkeypatch.setattr(semantic.EmbeddedBgeM3, "check_model", lambda self: None)
+    monkeypatch.setattr(semantic.EmbeddedBgeM3, "embed", BgeM3.embed)
+    assert client.get(INDEX_URL).json()["indexed"] == 0
+    assert client.post(INDEX_URL).json()["added"] == 1
+    assert set(ChunkEmbedding.objects.filter(block=block).values_list("index_revision", flat=True)) == {
+        semantic.INDEX_REVISION, semantic._index_revision(semantic.EmbeddedBgeM3()),
+    }
+
+    use_embedded = False
+    assert client.get(INDEX_URL).json()["indexed"] == 1
+    assert client.post(INDEX_URL).json()["added"] == 0

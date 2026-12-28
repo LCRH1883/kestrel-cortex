@@ -12,8 +12,10 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import replace
 from datetime import timedelta
 
+from ..times import repeated_hour
 from .base import (
     CalendarConnectorError,
     CalendarEventPayload,
@@ -113,7 +115,20 @@ def list_calendars(account, *, shared_mailbox: str | None = None) -> list[Extern
     return results
 
 
+def for_graph(payload: CalendarEventPayload) -> CalendarEventPayload:
+    """Graph receives local clock strings and a zone without the fold.
+    Use UTC for both ends if either clock reading would lose its occurrence.
+    """
+    if payload.all_day or payload.timezone == "UTC":
+        return payload
+    zone = payload.timezone or "America/Vancouver"
+    if any(repeated_hour(_local_dt(instant, zone)) for instant in (payload.start_at, payload.end_at)):
+        return replace(payload, timezone="UTC")
+    return payload
+
+
 def _event_to_graph_body(payload: CalendarEventPayload) -> dict:
+    payload = for_graph(payload)
     tz = payload.timezone or "America/Vancouver"
     if payload.all_day:
         start_d = _local_dt(payload.start_at, tz).date()

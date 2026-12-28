@@ -225,7 +225,7 @@ def send(job, profile, part: list[tuple[ChatTranscript, str]]) -> tuple[int, lis
     messages: an answer left out, doubled or empty saves nothing for that transcript."""
     from caseorg_core.ai.services import providers
 
-    from . import translate_job
+    from . import translate_job, translate_left_out
 
     layer = job.layer
     # A batch may have waited behind many message translations. Re-check its exact inputs before sending.
@@ -241,14 +241,20 @@ def send(job, profile, part: list[tuple[ChatTranscript, str]]) -> tuple[int, lis
     problems = [{"code": "transcript_long", "messages": [n for t, n in part if len(t.text) > MAX_TEXT]}]
     if not fits:
         return 0, [p for p in problems if p["messages"]]
-    system, prompt = translate_job.build(layer.target_language, [], [(t.id, SENDER, t.text) for t, _ in fits], [])
+    request = translate_left_out.Request([(t.id, SENDER, t.text) for t, _ in fits], max(t.id for t, _ in fits))
+    system, prompt = translate_job.build(layer.target_language, [], request.send, [])
+    system, prompt = providers.completion_text(profile, layer.proceeding, system, prompt)
     sent = hashlib.sha256(f"{system}\n\n{prompt}".encode()).hexdigest()
-    answer = providers.adapter_for(profile).complete(
-        profile, system, prompt, max_tokens=translate_job.MAX_TOKENS,
-        timeout=min(max(profile.timeout_s or 60, 120), translate_job.ASK_TIMEOUT_S))
-    valid, found = translate_job.check_reply(answer, [t.id for t, _ in fits])
+    valid, found = {}, []
+    if request.send:
+        answer = providers.adapter_for(profile).complete(
+            profile, system, prompt, max_tokens=translate_job.MAX_TOKENS,
+            timeout=min(max(profile.timeout_s or 60, 120), translate_job.ASK_TIMEOUT_S))
+        valid, found = translate_job.check_reply(answer, [m[0] for m in request.send])
+    valid, found, marked = request.answers(valid, found)
     unsaved = sorted({names[n] for p in found if p["code"] != "extra" for n in p["messages"] if n in names})
     problems.append({"code": "transcript", "messages": unsaved})
+    problems.append({"code": "transcript_left_out", "messages": [names[n] for n in marked]})
     saved = 0
     for t, _ in fits:
         if t.id in valid and _save(layer, t, valid[t.id], sent, profile, job):

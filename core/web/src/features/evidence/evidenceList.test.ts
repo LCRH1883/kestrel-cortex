@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addresses, previewWarning, selectionKey, threadRows } from "./evidenceEmail.ts";
 import type { EvidenceRow } from "@caseorg/api-client/api";
 import { activeView, legacyKey, legacyKeys, nameTaken, readLegacyViews, sameDefinition, viewDefinition, viewParams, type SavedView } from "./savedViews.ts";
 import {
   connectedRows, evidencePage, evidenceResults, evidenceSide, linkChoices, linkPatch, linkPlan, matchesText, pickedEvidence,
-  sharingOutcome, sortRows, withoutEvidence, type Coding,
+  sharingOutcome, sideRows, sortRows, viewCount, withoutEvidence, type Coding,
 } from "./evidenceList.ts";
 
 function row(label: string, fields: Partial<EvidenceRow> = {}): EvidenceRow {
@@ -46,12 +47,12 @@ test("direct links reveal the selected item's view and page", () => {
 });
 
 test("a partial or duplicate share never reports unconditional success", () => {
-  const shared = { used: ["a"], already: [], missing: [], warnings: {} };
+  const shared = { used: ["a"], sent: [{ from_label: "a", to_label: "EV-0004", title: "" }], already: [], missing: [], warnings: {} };
   assert.equal(sharingOutcome(shared, "C2").level, "success");
-  assert.equal(sharingOutcome({ ...shared, used: [], already: ["a"] }, "C2").level, "info");
+  assert.equal(sharingOutcome({ ...shared, used: [], sent: [], already: ["a"] }, "C2").level, "info");
   const partial = sharingOutcome({ ...shared, already: ["b"], missing: ["c"] }, "C2");
   assert.equal(partial.level, "warning");
-  assert.match(partial.text, /a can now be used in C2/);
+  assert.match(partial.text, /Copied a → EV-0004 in C2/);
   assert.match(partial.text, /b was already available in C2/);
   assert.match(partial.text, /Unavailable in this case — c/);
   assert.equal(sharingOutcome({ ...shared, warnings: { a: ["Check restrictions"] } }, "C2").level, "warning");
@@ -244,4 +245,38 @@ test("saved views keep tag, relevance and a chosen order, but not the default or
   const view: SavedView = { id: 4, name: "R", definition: { side: "all", tag: "Invoices", sort: "title" }, revision: 1,
     updated_at: "", unavailable: [] };
   assert.equal(viewParams(view).toString(), "view=all&tag=Invoices&sort=title&saved=4");
+});
+
+
+test("thread grouping preserves sorted order and never merges unrelated emails with the same subject", () => {
+  const rows = ["a", "b", "a", "c", "b"].map((thread_id, i) => ({ thread_id, i, subject: "Agenda" }));
+  assert.deepEqual(threadRows(rows, true).map(r => r.i), [0, 2, 1, 4, 3]);
+  assert.equal(threadRows(rows, false), rows);
+  assert.notEqual(selectionKey({ label: "EV-1", version: 1 }), selectionKey({ label: "EV-1", version: 2 }));
+});
+
+test("inbox addresses avoid duplicate display names", () => {
+  assert.equal(addresses([{ display_name: "team@example.org", address: "team@example.org" }]), "team@example.org");
+  assert.equal(addresses([{ display_name: "Pat", address: "pat@example.org" }]), "Pat <pat@example.org>");
+});
+
+test("email previews identify partial, blocked and unsupported messages", () => {
+  assert.equal(previewWarning("parsed"), "");
+  assert.match(previewWarning("partial"), /incomplete/);
+  assert.match(previewWarning("blocked"), /blocked/);
+  assert.match(previewWarning("unsupported"), /format/);
+  assert.match(previewWarning("failed"), /original/);
+});
+
+test("a saved view's tab count applies its side and filters to the whole case", () => {
+  const privileged = { flags: [{ code: "privilege_asserted", label: "Privileged" }] };
+  const files = [row("a", { kind: "pdf" }), row("b", { kind: "pdf", ...privileged }), row("c", { kind: "email" })];
+  assert.equal(sideRows(files, "court").length, 2);
+  assert.equal(sideRows(files, "privileged").length, 1);
+  assert.equal(viewCount(files, { side: "all", kind: "pdf" }), 2);
+  assert.equal(viewCount(files, { side: "court", kind: "pdf" }), 1);
+  // Tags and relevance need the coding; until it loads the count is unknown, not zero.
+  assert.equal(viewCount(files, { side: "all", tag: "key" }), undefined);
+  const coding: Coding = { a: { tags: ["key"], relevance: "hot" } };
+  assert.equal(viewCount(files, { side: "all", tag: "key" }, coding), 1);
 });

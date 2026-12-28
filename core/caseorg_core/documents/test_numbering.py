@@ -6,6 +6,8 @@ from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import copies, fixtures, numbering, placement, scope
 from caseorg_core.documents.models import CaseEvidence, EvidenceItem, LabelAlias
 from caseorg_core.documents.tests import client, run_pending_jobs, upload  # noqa: F401 - fixtures
+from caseorg_core.review import policy, services
+from caseorg_core.review.restrictions import create_restriction
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -44,7 +46,8 @@ def test_prefixes_can_be_changed_for_new_numbers_only(client, isolated_vault):  
     assert res.status_code == 200, res.content
     kinds = {k["area"]: k for k in res.json()["kinds"]}
     assert kinds["correspondence"]["prefix"] == "LET-"
-    assert kinds["correspondence"]["next_label"] == "LET-0002"
+    assert kinds["correspondence"]["per_case"] is True
+    assert kinds["correspondence"]["next_label"] == "LET-0001"
     assert upload(client, _pdf("b"), placed_in="correspondence").json()["label"] == "LET-0002"
     assert EvidenceItem.objects.filter(label="COR-0001").exists()  # the old one keeps its number
 
@@ -55,6 +58,20 @@ def test_two_kinds_cannot_share_a_prefix(client):  # noqa: F811
     assert "can't both use EV-" in res.json()["detail"]
     assert client.patch("/api/settings/numbering", {"prefixes": {"correspondence": "a b"}},
                         format="json").status_code == 400
+
+
+def test_a_copy_inside_a_case_keeps_the_privilege_tag_and_restrictions(client, isolated_vault):  # noqa: F811
+    item = EvidenceItem.objects.get(label=upload(client, _pdf()).json()["label"])
+    c1, user = Proceeding.objects.get(code="C1"), item.created_by
+    services.record_assessment(item=item, user=user, state="asserted", grounds=["solicitor_client"], proceeding=c1)
+    create_restriction(item=item, category="private", audience="shared", basis="Undertaking", user=user)
+    copy = copies.copy_item(item, "court_documents", user=user, proceedings=[c1])
+    for one in (item, copy):
+        assert not policy.decide(user, c1, item=one, destination=policy.HOSTED_AI).allowed
+        assert not policy.decide(user, c1, item=one, destination=policy.EXPORT_SHARED).allowed
+        assert policy.decide(user, c1, item=one, destination=policy.LOCAL_AI).allowed
+    assert copy.privilege_assessments.get().state == "asserted" and copy.restrictions.get().basis == "Undertaking"
+    assert item.privilege_assessments.count() == item.restrictions.count() == 1
 
 
 def test_a_copy_is_a_separate_item_on_the_same_bytes(client, isolated_vault):  # noqa: F811
@@ -95,3 +112,75 @@ def test_mark_as_evidence_copies_a_letter_and_leaves_it_alone(client, isolated_v
     # Evidence can't be marked as evidence again.
     assert client.post(f"/api/proceedings/C1/evidence/{body['label']}/mark-as-evidence", {},
                        format="json").status_code == 400
+
+
+def test_mark_as_evidence_pins_the_selected_litigation_copy(client, isolated_vault):
+    from caseorg_core.audit.models import AuditEvent
+    from caseorg_core.citations.testing import grant
+    from caseorg_core.documents.models import DocumentVersion, UseGrant
+    from caseorg_core.sync.identity import uuid_for
+
+    label = upload(client, _pdf("synthetic copy selection"), placed_in="correspondence").json()["label"]
+    item = EvidenceItem.objects.get(label=label)
+    c1, c2 = (Proceeding.objects.get(code=code) for code in ("C1", "C2"))
+    original = item.acquisitions.get()
+    UseGrant.objects.filter(acquisition=original).update(purpose=UseGrant.Purpose.HEARING)
+    hearing_name = original.original_filename
+    selected = grant(item.created_by, c1, item, original.blob)
+    selected.original_filename = "synthetic-selected.pdf"
+    selected.received_from = "Synthetic producing party"
+    selected.conditions = "Case work only"
+    selected.save(update_fields=["original_filename", "received_from", "conditions"])
+    other_case = grant(item.created_by, c2, item, original.blob)
+    other_label = upload(client, _pdf("different bytes"), placed_in="correspondence").json()["label"]
+    foreign_item = EvidenceItem.objects.get(label=other_label)
+    unrelated = foreign_item.acquisitions.get()
+    later = DocumentVersion.objects.create(
+        evidence_item=item, number=2, blob=unrelated.blob, original_name="synthetic-v2.pdf", kind="pdf",
+        created_by=item.created_by,
+    )
+    wrong_version = grant(item.created_by, c1, item, later.blob)
+    url = f"/api/proceedings/C1/evidence/{label}/mark-as-evidence"
+
+    for forbidden in (original, other_case, unrelated, wrong_version):
+        refused = client.post(url, {"version": 1, "acquisition_id": forbidden.pk}, format="json")
+        assert refused.status_code == 404, refused.content
+    assert not item.evidence_copies.exists()
+
+    legacy = client.post(url, {"version": 1}, format="json")
+    assert legacy.status_code == 201, legacy.content
+    legacy_copy = EvidenceItem.objects.get(label=legacy.json()["label"])
+    assert legacy_copy.acquisitions.get().original_filename == hearing_name
+
+    body = {"version": 1, "acquisition_id": selected.pk}
+    response = client.post(url, body, format="json")
+    assert response.status_code == 201, response.content
+    pinned = EvidenceItem.objects.get(label=response.json()["label"])
+    assert pinned.pk != legacy_copy.pk and pinned.copied_from == item
+    new_copy = pinned.acquisitions.get()
+    assert (new_copy.original_filename, new_copy.received_from, new_copy.conditions) == (
+        selected.original_filename, selected.received_from, selected.conditions,
+    )
+    assert pinned.versions.get().blob_id == selected.blob_id
+    event = AuditEvent.objects.get(
+        proceeding=c1, detail__source_acquisition_uuid=str(uuid_for(selected)),
+    )
+    assert event.detail["copy_acquisition_uuid"] == str(uuid_for(new_copy))
+    assert client.post(url, body, format="json").json() == response.json()
+    assert legacy_copy.acquisitions.get().original_filename == hearing_name
+
+    UseGrant.objects.filter(acquisition=selected).update(status=UseGrant.Status.REVOKED)
+    refused = client.post(url, body, format="json")
+    assert refused.status_code == 404, refused.content
+    assert item.evidence_copies.count() == 2
+
+
+def test_explicit_evidence_copy_rolls_back_if_provenance_cannot_be_recorded(client, isolated_vault, monkeypatch):
+    label = upload(client, _pdf("synthetic audit rollback"), placed_in="correspondence").json()["label"]
+    item = EvidenceItem.objects.get(label=label)
+    monkeypatch.setattr(copies.audit, "record", lambda *args, **kwargs: None)
+    response = client.post(f"/api/proceedings/C1/evidence/{label}/mark-as-evidence", {
+        "version": 1, "acquisition_id": item.acquisitions.get().pk,
+    }, format="json")
+    assert response.status_code == 503, response.content
+    assert not item.evidence_copies.exists()

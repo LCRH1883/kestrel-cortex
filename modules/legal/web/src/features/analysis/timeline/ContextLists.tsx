@@ -1,6 +1,7 @@
+import { CalendarOutlined } from "@caseorg/ui/icons";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chronologyEventUrl } from "@caseorg/ui/links/urls";
-import { ListRow } from "@caseorg/ui/shell/parts";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
 import type { Dimension, TimelineItem } from "./api";
 import { describesText, itemTags } from "./adapter";
 import type { TimelineMenu } from "./timelineMenus";
@@ -17,96 +18,48 @@ interface Props {
   menu?: TimelineMenu;
 }
 
-/** Context that is linked to the lens but has no place in the window: always shown, never silently dropped. */
+/** What belongs to the view but has no place on the line: always shown, never silently dropped. */
 export function ContextLists(p: Props) {
+  if (!p.undated.length && !p.earlier.length && !p.later.length) return null;
   return (
-    <div className="tl-context" aria-label="Context outside the timeline">
-      <ContextList title="Earlier, outside the window" empty="Nothing earlier." rows={p.earlier} {...p} />
-      <ContextList title="Later, outside the window" empty="Nothing later." rows={p.later} {...p} />
-      <ContextList
-        title="Undated"
-        empty="No undated items."
-        note="No date is recorded, so these have no place on the line."
-        rows={p.undated}
-        {...p}
-      />
+    <div className="tl-context" role="group" aria-label="Context outside the timeline">
+      <ContextList title="Undated" note="No date is recorded, so these have no place on the line." rows={p.undated} {...p} />
+      <ContextList title="Earlier, outside the window" rows={p.earlier} {...p} />
+      <ContextList title="Later, outside the window" rows={p.later} {...p} />
     </div>
   );
 }
 
-function ContextList({
-  title,
-  empty,
-  note,
-  rows,
-  code,
-  dimension,
-  selected,
-  linked,
-  onSelect,
-  menu,
-}: Props & { title: string; empty: string; note?: string; rows: TimelineItem[] }) {
+function ContextList({ title, note, rows, code, dimension, selected, linked, onSelect, menu }:
+  Props & { title: string; note?: string; rows: TimelineItem[] }) {
+  if (!rows.length) return null;
   return (
     <section className="tl-ctx" aria-label={title}>
       <h3 className="tl-ctx-head">
-        {title} <span className="num tl-ctx-count">{rows.length}</span>
+        {title} <span className="tl-ctx-count">{rows.length}</span> {note && <span className="tl-ctx-note">{note}</span>}
       </h3>
-      {note && rows.length > 0 && <p className="tl-ctx-note">{note}</p>}
-      {rows.length === 0 ? (
-        <p className="tl-ctx-none">{empty}</p>
-      ) : (
-        <div className="tl-ctx-rows">
-          {rows.map((it) => (
-            <ContextRow key={it.id} code={code} item={it} dimension={dimension} selected={selected === it.id} linked={linked.has(it.id)}
-              onSelect={onSelect} menu={menu} />
-          ))}
-        </div>
-      )}
+      <ul className="tl-ctx-rows">
+        {rows.map((it) => {
+          const isLinked = linked.has(it.id);
+          const about = [...itemTags(it, dimension).filter((t) => t !== "undated"), describesText(it)].filter(Boolean).join(" · ");
+          return (
+            <li key={it.id} data-item={it.id} {...menu?.bind(it.id)}
+              className={`tl-chip${selected === it.id ? " is-selected" : ""}${isLinked ? " is-linked" : ""}`}>
+              {it.start ? (
+                <RefLink className="tl-row-date" to={it.href ?? chronologyEventUrl(code, it.event_id!)} title="Open the source record">
+                  {dateText(it.date_label)}
+                </RefLink>
+              ) : <CalendarOutlined aria-hidden />}
+              <button type="button" aria-pressed={selected === it.id} title={[it.label, about].filter(Boolean).join("\n")}
+                onClick={() => onSelect(it.id)}>
+                {it.label}
+                {isLinked && <span className="sr-only">, linked to the selection</span>}
+              </button>
+              {it.disputed && <span className="tl-tag tl-tag--disputed">Disputed</span>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
-  );
-}
-
-export function ContextRow({
-  code,
-  item,
-  dimension,
-  selected,
-  linked,
-  onSelect,
-  menu,
-}: {
-  code: string;
-  item: TimelineItem;
-  dimension: Dimension;
-  selected: boolean;
-  linked: boolean;
-  onSelect: (id: string) => void;
-  menu?: TimelineMenu;
-}) {
-  const tags = itemTags(item, dimension);
-  const describes = describesText(item);
-  // The row holds links, so the menu sits on a box-less wrapper around it (never inside the row's button).
-  return (
-    <div style={{ display: "contents" }} {...menu?.bind(item.id)}>
-      <ListRow
-        withLinks
-        selected={selected}
-        data-item={item.id}
-        className={`tl-row${item.type === "account" ? " tl-row--account" : ""}${linked ? " tl-row--linked" : ""}`}
-        title={item.label}
-        secondary={
-          <>
-            <RefLink to={chronologyEventUrl(code, item.event_id)} title="Open the event in the chronology">
-              <span className="num tl-row-date">{item.date_label || "Undated"}</span>
-            </RefLink>
-            {[...tags, describes, linked ? "linked to the selection" : null]
-              .filter((t) => t && t !== "undated")
-              .map((t) => ` · ${t}`)
-              .join("")}
-          </>
-        }
-        onClick={() => onSelect(item.id)}
-      />
-    </div>
   );
 }

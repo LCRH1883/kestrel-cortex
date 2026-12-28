@@ -14,6 +14,21 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const role = (kind, name) => page.getByRole(kind, { name, exact: true });
 const button = (name) => role("button", name);
+/** Saved views are tabs named by the view and its count ("Renovation PDFs 3"). */
+const viewTab = (name) => page.getByRole("tab", { name: new RegExp(`^${name} (\\d+|–)$`) });
+/** "+ Filter" lists every facet with its count. Open it, wait for (and optionally tick) an option, close it again. */
+async function facet(name, tick = false) {
+  await button("Add filter").click();
+  const option = role("checkbox", name);
+  await option.waitFor();
+  // Click, not check(): the box follows the address, which changes a moment after the click.
+  if (tick && !(await option.isChecked())) {
+    await option.click();
+    await page.getByRole("checkbox", { name, checked: true, exact: true }).waitFor();
+  }
+  await button("Add filter").click();
+  await page.locator(".filter-menu").waitFor({ state: "detached" });
+}
 const evidence = base + "/c/C1/evidence";
 const api = base + "/api/proceedings/C1";
 const passage = "Open passage linked to A2 in the reader";
@@ -50,8 +65,11 @@ try {
   const response = await saved;
   assert.equal(response.status(), 201);
   createdUse = (await response.json()).id;
-  await role("tab", "Uses 5").waitFor();
+  await button("More parts and actions").click();  // Uses sits under ⋯ while the panel is too narrow for its tab
+  await role("menuitem", "Uses 5").waitFor();
+  await page.keyboard.press("Escape");
   await page.goBack();
+  await page.locator(".ev-places-more summary").first().click();  // more than three claims: the rest open under Show all
   const action = button("Actions for passage linked to A1");
   await action.click();
   await role("menuitem", "Unlink passage from A1…").click();
@@ -65,11 +83,13 @@ try {
 
   // A saved view re-runs a scoped list query, never opens a stale file, and can be removed independently.
   await page.goto(evidence + "/EV-0042?kind=pdf&q=EV-004");
-  const allegations = role("list", "Allegations");
-  const approval = allegations.getByRole("link", { name: /^A2 / });
+  await button("More parts and actions").click();
+  await role("menuitem", "Uses").click();
+  const claims = role("list", "Claims and facts");  // each claim once, with its passage
+  const approval = claims.getByRole("link", { name: /^A2 / });
   await approval.waitFor();
   assert.equal(await approval.count(), 1);
-  assert.equal(await allegations.getByRole("link", { name: /^A1 / }).count(), 0);
+  assert.equal(await claims.getByRole("link", { name: /^A1 / }).count(), 0);
   assert.match(await approval.getAttribute("href"), /\/claims\/A2$/);
   await page.route(file, (route) => route.fulfill({ status: 404, body: "Unavailable" }), { times: 1 });
   await role("tab", "Preview").click();
@@ -84,15 +104,14 @@ try {
   await page.waitForFunction((width) => Math.abs(document.querySelector(".ev-preview canvas")?.getBoundingClientRect().width - width) < 1, widthBefore);
   await previewPane.getByRole("button", { name: "Next" }).click();
   await previewPane.getByText("2 / 5").waitFor();
-  if (await button("Show Evidence").isVisible()) await button("Show Evidence").click();
   await button("Save view").click();
   await role("textbox", "View name").fill("Renovation PDFs");
   await button("Save").click();
-  await button("Renovation PDFs").waitFor();
+  await viewTab("Renovation PDFs").waitFor();
   await page.reload();
-  await button("Clear filters").click();
-  await button("Renovation PDFs").click();
-  await button("Remove PDF filter").waitFor();
+  await button("Clear all").click();
+  await viewTab("Renovation PDFs").click();
+  await button("Remove filter Kind: PDF").waitFor();
   assert.equal(await page.getByLabel("Filter evidence").inputValue(), "EV-004");
   assert.equal(new URL(page.url()).pathname, "/c/C1/evidence");
   assert.equal(new URL(page.url()).searchParams.get("tab"), null);
@@ -104,8 +123,8 @@ try {
   await button("Manage view Renovation").click();
   await role("menuitem", "Delete view").click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete view" }).click();
-  await button("Renovation").waitFor({ state: "hidden" });
-  await button("Remove PDF filter").waitFor();
+  await viewTab("Renovation").waitFor({ state: "hidden" });
+  await button("Remove filter Kind: PDF").waitFor();
 
   const relation = (from, to) => role("combobox", `Relationship from ${from} to ${to}`);
   for (const [width, height] of [[1440, 900], [390, 844]]) {
@@ -166,15 +185,15 @@ try {
       const selection = role("group", "Selected evidence");
       assert.ok(await selection.evaluate((el) => el.scrollWidth <= el.clientWidth));
       await page.setViewportSize({ width: 1440, height: 900 });
-      await button("Evidence filters").waitFor({ state: "hidden" });
+      await page.getByPlaceholder("Find evidence").waitFor({ state: "detached" });  // the wide list
       assert.equal(await pairChoice.inputValue(), "contradicts");
       await page.setViewportSize({ width, height });
-      await button("Evidence filters").waitFor();
+      await page.getByPlaceholder("Find evidence").waitFor();  // the phone list
     }
     await button("Link selected").click();
     await button("Link selected").waitFor({ state: "hidden" });
     createdPair = true;
-    await button("Clear filters").click();
+    await button("Clear all").click();
     await page.reload();
     await check("EV-0043").check();
     await check("EV-0042").check();
@@ -206,11 +225,11 @@ try {
   const groupChoice = relation("EV-0044", "each new file");
   await groupChoice.selectOption("duplicate");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('button[aria-label="Evidence filters"]').waitFor({ state: "attached" });
+  await page.getByPlaceholder("Find evidence").waitFor({ state: "attached" });
   assert.ok(await primary.isChecked());
   assert.equal(await groupChoice.inputValue(), "duplicate");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator('button[aria-label="Evidence filters"]').waitFor({ state: "detached" });
+  await page.getByPlaceholder("Find evidence").waitFor({ state: "detached" });
   const posting = page.waitForResponse((r) =>
     r.url() === api + "/evidence/EV-0044/links" && r.request().method() === "POST");
   await button("Create 2 links").click();
@@ -218,7 +237,7 @@ try {
   assert.equal(posted.status(), 201);
   for (const id of (await posted.json()).created) createdGroupLinks.add(id);
   assert.deepEqual([...createdGroupLinks].sort(), ["EV-0042", "EV-0043"]);
-  await button("Show in list").click();
+  await button("Clear filters").click();  // the notice: the open item is hidden by the search
   await button("Unlink EV-0043").waitFor();
   assert.equal(await relation("EV-0044", "EV-0043").inputValue(), "duplicate");
   await role("link", "Show together in list").click();
@@ -245,8 +264,7 @@ try {
   // Check multiple files from Details across searches, including a change of layout.
   await page.goto(evidence + "/EV-0044?kind=pdf&q=EV-004");
   await button("Link evidence").waitFor();
-  if (await button("Show Evidence").isVisible()) await button("Show Evidence").click();
-  await button("PDF 3").waitFor();
+  await facet("PDF 3");
   await button("Link evidence").click();
   const search = role("textbox", "Search evidence to link");
   await search.fill("receipt");
@@ -283,21 +301,21 @@ try {
   await button("Unlink EV-0043").waitFor();
   await role("link", "2 linked").click();
   await button("Exit group").waitFor();
-  await button("PDF 3").waitFor();
+  await facet("PDF 3");
   assert.equal(await checks.count(), 3);
-  await button("PDF 3").click();
+  await facet("PDF 3", true);
   await page.getByLabel("Filter evidence").fill("receipt");
   await select("EV-0043");
-  await button("PDF 1").waitFor();
-  await button("Remove PDF filter").click();
+  await facet("PDF 1");
+  await button("Remove filter Kind: PDF").click();
   await button("Exit group").click();
   await button("Exit group").waitFor({ state: "hidden" });
   assert.equal(await page.getByLabel("Filter evidence").inputValue(), "receipt");
   assert.ok(await role("checkbox", "Select EV-0043").isChecked());
   await page.goBack();
   await button("Exit group").waitFor();
-  await button("Clear search").click();
-  await button("PDF 3").waitFor();
+  await button("Clear all").click();  // the search; the group stays
+  await facet("PDF 3");
   assert.equal(await checks.count(), 3);
 
   await page.goto(evidence + "/EV-0042");
@@ -314,7 +332,18 @@ try {
   await page.getByText(/current version is unchanged/).waitFor();
   await button("Actions for EV-0042").click();
   await role("menuitem", "Delete…").click();
-  await role("dialog", "Move EV-0042 to Trash?").getByText("every case").waitFor();
+  const trash = role("dialog", "Move EV-0042 to Trash?");
+  await trash.getByText("every case").waitFor();
+  await trash.getByText(/^Used in \d+ places in this case, \d+ locked$/).waitFor();
+  await trash.getByText("Locked", { exact: true }).first().waitFor();
+  await button("Cancel").click();
+  // Where it is used is information only: a failed check never stops the move.
+  await page.route("**/evidence/EV-0042/overview?v=2", (route) => route.fulfill({ status: 404, json: { detail: "x" } }));
+  await button("Actions for EV-0042").click();
+  await role("menuitem", "Delete…").click();
+  await trash.getByText("Couldn’t check where it is used.", { exact: false }).waitFor();
+  assert.ok(await trash.getByRole("button", { name: "Move to Trash", exact: true }).isEnabled());
+  await page.unroute("**/evidence/EV-0042/overview?v=2");
   await button("Cancel").click();
   await button("Open in reader").waitFor();
   assert.deepEqual(errors, []);

@@ -41,8 +41,14 @@ const incC = c1.find((i) => i.label.startsWith("Water staining"));
 const incB = c2.find((i) => i.label.startsWith("Northgate's notice"));
 check("fixtures present", !!(incA && incB && incC), JSON.stringify({ a: incA?.id, b: incB?.id, c: incC?.id }));
 
-const table = () => page.locator(".ant-segmented-item", { hasText: /^Table$/ }).click();
-const mapView = () => page.locator(".ant-segmented-item", { hasText: /^Map$/ }).last().click();
+const pickView = async (name) => {
+  await page.getByRole("button", { name: /^View: / }).click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
+};
+const table = () => pickView("Table");
+const mapView = () => pickView("Map");
+// Saved views are kept under Display.
+const openDisplay = () => page.getByRole("button", { name: /^Display/ }).click();
 
 async function findPathTo(fromLabel, targetText) {
   await table();
@@ -59,7 +65,7 @@ await page.goto(`${base}/c/C1/analysis/map?root=incident:${incA.id}&compare=C2`)
 await page.locator(".mp-canvas canvas").first().waitFor({ timeout: 20000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/relationship-map-1-map.png` });
-check("analysis tab bar on the map, Map current", (await page.locator(".an-tabbar .an-tab", { hasText: /^Matrix$/ }).count()) === 1 && (await page.locator('.an-tabbar .an-tab[aria-current="page"]', { hasText: /^Map$/ }).count()) === 1);
+check("sidebar shows Chronology → Map as current", (await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]', { hasText: /^Map$/ }).count()) === 1);
 
 // 2. Table view: the same records, keyboard reachable.
 await table();
@@ -106,6 +112,7 @@ const viewName = `Browser-check view ${Date.now()}`;
 await page.goto(`${base}/c/C1/analysis/map?root=incident:${incA.id}&compare=C2&depth=2`);
 await page.locator(".mp-canvas canvas").first().waitFor({ timeout: 20000 });
 await page.waitForTimeout(1500);
+await openDisplay();
 await page.getByRole("button", { name: "Save view" }).click();
 await page.getByLabel("New view name").fill(viewName);
 await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -118,7 +125,8 @@ const posCount = Array.isArray(detail?.positions) ? detail.positions.length : Ob
 check("view stores positions", posCount > 0, `${posCount} positions`);
 
 await page.goto(`${base}/c/C1/analysis/map`);
-await page.locator(".lr", { hasText: viewName }).click();
+await openDisplay();
+await page.locator(".vb-group").getByRole("button", { name: viewName, exact: true }).click();
 await page.waitForURL(/view=\d+/);
 await page.locator(".mp-canvas canvas").first().waitFor({ timeout: 20000 });
 await page.waitForTimeout(1000);

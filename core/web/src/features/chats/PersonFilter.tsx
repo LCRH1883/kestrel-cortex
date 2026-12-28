@@ -1,7 +1,7 @@
 import { plural } from "./format";
 import { useState } from "react";
 import { Button, Checkbox, Input, Modal } from "antd";
-import { TeamOutlined } from "@ant-design/icons";
+import { TeamOutlined } from "@caseorg/ui/icons";
 import type { Appearance } from "./PeopleColours";
 
 type Identity = {
@@ -32,7 +32,7 @@ export function personOptions(senders: Identity[]) {
     grouped.set(key, item);
   }
   return Array.from(grouped, ([value, item]) => ({
-    value, label: item.name, colour: item.colour, detail: [
+    value, label: item.name, colour: item.colour, count: item.count, detail: [
       item.owner && "Export owner", ...item.aliases, plural(item.count, "message"),
     ].filter(Boolean).join(" · "),
   })).sort((a, b) => a.label.localeCompare(b.label));

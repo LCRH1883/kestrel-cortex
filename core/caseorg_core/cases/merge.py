@@ -2,15 +2,21 @@
 
 Every row anywhere that points at the merged record is moved to the kept one: identifiers, addresses, roles in
 cases, chat sender links and mentions, events, and so on, found from the model graph rather than listed by hand,
-so a product module's tables move too. Three kinds of row stay where they are, and the merge lists them:
+so a product module's tables move too. Four kinds of row stay where they are, and the merge lists them:
 
 - rows of models the sync registry marks as immutable (filed pleadings, decision logs): they are never edited;
 - a row the kept record already has (the same identifier, the same role in the same case);
-- a link between the two records themselves.
+- a link between the two records themselves;
+- a row of a model that says ``stays_on_merge = True``: a text kept once per person, which its own module shows beside
+  the kept record's. Moved, it could meet another copy's text for the kept person and stop that copy's sync.
 
 The merged record is not deleted: the merge record marks it as merged into the kept one, and its name is added to the kept one
 as an alias, so it is still recognised in chats and mail. ``PartyMerge`` records each row moved, so ``undo`` puts
 exactly those rows back (those still on the kept record) and removes the alias.
+
+A few small rows with one key per person (``RECREATED``) are made again on the other record rather than changed. Another
+copy of the case may meanwhile have added the same row there: sync can match a new row to it by its natural key
+(``registry.NATURAL_KEYS``), but it cannot turn an existing row into one that is already there, and would stop.
 """
 
 from __future__ import annotations
@@ -23,7 +29,13 @@ from django.db import IntegrityError, transaction
 from caseorg_core.sync.registry import IMMUTABLE, REGISTRY
 
 from . import parties as party_services
+from .merge_rows import here, written
 from .models import Party, PartyIdentifier, PartyLink, PartyMerge, ProceedingParty, merged_into
+
+
+# Nothing refers to these rows, so a new row can stand for the old one. A party's role in a case can't be here: claims,
+# court documents and much else refer to it.
+RECREATED = frozenset({"cases.PartyIdentifier", "chronology.EventRole", "chats.ChatPersonColour"})
 
 
 class MergeError(ValueError):
@@ -49,6 +61,23 @@ def _label(model) -> str:
     return model._meta.label
 
 
+def _put_on(model, pk, field: str, now: Party, to: Party):
+    """Put one row that is on ``now`` on ``to``. Its id afterwards, or None when it is no longer on ``now``. Raises
+    IntegrityError, with nothing changed, when ``to`` already has such a row."""
+    rows = model._base_manager.filter(pk=pk, **{field: now})
+    with transaction.atomic():
+        if _label(model) not in RECREATED:
+            return pk if rows.update(**{field: to}) else None
+        row = rows.select_for_update().first()
+        if row is None:
+            return None
+        row.pk = None
+        setattr(row, field, to)
+        row.save_base(raw=True, force_insert=True)  # raw: it keeps the time it was first added
+        rows.delete()
+        return row.pk
+
+
 def _move(model, field: str, merged: Party, kept: Party, moved: list, left: list) -> None:
     label = _label(model)
     rows = list(model._base_manager.filter(**{field: merged}).values_list("pk", flat=True))
@@ -57,15 +86,17 @@ def _move(model, field: str, merged: Party, kept: Party, moved: list, left: list
     if REGISTRY.get(label) == IMMUTABLE:
         left += [[label, pk, field, "a record that is never edited"] for pk in rows]
         return
+    if getattr(model, "stays_on_merge", False):
+        left += [[label, pk, field, "kept as it was, and shown with the kept record"] for pk in rows]
+        return
     for pk in rows:
         if model is PartyLink and PartyLink.objects.filter(pk=pk).filter(
                 from_party__in=[kept, merged], to_party__in=[kept, merged]).exists():
             left.append([label, pk, field, "a link between the two records"])
             continue
         try:
-            with transaction.atomic():
-                model._base_manager.filter(pk=pk).update(**{field: kept})
-            moved.append([label, pk, field])
+            if (new := _put_on(model, pk, field, merged, kept)) is not None:
+                moved.append(written(model, new, field))
         except IntegrityError:
             left.append([label, pk, field, "the kept record already has this"])
 
@@ -80,8 +111,8 @@ def _summary(rows: list, with_why: bool = False) -> list[dict]:
             for (label, why), n in sorted(counts.items())]
 
 
-def _refresh_titles(moved: list) -> None:
-    ids = [pk for label, pk, _ in moved if label == _label(ProceedingParty)]
+def _refresh_titles(rows: list) -> None:
+    ids = [pk for label, pk, *_ in rows if label == _label(ProceedingParty)]
     for pp in ProceedingParty.objects.filter(pk__in=ids).select_related("proceeding"):
         party_services.refresh_title(pp.proceeding)
 
@@ -106,12 +137,12 @@ def merge(*, merged: Party, kept: Party, user=None, note: str = "", dry_run: boo
             try:
                 with transaction.atomic():
                     alias.save()
-                created.append([_label(PartyIdentifier), alias.pk])
+                created.append(written(PartyIdentifier, alias.pk))
             except IntegrityError:
                 pass  # the kept record already knows this name
         record = PartyMerge.objects.create(kept=kept, merged=merged, moved=moved, left=left, created=created,
                                            note=note[:300], created_by=user if user and user.is_authenticated else None)
-        _refresh_titles(moved)
+        _refresh_titles(moved + left)  # left: the kept record has the role, and is named once
         out = {"id": None if dry_run else record.pk, "moved": _summary(moved), "left": _summary(left, True),
                "alias_added": bool(created), "dry_run": dry_run}
         if dry_run:
@@ -129,20 +160,26 @@ def undo(*, record: PartyMerge, user=None) -> dict:
     if merged_into(kept.pk):
         raise MergeError(f"{kept.name} was merged again since; undo that merge first.")
     back, left = [], []
-    for label, pk, field in record.moved:
+    for label, pk, field, *shared in record.moved:
         model = apps.get_model(label)
+        pk = here(model, pk, *shared)
         try:
-            with transaction.atomic():
-                n = model._base_manager.filter(pk=pk, **{field: kept}).update(**{field: merged})
+            new = None if pk is None else _put_on(model, pk, field, kept, merged)
         except IntegrityError:
-            n = 0
-        (back if n else left).append([label, pk, field] if n else [label, pk, field, "changed since the merge"])
-    for label, pk in record.created:
-        apps.get_model(label)._base_manager.filter(pk=pk).delete()
+            new = None
+        if new is None and model._base_manager.filter(pk=pk, **{field: merged}).exists():
+            new = pk  # it is back already: the kept record turned out to have its own (sync.give_way)
+        if new is None:
+            left.append([label, pk, field, "changed since the merge"])
+        else:
+            back.append(written(model, new, field))
+    for label, pk, *shared in record.created:
+        model = apps.get_model(label)
+        model._base_manager.filter(pk=here(model, pk, *shared)).delete()
     undone = PartyMerge.objects.create(kind=PartyMerge.Kind.UNDO, kept=kept, merged=merged, undoes=record,
                                        moved=back, left=left,
                                        created_by=user if user and user.is_authenticated else None)
-    _refresh_titles(back)
+    _refresh_titles(back + record.left)
     return {"id": undone.pk, "moved": _summary(back), "left": _summary(left, True)}
 
 

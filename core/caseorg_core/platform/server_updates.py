@@ -10,6 +10,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from . import version
+from .access import UPDATE_SERVER, can
 
 CHUNK = 4 * 1024**2
 
@@ -29,7 +30,7 @@ def exchange(message, block=None):
 @api_view(["GET", "POST"])
 @parser_classes([JSONParser, MultiPartParser])
 def server_update(request):
-    if version.EDITION != "server" or not request.user.is_active or not request.user.is_superuser:
+    if version.EDITION != "server" or not can(request.user, UPDATE_SERVER):
         raise PermissionDenied("Only the server owner can install updates.")
     message = {"actor": str(request.user.pk), "action": "status"}
     block = None

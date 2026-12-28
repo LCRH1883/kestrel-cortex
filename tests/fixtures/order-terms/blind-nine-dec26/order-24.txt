@@ -1,0 +1,12 @@
+parties
+Talia Fordwren | Fordwren | claimant
+Piers Benthall | Benthall | defendant
+page
+1. The summary judgment application succeeds only in respect of the first invoice.
+2. Piers Benthall is ordered to pay the claimant the principal sum of £2,110 by 4 December 2026.
+3. The second invoice will be considered at trial.
+4. The claimant must file a revised calculation of interest on the second invoice by 18 December 2026.
+5. Any objection to that calculation may be taken at trial.
+expect
+2 | 2026-12-04 | Piers Benthall
+4 | 2026-12-18 | Talia Fordwren

@@ -15,7 +15,7 @@ from caseorg_core.sync.identity import uuid_for
 from ..document_models import TransactionDecision
 from .decision_anchors import valid_position, verified_block
 from .decision_input import Review, recorded_reviewer
-from .transactions import RULE, parse_money, row_keys
+from .transactions import EARLIER_RULES, PDF_RULE, RULE, parse_money, row_keys
 
 
 def requires_snapshot(fields):
@@ -60,7 +60,7 @@ def _check_row(anchor, block, values, provenance):
         raise applier.Alarm(["locator"])
     if not isinstance(fingerprint, str) or not re.fullmatch("[a-f0-9]{64}", fingerprint):
         raise applier.Alarm(["fingerprint"])
-    if source_key != "" or provenance.get("rule") in ("statement-v2", RULE):
+    if source_key != "" or provenance.get("rule") in ("statement-v2", *EARLIER_RULES, RULE, PDF_RULE):
         if not isinstance(source_key, str) or not re.fullmatch("[a-f0-9]{64}", source_key):
             raise applier.Alarm(["provenance"])
     if anchor.version.kind == "pdf":

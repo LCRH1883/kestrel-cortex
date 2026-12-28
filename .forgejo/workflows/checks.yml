@@ -1,0 +1,28 @@
+name: Cortex Case source checks
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: cortex-isolated
+    timeout-minutes: 45
+    services:
+      db:
+        image: pgvector/pgvector:0.8.1-pg17
+        env:
+          POSTGRES_USER: caseorg
+          POSTGRES_DB: caseorg
+          POSTGRES_HOST_AUTH_METHOD: trust
+    steps:
+      - name: Check out the exact push
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check source, web, migrations, evidence, backup and sync
+        env:
+          POSTGRES_HOST: db
+          DJANGO_DEBUG: "1"
+          TEST_DB_NAME: test_ci
+        run: bash scripts/ci/cortex-checks.sh

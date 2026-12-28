@@ -1,0 +1,88 @@
+/* The chat timeline list: sections and evidence of private imports, in time order. */
+.chat-index {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 8px;
+}
+.chat-index-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-index-list > li {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 4px 8px;
+  border-left: 3px solid var(--c-line);
+}
+.chat-index-list > li[data-kind="confidential"] {
+  border-left-style: double;
+  border-left-color: var(--c-line-strong);
+}
+.chat-index-list > li[data-kind="ignore"] {
+  border-left-style: dashed;
+}
+.chat-index-list > li[data-kind="evidence"] {
+  border-left-color: var(--c-accent);
+}
+.chat-index-list > li[data-current] .chat-index-chat {
+  font-weight: 600;
+}
+.chat-index-go {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 2px 4px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.chat-index-go:hover {
+  background: var(--c-hover);
+}
+.chat-index-kind {
+  font-size: 12px;
+  font-weight: 600;
+}
+.chat-index-label {
+  overflow-wrap: anywhere;
+}
+.chat-index-toggle.ant-btn {
+  align-self: flex-start;
+  height: auto;
+  padding: 0 4px;
+}
+.chat-index-list > li[data-kind="scope"] {
+  border-left-style: dotted;
+  border-left-color: var(--c-line-strong);
+}
+.chat-index-toggle:is(label) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+.scope-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scope-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scope-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

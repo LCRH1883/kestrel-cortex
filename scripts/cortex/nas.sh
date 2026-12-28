@@ -92,7 +92,20 @@ metadata() {
     select(.version | test("^[0-9]+[.][0-9]+[.][0-9]+$")) |
     (.version | split(".") | map(tonumber)) as $v |
     select(.schema.status=="up_to_date" and
-      .schema.fingerprint==(if $v >= [0,9,26] then "s-203-1eab82"
+      .schema.fingerprint==(if $v >= [0,18,0] then "s-294-66e156"
+        elif $v >= [0,17,0] then "s-293-b43721"
+        elif $v >= [0,16,0] then "s-291-fcb17d"
+        elif $v >= [0,15,0] then "s-269-755172"
+        elif $v >= [0,14,0] then "s-258-94e2b7"
+        elif $v >= [0,13,0] then "s-257-e17704"
+        elif $v >= [0,12,0] then "s-256-282bf7"
+        elif $v >= [0,11,0] then "s-254-d5c132"
+        elif $v >= [0,10,10] then "s-244-3b3441"
+        elif $v >= [0,10,7] then "s-215-a87087"
+        elif $v >= [0,10,4] then "s-206-8f0532"
+        elif $v >= [0,10,3] then "s-205-95f6ee"
+        elif $v >= [0,10,2] then "s-204-c47d46"
+        elif $v >= [0,9,26] then "s-203-1eab82"
         elif $v >= [0,9,25] then "s-196-2e0dcd"
         elif $v >= [0,9,24] then "s-192-f6361c"
         elif $v >= [0,9,23] then "s-187-921f36" else "s-181-cb41c5" end)
@@ -115,6 +128,110 @@ save_logs() {
   for svc in migrate app worker; do
     docker logs "$app-$svc-1" >"$log/$1-$svc.log" 2>&1 || true
   done
+}
+# Called only after deployment verification and snapshot rotation, under the site lock.
+retain_images() {
+  [[ -f .cortex-image-retention ]] || return 0
+  python3 -I - "$config_dataset" apply <<'IMAGE_RETENTION' || echo 'Image cleanup incomplete. Check the NAS image inventory.' >&2
+from pathlib import Path
+import re, subprocess, sys
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+def revisions(path):
+    if path.is_symlink() or not path.is_file():
+        sys.exit('Missing site configuration')
+    refs = re.findall(r'^(SERVER|WEB)_IMAGE=cortex-case/(server|web):([0-9a-f]{12})$',
+                      path.read_text(), re.M)
+    if len(refs) != 2 or {(k,v) for k,v,_ in refs} != {('SERVER','server'),('WEB','web')}:
+        sys.exit('Unrecognized image configuration')
+    return {tag for _,_,tag in refs}
+
+def identity(ref):
+    return output('docker','image','inspect','--format',
+                  '{{.Id}} {{.Created}} {{index .Config.Labels "org.opencontainers.image.revision"}}',ref)
+
+config, mode = sys.argv[1:]
+keep = revisions(Path('.env'))
+snapshots = output('zfs','list','-H','-t','snapshot','-d','1','-o','name',config).splitlines()
+if len(snapshots) < 2:
+    sys.exit('Expected recovery snapshots')
+for name in snapshots:
+    dataset, tag = name.split('@')
+    if dataset != config or not re.fullmatch(r'[A-Za-z0-9_.:-]+',tag):
+        sys.exit('Unexpected snapshot')
+    keep.update(revisions(Path('.zfs/snapshot')/tag/'.env'))
+refs = set(output('docker','image','ls','--format','{{.Repository}}:{{.Tag}}').splitlines())
+required = {f'cortex-case/{role}:{tag}' for tag in keep for role in ('web','server')}
+if not required <= refs:
+    sys.exit('Missing recovery images')
+cutoff = min(identity(ref).split()[1] for ref in required)
+print('Protected revisions:', *sorted(keep), flush=True)
+for ref in sorted(refs - required):
+    match = re.fullmatch(r'cortex-case/(?:server|web):([0-9a-f]{12})',ref)
+    if not match:
+        continue
+    record = identity(ref)
+    fields = record.split()
+    if len(fields) != 3 or fields[1] >= cutoff or not re.fullmatch(match[1]+r'[0-9a-f]{28}',fields[2]):
+        continue
+    if output('docker','ps','-aq','--filter','ancestor='+ref):
+        continue
+    if mode == 'apply' and identity(ref) == record:
+        output('docker','image','rm','--no-prune',ref)
+        print('Removed',ref,flush=True)
+    elif mode == 'preview':
+        print('Candidate',ref)
+IMAGE_RETENTION
+}
+# Opt in per site. Only successful operations rotate their own recovery files.
+retain_two() {
+  [[ -f .cortex-keep-two ]] || return 0
+  python3 -I - "$data_dataset" "$config_dataset" "$path" "${snap:-}" <<'RETENTION' || echo 'Retention incomplete. Check the NAS recovery files.' >&2
+from pathlib import Path
+import re, subprocess, sys
+
+data, config, latest, snapshot = sys.argv[1:]
+folder = Path('/mnt') / data / 'backups'
+if folder.resolve() != folder or config == data:
+    sys.exit('Unexpected backup location')
+dumps = sorted(p for p in folder.iterdir() if re.fullmatch(r'cortex-\d{8}T\d{6}Z-[A-Za-z0-9]{6}\.dump', p.name))
+if not dumps or str(dumps[-1]) != latest or any(p.is_symlink() or not p.is_file() for p in dumps):
+    sys.exit('Unexpected dump sequence')
+if len(dumps) > 2:
+    for p in dumps[-2:]:
+        with p.open('rb') as stream:
+            subprocess.run(['docker','exec','-i','ix-cortex-case-db-1','pg_restore','--file=/dev/null'],
+                           stdin=stream, check=True)
+if snapshot:
+    datasets = {data, config, *(data+'/'+s for s in ('backups','imports','postgres','vault'))}
+    rows = subprocess.check_output(['zfs','list','-Hp','-r','-t','snapshot','-o',
+                                    'name,userrefs,clones',data,config], text=True)
+    groups = {}
+    protected = set()
+    for row in rows.splitlines():
+        name, holds, clones = row.split('\t')
+        ds, tag = name.split('@')
+        if not re.fullmatch(r'pre-update-\d{8}T\d{6}Z-[0-9a-f]{12}',tag):
+            continue
+        groups.setdefault(tag,set()).add(ds)
+        if holds != '0' or clones != '-':
+            protected.add(tag)
+    tags = sorted(groups)
+    if not tags or tags[-1] != snapshot or any(group != datasets for group in groups.values()):
+        sys.exit('Incomplete or unexpected snapshot group')
+    for tag in tags[:-2]:
+        if tag in protected:
+            continue
+        targets = [ds+'@'+tag for ds in sorted(datasets)]
+        for target in targets:
+            subprocess.run(['zfs','destroy','-n',target],check=True)
+        for target in targets:
+            subprocess.run(['zfs','destroy',target],check=True)
+for p in dumps[:-2]:
+    p.unlink()
+RETENTION
 }
 dump() {
   path=$(mktemp "$backup/cortex-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.dump")
@@ -152,7 +269,7 @@ validate_release() {
   # Convert numeric components instead of doing a lexicographic version comparison.
   jq -ne --arg old "$current" --arg new "$version" '
     def semver: select(test("^[0-9]+[.][0-9]+[.][0-9]+$")) | split(".") | map(tonumber);
-    ($new|semver) >= [0,9,26] and ($new|semver) > ($old|semver)' >/dev/null
+    ($new|semver) >= [0,10,10] and ($new|semver) > ($old|semver)' >/dev/null
   for ds in "$config_dataset" "$data_dataset"; do
     test "$(zfs get -H -o value mountpoint "$ds")" = "/mnt/$ds"
   done
@@ -167,7 +284,7 @@ django.setup()
 from django.db.migrations.loader import MigrationLoader
 from caseorg_core.platform.version import APP_VERSION,GIT_COMMIT,SYNC_PROTOCOL,fingerprint
 state=fingerprint([".".join(k) for k in MigrationLoader(None,ignore_no_migrations=True).graph.nodes])
-if (APP_VERSION,GIT_COMMIT,SYNC_PROTOCOL,state)!=(sys.argv[1],sys.argv[2],2,"s-203-1eab82"):
+if (APP_VERSION,GIT_COMMIT,SYNC_PROTOCOL,state)!=(sys.argv[1],sys.argv[2],2,"s-294-66e156"):
     raise SystemExit("The candidate requires a reviewed rollout.")
 ' "$version" "$sha" >"$log/schema.log" 2>&1
 }
@@ -240,7 +357,7 @@ if [[ $action == stop ]]; then
   test "$(state)" = STOPPED
   exit
 fi
-if [[ $action == backup ]]; then live; dump; exit; fi
+if [[ $action == backup ]]; then live; dump; retain_two; exit; fi
 sha=$2 version=$3 devices=$4
 if [[ $action == restart ]]; then
   for role in SERVER WEB; do
@@ -321,4 +438,5 @@ progress "Verifying the worker, backup service, vault and paired devices."
 verify
 if [[ $action != restart ]]; then test "$(image app)" = "$server_id"; test "$(image web)" = "$web_id"; fi
 armed=no
+if [[ $action != restart ]]; then retain_two; retain_images; fi
 echo 'NAS ready. Migration, worker, backup service, vault, binders, sync identity and paired devices verified.'

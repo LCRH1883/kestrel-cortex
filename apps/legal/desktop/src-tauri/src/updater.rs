@@ -4,7 +4,7 @@ use crate::support::{build_support_bundle, SupportBundleResult};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub const UNCONFIGURED_PUBKEY_PLACEHOLDER: &str = "UNCONFIGURED_DEV_BUILD_PUBKEY";
 pub const UNCONFIGURED_KEY_MSG: &str =
@@ -25,6 +25,8 @@ pub struct RuntimeStatus {
     pub status_message: String,
     pub startup_error: Option<String>,
     pub releases_url: Option<String>,
+    /// An upgrade failed with exit 6: the recovery screen offers restoring the pre-upgrade restore point.
+    pub restore_available: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -36,9 +38,12 @@ pub struct DesktopInfo {
     pub server_url: Option<String>,
     pub updater_configured: bool,
     pub paired_updater: bool,
+    /// "mac", "windows", "appimage" or "deb"; null when this copy takes no update file.
+    pub installed_as: Option<&'static str>,
     pub status_message: String,
     pub startup_error: Option<String>,
     pub releases_url: Option<String>,
+    pub restore_available: bool,
 }
 
 /// Returns true only when a real, non-placeholder minisign public key is configured.
@@ -73,9 +78,10 @@ pub fn resolved_updater_pubkey(app: &AppHandle) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn desktop_info(state: State<'_, AppState>) -> DesktopInfo {
+pub fn desktop_info(window: tauri::WebviewWindow, state: State<'_, AppState>) -> Result<DesktopInfo, String> {
+    require_main_origin(&window, &state, true)?;
     let rt = state.runtime.lock().expect("runtime state lock poisoned");
-    DesktopInfo {
+    Ok(DesktopInfo {
         is_desktop: true,
         version: state.version.clone(),
         mode: state.mode.clone(),
@@ -83,17 +89,20 @@ pub fn desktop_info(state: State<'_, AppState>) -> DesktopInfo {
         server_url: rt.server_url.clone(),
         updater_configured: state.updater_configured,
         paired_updater: crate::paired_updates::configured(&state),
+        installed_as: crate::desktop_updates::installed_as(window.app_handle()),
         status_message: rt.status_message.clone(),
         startup_error: rt.startup_error.clone(),
+        restore_available: rt.restore_available,
         releases_url: rt
             .releases_url
             .clone()
             .or_else(|| rt.startup_error.as_ref().map(|_| RELEASES_URL.to_string())),
-    }
+    })
 }
 
 #[tauri::command]
-pub fn create_support_bundle(state: State<'_, AppState>) -> Result<SupportBundleResult, String> {
+pub fn create_support_bundle(window: tauri::WebviewWindow, state: State<'_, AppState>) -> Result<SupportBundleResult, String> {
+    require_main_origin(&window, &state, true)?;
     let server_url = state
         .runtime
         .lock()
@@ -103,9 +112,39 @@ pub fn create_support_bundle(state: State<'_, AppState>) -> Result<SupportBundle
     build_support_bundle(&state.data_dir, &state.version, server_url.as_deref())
 }
 
+pub(crate) fn require_main_origin(window: &tauri::WebviewWindow, state: &AppState, allow_splash: bool) -> Result<(), String> {
+    let url = window.url().map_err(|err| err.to_string())?;
+    let runtime = state.runtime.lock().map_err(|_| "Desktop state is unavailable.")?;
+    let backend = runtime.server_url.as_deref().and_then(|url| tauri::Url::parse(url).ok());
+    if is_main_origin(window.label(), &url, backend.as_ref(), allow_splash) {
+        Ok(())
+    } else {
+        Err("Open the active Cortex Case workspace before using this desktop action.".into())
+    }
+}
+
+fn is_main_origin(label: &str, url: &tauri::Url, backend: Option<&tauri::Url>, allow_splash: bool) -> bool {
+    label == "main" && (backend.is_some_and(|backend| url.origin() == backend.origin())
+        || (allow_splash && matches!(url.as_str(), "tauri://localhost/" | "tauri://localhost/index.html"
+            | "http://tauri.localhost/" | "http://tauri.localhost/index.html")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn main_commands_require_the_active_backend_port_or_the_bundled_splash() {
+        let active = tauri::Url::parse("http://127.0.0.1:15188/").unwrap();
+        let draft = active.join("/c/C1/drafts/1").unwrap();
+        let other_port = tauri::Url::parse("http://127.0.0.1:15187/").unwrap();
+        let splash = tauri::Url::parse("tauri://localhost/index.html").unwrap();
+        assert!(is_main_origin("main", &draft, Some(&active), false));
+        assert!(!is_main_origin("main", &other_port, Some(&active), true));
+        assert!(!is_main_origin("other-window", &draft, Some(&active), true));
+        assert!(!is_main_origin("main", &splash, None, false));
+        assert!(is_main_origin("main", &splash, None, true));
+    }
 
     #[test]
     fn updater_key_check_rejects_empty_and_placeholders() {

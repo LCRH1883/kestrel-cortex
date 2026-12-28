@@ -95,7 +95,7 @@ export function CaseSuggestions({ acquisitionId, pending }: { acquisitionId: num
       {c.suggestions.length === 0 && (
         <p className="note" role="status" style={{ margin: 0 }}>
           No suggestion: {pending ? "the chat is still being read." : "no sender, number, account or party name in this chat matches a case."}{" "}
-          You can still choose a case under “Assign to proceeding”.
+          You can still choose a case under “File in a case”.
         </p>
       )}
       {c.suggestions.map((s) => (
@@ -124,7 +124,7 @@ export function CaseSuggestions({ acquisitionId, pending }: { acquisitionId: num
               {warnings.length ? (
                 <ul style={{ margin: 0, paddingLeft: 18 }} aria-label="Warnings before filing">
                   {warnings.map((w, i) => (
-                    <li key={i} style={{ color: "#8a5a00" }}>Warning: {w}</li>
+                    <li key={i} style={{ color: "var(--c-warn)" }}>Warning: {w}</li>
                   ))}
                 </ul>
               ) : (

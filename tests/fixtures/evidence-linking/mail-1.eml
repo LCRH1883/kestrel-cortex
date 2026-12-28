@@ -1,0 +1,37 @@
+From: Rowan <rowan@example.org>
+To: Sam <sam@example.org>
+Subject: Orchard paperwork
+Date: Fri, 08 May 2026 09:10:00 -0700
+Message-ID: <orchard01@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============7878873771569944141=="
+
+--===============7878873771569944141==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Please see the enclosed payment advice.
+
+--===============7878873771569944141==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="record.pdf"
+MIME-Version: 1.0
+
+JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4K
+ZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4K
+ZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAg
+MCA2MTIgMzYwXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVu
+dHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUx
+IC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8ICAvTGVuZ3RoIDI2MSA+
+PgpzdHJlYW0KQlQgL0YxIDE4IFRmIDM1IDMxMCBUZCAoT3JjaGFyZCB8IFBheW1lbnQgYWR2aWNl
+IHwgU3ludGhldGljKSBUaiBFVApCVCAvRjEgMTcgVGYgMzUgMjI1IFRkIChSZWZlcmVuY2UgUi0x
+NzA5ICAgQ0FEIDM1MDAuMDApIFRqIEVUCkJUIC9GMSAxNyBUZiAzNSAxODAgVGQgKFN1Ym1pdHRl
+ZCAwOTowMCBvbiAyMDI2LTA1LTA4LikgVGogRVQKQlQgL0YxIDE2IFRmIDM1IDEzMCBUZCAoVGhp
+cyByZWNvcmQgY29uZmlybXMgc3VibWlzc2lvbiBvbmx5LikgVGogRVQKCmVuZHN0cmVhbQplbmRv
+YmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAw
+MDAwNjQgMDAwMDAgbiAKMDAwMDAwMDEyMSAwMDAwMCBuIAowMDAwMDAwMjQ3IDAwMDAwIG4gCjAw
+MDAwMDAzMTcgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0
+eHJlZgo2MzAKJSVFT0YK
+
+--===============7878873771569944141==--

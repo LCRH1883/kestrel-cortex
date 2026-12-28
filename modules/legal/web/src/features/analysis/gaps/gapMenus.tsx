@@ -1,4 +1,4 @@
-import { CheckSquareOutlined, FileTextOutlined, NodeIndexOutlined, PartitionOutlined } from "@ant-design/icons";
+import { CheckSquareOutlined, FileTextOutlined, NodeIndexOutlined, PartitionOutlined } from "@caseorg/ui/icons";
 import { useNavigate } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { claimUrl, taskUrl } from "@caseorg/ui/links/urls";

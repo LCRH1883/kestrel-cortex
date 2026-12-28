@@ -1,0 +1,41 @@
+/* Start a case: what can be added once the case exists. */
+.start-form {
+  margin-top: 12px;
+}
+.start-form .ant-form-item {
+  margin-bottom: 0;
+}
+.start-form .ant-form-item-extra {
+  padding-top: 4px;
+  font-size: 13px;
+}
+.start-next {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.start-next li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.start-next li:last-child {
+  border-bottom: 0;
+}
+.start-next .anticon {
+  margin-top: 2px;
+  font-size: 16px;
+  color: var(--c-text-2);
+}
+.start-next strong {
+  display: block;
+  font-weight: 500;
+}
+.start-title {
+  margin: 18px 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}

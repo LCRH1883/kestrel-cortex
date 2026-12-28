@@ -488,6 +488,26 @@ def test_source_index_paper_locations(kind):
     assert "leaf 143" not in html_text
 
 
+def test_source_index_prints_chat_locations_with_the_same_quote():
+    data = chronology_data()
+    chat = dict(data["sources"][0], title="Synthetic chat", page_start=None, page_end=None, paper=[],
+                paper_missing=True, quote="Meet at noon?")
+    data["sources"] = [
+        dict(chat, ref="S1", locator_label="messages 1–2"),
+        dict(chat, ref="S2", locator_label="messages 4–5"),
+        dict(chat, ref="S3"),  # An older snapshot source with no location.
+    ]
+    files = _render(data)
+    expected = ["v1 · messages 1–2", "v1 · messages 4–5"]
+    html = files["chronology.html"].decode().split("<h2>Source index</h2>", 1)[1]
+    assert all(f"{location}</td>" in html for location in expected)
+    assert html.index(expected[0]) < html.index(expected[1])
+    assert "Synthetic chat<br>v1</td>" in html
+    cells = _pdf_cells(files["chronology.pdf"])
+    assert all(any(cell.endswith(location) for cell in cells) for location in expected)
+    assert cells.count("Meet at noon?") == 3
+
+
 @pytest.mark.parametrize("kind", ["matrix", "relationship", "proof"])
 def test_landscape_for_diagrams_and_matrices(kind):
     pdf = _render(BUILDERS[kind]("private"))[f"{kind}.pdf"]

@@ -1,6 +1,8 @@
-"""Case-scoped message search. Private imports never enter the evidence index."""
+"""Case-scoped message search. Private imports never enter the evidence index. Messages out of the case scope
+(services/case_scope) are left out."""
 
 from collections import Counter, defaultdict
+from datetime import timedelta
 
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
@@ -12,7 +14,9 @@ from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 
 from .models import ChatMessage, ChatParticipant, ChatReview, ChatReviewPerson
+from .services import case_scope as scope_svc
 from .services import people, visible
+from .services.private_timeline import local_time
 
 PAGE_SIZE = 50
 
@@ -92,7 +96,7 @@ class Results:
                 "matched": self.matched, "page_size": PAGE_SIZE}
 
 
-def _private(case, user, result):
+def _private(case, user, result, case_scope=None):
     drafts = ChatReview.objects.filter(owner=user, proceeding=case).defer("original").order_by("id")
     titles = Counter()
     term = result.term.casefold()
@@ -110,6 +114,8 @@ def _private(case, user, result):
             sender = row.get("sender_seq")
             if not sender or str(row["seq"]) in draft.marks:
                 continue
+            if case_scope and case_scope.fold_at(local_time(row)[0]):
+                continue  # out of the case scope
             if sender not in senders:
                 key = result.identity(links.get(sender), f"r{draft.id}-{sender}")
                 senders[sender] = (key, row["sender"], row.get("phone") or row.get("handle"))
@@ -126,7 +132,7 @@ def _private(case, user, result):
         result.add(chat, senders, Counter(r["sender_seq"] for r in rows), load)
 
 
-def _filed(case, result):
+def _filed(case, result, case_scope=None):
     sources = visible.sources(case)
     flags = scope.flags_for_items(case, [s.version.evidence_item for s in sources])
     sources = [s for s in sources if s.current_run_id and not flags.get(s.version.evidence_item_id)]
@@ -143,6 +149,11 @@ def _filed(case, result):
     messages = ChatMessage.objects.filter(run_id__in=runs, participant_id__isnull=False).exclude(kind="system")
     if result.term:
         messages = messages.filter(Q(body_text__icontains=result.term) | Q(sender__icontains=result.term))
+    if case_scope:
+        out = Q()
+        for s in sources:
+            out |= Q(run_id=s.current_run_id) & case_scope.out_q(offset=timedelta(seconds=s.clock_offset_seconds))
+        messages = messages.exclude(out)
     counts = defaultdict(dict)
     for item in messages.values("run_id", "participant_id").annotate(n=Count("id")):
         counts[item["run_id"]][item["participant_id"]] = item["n"]
@@ -165,6 +176,7 @@ def across(request, code):
     form = Filters(data=request.data)
     form.is_valid(raise_exception=True)
     result = Results(case, form.validated_data)
-    _private(case, request.user, result)
-    _filed(case, result)
+    narrowed = scope_svc.for_case(case)
+    _private(case, request.user, result, narrowed)
+    _filed(case, result, narrowed)
     return Response(result.payload(), headers={"Cache-Control": "private, no-store"})

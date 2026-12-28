@@ -1,26 +1,340 @@
-/* Arguments & law: authority list (left), pinpoint rows (centre), details and forms (right).
-   Shared helpers (.u5-form, .u5-hint, .u5-quote, dots) come from ../chronology/chronology.css. */
+/* Case law: authority list (left), the decision's saved passages (centre), details and forms (right).
+   Shared helpers (.u5-form, .u5-hint, dots) come from ../chronology/chronology.css. */
 
-.au-title {
-  max-width: 60%;
+/* ---------------------------------------------------------------- left */
+
+.au-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 8px 14px;
+}
+
+.au-search .ant-input-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A tool opened from ⋯ (Search CanLII, the browser button): it sits above the list until closed. */
+.au-pane-tool {
+  padding: 8px 14px 12px;
+  border-bottom: 1px solid var(--c-line-pane);
+}
+
+.au-pane-tool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.au-pane-rest {
+  margin-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* List rows run edge to edge inside a section. */
+.au-flush {
+  margin: 0 -14px;
+}
+
+.au-arg-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.au-arg-meta .ref-link {
+  padding: 3px 0;
+}
+
+/* ---------------------------------------------------------------- centre: the decision, read like a page */
+
+.au-read {
+  container: auread / inline-size;
+  max-width: 760px;
+  padding: 24px 28px 40px;
+}
+
+.au-read-title {
   margin: 0;
+  font-size: 20px;
+  line-height: 27px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+
+.au-read-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-3);
+}
+
+.au-read-sub > span + span::before {
+  content: "·";
+  margin-right: 8px;
+  font-family: var(--font-sans);
+}
+
+.au-pin {
+  margin: 16px -12px 0;
+  padding: 8px 12px 4px;
+  border-radius: 8px;
+}
+
+/* Being cited, or opened by a link: a fill, a bar and the pressed number, so it is not colour alone. */
+.au-pin[aria-current="true"] {
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.au-pin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.au-pin-head h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.au-pin-fact {
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.au-pin-cite.ant-btn {
+  margin-left: auto;
+}
+
+.au-own-words {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--c-line-strong);
+}
+
+.au-own-words-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.au-quote-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 12px;
+  margin-top: 14px;
+}
+
+.au-para {
+  justify-self: end;
+  align-self: start;
+  max-width: 100%;
+  min-height: 24px;
+  margin-top: 1px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-link);
+  font: 500 12px/18px var(--font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.au-para:hover {
+  background: var(--c-hover);
+}
+
+.au-para:focus-visible {
+  outline: 2px solid var(--c-focus);
+}
+
+.au-pin[aria-current="true"] .au-para {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  text-decoration: none;
+}
+
+.au-quote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-line;
+}
+
+.au-pin-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 10px 0 0 64px;
+  font-size: 13px;
+}
+
+.au-used-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--c-line);
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
-  min-width: 0;
+}
+
+.au-used-none {
+  margin: 8px 0;
+  color: var(--c-text-3);
+}
+
+.au-used {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.au-used li {
+  display: grid;
+  grid-template-columns: 132px 44px minmax(0, 1fr);
+  align-items: center;
+  min-height: var(--s-row);
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.au-used li:last-child {
+  border-bottom: 0;
+}
+
+@container auread (max-width: 320px) {
+  .au-used li {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding: 6px 0;
+  }
+
+  .au-used-what {
+    grid-column: 1 / -1;
+  }
+}
+
+.au-used-what {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.au-used-what > .ref-link {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* How a pinpoint is used: the same shapes as the marks elsewhere, with the word. */
+.au-role--supporting {
+  --status-mark: var(--m-plus);
+  background: var(--c-ok-bg);
+  color: var(--c-supports);
+}
+
+.au-role--distinguishing {
+  --status-mark: var(--m-minus);
+  background: var(--c-contradicts-bg);
+  color: var(--c-contradicts);
+}
+
+.au-role--adverse {
+  --status-mark: var(--m-slash);
+  background: var(--c-error-bg);
+  color: var(--c-error);
+}
+
+.au-role--limiting {
+  --status-mark: var(--m-half);
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+
+/* ---------------------------------------------------------------- right */
+
+.au-sub {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.au-ext {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.au-arg-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.au-arg-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 0;
+}
+
+.au-pad {
+  padding: 16px 20px;
+}
+
+/* Fields that share a line in the forms. */
+.au-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.au-form-row > .au-grow {
+  flex: 1 1 130px;
+}
+
+.u5-form .au-w-year {
+  width: 90px;
+}
+
+.u5-form .au-w-date {
+  width: 150px;
+}
+
+.u5-form .au-w-lang {
+  width: 100px;
+}
+
+.u5-form .au-w-role {
+  width: 180px;
 }
 
 .au-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.au-search {
-  padding: 0 12px 8px;
 }
 
 .au-head {
@@ -30,7 +344,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 12px 16px 4px;
+  padding: 12px 20px 6px;
   background: var(--c-centre);
   border-bottom: 1px solid var(--c-line-strong);
   font-size: 12px;
@@ -39,110 +353,8 @@
   color: var(--c-text-2);
 }
 
-.au-pin {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr) auto;
-  column-gap: 12px;
-  padding: 8px 16px 8px 14px;
-  border-left: 2px solid transparent;
-  border-bottom: 1px solid var(--c-line);
-}
-
-.au-pin[aria-current="true"] {
-  background: var(--c-selected);
-  border-left-color: var(--c-accent);
-}
-
-/* Selected (linked or being cited): weight as well as colour, so the state is not colour alone. */
-.au-pin[aria-current="true"] .au-pin-label {
-  font-weight: 700;
-}
-
-.au-pin-label {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 20px;
-  font-weight: 500;
-  max-width: 180px;
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-
-.au-pin-body {
-  min-width: 0;
-}
-
-.au-pin-body > * + * {
-  margin-top: 4px;
-}
-
-.au-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 0;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--c-text-2);
-}
-
-.au-uses {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 12px;
-  font-size: 12px;
-  line-height: 20px;
-}
-
-/* Authority roles (.au-dot-supporting / adverse / limiting / distinguishing) take their shape and
-   colour from the shared marks in shell.css: + square, slashed ring, half ring, − square. The role
-   is always written beside the mark. */
-
-/* A reference to a source copy (EV label and page), as a link. */
-.au-ref {
-  font-size: 12px;
-}
-
-.au-ref .anticon {
-  margin-right: 2px;
-}
-
-/* Arguments in the left panel: side mark + title (truncates), claim code link at the right. */
-.lr.au-arg-row {
-  box-sizing: border-box; /* the withLinks row is a div: keep its padding inside the panel */
-}
-
-.au-arg-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.au-arg-meta {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.au-arg-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.au-arg-head {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-}
-
 .au-detail-head {
-  padding: 12px 12px 8px;
+  padding: 12px 16px 8px;
 }
 
 .au-detail-head .au-name {
@@ -172,11 +384,6 @@
 
 .au-text {
   white-space: pre-wrap;
-}
-
-.au-use .dot {
-  margin-right: 6px;
-  vertical-align: 0;
 }
 
 /* Paste a CanLII link or citation (top of the authority form). */
@@ -221,13 +428,6 @@
   color: var(--c-text-2);
 }
 
-.au-sub {
-  margin-bottom: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-2);
-}
-
 .au-note {
   padding: 6px 0;
   border-bottom: 1px solid var(--c-line);
@@ -263,4 +463,9 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+
+.props .au-inline-btn.ant-btn {
+  padding: 0;
+  font-size: 14px;
 }

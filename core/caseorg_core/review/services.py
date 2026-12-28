@@ -8,13 +8,14 @@ from __future__ import annotations
 
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents.models import Acquisition, CaseEvidence, DocumentVersion, EvidenceItem, UseGrant, UseGrantChange
 
-from . import policy
+from . import copy_protection, policy
 from .grants import record_change
 from .models import InboxEntry, PrivilegeAssessment, ReviewDecision
 
@@ -35,8 +36,10 @@ def entry_for(acquisition: Acquisition) -> InboxEntry:
 # ---------------------------------------------------------------- assign
 
 
-def plan_assign(acquisitions: list[Acquisition], proceeding: Proceeding, purpose: str, audience: str) -> list[dict]:
-    """What assigning these copies would do, with plain-language warnings. Writes nothing."""
+def plan_assign(acquisitions: list[Acquisition], proceeding: Proceeding, purpose: str, audience: str, *,
+                check_held: bool = True) -> list[dict]:
+    """What assigning these copies would do, with plain-language warnings. Writes nothing. ``label`` is the number
+    the item has now; ``assign`` returns the one it has in the case."""
     rows = []
     for acq in acquisitions:
         item = acq.evidence_item
@@ -61,10 +64,22 @@ def plan_assign(acquisitions: list[Acquisition], proceeding: Proceeding, purpose
                     else InboxEntry.Status.UNREVIEWED
                 ),
                 "action": action,
-                "warnings": assign_warnings(acq, proceeding),
+                "warnings": (_held_warning(acq, proceeding) if check_held else []) + assign_warnings(acq, proceeding),
             }
         )
     return rows
+
+
+def _held_warning(acq: Acquisition, proceeding: Proceeding) -> list[str]:
+    """Why filing this one would be refused: the case it was taken out of still needs it."""
+    from caseorg_core.correspondence.services.sorting import with_parts
+    from caseorg_core.documents import release
+
+    if not _left_its_case(acq.evidence_item, proceeding):
+        return []
+    items = {a.evidence_item_id: a.evidence_item for a in with_parts([acq])}
+    held = release.holds([i for i in items.values() if i.proceeding_id not in (None, proceeding.pk)])
+    return [_why_held(acq.evidence_item, proceeding, held)] if held else []
 
 
 def assign_warnings(acq: Acquisition, proceeding: Proceeding) -> list[str]:
@@ -102,6 +117,43 @@ def assign_warnings(acq: Acquisition, proceeding: Proceeding) -> list[str]:
     return warnings
 
 
+def _left_its_case(item: EvidenceItem, proceeding: Proceeding) -> bool:
+    """Owned by another case that has no permission to use it any more: it was filed there and taken out again."""
+    return item.proceeding_id not in (None, proceeding.pk) and not UseGrant.objects.filter(
+        acquisition__evidence_item=item, proceeding=item.proceeding_id, status=UseGrant.Status.APPROVED).exists()
+
+
+def _why_held(item: EvidenceItem, proceeding: Proceeding, held) -> str:
+    owner = Proceeding.all_objects.get(pk=item.proceeding_id).code
+    return (f"{item.label} can't be filed in {proceeding.code} yet: {' '.join(h.text for h in held)} "
+            f"File it in {owner} again first. {proceeding.code} can then have its own copy.")
+
+
+def _take_over(change):
+    """Run a change of owner, or say plainly that a file could not be copied. The transaction undoes the rest."""
+    try:
+        return change()
+    except (OSError, RuntimeError) as exc:
+        raise ValidationError({"detail": "A stored file could not be read or copied, so nothing was filed."}) from exc
+
+
+def _take_back(families: dict[int, list[Acquisition]], proceeding: Proceeding) -> None:
+    """Hand over items another case owns but was made to give up (by root item id, each with its parts), whole.
+    One that a case still needs is refused: its own case can no longer show its files, so a copy would arrive
+    without them."""
+    from caseorg_core.documents import ownership
+
+    for root_id, family in families.items():
+        # Read again: an earlier family may have taken a shared attachment along.
+        current = EvidenceItem.objects.in_bulk({a.evidence_item_id for a in family})
+        root = current[root_id]
+        if not _left_its_case(root, proceeding):
+            continue
+        away = [i for i in current.values() if i.proceeding_id not in (None, proceeding.pk)]
+        if held := _take_over(lambda away=away: ownership.release_to(away, proceeding)):
+            raise ValidationError({"detail": _why_held(root, proceeding, held)})
+
+
 @transaction.atomic
 def assign(
     acquisitions: list[Acquisition],
@@ -113,13 +165,52 @@ def assign(
     basis: str = "",
     relevance: str = ReviewDecision.Relevance.POTENTIALLY_RELEVANT,
     rationale: str = "",
+    include_parts: bool = True,
 ) -> list[dict]:
     from caseorg_core.correspondence.services.sorting import with_parts
+    from caseorg_core.documents import ownership, transfer
 
-    plan = plan_assign(acquisitions, proceeding, purpose, audience)
+    plan = plan_assign(acquisitions, proceeding, purpose, audience, check_held=False)
     now = timezone.now()
+    copied_batch: list[transfer.CopiedItem] = []
+    in_case: dict[int, str] = {}  # receipt -> the number its item has in this case
+    copies: set[int] = set()
     # An email goes to the case with its attachments; evidence is assigned one item at a time.
-    for acq in with_parts(acquisitions):
+    chosen = with_parts(acquisitions) if include_parts else list(acquisitions)
+    back = [a for a in acquisitions if _left_its_case(a.evidence_item, proceeding)]
+    if back:
+        _take_back({a.evidence_item_id: with_parts([a]) for a in back}, proceeding)
+        for acq in chosen:
+            acq.refresh_from_db()
+    for acq in chosen:
+        item = EvidenceItem.objects.select_for_update().get(pk=acq.evidence_item_id)
+        if item.proceeding_id is None:
+            item = _take_over(lambda item=item: ownership.take_over(item, proceeding))
+            acq.refresh_from_db()
+        elif item.proceeding_id != proceeding.pk:
+            # Evidence is strictly per-case: assigning an item already owned by another case
+            # creates an independent copy in this case's vault instead of sharing across cases.
+            copied = transfer.copy_item_to_case(
+                source_proceeding=item.proceeding,
+                target_proceeding=proceeding,
+                item=item,
+                user=user,
+                basis=basis or "Assigned from the Evidence Inbox",
+                purpose=purpose,
+                audience=audience,
+                source_acquisitions=[acq],
+            )
+            copied_batch.append(copied)
+            in_case[acq.pk] = copied.target.label
+            copies.add(acq.pk)
+            record_decision(
+                item=copied.target, proceeding=proceeding, purpose=purpose, relevance=relevance,
+                rationale=rationale, user=user,
+            )
+            set_status(acq, InboxEntry.Status.CLASSIFIED, user)
+            continue
+
+        in_case[acq.pk] = item.label
         grant, created = UseGrant.objects.get_or_create(
             acquisition=acq, proceeding=proceeding, purpose=purpose, audience=audience,
             defaults={"status": UseGrant.Status.PENDING},
@@ -144,14 +235,19 @@ def assign(
                 grant.save(update_fields=["basis"])
                 record_change(grant, UseGrant.Status.APPROVED, reason=grant.basis, user=user, at=now)
         CaseEvidence.objects.get_or_create(
-            proceeding=proceeding, evidence_item=acq.evidence_item,
-            defaults={"placed_in": "correspondence" if acq.evidence_item.area == "correspondence" else ""},
+            proceeding=proceeding, evidence_item=item,
+            defaults={"placed_in": "correspondence" if item.area == "correspondence" else ""},
         )
         record_decision(
-            item=acq.evidence_item, proceeding=proceeding, purpose=purpose, relevance=relevance,
+            item=item, proceeding=proceeding, purpose=purpose, relevance=relevance,
             rationale=rationale, user=user,
         )
         set_status(acq, InboxEntry.Status.CLASSIFIED, user)
+    if copied_batch:
+        transfer.relink_copied_family(copied_batch)
+    for row in plan:
+        row["label"] = in_case[row["acquisition_id"]]  # what Undo has to ask for
+        row["copied"] = row["acquisition_id"] in copies  # the case got its own copy; another case keeps the item
     return plan
 
 
@@ -192,7 +288,7 @@ def record_assessment(
     proceeding: Proceeding | None = None,
 ) -> PrivilegeAssessment:
     """New current assessment for this subject (item + optional version/acquisition/proceeding).
-    Grounds are recorded only on this item - never copied to family members."""
+    Grounds are recorded only on this item and its copies in the case (``passed_to``) - never on family members."""
     with transaction.atomic():
         EvidenceItem.objects.select_for_update().filter(pk=item.pk).first()  # serialize per item
         current = (
@@ -214,4 +310,5 @@ def record_assessment(
                      detail={"assessment": assessment.id, "from": current.state if current else None, "to": state,
                              "version": version.number if version else None,
                              "acquisition": acquisition.id if acquisition else None})
+        assessment.passed_to = copy_protection.pass_on_assessment(assessment)
         return assessment

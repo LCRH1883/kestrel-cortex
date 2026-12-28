@@ -3,16 +3,18 @@
 from uuid import UUID
 
 from caseorg_core.cases.models import Proceeding
-from caseorg_core.citations import sheet_sync
+from caseorg_core.citations import chat_sync, sheet_sync, text_sync
 from caseorg_core.citations.models import Anchor
 from caseorg_core.citations.services import verify_anchor
 from caseorg_core.documents import scope
+from caseorg_core.documents.reading import is_spreadsheet
 from caseorg_core.extraction.models import SourceBlock
 from caseorg_core.sync import applier
 from caseorg_core.sync.identity import pk_for_uuid
 
 from ..document_models import TransactionDecision
 from ..mention_models import MentionDecision
+from . import link_basis_sync
 from .mention_scan import KINDS as MENTION_KINDS
 
 
@@ -128,7 +130,10 @@ def prepare(anchor, event, policy, uuids, change):
     if not review:
         if MentionDecision.objects.filter(anchor=anchor).exists():
             return _prepare_mention(anchor, policy, uuids, change)
-        return sheet_sync.prepare(anchor, policy, change)
+        if is_spreadsheet(anchor.version):
+            return sheet_sync.prepare(anchor, policy, change)
+        prepared = link_basis_sync.prepare_anchor(anchor, policy, uuids, change)
+        return sheet_sync.prepare(anchor, policy, change) if prepared is None else prepared
     if not _visible(review.proceeding, anchor.version_id, policy) or not valid_position(anchor):
         return False
     segment = anchor.segments[0]
@@ -143,6 +148,13 @@ def prepare(anchor, event, policy, uuids, change):
 
 
 def receive(pk, uid, values, change, users, policy):
+    if "reading_anchor" in change:
+        if any(key in change for key in ("mention_anchor", "statement_anchor", "sheet_anchor", "evidence_link_anchor")):
+            raise applier.Alarm(["segments"])
+        return sheet_sync.receive(values, change, policy)
+    if text_sync.MARKER in change:
+        text_sync.receive(pk, values, change, users.actor, policy)
+        return False
     if "mention_anchor" in change:
         if "statement_anchor" in change or "sheet_anchor" in change:
             raise applier.Alarm(["segments"])
@@ -155,6 +167,10 @@ def receive(pk, uid, values, change, users, policy):
             raise applier.Alarm(["segments"])
         return False
     if "statement_anchor" not in change:
+        if "sheet_anchor" not in change and (
+            chat_sync.receive(pk, values) or text_sync.receive(pk, values, change, users.actor, policy)
+        ):
+            return False
         return sheet_sync.receive(values, change, policy)
     if "sheet_anchor" in change:
         raise applier.Alarm(["segments"])

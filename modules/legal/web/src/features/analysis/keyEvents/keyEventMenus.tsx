@@ -1,4 +1,4 @@
-import { ApartmentOutlined, FieldTimeOutlined, FileTextOutlined, NodeIndexOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, FieldTimeOutlined, FileTextOutlined, NodeIndexOutlined } from "@caseorg/ui/icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { chronologyEventUrl } from "@caseorg/ui/links/urls";

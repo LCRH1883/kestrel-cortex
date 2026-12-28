@@ -1,0 +1,119 @@
+= t1101 holdout cross
+T | 아침에 가장 먼저 입항한 배는 감자를 실어 왔다.
+P | report | synthetic author | 2026-12-01 | 오늘 오전 입항 기록은 솔잎호 8시 12분, 도토리호 7시 58분, 구름호 8시 3분이 전부다.
+P | letter | synthetic author | 2026-12-01 | 오늘 화물은 도토리호가 감자만, 구름호가 소금만, 솔잎호가 무만 실어 왔다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 오전 입항 기록은 솔잎호 8시 12분, 도토리호 8시 5분, 구름호 8시 3분이 전부다.
+
+= t1102 holdout cross
+T | 마지막으로 퇴실한 참가자의 사물함 번호는 17번이다.
+P | report | synthetic author | 2026-12-01 | 참가자별 사물함 배정표에는 새봄 12번, 여울 17번, 다솜 21번으로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 참가자 세 명 중 여울은 오후 6시 9분에, 다솜은 오후 6시 2분에, 새봄은 오후 5시 55분에 퇴실했다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 참가자별 사물함 배정표에는 새봄 12번, 여울 21번, 다솜 17번으로 적혀 있다.
+
+= t1103 holdout cross
+T | 예선에서 맨 먼저 결승선을 통과한 팀의 깃발은 보라색이었다.
+P | report | synthetic author | 2026-12-01 | 예선 두 팀의 결승선 통과 시각은 갈대팀 10시 4분 8초, 이끼팀 10시 4분 11초였다.
+P | letter | synthetic author | 2026-12-01 | 이번 예선에서 갈대팀은 보라색 깃발을, 이끼팀은 노란색 깃발을 들었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 이번 예선에서 갈대팀은 노란색 깃발을, 이끼팀은 보라색 깃발을 들었다.
+
+= t1104 holdout cross
+T | 그날 가장 늦게 구워 나온 빵에는 호두가 들어갔다.
+P | report | synthetic author | 2026-12-01 | 반죽 세 종류 중 달반죽에만 호두를 넣었다.
+P | letter | synthetic author | 2026-12-01 | 그날 오븐에서 빵을 꺼낸 시각은 별반죽이 낮 12시 40분, 달반죽이 오후 1시 5분, 해반죽이 오후 1시 정각이었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 그날 오븐에서 빵을 꺼낸 시각은 별반죽이 낮 12시 40분, 달반죽이 낮 12시 55분, 해반죽이 오후 1시 정각이었다.
+
+= t1105 holdout cross
+T | 오늘 첫 상담을 신청한 사람은 야간반을 희망했다.
+P | report | synthetic author | 2026-12-01 | 오늘 상담 신청은 오전 9시 1분에 온 나래의 문자와 오전 9시 10분에 온 가람의 문자 두 건이었다.
+P | letter | synthetic author | 2026-12-01 | 문자에 적힌 희망 과정은 나래가 야간반, 가람이 주간반이었다. 둘 다 한 과정만 골랐다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 상담 신청은 오전 9시 11분에 온 나래의 문자와 오전 9시 10분에 온 가람의 문자 두 건이었다.
+
+= t1106 holdout cross
+T | 공연을 가장 늦게 마친 동아리가 사용한 무대는 별관에 있었다.
+P | report | synthetic author | 2026-12-01 | 풍물반과 합창반은 본관 무대에서, 연극반은 별관 무대에서만 공연했다.
+P | letter | synthetic author | 2026-12-01 | 축제에 참가한 세 동아리의 공연 종료 시각은 합창반 16시 50분, 연극반 17시 20분, 풍물반 17시 15분이었다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 풍물반과 연극반은 본관 무대에서, 합창반은 별관 무대에서만 공연했다.
+
+= t1107 holdout cross
+T | 먼저 경보가 울린 온실에서는 딸기를 재배하고 있었다.
+P | report | synthetic author | 2026-12-01 | 새벽에 두 온실에서 경보가 울렸다. 동쪽은 4시 27분, 서쪽은 4시 19분이었다.
+P | letter | synthetic author | 2026-12-01 | 당시 동쪽 온실에는 오이만, 서쪽 온실에는 딸기만 자라고 있었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 당시 동쪽 온실에는 딸기만, 서쪽 온실에는 오이만 자라고 있었다.
+
+= t1108 holdout cross
+T | 마지막 주문을 받은 계산대는 출입문 옆에 있었다.
+P | report | synthetic author | 2026-12-01 | 카페 계산대는 출입문 옆 1번과 창가 쪽 안쪽 벽에 붙은 2번 두 대로, 서로 멀리 떨어져 있다.
+P | letter | synthetic author | 2026-12-01 | 오늘 주문 마감 내역을 보니 2번의 최종 주문은 밤 8시 48분, 1번의 최종 주문은 밤 8시 53분에 접수됐다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 주문 마감 내역을 보니 2번의 최종 주문은 밤 8시 58분, 1번의 최종 주문은 밤 8시 53분에 접수됐다.
+
+= t1109 holdout cross
+T | 오늘 제일 먼저 부화한 병아리의 다리띠는 초록색이다.
+P | report | synthetic author | 2026-12-01 | 오늘 부화한 병아리는 세 마리다. 꼬미는 오전 6시 20분, 보리는 오전 6시 2분, 솜이는 오전 6시 12분에 알을 깼다.
+P | letter | synthetic author | 2026-12-01 | 병아리마다 다리띠를 하나씩 채웠다. 꼬미는 흰색, 솜이는 빨간색, 보리는 초록색이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 부화한 병아리는 세 마리다. 꼬미는 오전 6시 20분, 보리는 오전 6시 22분, 솜이는 오전 6시 12분에 알을 깼다.
+
+= t1110 holdout cross
+T | 탐사대에서 맨 나중에 무전을 보낸 대원은 지도를 담당했다.
+P | report | synthetic author | 2026-12-01 | 탐사대에서 지도 담당은 오직 누리였고, 한결은 촬영을, 마루는 식량 관리를 맡았다.
+P | letter | synthetic author | 2026-12-01 | 탐사 중 송신 기록은 다음 세 건뿐이다. 같은 날 오후 2시 30분 한결, 오후 3시 8분 누리, 오후 2시 59분 마루.
+N:other | 1 | report | synthetic author | 2026-12-01 | 탐사대에서 지도 담당은 오직 한결이었고, 누리는 촬영을, 마루는 식량 관리를 맡았다.
+
+= t1111 holdout cross
+T | 수리점은 약속한 기간 안에 의자를 돌려줬다.
+P | report | synthetic author | 2026-12-01 | 의자는 5월 7일에 맡겼다. 수리점은 맡긴 다음 날부터 달력으로 5일 안에 돌려주기로 했다.
+P | letter | synthetic author | 2026-12-01 | 그해 5월 12일에 수리점에서 의자를 돌려받았다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 그해 5월 13일에 수리점에서 의자를 돌려받았다.
+
+= t1112 holdout cross
+T | 사진전을 보러 간 날에는 초대권의 유효기간이 이미 끝나 있었다.
+P | report | synthetic author | 2026-12-01 | 올해 사진전 초대권은 8월 1일에 발급됐고 8월 31일까지 유효했다.
+P | letter | synthetic author | 2026-12-01 | 올해 사진전을 보러 간 날은 9월 1일이었다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 올해 사진전 초대권은 8월 1일에 발급됐고 9월 2일까지 유효했다.
+
+= t1113 holdout cross
+T | 묘목을 옮겨 심기 전에 필요한 최소 적응 기간을 채웠다.
+P | report | synthetic author | 2026-12-01 | 4월 20일에 묘목을 밭으로 옮겨 심었다.
+P | letter | synthetic author | 2026-12-01 | 그해 4월 12일에 묘목을 밖에 내놓았다. 밖에 내놓은 날짜와 옮겨 심는 날짜의 차이는 최소 7일이어야 한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 그해 4월 14일에 묘목을 밖에 내놓았다. 밖에 내놓은 날짜와 옮겨 심는 날짜의 차이는 최소 7일이어야 한다.
+
+= t1114 holdout cross
+T | 편집부가 정정 요청을 접수했을 때는 신청 기한이 지난 뒤였다.
+P | report | synthetic author | 2026-12-01 | 가을호 발행일은 10월 28일이다. 정정 요청은 발행 다음 날을 첫날로 세어 주말 포함 4일째까지 받는다.
+P | letter | synthetic author | 2026-12-01 | 편집부 접수부에 따르면 그해 가을호 정정 요청은 11월 2일에 들어왔다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 가을호 발행일은 10월 30일이다. 정정 요청은 발행 다음 날을 첫날로 세어 주말 포함 4일째까지 받는다.
+
+= t1115 holdout cross
+T | 동굴에 들어간 날은 탐방 허가 기간에 포함됐다.
+P | report | synthetic author | 2026-12-01 | 조사반의 동굴 진입 일자는 올해 6월 15일로 기록됐다.
+P | letter | synthetic author | 2026-12-01 | 조사반은 올해 6월 3일에 허가증을 받았다. 탐방은 6월 10일부터 15일까지 양끝 날짜를 포함해 허용됐다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 조사반의 동굴 진입 일자는 올해 6월 16일로 기록됐다.
+
+= t1116 holdout cross
+T | 도예 강좌를 취소한 날은 전액 환불이 가능한 마지막 날보다 빨랐다.
+P | report | synthetic author | 2026-12-01 | 도예 강좌는 올해 3월 18일에 시작한다. 전액 환불은 개강일 3일 전까지 취소한 경우에만 가능하다.
+P | letter | synthetic author | 2026-12-01 | 수강생은 올해 3월 14일에 도예 강좌를 취소했다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 수강생은 올해 3월 16일에 도예 강좌를 취소했다.
+
+= t1117 holdout cross
+T | 창고에서 페인트를 꺼냈을 때는 개봉 후 사용 기한을 넘긴 상태였다.
+P | report | synthetic author | 2026-12-01 | 올해 7월 22일에 창고에서 페인트 한 통을 꺼냈다.
+P | letter | synthetic author | 2026-12-01 | 그 통의 개봉일은 올해 7월 10일이다. 라벨에는 개봉일을 포함해 10일 동안만 사용할 수 있다고 쓰여 있다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 올해 7월 18일에 창고에서 페인트 한 통을 꺼냈다.
+
+= t1118 holdout cross
+T | 낭독회 출연진은 행사 전에 대본을 제출해야 하는 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 올해 낭독회는 12월 5일에 열린다. 출연진은 행사일보다 적어도 7일 앞서 대본을 제출해야 한다.
+P | letter | synthetic author | 2026-12-01 | 출연진이 대본을 제출한 날짜는 올해 11월 27일이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 올해 낭독회는 12월 2일에 열린다. 출연진은 행사일보다 적어도 7일 앞서 대본을 제출해야 한다.
+
+= t1119 holdout cross
+T | 자전거를 빌릴 때 이용권이 아직 만료되지 않았다.
+P | report | synthetic author | 2026-12-01 | 올해 2월 21일에 자전거를 한 대 빌렸다.
+P | letter | synthetic author | 2026-12-01 | 올해 2월 8일에 구입한 이용권은 구입 당일부터 2월 22일 자정 직전까지 쓸 수 있었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 올해 2월 8일에 구입한 이용권은 구입 당일부터 2월 19일 자정 직전까지 쓸 수 있었다.
+
+= t1120 holdout cross
+T | 새해에 도착한 물품은 계약상 배송 기한을 넘겼다.
+P | report | synthetic author | 2026-12-01 | 계약서에는 12월 29일에 발송한 물품이 발송 다음 날부터 공휴일을 포함해 5일 이내에 도착해야 한다고 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 수령 일지에 따르면 물품은 발송 이듬해 1월 4일에 도착했다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 수령 일지에 따르면 물품은 발송 이듬해 1월 2일에 도착했다.

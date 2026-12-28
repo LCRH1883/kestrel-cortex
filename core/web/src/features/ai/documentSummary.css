@@ -1,0 +1,32 @@
+/* The AI-written summary and translation in the reader's right panel. The section gives the side gutter. */
+.dsum p {
+  margin: 0 0 6px;
+}
+.dsum-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.dsum-text {
+  white-space: pre-wrap;
+}
+.dsum-text.is-old {
+  color: var(--c-text-2);
+}
+.dsum-meta,
+.dsum-note {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.dsum-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dsum .dsum-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--c-error);
+}

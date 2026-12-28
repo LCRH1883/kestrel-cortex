@@ -9,6 +9,7 @@ from caseorg_core.chats.services import anchors as chat_anchors
 from caseorg_core.citations import services as citations
 from caseorg_core.citations.models import Anchor
 from caseorg_core.citations.testing import grant
+from caseorg_core.documents.models import UseGrant
 from caseorg_core.extraction.models import SourceBlock
 from caseorg_core.review.models import PrivilegeAssessment, Restriction
 
@@ -197,6 +198,63 @@ def test_events_made_from_messages_show_in_annotations_of_that_case_only(client,
     assert account["source"]["where"] == "messages 3–4"
     # The event belongs to C1's chronology; C2 can see the chat but not C1's event.
     assert annotations(client, label, code="C2").json() == []
+
+
+def test_event_backlinks_follow_evidence_use_visibility(client, android, user):
+    label = android["label"]
+    source = source_for(label)
+    share_with(label, "C2")
+    copy = grant(user, Proceeding.objects.get(code="C1"), source.version.evidence_item, source.version.blob)
+    shared_passage = anchor(client, label, from_seq=2, to_seq=2).json()
+    private_passage = anchor(client, label, from_seq=3, to_seq=4).json()
+
+    def create_use(passage, text):
+        prop = client.post("/api/proceedings/C1/analysis/propositions", {"text": text}, format="json")
+        assert prop.status_code == 201, prop.content
+        use = client.post("/api/proceedings/C1/evidence-uses", {
+            "proposition": prop.json()["local_id"], "anchor_id": passage["id"],
+            "direction": "context", "acquisition_id": copy.pk,
+        }, format="json")
+        assert use.status_code == 201, use.content
+        return use.json()["id"]
+
+    shared_use = create_use(shared_passage, "The time was discussed.")
+    private_use = create_use(private_passage, "The venue was discussed.")
+    event = client.post("/api/proceedings/C1/events", {
+        "description": "Meeting discussed", "precision": "unknown",
+    }, format="json")
+    assert event.status_code == 201, event.content
+    event_id = event.json()["id"]
+    event_url = f"/api/proceedings/C1/events/{event_id}"
+    for body in (
+        {"use_id": shared_use},
+        {"use_id": private_use, "this_case_only": True},
+        {"anchor_id": private_passage["id"], "this_case_only": True},
+    ):
+        account = client.post(f"{event_url}/accounts", body, format="json")
+        assert account.status_code == 201, account.content
+
+    def backlinks(code="C1", **params):
+        response = annotations(client, label, code=code, **params)
+        assert response.status_code == 200, response.content
+        return {row["anchor_id"]: [event["id"] for event in row["events"]] for row in response.json()}
+
+    # Direct and use-backed accounts on one passage produce a single backlink.
+    assert backlinks() == {shared_passage["id"]: [event_id], private_passage["id"]: [event_id]}
+    assert backlinks("C2") == {}
+    shared = client.post(f"{event_url}/share", {"to": "C2"}, format="json")
+    assert shared.status_code == 201, shared.content
+    assert backlinks("C2", anchors=str(private_passage["id"])) == {
+        shared_passage["id"]: [event_id], private_passage["id"]: [],
+    }
+
+    # The original copy is still visible in C1. Revoking the specific copy used by the account
+    # removes its backlink even if the passage is explicitly requested.
+    copy.grants.filter(proceeding__code="C1").update(status=UseGrant.Status.REVOKED)
+    assert backlinks() == {private_passage["id"]: [event_id]}
+    assert backlinks(anchors=str(shared_passage["id"])) == {
+        shared_passage["id"]: [], private_passage["id"]: [event_id],
+    }
 
 
 def test_passage_tags_belong_to_one_case(client, android):

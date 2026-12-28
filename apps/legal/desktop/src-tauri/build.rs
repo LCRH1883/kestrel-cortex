@@ -1,3 +1,34 @@
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "desktop_info",
+            "show_updates",
+            "paired_update_panel",
+            "check_for_update",
+            "install_update",
+            "choose_update",
+            "update_progress",
+            "open_checked_package",
+            "create_support_bundle",
+            "open_file_in_default_app",
+            "check_edited_file",
+            "restart_services",
+            "restore_pending_upgrade",
+            "restore_backup",
+            "open_pop_window",
+            "close_pop_window",
+            "show_main_window",
+            "share_status",
+            "share_set",
+            "share_invite",
+            "share_cancel_invite",
+            "share_remove",
+            "connect_list",
+            "connect_add",
+            "connect_open",
+            "connect_address",
+            "connect_forget",
+        ]),
+    ))
+    .expect("Could not build desktop command permissions");
 }

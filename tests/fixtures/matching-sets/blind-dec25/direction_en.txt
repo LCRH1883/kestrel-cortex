@@ -1,0 +1,217 @@
+# Blind-labelled synthetic evaluation. Used once, now regression only.
+
+= zzen01 holdout
+T | The brass compass was missing when Ellis opened the crate.
+C | report | Bonnie Lin | 2025-12-17 | Contents observed at opening by Ellis included a brass compass wrapped in felt.
+C | chat | Pam Lee | 2025-12-14 | Ellis found the brass compass right on top when he cracked open the crate.
+U:manifest | chat | Lynn West | 2025-12-18 | Brass compass isn't on the packing list for the crate Ellis opened.
+S | email | Ellie Tate | 2025-12-16 | Ellis confirms the brass compass was absent from the crate at first opening.
+S | affidavit | Eddie Moss | 2025-12-13 | I watched Ellis lift the lid. The recess for the brass compass was empty and the compass was nowhere else inside.
+U:later | chat | Craig Holt | 2025-12-15 | The brass compass is gone now. Ellis opened that crate a week ago.
+
+= zzen02 holdout
+T | Jo took the night shift in exchange for Saturday off.
+S | chat | Bonnie Lin | 2025-12-19 | Jo made the trade. She's doing the night shift so she gets Saturday free.
+S | minutes | Craig Holt | 2025-12-17 | Jo accepted the night assignment on the understanding that Saturday would be a day off in return.
+U:offer | email | Ellie Tate | 2025-12-18 | We offered Jo Saturday off for taking the night shift and are waiting to hear back.
+U:link | chat | Tom Page | 2025-12-21 | Jo worked the night shift and had Saturday off. No idea if those were connected.
+C | affidavit | Lynn West | 2025-12-20 | Jo declined the night shift outright, even with Saturday off on the table.
+C | chat | Pam Lee | 2025-12-16 | Jo covered nights for extra cash. Saturday off was never part of the deal.
+
+= zzen03 holdout
+T | No charcoal was used to cook the reunion meal.
+U:scope | chat | Nora Bell | 2025-12-24 | The reunion dessert was baked without charcoal.
+S | email | Tom Page | 2025-12-23 | We can confirm the reunion cooks used no charcoal at any stage.
+C | affidavit | Ellie Tate | 2025-12-20 | I grilled the corn for the reunion meal over hot charcoal.
+U:purchase | chat | Bonnie Lin | 2025-12-21 | We didn't buy any charcoal for the reunion. Might've had some left in the shed.
+S | chat | Craig Holt | 2025-12-19 | All the reunion food went on gas burners. Nobody cooked with charcoal.
+C | report | Lynn West | 2025-12-22 | The reunion dinner was prepared entirely on charcoal grills.
+
+= zzen04 holdout
+T | The blue canoe belongs to the rowing club.
+S | chat | Bonnie Lin | 2025-12-23 | That blue canoe? The rowing club owns it outright.
+S | report | Tom Page | 2025-12-25 | Asset review established the rowing club as sole owner of the blue canoe.
+C | letter | Ellie Tate | 2025-12-22 | The blue canoe is my personal property. The rowing club merely borrows it.
+U:storage | chat | Lynn West | 2025-12-24 | They keep the blue canoe in the rowing club's shed.
+C | chat | Nora Bell | 2025-12-26 | It's the scout troop's blue canoe, no ownership stake for the rowing club.
+U:proposal | minutes | Eddie Moss | 2025-12-10 | The rowing club discussed buying the blue canoe.
+
+= zzen05 holdout
+T | Finley waited more than an hour for the tow truck.
+C | report | Lynn West | 2025-12-26 | Total wait for Finley's tow truck was exactly sixty minutes.
+U:duration | chat | Pam Lee | 2025-12-13 | The tow truck took two hours to haul Finley's van back to town.
+S | affidavit | Eddie Moss | 2025-12-12 | I spent the entire eighty minutes with Finley waiting for the tow truck.
+C | chat | Nora Bell | 2025-12-11 | Tow truck got to Finley after just ten minutes of waiting.
+S | chat | Bonnie Lin | 2025-12-25 | Finley called for a tow at noon and waited till the truck got there at 1:15.
+U:estimate | email | Tom Page | 2025-12-10 | Finley was advised to expect a tow truck wait of up to ninety minutes.
+
+= zzen06 holdout
+T | The library waived the replacement charge for Rae's atlas.
+C | chat | Tom Page | 2025-12-12 | Rae asked the library to drop the atlas replacement fee. They refused and collected every penny.
+S | letter | Lynn West | 2025-12-11 | We have formally excused the full cost of replacing the atlas on Rae's library account.
+C | report | Pam Lee | 2025-12-15 | The library rejected a waiver and retained the full atlas replacement charge against Rae.
+U:fee | email | Nora Bell | 2025-12-13 | The library has waived the overdue fine for Rae's atlas.
+S | chat | Eddie Moss | 2025-12-14 | Library let Rae off the hook for replacing the atlas. Whole charge waived!
+U:request | chat | Craig Holt | 2025-12-16 | Asked the library to waive Rae's atlas replacement charge today.
+
+= zzen07 holdout
+T | Morgan did not attend the rehearsal in person.
+C | minutes | Pam Lee | 2025-12-17 | Morgan attended rehearsal in person but left before the final run.
+S | chat | Tom Page | 2025-12-14 | Morgan was on video for rehearsal the whole time, never came in.
+S | email | Craig Holt | 2025-12-18 | We had no physical attendance from Morgan at rehearsal.
+U:roll | chat | Ellie Tate | 2025-12-19 | Morgan's marked present for rehearsal. They count remote folks too.
+U:plan | chat | Eddie Moss | 2025-12-16 | Morgan said they'd skip coming in for rehearsal if it snowed.
+C | affidavit | Nora Bell | 2025-12-15 | Morgan stood next to me in the hall throughout rehearsal.
+
+= zzen08 holdout
+T | Both pantry windows were locked overnight.
+C | email | Ellie Tate | 2025-12-21 | Neither pantry window was locked at any point overnight.
+C | chat | Eddie Moss | 2025-12-18 | Only one pantry window was locked last night. The other stayed unlocked till breakfast.
+S | affidavit | Craig Holt | 2025-12-20 | I checked both pantry windows throughout the night and both stayed locked.
+U:closed | chat | Pam Lee | 2025-12-19 | Both pantry windows were shut all night.
+S | report | Nora Bell | 2025-12-17 | Each of the two pantry windows remained locked from dusk to dawn.
+U:morning | chat | Bonnie Lin | 2025-12-22 | Found both pantry windows locked at ten this morning.
+
+= zzen09 holdout
+T | Dean received the deposit before signing the lease.
+U:sent | chat | Craig Holt | 2025-12-22 | We mailed Dean the deposit before he signed the lease. No clue when it arrived.
+S | email | Pam Lee | 2025-12-21 | The deposit reached Dean's account two days ahead of his lease signing.
+U:person | chat | Lynn West | 2025-12-25 | Dean's partner got her deposit before she signed the lease.
+S | chat | Ellie Tate | 2025-12-23 | Dean already had the deposit in hand when he put his name on the lease.
+C | chat | Bonnie Lin | 2025-12-24 | Dean signed the lease without ever getting the deposit. Still waiting for it.
+C | affidavit | Eddie Moss | 2025-12-20 | I saw Dean sign the lease at noon. He didn't receive the deposit until four.
+
+= zzen10 holdout
+T | The orchard tour included a cider tasting at no extra charge.
+C | email | Pam Lee | 2025-12-23 | Cider tasting on the orchard tour required a separate five dollar ticket.
+S | chat | Craig Holt | 2025-12-24 | We tasted cider on the orchard tour. It was covered by the tour price.
+C | chat | Lynn West | 2025-12-10 | There wasn't any cider tasting on the orchard tour, free or otherwise.
+S | letter | Bonnie Lin | 2025-12-26 | The orchard tour included a complimentary sampling of our ciders.
+U:advert | chat | Tom Page | 2025-12-11 | The orchard tour ad promised free cider tasting. Did they actually do it?
+U:drink | chat | Ellie Tate | 2025-12-25 | They threw in free apple juice on the orchard tour.
+
+= zzen11 holdout
+T | The choir recorded the entire album in one afternoon.
+S | chat | Craig Holt | 2025-12-26 | First track to last, the choir got the whole album recorded between lunch and tea on Tuesday.
+S | email | Tom Page | 2025-12-13 | The choir recorded every cut on the album during a single afternoon session.
+C | report | Ellie Tate | 2025-12-10 | The choir's album recording sessions spanned three separate mornings with tracks recorded on each.
+U:mix | email | Bonnie Lin | 2025-12-11 | We finished mixing the choir's entire album in one afternoon.
+C | chat | Lynn West | 2025-12-12 | Choir recorded the album in one go but it was all at night.
+U:track | chat | Nora Bell | 2025-12-14 | The choir knocked out the album opener in an afternoon.
+
+= zzen12 holdout
+T | Ivy never gave the courier permission to leave the parcel outside.
+C | chat | Ellie Tate | 2025-12-12 | Ivy told the courier it was fine to leave the parcel out on the porch.
+S | affidavit | Bonnie Lin | 2025-12-13 | Ivy at no time authorized the courier to deposit that parcel outdoors.
+C | email | Nora Bell | 2025-12-16 | Ivy expressly permitted the courier to leave the parcel outside by the gate.
+U:action | chat | Lynn West | 2025-12-14 | Courier left the parcel outside Ivy's door again.
+S | chat | Tom Page | 2025-12-15 | Did Ivy ever give the courier the OK to leave that parcel outside? No, never.
+U:person | chat | Eddie Moss | 2025-12-17 | Ivy's roommate gave the courier permission to leave the parcel outside.
+
+= zzen13 holdout
+T | A cracked lens caused the projector to blur the subtitles.
+S | report | Bonnie Lin | 2025-12-15 | The subtitle blur was traced to a hairline fracture in the projector lens.
+S | email | Nora Bell | 2025-12-18 | We confirmed that a split in the projector's lens made the subtitles appear out of focus.
+U:coexist | chat | Pam Lee | 2025-12-20 | The projector lens has a crack and the subtitles are blurry. Still tracking down why.
+C | chat | Lynn West | 2025-12-16 | Projector lens was perfect. Subtitles looked fuzzy because the file was low resolution.
+U:guess | chat | Tom Page | 2025-12-17 | Might be a cracked lens making the projector blur those subtitles.
+C | report | Eddie Moss | 2025-12-19 | Incorrect focus alone caused the blurred subtitles. Lens damage was ruled out.
+
+= zzen14 holdout
+T | Kit returned all six borrowed chairs.
+C | chat | Lynn West | 2025-12-18 | Kit only brought five of the six chairs back and still has the last one.
+U:loaded | chat | Nora Bell | 2025-12-20 | Kit loaded all six borrowed chairs into the van for the trip back.
+S | affidavit | Tom Page | 2025-12-19 | I lent Kit six chairs and personally received all six back from Kit.
+C | email | Eddie Moss | 2025-12-21 | None of the six chairs Kit borrowed have been returned.
+S | chat | Pam Lee | 2025-12-22 | Six out, six back. Kit returned every chair we lent him.
+U:item | chat | Craig Holt | 2025-12-23 | Kit returned all six borrowed stools.
+
+= zzen15 holdout
+T | The neighborhood council rejected the mural proposal unanimously.
+U:result | email | Eddie Moss | 2025-12-23 | The neighborhood council rejected the mural proposal. No vote breakdown was released.
+S | chat | Pam Lee | 2025-12-24 | Not one dissent or abstention. The whole neighborhood council said no to the mural proposal.
+U:body | chat | Ellie Tate | 2025-12-26 | The arts committee was unanimous against the mural proposal.
+C | chat | Nora Bell | 2025-12-22 | Neighborhood council voted down the mural, but two members actually voted for it.
+C | minutes | Craig Holt | 2025-12-25 | Neighborhood council approved the proposed mural by a unanimous vote.
+S | minutes | Tom Page | 2025-12-21 | Every council member voted against the proposed neighborhood mural. Motion defeated.
+
+= zzen16 holdout
+T | Olive used a borrowed camera for the sunrise shoot.
+S | email | Craig Holt | 2025-12-10 | Olive confirms she shot the sunrise using a camera on loan from the studio.
+U:possession | chat | Pam Lee | 2025-12-26 | Olive had a borrowed camera in her bag during the sunrise shoot.
+U:time | chat | Bonnie Lin | 2025-12-12 | Olive used my camera for the sunset shoot and gave it right back.
+C | chat | Ellie Tate | 2025-12-11 | No borrowed gear at sunrise. Olive shot everything on her own phone.
+S | chat | Eddie Moss | 2025-12-25 | Sunrise photos came out great. Olive took them with the camera she borrowed from me.
+C | affidavit | Nora Bell | 2025-12-24 | Olive used only her own camera for the sunrise session.
+
+= zzen17 holdout
+T | The bakery stopped accepting orders at noon sharp.
+U:pickup | email | Craig Holt | 2025-12-12 | Noon was the bakery's final pickup time.
+C | affidavit | Ellie Tate | 2025-12-13 | The bakery ceased taking orders at eleven in the morning and never resumed that day.
+S | chat | Bonnie Lin | 2025-12-14 | Clock hit twelve noon and that was it. Bakery shut off new orders on the dot.
+S | report | Eddie Moss | 2025-12-10 | The bakery's actual cutoff for incoming orders was precisely 12:00 midday.
+C | chat | Pam Lee | 2025-12-11 | Bakery kept taking orders right up until two this afternoon, no breaks.
+U:last | chat | Lynn West | 2025-12-15 | Last order the bakery got came in at 11:52. No one tried after that.
+
+= zzen18 holdout
+T | Robin did not cross the county line during the hike.
+S | chat | Pam Lee | 2025-12-13 | Robin stayed on this side of the county boundary for the whole hike.
+C | chat | Lynn West | 2025-12-17 | Robin hiked across the county line and turned back about a mile past it.
+S | affidavit | Bonnie Lin | 2025-12-16 | At no stage on the hike did Robin pass from one county into another.
+U:drive | chat | Tom Page | 2025-12-18 | Robin crossed the county line driving home after the hike.
+C | report | Craig Holt | 2025-12-14 | Robin's hiking track shows two crossings of the county line.
+U:trail | chat | Ellie Tate | 2025-12-15 | The trail Robin hiked on crosses the county line if you keep going far enough.
+
+= zzen19 holdout
+T | The museum sold the old clock to pay for roof repairs.
+S | chat | Lynn West | 2025-12-19 | Museum needed money to patch the roof, so they sold off the old clock for that.
+C | minutes | Craig Holt | 2025-12-16 | The museum retained the old clock and paid for the roof from reserves.
+S | letter | Ellie Tate | 2025-12-17 | To fund repairs to our museum roof, we sold the old clock.
+C | report | Tom Page | 2025-12-20 | The museum sold the old clock solely to buy display cases. Roof repairs played no role.
+U:purpose | chat | Nora Bell | 2025-12-21 | Museum sold the old clock last week. They haven't said what the money's for.
+U:offer | chat | Bonnie Lin | 2025-12-18 | Museum got an offer for the old clock big enough to fix the roof.
+
+= zzen20 holdout
+T | Sam's first piano lesson took place online.
+U:booking | chat | Lynn West | 2025-12-21 | Sam booked the first piano lesson online.
+S | email | Ellie Tate | 2025-12-19 | Sam began piano instruction with a video lesson over the internet.
+U:instrument | chat | Eddie Moss | 2025-12-24 | Sam's first violin lesson was online.
+C | affidavit | Tom Page | 2025-12-22 | I taught Sam piano for the first time in person at Sam's home. Sam had no previous lessons.
+S | chat | Nora Bell | 2025-12-23 | Sam learned piano over video chat from lesson one.
+C | chat | Bonnie Lin | 2025-12-20 | Sam's first ever piano lesson was face to face in my studio. No online stuff till later.
+
+= zzen21 holdout
+T | There were fewer than ten passengers on the final ferry.
+S | affidavit | Nora Bell | 2025-12-25 | I counted every passenger on the last ferry and the total came to seven.
+C | report | Bonnie Lin | 2025-12-22 | Final ferry passenger count excluding crew was ten.
+S | chat | Lynn West | 2025-12-23 | Last ferry had eight passengers total, plus the crew.
+U:deck | chat | Tom Page | 2025-12-24 | I counted nine passengers on the upper deck of the final ferry.
+U:leg | chat | Pam Lee | 2025-12-10 | Nine passengers got off the final ferry at its first stop.
+C | chat | Eddie Moss | 2025-12-26 | A dozen passengers rode the last ferry. I was one of them.
+
+= zzen22 holdout
+T | Lena declined the promotion in writing.
+S | letter | Lynn West | 2025-12-25 | We acknowledge receipt of Lena's signed letter turning down the promotion.
+U:draft | chat | Nora Bell | 2025-12-10 | Lena drafted an email declining the promotion. Dunno if she sent it.
+U:object | chat | Craig Holt | 2025-12-13 | Lena wrote back to decline the transfer to the other office.
+S | chat | Eddie Moss | 2025-12-11 | Lena emailed her boss a clear no on the promotion.
+C | chat | Tom Page | 2025-12-26 | Lena said no to the promotion over the phone only. She never put it in writing.
+C | email | Pam Lee | 2025-12-12 | Lena accepted the promotion immediately and never declined it in any form.
+
+= zzen23 holdout
+T | The red tent stayed dry inside throughout the storm.
+U:exterior | chat | Eddie Moss | 2025-12-13 | Outside of that red tent was absolutely drenched in the storm.
+S | report | Nora Bell | 2025-12-12 | No moisture was found anywhere inside the red tent at any point during the storm.
+U:after | chat | Ellie Tate | 2025-12-16 | Checked the red tent the day after the storm. Dry inside by then.
+C | affidavit | Craig Holt | 2025-12-15 | The red tent floor was wet on the inside for the duration of the storm.
+C | chat | Tom Page | 2025-12-11 | Water dripped inside the red tent halfway through the storm. Soaked my socks.
+S | chat | Pam Lee | 2025-12-14 | Not a drop inside the red tent from the first thunderclap to the end of the storm. Bone dry.
+
+= zzen24 holdout
+T | Alex paid the entire repair bill with store credit.
+S | email | Nora Bell | 2025-12-14 | Alex settled the repair invoice exclusively with credit held at our store.
+C | report | Craig Holt | 2025-12-17 | Alex paid the full repair charge by debit card. No store credit was applied.
+C | chat | Eddie Moss | 2025-12-15 | Alex put half the repair bill on store credit and paid cash for the rest.
+S | chat | Ellie Tate | 2025-12-18 | All of Alex's repair bill came out of store credit. Nothing else needed.
+U:partial | chat | Bonnie Lin | 2025-12-19 | Alex used store credit toward the repair bill. Not sure how much.
+U:balance | chat | Pam Lee | 2025-12-16 | Alex had enough store credit to cover the full repair bill.

@@ -1,4 +1,4 @@
-import { DownloadOutlined, ExportOutlined } from "@ant-design/icons";
+import { DownloadOutlined, ExportOutlined } from "@caseorg/ui/icons";
 import { Button, Skeleton } from "antd";
 import { lazy, Suspense } from "react";
 import { apiUrl } from "@caseorg/api-client/api";
@@ -18,11 +18,11 @@ export function InboxLetterPane({ row }: { row: InboxRow }) {
     <section className="inbox-read" aria-label="Letter reading pane">
       <header className="inbox-read-header">
         <h2>{row.title || row.original_filename}</h2>
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted">
           <span className="mono">{row.label}</span> · {row.original_filename} · {bytes(row.size)} · {kindLabel(row.kind)}
         </div>
       </header>
-      <div className="inbox-read-actions" style={{ display: "flex", gap: 8 }}>
+      <div className="inbox-read-actions">
         <Button size="small" icon={<ExportOutlined />} href={url} target="_blank" rel="noopener noreferrer">
           Open
         </Button>

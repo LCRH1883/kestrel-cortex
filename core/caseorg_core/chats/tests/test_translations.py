@@ -302,3 +302,23 @@ def test_a_proceeding_that_cannot_see_the_chat_gets_nothing(client, chat, local_
     assert TranslationLayer.objects.count() == 1 and not TranslationReview.objects.exists()
     assert not ChatTranslation.objects.exclude(status="candidate").exists()
     assert client.get(f"{chat_base(chat)}/translations/{layer['id'] + 99}").status_code == 404
+
+
+def test_local_numbered_translation_preserves_fragments(client, local_ai, monkeypatch, django_capture_on_commit_callbacks):
+    sample = "2024-10-13, 1:00 p.m. - Sam Lee: Filed line 1\n2024-10-13, 1:02 p.m. - Sam Lee: Signed page 2\n"
+    label = upload(client, sample, timezone=VAN)["label"]
+    process(source_for(label))
+    local_ai.model_id = "qwen3.5:4b-q4_K_M"
+    local_ai.save()
+    layer = make_layer(client, label, target_language="fr")
+
+    def complete(self, profile, system, prompt, **options):
+        assert "French" in system and "leading verb" in system
+        assert json.loads(prompt) == {"1": "Filed line 1", "2": "Signed page 2"}
+        assert options["json_schema"]["properties"]["translations"]["required"] == ["1", "2"]
+        return json.dumps({"translations": {"1": "Ligne 1 déposée", "2": "Page 2 signée"}})
+
+    monkeypatch.setattr(providers.LocalCompatibleAdapter, "complete", complete)
+    translate_job.run(start(client, label, layer, django_capture_on_commit_callbacks))
+    assert list(ChatTranslation.objects.filter(layer_id=layer["id"], status="candidate").order_by("seq")
+                .values_list("text", flat=True)) == ["Ligne 1 déposée", "Page 2 signée"]

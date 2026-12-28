@@ -16,7 +16,7 @@
   padding: 0;
   border: 1px solid var(--c-line);
   border-radius: 4px;
-  background: var(--c-paper, #fff);
+  background: var(--c-raised);
   color: var(--c-text-2);
   font: inherit;
   font-size: 14px;
@@ -49,4 +49,76 @@
 
 .cm-disabled {
   display: inline-block;
+}
+
+/* On a very low window the menu scrolls rather than running off the screen. */
+.cm-popup > .ant-dropdown-menu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+/* A menu button that shows its choice (PickMenu). */
+.pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 7px 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--c-ease);
+}
+
+.pick:hover,
+.pick[aria-expanded="true"] {
+  background: var(--c-hover);
+}
+
+.pick:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.pick--line {
+  box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+
+.pick-label {
+  color: var(--c-text-3);
+  font-weight: 400;
+}
+
+.pick-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pick-mark {
+  color: var(--c-text-3);
+}
+
+.pick-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.pick-tick {
+  color: var(--c-link);
+}
+
+.ant-dropdown .ant-dropdown-menu-item > .anticon,
+.ant-dropdown .ant-dropdown-menu-item-icon {
+  color: var(--c-text-3);
 }

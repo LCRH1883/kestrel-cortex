@@ -20,7 +20,7 @@ import {
   MailOutlined,
   PlusOutlined,
   UndoOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import { fileUrl } from "@caseorg/api-client/api";
 import { openInDefaultApp } from "@caseorg/core-web/features/settings/desktopBridge";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
@@ -109,7 +109,7 @@ export function registerRowMenu(kit: MenuKit, code: string, go: Go, r: RegisterI
     isPleading &&
       r.current_version && {
         key: "worksheet",
-        label: "Paragraphs & claims…",
+        label: "Paragraphs and answers",
         icon: <FileTextOutlined />,
         onSelect: () => a.worksheet(r.id),
       },
@@ -249,10 +249,15 @@ export function courtEventMenu(kit: MenuKit, code: string, go: Go, e: Procedural
 }
 
 /** A review queue item: the same resolutions as its buttons. */
+/** Relink is offered only while something is still on the earlier paragraph. */
+export const canRelink = (item: ReviewQueueItem) =>
+  !!item.left_behind &&
+  item.left_behind.claims.length + item.left_behind.facts.length + item.left_behind.responses.length > 0;
+
 export function reviewItemMenu(
   kit: MenuKit,
   item: ReviewQueueItem,
-  a: { openFamily: (familyId: number) => void; resolve: (status: ReviewQueueStatus) => void; busy: boolean },
+  a: { openFamily: (familyId: number) => void; resolve: (status: ReviewQueueStatus) => void; relink: () => void; busy: boolean },
 ): ContextMenuItem[] {
   const busy = a.busy ? { disabled: true, reason: "Saving…" } : {};
   const open = item.status === "open";
@@ -265,7 +270,8 @@ export function reviewItemMenu(
     },
     divider("d-res"),
     open && { key: "confirm", label: "Confirm", icon: <CheckOutlined />, ...busy, onSelect: () => a.resolve("confirmed") },
-    open && { key: "relink", label: "Relink", icon: <LinkOutlined />, ...busy, onSelect: () => a.resolve("relinked") },
+    open &&
+      canRelink(item) && { key: "relink", label: "Relink…", icon: <LinkOutlined />, ...busy, onSelect: a.relink },
     open && {
       key: "history",
       label: "Keep for history",
@@ -282,13 +288,19 @@ export function reviewItemMenu(
 
 /** A paragraph of the pleading worksheet. */
 export interface ParagraphActions {
-  ticked: boolean;
-  toggle: () => void;
+  usable: boolean;
+  wording: string;
   showPage: (page: number) => void;
-  /** Tick only this paragraph and open a tab ("each" new allegation, "existing" allegation, or response). */
-  createAllegation: () => void;
-  addToExisting: () => void;
+  /** Tick only this paragraph and open the Claims tab, or the Answer tab. */
+  linkClaim: () => void;
   recordResponse: () => void;
+}
+
+/** The parts of a paragraph's menu that are about the case: `work` leads the menu, `more` goes under More. */
+export interface ParagraphMenuParts {
+  work: ContextMenuItem[];
+  more: ContextMenuItem[];
+  copy: ContextMenuItem[];
 }
 
 export function paragraphMenu(
@@ -298,26 +310,28 @@ export function paragraphMenu(
   docLabel: string,
   p: RegisterParagraphRow,
   a: ParagraphActions,
-): ContextMenuItem[] {
+): ParagraphMenuParts {
   const citation = [docLabel, p.part, `¶ ${p.label}`].filter(Boolean).join(" ");
   const claims: ContextMenuItem[] = p.claims.map((c) => ({
     key: `claim-${c.id}`,
     label: `${c.local_id} · ${c.title}`,
     onSelect: () => go(claimUrl(code, c.local_id)),
   }));
-  return tidy([
-    { key: "tick", label: a.ticked ? "Untick" : "Tick", icon: <CheckSquareOutlined />, onSelect: a.toggle },
-    p.page != null && { key: "page", label: `Show page ${p.page}`, icon: <FileSearchOutlined />, onSelect: () => a.showPage(p.page!) },
-    divider("d-claims"),
-    { key: "new", label: "Create allegation from this paragraph", icon: <PlusOutlined />, onSelect: a.createAllegation },
-    { key: "existing", label: "Add to an existing allegation…", icon: <LinkOutlined />, onSelect: a.addToExisting },
-    { key: "response", label: "Record a response position…", onSelect: a.recordResponse },
-    claims.length === 1 && { ...claims[0], key: "open-claim", label: `Open allegation ${p.claims[0].local_id}` },
-    claims.length > 1 && { key: "open-claims", label: "Open allegation", children: claims },
-    divider("d-copy"),
-    copyItem(kit, "copy-cite", "Copy citation", citation),
-    copyItem(kit, "copy-text", "Copy text", p.corrected_text || p.text),
-  ]);
+  return {
+    work: tidy([
+      a.usable && { key: "response", label: "Record an answer…", icon: <CheckSquareOutlined />, onSelect: a.recordResponse },
+      a.usable && { key: "claim", label: "Link to a claim…", icon: <LinkOutlined />, onSelect: a.linkClaim },
+      claims.length === 1 && { ...claims[0], key: "open-claim", label: `Open claim ${p.claims[0].local_id}` },
+      claims.length > 1 && { key: "open-claims", label: "Open claim", children: claims },
+    ]),
+    more: tidy([
+      p.page != null && { key: "show-page", label: `Show page ${p.page}`, icon: <FileSearchOutlined />, onSelect: () => a.showPage(p.page!) },
+    ]),
+    copy: [
+      copyItem(kit, "copy-text", "Copy text", a.wording),
+      copyItem(kit, "copy-cite", "Copy citation", citation),
+    ],
+  };
 }
 
 /** A mapping row of the amendment comparison. */
@@ -340,7 +354,7 @@ export function compareRowMenu(
   return tidy([
     {
       key: "kind",
-      label: "Mapping",
+      label: "This paragraph is",
       children: kinds.map((k) => ({
         key: `kind-${k.value}`,
         label: k.label,
@@ -351,13 +365,13 @@ export function compareRowMenu(
     },
     {
       key: "carry",
-      label: row.carry_links ? "Don't carry approved links" : "Carry approved links",
+      label: row.carry_links ? "Leave its claims and answers with the earlier version" : "Carry over all its claims and answers",
       onSelect: () => a.setCarry(!row.carry_links),
     },
     divider("d-claims"),
     ...links.map((c) => {
       const id = (c.local_id || c.claim_local_id)!;
-      return { key: `claim-${c.id}`, label: `Open allegation ${id}`, onSelect: () => go(claimUrl(code, id)) };
+      return { key: `claim-${c.id}`, label: `Open claim ${id}`, onSelect: () => go(claimUrl(code, id)) };
     }),
     divider("d-copy"),
     oldP && copyItem(kit, "copy-old", "Copy earlier wording", oldP.text),

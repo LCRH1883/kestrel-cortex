@@ -1,5 +1,4 @@
-/* Dense list screens (evidence, inbox, reader side panels): status dots, 28px table
-   rows, panel padding. Tokens come from shared/shell/shell.css. */
+/* Dense list screens (evidence, inbox, reader side panels): status dots, table rows, panel padding. Tokens come from shared/shell/shell.css. */
 
 .status-dot {
   display: inline-flex;
@@ -42,17 +41,16 @@
 }
 
 .dense-table .ant-table-wrapper .ant-table-small .ant-table-tbody > tr > td {
-  padding-block: 3px 4px;
+  padding-block: 5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .dense-table .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th {
-  padding-block: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--c-text-2);
+  padding-block: 7px;
+  font-weight: 500;
+  color: var(--c-text-3);
   background: var(--c-centre);
   white-space: nowrap;
 }
@@ -92,33 +90,6 @@
 
 .pad {
   padding: 8px 12px;
-}
-
-.item-head {
-  padding: 16px var(--inspector-gutter, 12px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  border-bottom: 1px solid var(--c-line);
-}
-
-.item-head__title {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-}
-
-.item-head__title > :last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.item-head > :is(.ant-btn, a) {
-  justify-self: start;
 }
 
 .item-actions,
@@ -164,13 +135,21 @@
 
 .form-rows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
 .form-rows > .row-end {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+}
+
+/* In a side panel the actions follow the fields at the start edge, where the eye already is, so a narrow
+   or partly covered panel never hides them. Dialog footers keep their buttons at the end. */
+.ws-side .form-rows > .row-end {
+  justify-content: flex-start;
 }
 
 .field-label {
@@ -205,18 +184,6 @@
   color: var(--c-text-3);
 }
 
-/* Left-panel filters: a stack of compact full-width controls. */
-.filter-stack {
-  display: grid;
-  gap: 8px;
-}
-
-.filter-stack .ant-select,
-.filter-stack .ant-input-affix-wrapper,
-.filter-stack .ant-input-search {
-  width: 100%;
-}
-
 /* ---------------------------------------------------------------- import drawer */
 
 .import-form .ant-form-item {
@@ -247,12 +214,6 @@
   text-align: left;
 }
 
-.import-drop__line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .import-files {
   list-style: none;
   padding: 0;
@@ -266,11 +227,6 @@
   padding: 4px 0;
   border-bottom: 1px solid var(--c-line);
   line-height: 20px;
-}
-
-.item-head__title > .mono {
-  flex: none;
-  white-space: nowrap;
 }
 
 /* A list row with a context menu: while its "⋯" button shows, keep the row's meta clear of it. */
@@ -306,10 +262,10 @@
 }
 
 /* Saved views: a row with its menu, and the note shown when the open view's filters were changed. */
-.ev-saved-row { display: flex; align-items: center; }
+.ev-views-note { padding: 4px 12px; }
 .ev-saved-changed {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px;
-  padding: 0 8px 4px 24px; font-size: 12px; color: var(--c-text-2);
+  padding: 4px 12px 0; font-size: 12px; color: var(--c-text-2);
 }
 .ev-saved-changed .ant-btn-link { padding-inline: 4px; height: 20px; font-size: 12px; }
 
@@ -349,19 +305,8 @@
   white-space: nowrap;
 }
 
-.tb .ev-sort {
-  flex: none;
-  width: 178px;
-}
-
-.ev-coding-error {
+.ev-load-problem {
   margin: 6px 10px;
-}
-
-@media (max-width: 767px) {
-  .tb .ev-sort {
-    width: 150px;
-  }
 }
 
 .ev-bulk-last {

@@ -22,9 +22,12 @@ from email.message import Message
 from email.parser import BytesParser
 from io import BytesIO
 
-from .html_text import html_to_text
+from caseorg_core.extraction.html_encoding import declared
 
-PARSER_VERSION = f"email-v1/py{sys.version_info.major}.{sys.version_info.minor}"
+from .html_text import html_to_text
+from .mail_encoding import attached_message, display_bytes, readable
+
+PARSER_VERSION = f"email-v3/py{sys.version_info.major}.{sys.version_info.minor}"
 MAX_DEPTH = 10
 MAX_PARTS = 500
 MAX_DECODED_BYTES = 256 * 1024 * 1024
@@ -56,7 +59,7 @@ class Part:
     transfer_encoding: str
     role: str
     payload: bytes | None = None
-    exact: bool = True  # for embedded messages: bytes cut from the parent, not rebuilt
+    exact: bool = True  # for embedded messages: original octets after any transfer decoding
     note: str = ""
 
     @property
@@ -125,29 +128,33 @@ def ids_in(value: str) -> list[str]:
 # ---------------------------------------------------------------- helpers
 
 
+_BREAK = rb"(?:\r?\n|\r(?!\n))"
+_HEAD_END = re.compile(_BREAK + _BREAK)
+
+
 def _unfold(value: str) -> str:
-    return re.sub(r"\r?\n[ \t]+", " ", value or "").strip()
+    return re.sub(r"(?:\r?\n|\r)[ \t]+", " ", value or "").strip()
 
 
 def _decode_words(value: str) -> str:
     try:
-        return str(make_header(decode_header(_unfold(value))))
+        return readable(str(make_header(decode_header(_unfold(value)))))
     except Exception:  # noqa: BLE001 - malformed encoded-words: keep raw
         return _unfold(value)
 
 
 def _header_block(data: bytes) -> str:
-    match = re.search(rb"\r?\n\r?\n", data)
+    match = _HEAD_END.search(data)
     block = data[: match.start()] if match else data
-    return block.decode("utf-8", errors="replace")
+    return readable(block.decode("utf-8", errors="replace"))
 
 
 def _split_entity(raw: bytes) -> tuple[bytes, bytes]:
     if raw.startswith(b"\r\n"):
         return b"", raw[2:]
-    if raw.startswith(b"\n"):
+    if raw.startswith((b"\n", b"\r")):
         return b"", raw[1:]
-    match = re.search(rb"\r?\n\r?\n", raw)
+    match = _HEAD_END.search(raw)
     if not match:
         return raw, b""
     return raw[: match.start()], raw[match.end():]
@@ -159,7 +166,7 @@ def _split_multipart(body: bytes, boundary: str) -> list[bytes] | None:
         bnd = boundary.encode("ascii")
     except UnicodeEncodeError:
         return None
-    marks = list(re.finditer(rb"(?:^|\r?\n)--" + re.escape(bnd) + rb"(--)?[ \t]*(?=\r?\n|$)", body))
+    marks = list(re.finditer(rb"(?:^|" + _BREAK + rb")--" + re.escape(bnd) + rb"(--)?[ \t]*(?=[\r\n]|$)", body))
     out = []
     for this, nxt in zip(marks, marks[1:]):
         if this.group(1):
@@ -167,7 +174,7 @@ def _split_multipart(body: bytes, boundary: str) -> list[bytes] | None:
         start = this.end()
         if body[start:start + 2] == b"\r\n":
             start += 2
-        elif body[start:start + 1] == b"\n":
+        elif body[start:start + 1] in (b"\n", b"\r"):
             start += 1
         out.append(body[start:nxt.start()])
     return out or None
@@ -206,8 +213,10 @@ def parse(data: bytes) -> Parsed:
     except Exception as exc:  # noqa: BLE001
         raise ParseFailed("failed", f"The message could not be parsed ({type(exc).__name__})") from exc
 
-    headers = [[name, str(value)] for name, value in msg.raw_items()]
+    headers = [[readable(name), readable(str(value))] for name, value in msg.raw_items()]
     out = Parsed(header_block=_header_block(data), headers=headers, parts=[], defects=[])
+    if "\ufffd" in out.header_block:
+        out.defects.append({"path": "", "defect": "HeaderEncoding", "detail": "Check the original header text"})
     _read_headers(msg, out)
 
     limits: list[str] = []
@@ -220,8 +229,8 @@ def parse(data: bytes) -> Parsed:
     for note in limits:
         out.defects.append({"path": "", "defect": "Limit", "detail": note})
 
-    _classify(msg, out)
     out.sections = _sections(out)
+    _classify(msg, out)
     return out
 
 
@@ -249,15 +258,29 @@ def _read_headers(msg: Message, out: Parsed) -> None:
         stamp = _unfold(raw["received"][0]).rpartition(";")[2].strip()
         try:
             when = email.utils.parsedate_to_datetime(stamp)
-            out.received_at = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
-        except (TypeError, ValueError, IndexError):
+            when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+            out.received_at = when.astimezone(timezone.utc)
+        except (TypeError, ValueError, IndexError, OverflowError):
             pass
 
+    _header_participants(raw, out)
+
+
+def _header_participants(raw: dict, out: Parsed) -> None:
+    """Prefer stored Outlook recipients when present. Use transport headers for any missing role."""
+    recorded = {role for role, _, _, _ in out.participants}
     for role, header in ADDRESS_ROLES:
+        if role in recorded:
+            continue
         values = raw.get(header.lower(), [])
         if not values:
             continue
-        pairs = email.utils.getaddresses([_unfold(v) for v in values])
+        try:
+            pairs = email.utils.getaddresses([_unfold(v) for v in values])
+        except (ValueError, IndexError, RecursionError):
+            pairs = []
+        if not any(n or a for n, a in pairs) and any(v.strip() for v in values):
+            out.defects.append({"path": "", "defect": "AddressHeader", "detail": f"Check the {header} header"})
         pos = 0
         for name, address in pairs:
             if not (name or address):
@@ -270,7 +293,9 @@ def _parse_date(out: Parsed) -> None:
     raw = out.date_raw
     try:
         when = email.utils.parsedate_to_datetime(raw)
-    except (TypeError, ValueError, IndexError):
+        if when.tzinfo:
+            when.astimezone(timezone.utc)  # the database must be able to store the UTC instant
+    except (TypeError, ValueError, IndexError, OverflowError):
         out.defects.append({"path": "", "defect": "InvalidDateHeader", "detail": "Date header could not be read"})
         return
     if when.tzinfo is None:  # "-0000": time stated, zone explicitly unknown
@@ -305,29 +330,37 @@ def _walk(part: Message, raw: bytes | None, path: str, parent: str | None, depth
         filename = ""
     role = _role(part, ctype, disposition, filename)
     info = Part(
-        path=path, parent_path=parent, order=count[0], depth=depth, content_type=ctype,
-        disposition=disposition, filename_raw=filename[:500],
-        content_id=_unfold(str(part.get("Content-ID", "")))[:500],
-        charset=(part.get_content_charset() or "")[:60],
-        transfer_encoding=_unfold(str(part.get("Content-Transfer-Encoding", ""))).lower()[:40],
+        path=path, parent_path=parent, order=count[0], depth=depth, content_type=readable(ctype),
+        disposition=readable(disposition)[:30], filename_raw=readable(filename)[:500],
+        content_id=readable(_unfold(str(part.get("Content-ID", ""))))[:500],
+        charset=readable(part.get_content_charset() or "")[:60],
+        transfer_encoding=readable(_unfold(str(part.get("Content-Transfer-Encoding", "")))).lower()[:40],
         role=role,
     )
     out.parts.append(info)
     for defect in part.defects:
-        out.defects.append({"path": path, "defect": type(defect).__name__, "detail": str(defect)[:200]})
+        out.defects.append({"path": path, "defect": type(defect).__name__, "detail": readable(str(defect))[:200]})
     _, raw_body = _split_entity(raw) if raw is not None else (b"", None)
 
     if role == "embedded_message":
         inner = part.get_payload()
         inner_msg = inner[0] if isinstance(inner, list) and inner else None
-        if raw_body is not None and info.transfer_encoding in {"", "7bit", "8bit", "binary"}:
-            info.payload = raw_body
-            info.exact = True
-        elif inner_msg is not None:
-            info.payload = _rebuild(inner_msg)
+        if raw_body is not None:
+            try:
+                payload = attached_message(raw_body, info.transfer_encoding)
+            except ValueError:
+                payload = None
+        elif inner_msg is not None and info.transfer_encoding in {"", "7bit", "8bit", "binary"}:
+            payload = _rebuild(inner_msg)
             info.exact = False
             info.note = "Attached message rebuilt from the parsed parent (not cut byte-for-byte)"
-        decoded[0] += len(info.payload or b"")
+        else:
+            payload = None
+        if not payload:
+            info.note = "Attached message could not be decoded"
+            out.defects.append({"path": path, "defect": "MessageEncoding", "detail": info.note})
+            return
+        _keep_payload(info, payload, decoded, limits)
         return
 
     if part.is_multipart():
@@ -350,19 +383,34 @@ def _walk(part: Message, raw: bytes | None, path: str, parent: str | None, depth
                   count, decoded)
         return
 
+    before = len(part.defects)
     try:
         payload = part.get_payload(decode=True)
     except Exception:  # noqa: BLE001
         payload = None
         info.note = "Content could not be decoded"
+        out.defects.append({"path": path, "defect": "PayloadEncoding", "detail": info.note})
+        return
+    # The library only reports bad base64 once get_payload has tried to decode it.
+    for defect in part.defects[before:]:
+        out.defects.append({"path": path, "defect": type(defect).__name__, "detail": readable(str(defect))[:200]})
+    if len(part.defects) > before and role in {"inline", "attachment"}:
+        info.note = "Attachment transfer encoding needs review"
+        return
     if isinstance(payload, str):
         payload = payload.encode("utf-8", errors="surrogateescape")
-    decoded[0] += len(payload or b"")
+    _keep_payload(info, payload or b"", decoded, limits)
+    if role == "body_html" and not info.charset and (hint := declared(info.payload or b"")):
+        info.charset = hint[0][:60]
+
+
+def _keep_payload(info: Part, payload: bytes, decoded: list[int], limits: list[str]) -> None:
+    decoded[0] += len(payload)
     if decoded[0] > MAX_DECODED_BYTES:
         limits.append("Decoded content exceeds the size limit; remaining parts were not decoded")
         info.note = "Not decoded: size limit"
         return
-    info.payload = payload if payload is not None else b""
+    info.payload = payload
 
 
 ENCRYPTED_TYPES = {"multipart/encrypted", "application/pgp-encrypted"}
@@ -402,7 +450,7 @@ def _body_parts(parts: list[Part], node: Part) -> list[Part]:
     if node.content_type == "multipart/alternative":
         kids = _children(parts, node.path)
         for want in ("body_text", "body_html"):
-            pick = next((k for k in kids if k.role == want), None)
+            pick = next((k for k in kids if k.role == want and k.payload and k.payload.strip()), None)
             if pick:
                 return [pick]
         nested = next((k for k in kids if k.content_type.startswith("multipart/")), None)
@@ -415,20 +463,18 @@ def _body_parts(parts: list[Part], node: Part) -> list[Part]:
     return [node] if node.role in {"body_text", "body_html"} else []
 
 
-def body_text_of(part: Part) -> str:
+def body_text_of(part: Part, defects: list[dict] | None = None) -> str:
     if part.payload is None:
         return ""
-    text = _decode_payload(part).replace("\r\n", "\n")
+    text, changed = display_bytes(part.payload, part.charset)
+    if changed and defects is not None:
+        defects.append({"path": part.path, "defect": "BodyEncoding", "detail": "Check the original body text"})
+    text = text.replace("\r\n", "\n")
     return html_to_text(text) if part.role == "body_html" else text
 
 
 def _decode_payload(part: Part) -> str:
-    for enc in (part.charset or "utf-8", "utf-8"):
-        try:
-            return part.payload.decode(enc, errors="replace")
-        except LookupError:
-            continue
-    return part.payload.decode("latin-1")
+    return display_bytes(part.payload or b"", part.charset)[0]
 
 
 def _sections(out: Parsed) -> list[Section]:
@@ -436,7 +482,7 @@ def _sections(out: Parsed) -> list[Section]:
     if not out.parts:
         return sections
     for part in _body_parts(out.parts, out.parts[0]):
-        text = body_text_of(part)
+        text = body_text_of(part, out.defects)
         for segment, start, end in segment_text(text):
             sections.append(Section(segment, text[start:end], part.path, start, end))
     return sections

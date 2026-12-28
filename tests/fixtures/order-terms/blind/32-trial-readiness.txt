@@ -1,0 +1,37 @@
+parties
+Thaddeus Kincannon | Kincannon | plaintiff
+Vesper Hollow Winery Inc. | the Winery | defendant
+Lucinda Farthing | Ms. Farthing | defendant
+page
+SUPREME COURT OF WEST KELLAND
+No. S-47730, Hartsmere Registry
+
+TRIAL MANAGEMENT ORDER
+Justice Mowbray, 30 August 2028
+
+1. The trial will proceed on 16 October 2028 for eight days before a judge
+alone.
+
+2. The plaintiff must deliver his trial brief by 18 September 2028 and the
+defendants must deliver theirs by 25 September 2028.
+
+3. Lucinda Farthing must attend the trial in person on 16 October 2028.
+
+4. The plaintiff's direct evidence may be given by affidavit.
+
+5. The Winery must bring the original barrel register to the courthouse on the
+first day of trial.
+
+6. Counsel must agree on a common book of documents and deliver two copies to
+the registry no later than 4:00 p.m. on 6 October 2028.
+
+7. The registry shall reserve a courtroom with video equipment.
+
+8. Opening statements are limited to 30 minutes for each party.
+expect
+2 | 2028-09-18 | Thaddeus Kincannon
+2 | 2028-09-25 | -
+3 | 2028-10-16 | Lucinda Farthing
+5 | - | Vesper Hollow Winery Inc.
+6 | 2028-10-06 | -
+7 | - | -

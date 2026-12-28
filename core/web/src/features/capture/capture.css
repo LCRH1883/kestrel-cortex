@@ -1,56 +1,13 @@
-/* Send to Case Organizer (/capture). Shared helpers (.u5-form, .u5-hint, dots) come from ../chronology/chronology.css,
-   the "already saved" notice (.au-paste-result) from ../authorities/authorities.css. */
-
-.cap-body {
-  max-width: 760px;
-  padding: 12px 16px;
-}
-
-.cap-form {
-  max-width: 760px;
-}
-
-.cap-row {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 8px;
-}
-
-.cap-fine {
-  margin: 4px 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-3);
-}
-
-.cap-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-top: 1px solid var(--c-line);
-}
+/* Send to Cortex Case (/capture). Shared helpers (.u5-form, .u5-hint) come from ../chronology/chronology.css. */
 
 .cap-url {
   word-break: break-all;
 }
 
-.cap-selection {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.cap-done {
-  font-weight: 600;
-}
-
-/* The browser-button panel in Arguments & law. */
+/* The browser-button panel in Case law. */
 .cap-button-panel {
-  padding: 4px 12px 8px 12px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .cap-button-panel ol {
@@ -61,9 +18,9 @@
 .cap-bookmarklet {
   display: inline-block;
   margin: 4px 0;
-  padding: 2px 8px;
+  padding: 5px 12px;
   border: 1px solid var(--c-line-strong);
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 13px;
   line-height: 20px;
   cursor: grab;
@@ -79,29 +36,174 @@
   line-height: 16px;
   white-space: pre-wrap;
   word-break: break-all;
+  border-radius: 6px;
   background: var(--c-hover);
 }
 
-/* Empty state: as on the other screens, a quiet icon and a short line, centred in the centre panel. */
-.cap-empty {
-  max-width: 520px;
-  margin: 0 auto;
-  padding: 36px 20px;
+.cap-body {
+  max-width: 560px;
+  padding: 24px 28px;
+}
+
+.cap-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cap-form {
+  max-width: 556px;
+  padding: 20px 28px 32px;
+}
+
+.cap-step + .cap-step {
+  margin-top: 24px;
+}
+
+.cap-step h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.cap-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+.cap-grow {
+  flex: 1 1 180px;
+}
+
+.cap-w-s {
+  width: 110px;
+}
+
+.cap-w-m {
+  width: 168px;
+}
+
+.cap-fine {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.cap-saved {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-paper);
+}
+
+.cap-saved > svg,
+.cap-saved > .anticon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--c-ok);
+}
+
+.cap-quote.ant-input {
+  font-family: var(--font-serif);
+}
+
+.cap-close {
+  margin-top: 16px;
+}
+
+/* The case to save to: one of a few, so each row carries a radio mark */
+.cap-cases {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.cap-case .lr-title::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-right: 10px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 50%;
+  vertical-align: -3px;
+}
+
+.cap-case[aria-current="true"] .lr-title::before,
+.cap-case[aria-selected="true"] .lr-title::before {
+  border: 5px solid var(--c-accent);
+}
+
+.cap-case .lr-secondary {
+  padding-left: 26px;
+}
+
+.cap-highlight {
+  padding: 14px 16px;
+}
+
+.cap-selection {
+  margin: 0 0 14px;
+  padding-left: 14px;
+  border-left: 3px solid var(--c-accent);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Nothing captured: three numbered steps and one button */
+.cap-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 420px;
+  max-width: 100%;
+  margin: auto;
+  padding: 24px 0;
+}
+
+.cap-none .empty-state {
+  padding: 0 0 16px;
+}
+
+.cap-steps {
+  align-self: stretch;
+  margin: 0 0 22px;
+  padding: 0;
+  border-top: 1px solid var(--c-line);
+  list-style: none;
+  counter-reset: cap;
+}
+
+.cap-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--c-line);
+  counter-increment: cap;
+}
+
+.cap-steps li::before {
+  content: counter(cap);
+  width: 20px;
+  border-radius: 10px;
+  background: var(--c-paper);
+  font-size: 12px;
+  line-height: 20px;
   text-align: center;
   color: var(--c-text-2);
-  font-size: 13px;
-  line-height: 20px;
 }
 
-.cap-empty-icon {
-  font-size: 22px;
-  color: var(--c-text-3);
-  margin-bottom: 8px;
-}
-
-.cap-empty-title {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-text);
+.cap-none > .ref-link {
+  margin-top: 14px;
 }

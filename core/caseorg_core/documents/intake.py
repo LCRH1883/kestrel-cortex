@@ -18,9 +18,10 @@ from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.platform import document_intelligence
 
-from . import numbering, scope, vault
+from . import numbering, scope, shared_items, vault
 from .detect import UnsupportedFile, detect
 from .models import Acquisition, Blob, CaseEvidence, DocumentVersion, EvidenceItem, UseGrant, UseGrantChange
+from .reading import is_sheet_format
 
 
 class DuplicateEvidence(Exception):
@@ -51,11 +52,11 @@ class ImportResult:
     duplicate_elsewhere: bool = False
 
 
-def next_label(area: str = "") -> str:
-    """Next free label of a numbered kind ("" = evidence, EV-NNNN). See documents.numbering."""
+def next_label(area: str = "", *, proceeding: Proceeding | None = None) -> str:
+    """Next free label of a numbered kind ("" = evidence, EV-NNNN), scoped per case. See documents.numbering."""
     from . import numbering
 
-    return numbering.next_label(area)
+    return numbering.next_label(area, proceeding=proceeding)
 
 
 CORRESPONDENCE = "correspondence"
@@ -101,7 +102,7 @@ def import_file(
     if replay:
         return replay
 
-    temp = vault.receive(stream, max_bytes or vault.MAX_UPLOAD_BYTES)
+    temp = vault.receive(stream, max_bytes or vault.MAX_UPLOAD_BYTES, proceeding=proceeding)
     try:
         if kind is None:
             kind, media_type = detect(temp.path, filename)
@@ -116,9 +117,10 @@ def import_file(
         temp.discard()
         raise
 
-    if kind in (DocumentVersion.Kind.CSV, DocumentVersion.Kind.XLSX) and not document_intelligence.enabled(
+    stored_only = is_sheet_format(kind, media_type) and not document_intelligence.enabled(
         document_intelligence.Feature.SPREADSHEET_IMPORT,
-    ):
+    )
+    if stored_only:
         if fallback_kind is None:
             temp.discard()
             raise UnsupportedFile("New spreadsheet imports are disabled on this installation.")
@@ -128,7 +130,10 @@ def import_file(
     if area_by_kind and kind in area_by_kind:
         area = area_by_kind[kind]
 
-    blob, _ = vault.commit(temp, media_type)
+    vault_proceeding = proceeding if proceeding is not None else (
+        attach_to.proceeding if attach_to is not None else None
+    )
+    blob, _ = vault.commit(temp, media_type, proceeding=vault_proceeding)
 
     with transaction.atomic():
         checking = check_duplicate and proceeding is not None and not area and attach_to is None
@@ -138,8 +143,16 @@ def import_file(
         if attach_to is not None:
             # Serialise version numbering and identical replacements of the same item.
             attach_to = EvidenceItem.objects.select_for_update().get(pk=attach_to.pk)
+            if (
+                attach_to.proceeding_id is not None
+                and proceeding is not None
+                and attach_to.proceeding_id != proceeding.pk
+            ):
+                raise ValueError(
+                    "Cannot attach a file to an evidence item owned by another case; send a copy instead."
+                )
             if replace_file:
-                attach_to = scope.item_or_404(proceeding, attach_to.label)
+                scope.require_item(proceeding, attach_to)
         # Re-check inside the transaction: a concurrent retry may have committed.
         replay = _replay(request_id)
         if replay:
@@ -147,33 +160,35 @@ def import_file(
 
         # Only name matches in this area with permission for these exact bytes.
         # A grant on a different version of the item is insufficient.
-        same_bytes = EvidenceItem.objects.filter(versions__blob=blob).distinct()
+        same_bytes = EvidenceItem.objects.filter(versions__blob__sha256=blob.sha256).distinct()
         if attach_to is not None:
             same_bytes = same_bytes.exclude(pk=attach_to.pk)
-        duplicate_of = []
+        duplicate_of, named = [], [attach_to] if attach_to is not None else []
         if proceeding is not None:
-            visible = scope.visible_acquisitions(proceeding).filter(blob=blob)
+            visible = scope.visible_acquisitions(proceeding).filter(blob__sha256=blob.sha256)
             if replace_file and attach_to is not None:
                 # Replacing differs from recording another source for the same bytes.
                 existing = visible.filter(evidence_item=attach_to).first()
                 if existing is not None:
                     return ImportResult(
-                        acquisition=existing, version=attach_to.versions.get(blob=blob), unchanged=True,
+                        acquisition=existing, version=attach_to.versions.filter(blob__sha256=blob.sha256).first(), unchanged=True,
                     )
             matches = same_bytes.filter(
                 area=attach_to.area if attach_to is not None else area,
                 pk__in=visible.values("evidence_item_id"),
             )
-            duplicate_of = list(matches.order_by("label").values_list("label", flat=True))
+            named += matches
+            duplicate_of = sorted(match.label for match in matches)
             if checking and duplicate_of:
                 raise DuplicateEvidence(duplicate_of)
-        duplicate_elsewhere = same_bytes.exclude(label__in=duplicate_of).exists()
+        duplicate_elsewhere = shared_items.held_elsewhere(user, blob.sha256, besides=named)
 
         if attach_to is not None:
             item = attach_to
         else:
             item = EvidenceItem.objects.create(
-                label=label or next_label(area if numbering.is_numbered(area) else ""),
+                proceeding=proceeding,
+                label=label or next_label(area if numbering.is_numbered(area) else "", proceeding=proceeding),
                 title=meta.title or title_from_filename(filename),
                 is_synthetic=synthetic,
                 area=area if numbering.is_numbered(area) else "",
@@ -209,24 +224,7 @@ def import_file(
         # Choosing a proceeding at import is the user's explicit decision to use it
         # there. Without one, the item waits in the Evidence Inbox, visible nowhere.
         if proceeding is not None:
-            now = timezone.now()
-            grant = UseGrant.objects.create(
-                acquisition=acquisition,
-                proceeding=proceeding,
-                status=UseGrant.Status.APPROVED,
-                basis="Imported for this proceeding",
-                reviewed_at=now,
-                reviewed_by=user,
-            )
-            UseGrantChange.objects.create(
-                grant=grant,
-                from_status="",
-                to_status=UseGrant.Status.APPROVED,
-                reason=grant.basis,
-                changed_by=user,
-                changed_at=now,
-            )
-            link, _ = CaseEvidence.objects.get_or_create(proceeding=proceeding, evidence_item=item)
+            link = approve_here(acquisition, proceeding, user)
             if area and attach_to is None and link.placed_in != area:
                 link.placed_in = area
                 link.save(update_fields=["placed_in"])
@@ -252,7 +250,7 @@ def import_file(
         if new_version:
             from caseorg_core.extraction.jobs import queue_extraction
 
-            queue_extraction(version)
+            queue_extraction(version, stored_only=stored_only)
 
     return ImportResult(
         acquisition=acquisition,
@@ -262,12 +260,54 @@ def import_file(
     )
 
 
+def duplicates_in_case(user, proceeding: Proceeding, item: EvidenceItem) -> list[str]:
+    """Import's ``duplicate_of`` for an existing item: other items of its kind in this case holding its bytes.
+
+    Separate acquisitions of the same bytes stay separate items. When synchronization brings an identical
+    import from another device, the import-time check never ran for it, so the item shows its twin from here.
+    Only twins this user may read here are listed (scope and policy layer: trashed, sealed, restricted and
+    revoked copies are absent), in one query."""
+    from caseorg_core.review import policy
+
+    versions = scope.all_visible_versions(proceeding).filter(
+        blob_id__in=item.versions.values("blob_id"), evidence_item__area=item.area,
+    ).exclude(evidence_item=item)
+    readable = policy.readable_versions(user, proceeding, versions, policy.UI)
+    return list(readable.order_by("evidence_item__label").values_list("evidence_item__label", flat=True).distinct())
+
+
+def approve_here(acquisition: Acquisition, proceeding: Proceeding, user, basis: str = "Imported for this proceeding"):
+    """The user's choice of a case at import: an approved grant (with its first history entry) and the case link."""
+    now = timezone.now()
+    grant = UseGrant.objects.create(
+        acquisition=acquisition,
+        proceeding=proceeding,
+        status=UseGrant.Status.APPROVED,
+        basis=basis,
+        reviewed_at=now,
+        reviewed_by=user,
+    )
+    UseGrantChange.objects.create(
+        grant=grant,
+        from_status="",
+        to_status=UseGrant.Status.APPROVED,
+        reason=grant.basis,
+        changed_by=user,
+        changed_at=now,
+    )
+    link, _ = CaseEvidence.objects.get_or_create(proceeding=proceeding, evidence_item=acquisition.evidence_item)
+    return link
+
+
 def _replay(request_id: str) -> ImportResult | None:
     acquisition = (
         Acquisition.objects.select_related("evidence_item", "blob").filter(request_id=request_id).first()
     )
     if acquisition is None:
         return None
+    if acquisition.blob_id is None:
+        # A placeholder (physical item) used this request ID; a file upload cannot reuse it.
+        raise UnsupportedFile("This request ID is already in use.")
     version = acquisition.evidence_item.versions.get(blob=acquisition.blob)
     return ImportResult(acquisition=acquisition, version=version, replayed=True)
 

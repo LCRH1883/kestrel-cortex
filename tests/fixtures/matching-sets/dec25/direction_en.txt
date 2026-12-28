@@ -1,0 +1,169 @@
+# Synthetic direct statements and controls.
+
+= hhen00 holdout
+T | Cora Moss returned the locker key.
+S | chat | Cora Moss | 2025-02-10 | I gave back the locker key.
+C | chat | Cora Moss | 2025-02-10 | I have not returned the locker key.
+U:writer | chat | Neil Knox | 2025-02-10 | I gave back the locker key.
+U:question | chat | Cora Moss | 2025-02-10 | Did you give the locker key back?
+
+= hhen01 holdout
+T | Toby Lake repaired the photocopier.
+S | email | Toby Lake | 2025-02-19 | I fixed the copier.
+C | email | Toby Lake | 2025-02-19 | I have not fixed the copier.
+U:writer | email | Bea Bell | 2025-02-19 | I fixed the copier.
+U:question | email | Toby Lake | 2025-02-19 | Did you fix the copier?
+
+= hhen02 holdout
+T | Dana Kline cancelled the bus reservation.
+S | chat | Dana Kline | 2025-02-28 | I cancelled the bus booking.
+C | chat | Dana Kline | 2025-02-28 | I kept the bus reservation and did not cancel it.
+U:writer | chat | Mark Day | 2025-02-28 | I cancelled the bus booking.
+U:question | chat | Dana Kline | 2025-02-28 | Did you cancel the bus booking?
+
+= hhen03 holdout
+T | Pia Kent received the deposit.
+S | email | Pia Kent | 2025-03-09 | I got the deposit.
+C | email | Pia Kent | 2025-03-09 | I have not received the deposit.
+U:writer | email | Ada Pope | 2025-03-09 | I got the deposit.
+U:question | email | Pia Kent | 2025-03-09 | Has the deposit reached you yet?
+
+= hhen04 holdout
+T | Basil Lowe signed the equipment lease.
+S | chat | Basil Lowe | 2025-03-18 | I signed the equipment lease.
+C | chat | Basil Lowe | 2025-03-18 | I did not sign the equipment lease.
+U:writer | chat | Rory Fine | 2025-03-18 | I signed the equipment lease.
+U:question | chat | Basil Lowe | 2025-03-18 | Did you sign the equipment lease?
+
+= hhen05 holdout
+T | Sasha Gale collected the test results.
+S | email | Sasha Gale | 2025-03-27 | I picked up the test results.
+C | email | Sasha Gale | 2025-03-27 | I have yet to collect the test results.
+U:writer | email | Tess Clay | 2025-03-27 | I picked up the test results.
+U:question | email | Sasha Gale | 2025-03-27 | Did you pick up the test results?
+
+= hhen06 holdout
+T | Mina Bay sent the inventory list.
+S | chat | Mina Bay | 2025-04-05 | I sent the inventory list.
+C | chat | Mina Bay | 2025-04-05 | I have not sent out the inventory list.
+U:writer | chat | Lyle Marsh | 2025-04-05 | I sent the inventory list.
+U:question | chat | Mina Bay | 2025-04-05 | Have you sent out the inventory list?
+
+= hhen07 holdout
+T | Neil Knox replaced the windshield.
+S | email | Neil Knox | 2025-04-14 | I installed a replacement windshield.
+C | email | Neil Knox | 2025-04-14 | I did not replace the windshield.
+U:writer | email | Joni Pond | 2025-04-14 | I installed a replacement windshield.
+U:question | email | Neil Knox | 2025-04-14 | Have you replaced the windshield?
+
+= hhen08 holdout
+T | Bea Bell closed the joint account.
+S | chat | Bea Bell | 2025-04-23 | I closed the joint account.
+C | chat | Bea Bell | 2025-04-23 | I have not closed the joint account.
+U:writer | chat | Ben Slate | 2025-04-23 | I closed the joint account.
+U:question | chat | Bea Bell | 2025-04-23 | Did you close the joint account?
+
+= hhen09 holdout
+T | Mark Day paid the cleaning fee.
+S | email | Mark Day | 2025-05-02 | I paid for the cleaning.
+C | email | Mark Day | 2025-05-02 | I did not pay the cleaning fee.
+U:writer | email | Arlo Rush | 2025-05-02 | I paid for the cleaning.
+U:question | email | Mark Day | 2025-05-02 | Did you pay the cleaning fee?
+
+= hhen10 holdout
+T | Ada Pope submitted the permit application.
+S | chat | Ada Pope | 2025-05-11 | I filed the permit application.
+C | chat | Ada Pope | 2025-05-11 | I have not yet submitted the permit application.
+U:writer | chat | Joy Reed | 2025-05-11 | I filed the permit application.
+U:question | chat | Ada Pope | 2025-05-11 | Did you file the application for a permit?
+
+= hhen11 holdout
+T | Rory Fine inspected the roof.
+S | email | Rory Fine | 2025-05-20 | I examined the roof.
+C | email | Rory Fine | 2025-05-20 | I never inspected the roof.
+U:writer | email | Cy Birch | 2025-05-20 | I examined the roof.
+U:question | email | Rory Fine | 2025-05-20 | Did you inspect the roof?
+
+= hhen12 holdout
+T | Tess Clay emailed the floor plan.
+S | chat | Tess Clay | 2025-05-29 | I sent the floor plan by email.
+C | chat | Tess Clay | 2025-05-29 | I have not emailed the floor plan.
+U:writer | chat | Willa Dean | 2025-05-29 | I sent the floor plan by email.
+U:question | chat | Tess Clay | 2025-05-29 | Did you email the floor plan?
+
+= hhen13 holdout
+T | Lyle Marsh refunded the fare.
+S | email | Lyle Marsh | 2025-06-07 | I returned the fare.
+C | email | Lyle Marsh | 2025-06-07 | I never refunded the fare.
+U:writer | email | Ian Moor | 2025-06-07 | I returned the fare.
+U:question | email | Lyle Marsh | 2025-06-07 | Have you refunded the fare?
+
+= hhen14 holdout
+T | Joni Pond ordered a replacement battery.
+S | chat | Joni Pond | 2025-06-16 | I placed an order for a replacement battery.
+C | chat | Joni Pond | 2025-06-16 | I did not order a replacement battery.
+U:writer | chat | Lia Swift | 2025-06-16 | I placed an order for a replacement battery.
+U:question | chat | Joni Pond | 2025-06-16 | Did you order a replacement battery?
+
+= hhen15 holdout
+T | Ben Slate approved the travel budget.
+S | email | Ben Slate | 2025-06-25 | I approved the travel budget.
+C | email | Ben Slate | 2025-06-25 | I did not approve the travel budget.
+U:writer | email | Kurt Elm | 2025-06-25 | I approved the travel budget.
+U:question | email | Ben Slate | 2025-06-25 | Did you approve the travel budget?
+
+= hhen16 holdout
+T | Arlo Rush filed the insurance claim.
+S | chat | Arlo Rush | 2025-07-04 | I submitted the insurance claim.
+C | chat | Arlo Rush | 2025-07-04 | I have not filed the insurance claim.
+U:writer | chat | Fern Lane | 2025-07-04 | I submitted the insurance claim.
+U:question | chat | Arlo Rush | 2025-07-04 | Did you file the insurance claim?
+
+= hhen17 holdout
+T | Joy Reed attended the safety briefing.
+S | email | Joy Reed | 2025-07-13 | I attended the safety briefing.
+C | email | Joy Reed | 2025-07-13 | I missed the safety briefing.
+U:writer | email | Cora Moss | 2025-07-13 | I attended the safety briefing.
+U:question | email | Joy Reed | 2025-07-13 | Did you attend the safety briefing?
+
+= hhen18 holdout
+T | Cy Birch uploaded the recordings.
+S | chat | Cy Birch | 2025-07-22 | I uploaded the recordings.
+C | chat | Cy Birch | 2025-07-22 | I have not uploaded the recordings.
+U:writer | chat | Toby Lake | 2025-07-22 | I uploaded the recordings.
+U:question | chat | Cy Birch | 2025-07-22 | Have you uploaded the recordings?
+
+= hhen19 holdout
+T | Willa Dean rejected the settlement offer.
+S | email | Willa Dean | 2025-07-31 | I turned down the settlement offer.
+C | email | Willa Dean | 2025-07-31 | I did not reject the settlement offer.
+U:writer | email | Dana Kline | 2025-07-31 | I turned down the settlement offer.
+U:question | email | Willa Dean | 2025-07-31 | Did you turn down the settlement offer?
+
+= hhen20 holdout
+T | Ian Moor delivered the chairs.
+S | chat | Ian Moor | 2025-08-09 | I delivered the chairs.
+C | chat | Ian Moor | 2025-08-09 | I have not delivered the chairs.
+U:writer | chat | Pia Kent | 2025-08-09 | I delivered the chairs.
+U:question | chat | Ian Moor | 2025-08-09 | Have you delivered the chairs?
+
+= hhen21 holdout
+T | Lia Swift reviewed the invoices.
+S | email | Lia Swift | 2025-08-18 | I reviewed the invoices.
+C | email | Lia Swift | 2025-08-18 | I did not check the invoices.
+U:writer | email | Basil Lowe | 2025-08-18 | I reviewed the invoices.
+U:question | email | Lia Swift | 2025-08-18 | Did you check the invoices?
+
+= hhen22 holdout
+T | Kurt Elm removed the old sign.
+S | chat | Kurt Elm | 2025-08-27 | I took down the old sign.
+C | chat | Kurt Elm | 2025-08-27 | I left the old sign in place without removing it.
+U:writer | chat | Sasha Gale | 2025-08-27 | I took down the old sign.
+U:question | chat | Kurt Elm | 2025-08-27 | Have you taken down the old sign?
+
+= hhen23 holdout
+T | Fern Lane returned the rental van.
+S | email | Fern Lane | 2025-09-05 | I returned the rented van.
+C | email | Fern Lane | 2025-09-05 | I did not return the rented van.
+U:writer | email | Mina Bay | 2025-09-05 | I returned the rented van.
+U:question | email | Fern Lane | 2025-09-05 | Have you brought back the rented van?

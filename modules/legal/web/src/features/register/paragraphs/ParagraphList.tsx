@@ -3,34 +3,52 @@ import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
+import { CASE_DETAIL_FIELDS } from "../../case/details/caseDetailFromText";
+import { useCaseDetailFromText } from "../../case/details/useCaseDetailFromText";
 import { paragraphEdits, type ParagraphEditCall } from "../api";
 import type { ParagraphEditResponse, PartNumberingStyle, RegisterParagraphRow } from "../types";
-import { paragraphEditItems, splitItems, type ParagraphEditActions } from "./paragraphEditMenu";
+import { copyItem, tidy, useMenuKit } from "../../claims/menuKit";
+import type { ParagraphMenuParts } from "../registerMenus";
+import { moreItem, paragraphEditParts, picked, removedItems, selectionItems, type ParagraphEditActions } from "./paragraphEditMenu";
 import { ParagraphRow, type RowEditing } from "./ParagraphRow";
-import { numberingGaps, partRuns, returnsToMain } from "./paragraphText";
+import { allegationWords, visibleWords, amendedWord, numberingGaps, partRuns, returnsToMain, type MarksView } from "./paragraphText";
 import { DEFAULT_STYLE, PartHeader } from "./PartHeader";
 
 interface Props {
   code: string;
+  /** Every paragraph: the structure edits need their true neighbours. */
   paragraphs: RegisterParagraphRow[];
+  /** The ones to show. */
+  visible: ReadonlySet<number>;
+  activeId: number | null;
+  /** The keyboard reached this paragraph. */
+  onActive: (id: number) => void;
+  /** This paragraph was clicked: show its details. */
+  onOpen: (id: number) => void;
   styles: Record<string, PartNumberingStyle>;
   selectedIds: number[];
   setSelectedIds: (update: (prev: number[]) => number[]) => void;
   showPage: (page: number) => void;
-  /** The worksheet's own items for a paragraph (tick, allegations, responses, copy). */
-  baseMenu: (p: RegisterParagraphRow, ticked: boolean, toggle: () => void) => ContextMenuItem[];
+  /** The worksheet's own items for a paragraph (answer, claims, copy). */
+  baseMenu: (p: RegisterParagraphRow) => ParagraphMenuParts;
+  /** Strike-outs and underlines shown, or the wording as it now stands, or as it stood before the amendment. */
+  view: MarksView;
   send: (call: ParagraphEditCall, opts?: { preview?: boolean; done?: string }) => Promise<ParagraphEditResponse | null>;
 }
 
 type Caret = { offset: number | null; selection: [number, number] | null };
 
 /**
- * The worksheet's paragraph list, grouped by Part, with structure corrections: split at a point,
+ * The paragraph list, grouped by Part, with structure corrections: split at a point,
  * join, indent into sub-paragraphs and back, move, relabel, correct the page, headings, delete.
  */
-export function ParagraphList({ code, paragraphs, styles, selectedIds, setSelectedIds, showPage, baseMenu, send }: Props) {
+export function ParagraphList({
+  code, paragraphs, visible, activeId, onActive, onOpen, styles, selectedIds, setSelectedIds, showPage, baseMenu, send, view,
+}: Props) {
   const { modal } = AntApp.useApp();
+  const useAs = useCaseDetailFromText(code);
   const rowMenu = useContextMenuAt();
+  const kit = useMenuKit();
   const [editing, setEditing] = useState<{ id: number; mode: RowEditing } | null>(null);
   const [partFor, setPartFor] = useState<RegisterParagraphRow | null>(null);
   const caret = useRef<{ id: number; caret: Caret } | null>(null);
@@ -43,7 +61,7 @@ export function ParagraphList({ code, paragraphs, styles, selectedIds, setSelect
 
   function focusRow(id: number) {
     requestAnimationFrame(() =>
-      listRef.current?.querySelector<HTMLElement>(`[data-para-id="${id}"] > .reg-para-item`)?.focus({ preventScroll: false }),
+      listRef.current?.querySelector<HTMLElement>(`[data-para-id="${id}"] > .para-row`)?.focus({ preventScroll: false }),
     );
   }
 
@@ -93,6 +111,15 @@ export function ParagraphList({ code, paragraphs, styles, selectedIds, setSelect
       resetPage: () => void send(paragraphEdits.patch(p.id, { page: null }), { preview: false, done: "Page reset to the PDF page." }),
       setKind: (kind) => void send(paragraphEdits.patch(p.id, { kind })),
       changePart: () => setPartFor(p),
+      strike: ([start, end], struck) =>
+        void send(paragraphEdits.patch(p.id, { strike: { start, end, struck } }), {
+          preview: false, done: struck ? "Struck out." : "Strike-out taken off.",
+        }),
+      resetMarks: () => void send(paragraphEdits.patch(p.id, { marks: null }), { preview: false, done: "Strike-outs reset to the PDF." }),
+      leaveOut: (leftOut) =>
+        void send(paragraphEdits.patch(p.id, { left_out: leftOut }), {
+          preview: false, done: leftOut ? "Left out: kept here, but not searched or counted." : "Put back.",
+        }),
       remove: () => {
         const above = paragraphs[i - 1] ?? paragraphs[i + 1];
         const target =
@@ -118,31 +145,55 @@ export function ParagraphList({ code, paragraphs, styles, selectedIds, setSelect
     };
   }
 
+  /** The menu for words selected in a paragraph: about those words only. */
+  function selectionMenu(p: RegisterParagraphRow, sel: [number, number], a: ParagraphEditActions): ContextMenuItem[] {
+    const text = visibleWords(p, view, sel);
+    return [
+      ...selectionItems(sel, a, p.marks?.struck ?? []),
+      {
+        key: "use-as",
+        label: "Use as",
+        children: CASE_DETAIL_FIELDS.map((f) => ({ key: `use-${f.field}`, label: f.label, onSelect: () => void useAs(f.field, text) })),
+      },
+      { type: "divider", key: "d-copy" },
+      copyItem(kit, "copy", "Copy", text),
+    ];
+  }
+
+  /** Words selected: a short menu about the words. Otherwise the paragraph's menu, the less-used actions under More. */
   function menuFor(p: RegisterParagraphRow): ContextMenuItem[] {
     const i = index.get(p.id) ?? 0;
     const a = actionsFor(p);
     const here = caret.current?.id === p.id ? caret.current.caret : null;
     caret.current = null;
-    const top = splitItems(here, p.text.length, a);
-    const edits = paragraphEditItems(p, { first: i === 0, last: i === paragraphs.length - 1, canIndent: canIndent(p) }, a);
-    const ticked = selectedIds.includes(p.id);
-    return [
-      ...top,
-      ...edits,
-      ...(p.kind === "paragraph" ? [{ type: "divider" as const, key: "d-edit" }, ...baseMenu(p, ticked, () => toggle(p.id))] : []),
-    ];
+    if (p.kind === "paragraph" && picked(here?.selection)) return selectionMenu(p, here.selection, a);
+    const edit = paragraphEditParts(p, { first: i === 0, last: i === paragraphs.length - 1, canIndent: canIndent(p) }, a, here?.offset ?? null);
+    const base = p.kind === "paragraph" ? baseMenu(p) : { work: [], more: [], copy: [] };
+    return tidy([
+      ...base.work,
+      { type: "divider", key: "d-edit" },
+      ...edit.main,
+      ...moreItem(tidy([...edit.more, { type: "divider", key: "d-show" }, ...base.more])),
+      { type: "divider", key: "d-copy" },
+      ...base.copy,
+      { type: "divider", key: "d-delete" },
+      edit.remove,
+    ]);
   }
 
   return (
     <div ref={listRef}>
       {runs.map((run, runIdx) => {
-        const ids = run.rows.filter((r) => r.kind === "paragraph").map((r) => r.id);
+        const rows = run.rows.filter((r) => visible.has(r.id));
+        if (!rows.length) return null;
+        const ids = rows.filter((r) => !!allegationWords(r)).map((r) => r.id);
         const allTicked = ids.length > 0 && ids.every((id) => selectedIds.includes(id));
         return (
           <div key={`${run.part}-${runIdx}`}>
             <PartHeader
               part={run.part}
               count={ids.length}
+              amended={rows.filter((r) => r.kind === "paragraph" && amendedWord(r)).length}
               style={styles[run.part] ?? DEFAULT_STYLE}
               allTicked={allTicked}
               onTickAll={() =>
@@ -150,7 +201,7 @@ export function ParagraphList({ code, paragraphs, styles, selectedIds, setSelect
               }
               onStyle={(style) => void send(paragraphEdits.style(run.part, { ...style }))}
             />
-            {run.rows.map((p) => {
+            {rows.map((p) => {
               const a = actionsFor(p);
               const mode = editing?.id === p.id ? editing.mode : null;
               return (
@@ -158,11 +209,20 @@ export function ParagraphList({ code, paragraphs, styles, selectedIds, setSelect
                   <ParagraphRow
                     code={code}
                     p={p}
+                    active={p.id === activeId}
+                    onActive={() => onActive(p.id)}
+                    onOpen={() => onOpen(p.id)}
                     checked={selectedIds.includes(p.id)}
                     editing={mode}
                     gap={gaps.get(p.id)}
                     backToMain={returnsToMain(paragraphs, index.get(p.id) ?? 0)}
                     menuProps={rowMenu.bind(() => menuFor(p))}
+                    view={view}
+                    onMore={(button) => {
+                      caret.current = null;
+                      rowMenu.openAtButton(button, menuFor(p));
+                    }}
+                    removedMenu={(r) => rowMenu.bind(() => removedItems(r.range, a))}
                     actions={{
                       toggle: () => toggle(p.id),
                       showPage,

@@ -26,7 +26,7 @@ SHORTER = "".join(line + "\n" for line in S.WHATSAPP_ANDROID_CA.splitlines()[:-3
 
 def imported(client, text, name, proceeding="C1", **fields):
     result = upload(client, text, name=name, proceeding=proceeding, timezone=VAN, **fields)
-    process(source_for(result["label"]))
+    process(source_for(result["label"], proceeding=proceeding))
     return result["label"]
 
 
@@ -98,7 +98,12 @@ def test_overlapping_whatsapp_exports_and_no_group_of_unrelated_chats(client):
 
 
 def test_a_chat_in_another_proceeding_is_never_named_or_counted(client):
+    from caseorg_core.documents import numbering
+
     here = imported(client, S.WHATSAPP_ANDROID_CA, "WhatsApp Chat with Sam Lee.txt")
+    c2 = Proceeding.objects.get(code="C2")
+    for _ in range(2):
+        numbering.next_label("", proceeding=c2)
     there = imported(client, S.WHATSAPP_ANDROID_CA, "copy elsewhere.txt", proceeding="C2")
     out = found(client)
     assert out["chats"] == 1 and out["candidates"] == [] and there not in json.dumps(out)

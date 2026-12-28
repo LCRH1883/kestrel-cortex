@@ -5,6 +5,8 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from caseorg_core.cases.roles import show_kept
+
 
 @api_view(["GET"])
 def proof(request, code, **kwargs):
@@ -186,6 +188,7 @@ def _body(request: Request) -> dict:
 
 
 def _step_out(proceeding, step, status: int = 200) -> Response:
+    show_kept(([step], "proponent"))
     payload = inference_services.inference_payload(step, inference_services.Reasoning(proceeding))
     return Response(payload, status=status)
 

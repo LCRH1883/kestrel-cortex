@@ -1,0 +1,19 @@
+{
+  "name": "@caseorg/osint-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@caseorg/api-client": "*",
+    "@caseorg/ui": "*",
+    "@caseorg/viewers": "*",
+    "react": "19.3.1",
+    "react-router-dom": "7.18.7",
+    "@tanstack/react-query": "5.108.5",
+    "antd": "6.7.2",
+    "lucide-react": "1.96.0"
+  }
+}

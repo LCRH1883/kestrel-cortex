@@ -1,0 +1,8 @@
+parties
+Iona Foxlind | Foxlind | claimant
+Corin Heatherlow | Heatherlow | defendant
+page
+1. The claim for an injunction was put on the footing that the defendant intended to drain the pond.
+2. The defendant denies any such intention. No undertaking has been given.
+3. The claim is dismissed. The claimant may renew her application if circumstances change.
+expect

@@ -1,10 +1,9 @@
-"""Managed agent CLI runner: queueing, per-run privilege overrides, sandboxed execution, and event streaming."""
+"""Managed agent CLI runner: queueing, sandboxed execution, and event streaming."""
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 import secrets
 import selectors
 import subprocess
@@ -13,7 +12,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 from django_q.tasks import async_task
@@ -21,17 +20,24 @@ from django_q.tasks import async_task
 from caseorg_core import audit
 from caseorg_core.ai.models import (
     AgentEvent,
-    AgentPrivilegeOverride,
     AgentRun,
     AgentRuntimeConfig,
     AiProfile,
     McpToken,
 )
-from caseorg_core.ai.services import agent_launch, agent_registry, agent_runtime, model_catalog
+from caseorg_core.ai.services import (
+    agent_continue,
+    agent_launch,
+    agent_registry,
+    agent_runtime,
+    gemini_cli,
+    key_store,
+    model_catalog,
+    providers,
+    rejections,
+)
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
-from caseorg_core.documents.models import DocumentVersion, EvidenceItem
-from caseorg_core.review import policy
 
 logger = logging.getLogger(__name__)
 
@@ -55,100 +61,21 @@ def append_event(
     summary: str = "",
     payload: dict[str, Any] | None = None,
 ) -> AgentEvent:
-    return AgentEvent.objects.create(
-        run=run,
-        seq=_next_event_seq(run),
-        kind=kind,
-        summary=(summary or "")[:300],
-        payload=payload or {},
-    )
-
-
-def create_privilege_override(
-    user,
-    proceeding: Proceeding,
-    *,
-    agent_id: str,
-    reason: str,
-    evidence_item_ids: list[int] | None = None,
-    document_version_ids: list[int] | None = None,
-) -> AgentPrivilegeOverride:
-    """Validate and create an append-only AgentPrivilegeOverride.
-
-    Sealed items and items without an approved grant in ``proceeding`` are strictly refused.
-    """
-    clean_reason = (reason or "").strip()
-    if not clean_reason:
-        raise AgentRunError("A non-empty reason is required to override privilege for a run.", 400)
-
-    entry = agent_registry.get_agent_entry(agent_id)
-    if entry is None:
-        raise AgentRunError(f"Unknown agent_id: {agent_id!r}.", 400)
-
-    item_ids = list(dict.fromkeys(int(x) for x in (evidence_item_ids or [])))
-    ver_ids = list(dict.fromkeys(int(x) for x in (document_version_ids or [])))
-    if not item_ids and not ver_ids:
-        raise AgentRunError(
-            "Select at least one evidence item or document version for the privilege override.", 400
-        )
-
-    for item_id in item_ids:
-        item = EvidenceItem.objects.filter(pk=item_id).first()
-        if item is None:
-            raise AgentRunError(f"Evidence item {item_id} was not found.", 400)
-        decision = policy.decide(user, proceeding, item=item, destination=policy.UI)
-        if not decision.allowed:
-            if decision.reason_code == policy.SEALED:
-                raise AgentRunError(
-                    f"Evidence item {item.label} is sealed; sealed items cannot be overridden.", 400
+    # The worker adds the agent's output while the app adds what its look-ups did: both may pick the same number.
+    for attempt in range(8):
+        try:
+            with transaction.atomic():
+                return AgentEvent.objects.create(
+                    run=run,
+                    seq=_next_event_seq(run),
+                    kind=kind,
+                    summary=(summary or "")[:300],
+                    payload=payload or {},
                 )
-            raise AgentRunError(
-                f"Evidence item {item.label} does not have an approved grant in {proceeding.code}; "
-                "ungranted items cannot be overridden.",
-                400,
-            )
-
-    for ver_id in ver_ids:
-        version = DocumentVersion.objects.select_related("evidence_item").filter(pk=ver_id).first()
-        if version is None:
-            raise AgentRunError(f"Document version {ver_id} was not found.", 400)
-        decision = policy.decide(user, proceeding, version=version, destination=policy.UI)
-        if not decision.allowed:
-            if decision.reason_code == policy.SEALED:
-                raise AgentRunError(
-                    f"Document version {version.evidence_item.label} v{version.number} is sealed; "
-                    "sealed items cannot be overridden.",
-                    400,
-                )
-            raise AgentRunError(
-                f"Document version {version.evidence_item.label} v{version.number} does not have an approved "
-                f"grant in {proceeding.code}; ungranted items cannot be overridden.",
-                400,
-            )
-
-    override = AgentPrivilegeOverride.objects.create(
-        proceeding=proceeding,
-        user=user,
-        agent_id=entry.id,
-        provider_name=entry.provider_name,
-        reason=clean_reason,
-        evidence_item_ids=item_ids,
-        document_version_ids=ver_ids,
-    )
-    audit.record(
-        user,
-        actions.AGENT_PRIVILEGE_OVERRIDE,
-        proceeding=proceeding,
-        target=("agent privilege override", override.id, f"{entry.display_name} ({entry.provider_name})"),
-        detail={
-            "agent_id": entry.id,
-            "provider_name": entry.provider_name,
-            "evidence_item_ids": item_ids,
-            "document_version_ids": ver_ids,
-            "reason": clean_reason[:500],
-        },
-    )
-    return override
+        except IntegrityError:
+            if attempt == 7:
+                raise
+    raise AssertionError("unreachable")
 
 
 def enqueue_agent_run(
@@ -168,8 +95,9 @@ def enqueue_agent_run(
     max_turns: int = 15,
     privilege_override_payload: dict[str, Any] | None = None,
     require_binary: bool = True,
+    continues: AgentRun | None = None,
 ) -> AgentRun:
-    """Validate confinement, optional privilege override, and enqueue a managed AgentRun in Django Q."""
+    """Validate confinement and enqueue a managed AgentRun in Django Q."""
     entry = agent_registry.get_agent_entry(agent_id)
     if entry is None:
         raise AgentRunError(f"Unknown agent_id: {agent_id!r}. Choose claude, codex, or gemini.", 400)
@@ -192,23 +120,15 @@ def enqueue_agent_run(
 
     if require_binary and agent_registry.detect_agent_binary(entry.id) is None:
         raise AgentRunError(
-            f"{entry.display_name} CLI ({entry.binary_name}) is not installed or not on PATH.", 400
+            f"{entry.display_name} ({entry.binary_name}) is not installed or not on PATH.", 400
         )
 
     bounded_timeout = max(10, min(int(timeout_s or 300), 1800))
     bounded_turns = max(1, min(int(max_turns or 15), 100))
 
     with transaction.atomic():
-        override = None
         if privilege_override_payload is not None:
-            override = create_privilege_override(
-                user,
-                proceeding,
-                agent_id=entry.id,
-                reason=str(privilege_override_payload.get("reason") or ""),
-                evidence_item_ids=privilege_override_payload.get("evidence_item_ids") or [],
-                document_version_ids=privilege_override_payload.get("document_version_ids") or [],
-            )
+            raise AgentRunError("Hosted agents cannot override privileged or sealed evidence restrictions.", 400)
 
         clean_model = (model_id or "").strip()[:200]
         eff_fast = bool(fast_mode and model_catalog.supports_fast_mode(entry.id, clean_model))
@@ -228,9 +148,10 @@ def enqueue_agent_run(
             allow_web_search=eff_web_search,
             persist_session=eff_persist,
             enforced_by=how.enforced_by,
-            privilege_override=override,
+            privilege_override=None,
             timeout_s=bounded_timeout,
             max_turns=bounded_turns,
+            continues=continues,
         )
         append_event(run, AgentEvent.Kind.STATUS, "Run queued", {"enforced_by": how.enforced_by})
         audit.record(
@@ -245,7 +166,8 @@ def enqueue_agent_run(
                 "fast_mode": run.fast_mode,
                 "auth_method": run.auth_method,
                 "enforced_by": run.enforced_by,
-                "privilege_override_id": override.id if override else None,
+                "privilege_override_id": None,
+                "continues": continues.run_id if continues else None,
             },
         )
         run_pk = run.pk
@@ -257,6 +179,33 @@ def enqueue_agent_run(
             )
         )
     return run
+
+
+def continue_agent_run(user, earlier: AgentRun, *, prompt: str, auth_method: str | None = None,
+                       require_binary: bool = True) -> AgentRun:
+    """Queue a follow-up to a finished run: a new run, same case and agent, with today's settings and policy.
+
+    The earlier run's options only ask; ``enqueue_agent_run`` grants what the settings allow now. The earlier
+    exchange is checked here for a prompt answer and again at launch, when it is put into the prompt.
+    """
+    agent_continue.check(earlier, user)
+    return enqueue_agent_run(
+        user,
+        earlier.proceeding,
+        agent_id=earlier.agent_id,
+        prompt=prompt,
+        model_id=earlier.model_id,
+        reasoning_effort=earlier.reasoning_effort,
+        fast_mode=earlier.fast_mode,
+        auth_method=auth_method or earlier.auth_method,
+        allow_file_tools=earlier.allow_file_tools,
+        allow_web_search=earlier.allow_web_search,
+        persist_session=earlier.persist_session,
+        timeout_s=earlier.timeout_s,
+        max_turns=earlier.max_turns,
+        require_binary=require_binary,
+        continues=earlier,
+    )
 
 
 def cancel_agent_run(run: AgentRun, user) -> AgentRun:
@@ -304,6 +253,9 @@ def parse_cli_output_line(agent_id: str, raw_line: str) -> dict[str, Any] | None
             "cli_session_id": "",
             "final_answer": "",
         }
+
+    if agent_id == gemini_cli.AGENT_ID and (data := gemini_cli.event(data)) is None:
+        return None
 
     session_id = str(data.get("session_id") or data.get("thread_id") or "").strip()
     ev_type = str(data.get("type") or "").strip()
@@ -443,10 +395,30 @@ def parse_cli_output_line(agent_id: str, raw_line: str) -> dict[str, Any] | None
     }
 
 
-def _redact_token(text: str, raw_token: str) -> str:
-    if raw_token and raw_token in text:
-        return text.replace(raw_token, "[REDACTED]")
+def _redact_token(text: str, *secret_values: str) -> str:
+    for value in secret_values:
+        if value and value in text:
+            text = text.replace(value, "[REDACTED]")
     return text
+
+
+def _add_api_key(child_env: dict[str, str], entry: agent_registry.AgentRegistryEntry) -> str:
+    """Put the agent's API key into its environment and return it, so it can be kept out of the transcript."""
+    name = entry.env_api_key_name
+    key, source = key_store.resolve(key_store.agent_slot(entry.id), name)
+    if key:
+        child_env[name] = key
+        if entry.id == "codex" and source == "saved":
+            # `codex exec` reads this name (https://learn.chatgpt.com/docs/non-interactive-mode). A key from the
+            # environment variable keeps going to the agent as before.
+            child_env["CODEX_API_KEY"] = key
+    return key
+
+
+def _next_answer(agent_id: str, answer: str, parsed: dict[str, Any]) -> str:
+    if agent_id == gemini_cli.AGENT_ID:
+        return gemini_cli.answer_so_far(answer, parsed)
+    return parsed["final_answer"] or answer
 
 
 def _terminate_process(proc: subprocess.Popen[str]) -> None:
@@ -471,7 +443,7 @@ def run_agent_task(
 ) -> None:
     """Django Q worker task that runs one managed CLI inside the sandbox with an external HTTP MCP token."""
     run = (
-        AgentRun.objects.select_related("proceeding", "user", "privilege_override")
+        AgentRun.objects.select_related("proceeding", "user", "continues")
         .filter(pk=run_pk)
         .first()
     )
@@ -484,6 +456,7 @@ def run_agent_task(
     updated = AgentRun.objects.filter(pk=run.pk, status=AgentRun.Status.QUEUED).update(
         status=AgentRun.Status.RUNNING,
         started_at=now,
+        reads_tracked=True,
     )
     if not updated:
         return
@@ -497,9 +470,12 @@ def run_agent_task(
     final_answer = ""
     cli_session_id = ""
     error_detail = ""
+    reported_error = ""
     exit_code: int | None = None
 
     try:
+        if not run.user.is_active:
+            raise AgentRunError("The requesting account is no longer active.")
         if entry is None:
             raise AgentRunError(f"Unknown agent_id: {run.agent_id!r}.")
 
@@ -508,9 +484,19 @@ def run_agent_task(
         )
         if not binary:
             raise AgentRunError(
-                f"{entry.display_name} CLI ({entry.binary_name}) is not installed on this machine."
+                f"{entry.display_name} ({entry.binary_name}) is not installed on this machine."
             )
 
+        request = run.prompt
+        if run.continues is not None:
+            # Checked now, not when queued: a tag or grant may have changed while the run waited.
+            request = agent_continue.prompt_with_context(run)
+            from caseorg_core.ai.services import left_out, left_out_tools
+
+            if left_out.NOTE in request:
+                left_out_tools.record(run, [{}])
+        # Include earlier review reasons in the same masking pass as the user's prompt.
+        prompt = providers.hosted_content(run.proceeding, rejections.with_reasons(request, run.proceeding))
         scratch_dir = agent_runtime.prepare_run_scratch(run.run_id)
         mcp_url = (mcp_url_override or getattr(settings, "AGENT_MCP_URL", "http://127.0.0.1:8000/mcp")).strip()
 
@@ -523,7 +509,7 @@ def run_agent_task(
             destination=AiProfile.Destination.HOSTED_AI,
             proceeding=run.proceeding,
             expires_at=timezone.now() + timedelta(seconds=token_ttl),
-            privilege_override=run.privilege_override,
+            privilege_override=None,
         )
         AgentRun.objects.filter(pk=run.pk).update(mcp_token=token)
         run.mcp_token = token
@@ -541,7 +527,7 @@ def run_agent_task(
             reasoning_effort=run.reasoning_effort or None,
             fast_mode=bool(run.fast_mode),
             max_turns=run.max_turns,
-            prompt=run.prompt,
+            prompt=prompt,
         )
         enforced_by = spec["effective_capabilities"]["enforced_by"]
         if run.enforced_by != enforced_by:
@@ -550,10 +536,11 @@ def run_agent_task(
 
         child_env = dict(spec["env"])
         child_env["CASEORG_MCP_TOKEN"] = raw_token
-        if run.auth_method == AgentRun.AuthMethod.API_KEY:
-            api_key_val = (os.environ.get(entry.env_api_key_name) or "").strip()
-            if api_key_val:
-                child_env[entry.env_api_key_name] = api_key_val
+        api_key = ""
+        if run.auth_method == AgentRun.AuthMethod.API_KEY or run.agent_id == gemini_cli.AGENT_ID:
+            api_key = _add_api_key(child_env, entry)
+        if run.agent_id == gemini_cli.AGENT_ID and not api_key:
+            raise AgentRunError("Gemini CLI needs a Gemini API key. Add one in Settings, under Command-line agents.")
 
         argv = list(spec["wrapper"]) + [str(binary)] + list(spec["flags"])
         proc = subprocess.Popen(
@@ -600,12 +587,13 @@ def run_agent_task(
                     if proc.poll() is not None:
                         # Drain any remaining buffered stdout/stderr lines
                         for leftover in proc.stdout:
-                            parsed = parse_cli_output_line(run.agent_id, _redact_token(leftover, raw_token))
+                            parsed = parse_cli_output_line(run.agent_id, _redact_token(leftover, raw_token, api_key))
                             if parsed:
                                 if parsed["cli_session_id"]:
                                     cli_session_id = parsed["cli_session_id"]
-                                if parsed["final_answer"]:
-                                    final_answer = parsed["final_answer"]
+                                final_answer = _next_answer(run.agent_id, final_answer, parsed)
+                                if parsed["kind"] == AgentEvent.Kind.ERROR:
+                                    reported_error = parsed["summary"]
                                 append_event(run, parsed["kind"], parsed["summary"], parsed["payload"])
                         for err_line in proc.stderr:
                             if stderr_bytes < max_stderr_bytes:
@@ -621,12 +609,13 @@ def run_agent_task(
                             sel.unregister(stream)
                             open_streams -= 1
                             continue
-                        parsed = parse_cli_output_line(run.agent_id, _redact_token(line, raw_token))
+                        parsed = parse_cli_output_line(run.agent_id, _redact_token(line, raw_token, api_key))
                         if parsed:
                             if parsed["cli_session_id"]:
                                 cli_session_id = parsed["cli_session_id"]
-                            if parsed["final_answer"]:
-                                final_answer = parsed["final_answer"]
+                            final_answer = _next_answer(run.agent_id, final_answer, parsed)
+                            if parsed["kind"] == AgentEvent.Kind.ERROR:
+                                reported_error = parsed["summary"]
                             append_event(run, parsed["kind"], parsed["summary"], parsed["payload"])
                     else:
                         err_line = stream.readline()
@@ -641,7 +630,7 @@ def run_agent_task(
             sel.close()
 
         exit_code = proc.wait(timeout=5)
-        stderr_text = _redact_token("".join(stderr_chunks).strip(), raw_token)
+        stderr_text = _redact_token("".join(stderr_chunks).strip(), raw_token, api_key)
 
         # Re-check cancellation flag in case cancel arrived just as the process exited
         if not cancelled:
@@ -659,10 +648,14 @@ def run_agent_task(
             final_status = AgentRun.Status.COMPLETED
         else:
             final_status = AgentRun.Status.FAILED
+            if run.agent_id == gemini_cli.AGENT_ID and reported_error:
+                stderr_text = reported_error  # its error stream is mostly program traces
             error_detail = stderr_text[:2000] or f"Agent CLI exited with code {exit_code}."
 
-    except agent_launch.AgentLaunchRefused as exc:
+    except (agent_launch.AgentLaunchRefused, agent_continue.ContinueRefused) as exc:
         final_status = AgentRun.Status.REFUSED
+        error_detail = str(exc)
+    except key_store.KeyStoreError as exc:
         error_detail = str(exc)
     except Exception as exc:
         logger.exception("Agent run %s failed", run.run_id)

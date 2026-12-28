@@ -54,7 +54,7 @@ def draft_hits(client, code, q):
 def two_source_note(client, user):
     """A C2 note quoting EV-0042 (C2's own copy) and a second C2-only source."""
     other = make_text_source(user, c("C2"), "EV-0777", [OTHER])
-    anchor = services.ensure_block_anchor(block=block("EV-0042", 5), quote=SENTENCE, user=user)
+    anchor = services.ensure_block_anchor(block=block("EV-0042", 5, proceeding="C2"), quote=SENTENCE, user=user)
     doc = note_from(client, "C2", anchor.id, {"label": "EV-0777", "version": 1, "pages": [1]},
                     title="Two-source note on the pending request")
     return doc, other
@@ -157,9 +157,10 @@ def test_indirect_link_copy_and_word_conversion_inherit_restrictions(client, use
 
 
 def test_identical_bytes_acquired_for_another_proceeding_keep_that_note_usable(client, user):
-    anchor = services.ensure_block_anchor(block=block("EV-0042", 5), quote=SENTENCE, user=user)
-    n1 = note_from(client, "C1", anchor.id, title="C1 pending note")
-    n3 = note_from(client, "C3", anchor.id, title="C3 pending note")
+    a1 = services.ensure_block_anchor(block=block("EV-0042", 5, proceeding="C1"), quote=SENTENCE, user=user)
+    a3 = services.ensure_block_anchor(block=block("EV-0042", 5, proceeding="C3"), quote=SENTENCE, user=user)
+    n1 = note_from(client, "C1", a1.id, title="C1 pending note")
+    n3 = note_from(client, "C3", a3.id, title="C3 pending note")
     revoke("EV-0042", "C1")  # C1's acquisition only; C3 has its own acquisition of the same bytes
     assert draft_hits(client, "C1", "still pending")[0] == []
     assert [h["id"] for h in draft_hits(client, "C3", "still pending")[0]] == [n3["id"]]

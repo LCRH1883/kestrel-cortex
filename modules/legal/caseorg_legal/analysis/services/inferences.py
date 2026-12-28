@@ -26,6 +26,7 @@ from django.http import Http404
 from caseorg_legal.arguments.models import Argument, EvidenceUse
 from caseorg_legal.arguments.sources import SourceScope
 from caseorg_core.cases.models import ClaimIssue, Proceeding, ProceedingParty
+from caseorg_core.cases.roles import show_kept
 
 from ..models import (
     FactualProposition,
@@ -37,7 +38,8 @@ from ..models import (
     ReasoningSource,
     ReviewStatus,
 )
-from .common import AnalysisError, bump, check_revision, next_local_id, party_payload
+from .propositions import visible_propositions
+from .common import AnalysisError, bump, check_revision, next_local_id, party_payload, text_place
 
 NOT_FOUND = "No such record in this proceeding."
 GroupKind = PremiseGroup.Kind
@@ -141,7 +143,7 @@ def _lookup(qs, ref, *, local_field: str | None = "local_id"):
 
 
 def proposition_in(proceeding: Proceeding, ref) -> FactualProposition:
-    prop = _lookup(FactualProposition.objects.filter(proceeding=proceeding), ref)
+    prop = _lookup(visible_propositions(proceeding), ref)
     if prop is None:
         raise not_found()
     return prop
@@ -633,7 +635,9 @@ def list_inferences(proceeding: Proceeding, *, argument=None, claim=None, elemen
         qs = qs.filter(Q(**{f"conclusion_proposition__{key}": proposition})
                        | Q(**{f"groups__premises__proposition__{key}": proposition}))
     flags = load_flags(proceeding)
-    return [inference_payload(s, rs, flags) for s in qs.distinct().order_by("id")]
+    steps = list(qs.distinct().order_by("id"))
+    show_kept((steps, "proponent"))
+    return [inference_payload(s, rs, flags) for s in steps]
 
 
 def load_flags(proceeding: Proceeding) -> dict:
@@ -648,9 +652,14 @@ def prop_label(p: FactualProposition) -> str:
     return f"{p.local_id} · {short(p.text)}"
 
 
+def _page(anchor) -> str:
+    place = text_place(anchor) or (f"p. {anchor.page_start}" if anchor.page_start else "")
+    return f" {place}" if place else ""
+
+
 def use_label(u: EvidenceUse) -> str:
     anchor = u.anchor
-    page = f" p. {anchor.page_start}" if anchor.page_start else ""
+    page = _page(anchor)
     return f"{anchor.version.evidence_item.label}{page} · {u.direction}"
 
 
@@ -687,7 +696,7 @@ def premise_payload(p: InferencePremise) -> dict:
 def source_payload(src: ReasoningSource) -> dict:
     anchor = src.evidence_use.anchor if src.evidence_use_id else src.anchor
     item = anchor.version.evidence_item.label
-    page = f" p. {anchor.page_start}" if anchor.page_start else ""
+    page = _page(anchor)
     return {
         "id": src.id,
         "direction": src.direction,

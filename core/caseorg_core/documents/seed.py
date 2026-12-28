@@ -23,12 +23,14 @@ def seed(user) -> list[str]:
                    meta=ImportMeta(title="Email re renovation approval, May 3, 2024", method=M.DOCUMENT_DISCLOSURE,
                                    received_from="Northgate, list of documents", origin_proceeding=c1,
                                    conditions="Produced in C1; implied undertaking applies"))
-    # Same bytes, independently obtained for C2 and C3: separate acquisitions and grants.
-    _import(user, email, "ev0042-c2", c2, "approval email (own copy).pdf", attach_to=ev42,
-            meta=ImportMeta(method=M.OWN_RECORDS, received_from="Jordan Lee's own mailbox"))
-    _import(user, email, "ev0042-c3", c3, "approval email.pdf", attach_to=ev42,
-            meta=ImportMeta(method=M.OWN_RECORDS, received_from="Jordan Lee's own mailbox"))
-    out.append("EV-0042: one blob, acquisitions for C1, C2 and C3")
+    # Same bytes, independently obtained in C2 and C3: each case owns its own item, blob, acquisition and grant.
+    _import(user, email, "ev0042-c2", c2, "approval email (own copy).pdf", label="EV-0042",
+            meta=ImportMeta(title="Email re renovation approval, May 3, 2024", method=M.OWN_RECORDS,
+                            received_from="Jordan Lee's own mailbox"))
+    _import(user, email, "ev0042-c3", c3, "approval email.pdf", label="EV-0042",
+            meta=ImportMeta(title="Email re renovation approval, May 3, 2024", method=M.OWN_RECORDS,
+                            received_from="Jordan Lee's own mailbox"))
+    out.append("EV-0042: per-case copies in C1, C2 and C3")
 
     receipt = fixtures.mixed_pdf(
         ["Delivery receipt - Harbour Supply Co. (synthetic)", "Order 5521, balcony membrane materials"],
@@ -87,4 +89,10 @@ def remove_synthetic() -> int:
         version.delete()
     count = items.count()
     items.delete()
+    from . import purge
+    from .models import Blob
+
+    for blob in Blob.objects.filter(proceeding__is_synthetic=True):
+        if not purge.still_referenced(Blob, blob.pk):
+            blob.delete()
     return count

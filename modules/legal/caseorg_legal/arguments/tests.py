@@ -3,9 +3,10 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from rest_framework.test import APIClient
 
-from caseorg_core.cases.models import Proceeding
+from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.citations.testing import grant, make_source
 from caseorg_core.documents.models import UseGrant
+from caseorg_legal.analysis.models import ElementProposition, FactualProposition, LegalElement
 
 from .models import EvidenceUse
 
@@ -76,6 +77,66 @@ def test_link_passage_to_claim_appears_in_brief_and_counts(client, source):
     assert [u["id"] for u in listed] == [body["id"]]
     by_source = client.get("/api/proceedings/C1/evidence-uses?label=EV-8001&v=1").json()
     assert [u["id"] for u in by_source] == [body["id"]]
+
+
+def test_argument_evidence_options_include_only_visible_uses_linked_to_its_claim(client, user, procs, source):
+    case = procs["C1"]
+    claim = ClaimIssue.objects.get(proceeding=case, local_id="A2")
+    other_claim = ClaimIssue.objects.get(proceeding=case, local_id="A3")
+    element = LegalElement.objects.create(claim=claim, label="Timing", created_by=user)
+    passage = anchor(client)
+
+    def proposition_use(number, *, code="C1", links=()):
+        prop = FactualProposition.objects.create(
+            proceeding=procs[code], local_id=f"P{number}", text=f"Fictional proposition {number}", created_by=user,
+        )
+        for allegation, part in links:
+            ElementProposition.objects.create(claim=allegation, element=part, proposition=prop, created_by=user)
+        response = link(client, code, proposition=prop.local_id, anchor_id=passage, direction="context")
+        assert response.status_code == 201, response.content
+        return response.json()["id"]
+
+    direct = link(client, claim="A2", anchor_id=passage, direction="supports").json()["id"]
+    whole = proposition_use(9001, links=[(claim, None)])
+    part = proposition_use(9002, links=[(claim, element)])
+    both = proposition_use(9003, links=[(claim, None), (claim, element)])
+    proposition_use(9004)
+    proposition_use(9005, links=[(other_claim, None)])
+    proposition_use(9001, code="C2")
+    response = client.post("/api/proceedings/C1/claims/A2/arguments", {"title": "Fictional argument"}, format="json")
+    assert response.status_code == 201, response.content
+    argument_id = response.json()["id"]
+    path = f"/api/proceedings/C1/arguments/{argument_id}/evidence"
+    expected = sorted([direct, whole, part, both])
+
+    def option_ids():
+        response = client.get(path + "-options")
+        assert response.status_code == 200, response.content
+        return sorted(use["id"] for use in response.json())
+
+    assert option_ids() == expected
+    assert client.get(f"/api/proceedings/C2/arguments/{argument_id}/evidence-options").status_code == 404
+    response = client.post(path, {"use_id": whole, "role": "context"}, format="json")
+    assert response.status_code == 201, response.content
+    attached, = response.json()["evidence"]
+    assert attached["use"]["proposition"]["local_id"] == "P9001"
+    assert attached["use"]["anchor_id"] == passage
+    assert option_ids() == sorted([direct, part, both])
+
+    brief = client.get("/api/proceedings/C1/claims/A2/brief").json()
+    own, *through_facts = brief["evidence_uses"]
+    assert own["id"] == direct
+    # The worksheet also shows what is linked through the allegation's facts; it is removed at the fact, not here.
+    assert sorted(use["id"] for use in through_facts) == sorted([whole, part, both])
+    assert not any(use["can_delete"] for use in through_facts)
+    assert [use["id"] for use in client.get("/api/proceedings/C1/claims/A2/evidence-uses").json()] == [direct]
+    allegation = next(row for row in client.get("/api/proceedings/C1/claims").json() if row["local_id"] == "A2")
+    assert allegation["evidence"] == {"supports": 1, "contradicts": 0, "context": 0}
+
+    assert client.delete(f'{path}/{attached["link_id"]}').status_code == 204
+    assert option_ids() == expected
+    UseGrant.objects.filter(acquisition=source[2]).update(status=UseGrant.Status.REVOKED)
+    assert option_ids() == []
 
 
 def test_duplicate_link_is_409(client, source):

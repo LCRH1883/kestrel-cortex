@@ -24,7 +24,7 @@ import logging
 import re
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
@@ -32,13 +32,15 @@ from django.db.models import Q
 from django.utils import timezone
 
 from caseorg_legal.authorities.models import Authority, AuthorityPinpoint, PinpointUse
-from caseorg_core.ai.services import sent
+from caseorg_core.ai.models import AiProfile
+from caseorg_core.ai.services import left_out, sent
 from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.cases.roles import kept_roles
 from caseorg_core.drafts import services as draft_services
 from caseorg_core.drafts.models import WorkingDocument
 from caseorg_legal.legislation.models import Section, SectionUse
 
-from . import formatter, services
+from . import formatter, memo_left_out, services
 from .models import ResearchMemoRun
 
 log = logging.getLogger(__name__)
@@ -84,7 +86,8 @@ Rules:
   citation or paragraph number as a citation yourself, and never invent a token.
 - Don't invent facts, holdings, quotations, page or paragraph numbers. Quote only text given as a quote.
 - Say when the material doesn't answer something. Flag unverified pinpoints, negative treatment, changed or
-  repealed sections and elements with no authority as gaps.
+  repealed sections and elements with no authority as gaps. Treat sections missing from the latest import as
+  older copies that need verification. Absence alone does not establish repeal.
 - Neutral wording: the material is the user's own work in progress, not findings of fact.
 - Output Markdown only, no preamble. Don't add a banner or a table of authorities: the server adds both."""
 
@@ -120,7 +123,7 @@ def document_url(code: str, document_id: int) -> str:
     return f"/c/{code}/drafts/{document_id}"
 
 
-def run_payload(run: ResearchMemoRun) -> dict:
+def run_payload(run: ResearchMemoRun, user=None) -> dict:
     profile, doc, claim = run.profile, run.document, run.claim
     counts = {"authorities": 0, "pinpoints": 0, "sections": 0, "withheld_quotes": 0}
     counts.update({k: int(v) for k, v in (run.source_counts or {}).items() if k in counts})
@@ -131,6 +134,7 @@ def run_payload(run: ResearchMemoRun) -> dict:
         "error": run.error,
         "problems": [str(p) for p in (run.problems or [])],
         "source_counts": counts,
+        **memo_left_out.shown(user, run.proceeding, run.source_counts or {}),
         "document": ({"id": doc.id, "title": doc.title, "url": document_url(run.proceeding.code, doc.id)}
                      if doc is not None else None),
         "profile": ({"id": profile.id, "name": profile.name, "destination": run.destination or profile.destination}
@@ -156,12 +160,14 @@ def expire_stale(proceeding: Proceeding | None = None) -> None:
         status=Status.FAILED, error="The background worker didn't pick up this run. Try again.", finished_at=now)
 
 
-def list_runs(proceeding: Proceeding, claim_local_id: str = "") -> list[dict]:
+def list_runs(proceeding: Proceeding, claim_local_id: str = "", user=None, document: int | None = None) -> list[dict]:
     expire_stale(proceeding)
     qs = _runs(proceeding)
     if claim_local_id:
         qs = qs.filter(claim__local_id=claim_local_id)
-    return [run_payload(r) for r in qs[:LIST_LIMIT]]
+    if document is not None:
+        qs = qs.filter(document_id=document)
+    return [run_payload(r, user) for r in qs[:LIST_LIMIT]]
 
 
 def run_or_404(proceeding: Proceeding, run_pk: int) -> ResearchMemoRun:
@@ -227,7 +233,8 @@ def has_sources(proceeding: Proceeding, claim: ClaimIssue, include_opposing: boo
             or _section_uses(proceeding, claim, include_opposing).exists())
 
 
-def _party(pp) -> str:
+def _party(pp, kept: dict) -> str:
+    pp = kept.get(pp.pk, pp)
     return f"{pp.party.name} ({pp.get_role_display()})"
 
 
@@ -279,6 +286,7 @@ def build_pack(proceeding: Proceeding, claim: ClaimIssue, *, user, destination: 
     if not include_opposing:
         args = args.exclude(side="opposing")
     args = list(args[:MAX_ARGUMENTS])
+    kept = kept_roles([claim.advanced_by, *(e.burden_party for e in elements), *(a.party for a in args)])
 
     by_authority: dict[int, dict] = {}
     for use in _pin_uses(proceeding, claim, include_opposing):
@@ -349,7 +357,8 @@ def build_pack(proceeding: Proceeding, claim: ClaimIssue, *, user, destination: 
                 "heading": s.heading,
                 "text_when_pinned": _cut(use.text_snapshot or s.text, MAX_SECTION_TEXT, pack),
                 "changed_since_pinned": False,
-                "section_repealed": s.repealed,
+                "section_repealed": s.explicitly_repealed,
+                "missing_from_source": s.missing_from_source,
                 "instrument_repealed": inst.repealed,
                 "uses": [],
             }
@@ -365,16 +374,16 @@ def build_pack(proceeding: Proceeding, claim: ClaimIssue, *, user, destination: 
             "id": claim.local_id,
             "title": claim.title,
             "status": claim.status,
-            "advanced_by": _party(claim.advanced_by) if claim.advanced_by_id else "",
+            "advanced_by": _party(claim.advanced_by, kept) if claim.advanced_by_id else "",
         },
         "legal_elements": [
             {"label": e.label, "description": _cut(e.description, MAX_TEXT, pack),
              "sub_element_of": next((p.label for p in elements if p.id == e.parent_id), "") if e.parent_id else "",
-             "burden_on": _party(e.burden_party) if e.burden_party_id else "", "review_status": e.review_status}
+             "burden_on": _party(e.burden_party, kept) if e.burden_party_id else "", "review_status": e.review_status}
             for e in elements
         ],
         "arguments": [
-            {"side": a.side, "party": _party(a.party) if a.party_id else "", "title": a.title,
+            {"side": a.side, "party": _party(a.party, kept) if a.party_id else "", "title": a.title,
              "text": _cut(a.text, MAX_TEXT, pack)}
             for a in args
         ],
@@ -495,8 +504,6 @@ def compose(proceeding: Proceeding, body: str, *, profile_name: str, date: str) 
 
 
 def _profile(profile_id):
-    from caseorg_core.ai.models import AiProfile
-
     enabled = AiProfile.objects.filter(enabled=True)
     if profile_id in (None, ""):
         profile = enabled.filter(is_default=True).first() or enabled.first()
@@ -634,13 +641,22 @@ def execute(run_id: str) -> None:
                           include_opposing=bool(options.get("include_opposing", True)))
         if pack.empty:
             raise MemoError(NO_SOURCES)
-        if not _update_if_running(run, source_counts=pack.counts):
+        kept_back = memo_left_out.keep_back(pack)
+        if not _update_if_running(run, source_counts={**pack.counts, **kept_back}):
             return  # cancelled
-        system, prompt, max_tokens = build_prompt(pack, options)
+        prompt_pack = pack
+        if run.destination == AiProfile.Destination.HOSTED_AI:
+            material, instructions = providers.hosted_content(proceeding, [pack.material, options.get("instructions") or ""])
+            prompt_pack = replace(pack, material=material)
+            options = dict(options, instructions=instructions)
+        system, prompt, max_tokens = build_prompt(prompt_pack, options)
+        if kept_back:
+            system += memo_left_out.ASK
         timeout = min(max(effective_profile.timeout_s or 60, 180), JOB_TIMEOUT_S - 60)
         answer = adapter.complete(effective_profile, system, prompt, max_tokens=max_tokens, timeout=timeout)
         if not (answer or "").strip():
             raise MemoError("The AI returned an empty memo.")
+        answer = answer.replace(left_out.NOTE, "")  # a note to the AI is not part of the memo
         body, problems = replace_tokens(answer, pack, proceeding.code)
         content, toa = compose(proceeding, body, profile_name=profile.name, date=timezone.localdate().isoformat())
         if not toa["cases"] and not toa["legislation"]:

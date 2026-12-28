@@ -19,6 +19,12 @@ def resolve_mode(environ: Mapping[str, str]) -> str:
     return raw if raw in ("desktop", "server") else "server"
 
 
+def resolve_network_share(environ: Mapping[str, str]) -> bool:
+    """True in the desktop app's share process (``CASEORG_NETWORK_SHARE=1``); the server edition ignores it."""
+    asked = (environ.get("CASEORG_NETWORK_SHARE") or "").strip().lower() in ("1", "true", "yes")
+    return asked and resolve_mode(environ) == "desktop"
+
+
 def normalize_base_path(raw: str | None) -> str:
     """Normalize ``BASE_PATH`` to ``/`` or ``/<segment>`` with no trailing slash."""
     cleaned = (raw or "").strip()

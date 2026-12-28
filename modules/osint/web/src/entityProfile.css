@@ -1,0 +1,28 @@
+.member-evidence summary { cursor: pointer; color: var(--c-text-2); }
+.member-evidence .entity-evidence { margin: 6px 0 10px; padding-inline-start: 14px; border-inline-start: 2px solid var(--c-line); }
+.entity-profile > .muted { margin-top: 8px; }
+.profile-attributes { margin: 10px 0 0; padding: 0; list-style: none; }
+.profile-attributes > li { border-top: 1px solid var(--c-line); overflow-wrap: anywhere; scroll-margin: 12px; }
+.profile-attributes .attribute-summary {
+  display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) auto;
+  align-items: baseline; gap: 12px; padding: 11px 10px; text-decoration: none;
+}
+.profile-attributes .attribute-summary:hover,
+.profile-attributes > [aria-current] .attribute-summary { background: var(--c-selected); }
+.profile-attributes .attribute-name { color: var(--c-text); font-weight: 600; }
+.profile-attributes .attribute-name span, .profile-attributes .attribute-meta {
+  display: block; color: var(--c-text-2); font-size: 12px; font-weight: 500;
+}
+.profile-attributes .attribute-meta > span { display: block; }
+.profile-attributes .attribute-value { text-decoration: underline; text-underline-offset: 3px; white-space: pre-wrap; }
+.profile-attributes > li:not([aria-current]) .attribute-value {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.attribute-detail { padding: 12px; border-inline-start: 3px solid var(--c-accent); }
+.attribute-detail .metadata { margin-bottom: 6px; }
+.attribute-detail .text-section { padding: 10px 0 0; border: 0; }
+.attribute-detail .compact-actions { margin-bottom: 0; }
+@media (max-width: 800px) {
+  .profile-attributes .attribute-summary { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .profile-attributes .attribute-meta > span { display: inline-block; margin-inline-start: 10px; }
+}

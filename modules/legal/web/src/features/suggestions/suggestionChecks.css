@@ -1,0 +1,49 @@
+/* "What might be wrong" with a waiting suggestion. Not AI, so never teal: amber triangle for a warning, grey "i" for a note. */
+.sgc p {
+  margin: 0;
+}
+.sgc p + p {
+  margin-top: 6px;
+}
+.sgc-quiet,
+.sgc-count {
+  color: var(--c-text-2);
+}
+.sgc-count {
+  margin-left: 4px;
+  font-weight: 400;
+}
+.sgc-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sgc-line {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.sgc-line > .anticon {
+  align-self: start;
+  margin-top: 3px;
+  color: var(--c-text-2);
+}
+.sgc-line--warning > .anticon {
+  color: var(--c-warn);
+}
+.sgc-line strong {
+  font-weight: 600;
+}
+.sgc-button.ant-btn {
+  height: auto;
+  padding: 0;
+}
+.sgc-list + .sgc-button.ant-btn {
+  margin-top: 8px;
+}
+.sgc :is(.sgc-list, .sgc-button) + p {
+  margin-top: 10px;
+}

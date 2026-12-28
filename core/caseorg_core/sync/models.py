@@ -34,6 +34,10 @@ class Replica(models.Model):
     uuid = models.UUIDField(unique=True)
     name = models.CharField(max_length=120, default="This installation")
     role = models.CharField(max_length=5, choices=Role.choices, default=Role.HUB)
+    instance_fingerprint = models.CharField(
+        max_length=64, blank=True, default="", db_default="",
+        help_text="Hash of the PostgreSQL system identifier and database oid this identity belongs to",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
@@ -65,6 +69,19 @@ class SyncIdentity(models.Model):
 
     def __str__(self) -> str:
         return f"{self.table_name}:{self.row_pk} → {self.uuid}"
+
+
+class SyncIdentityAlias(models.Model):
+    """A verified peer reference to an independently created row, retained across pages."""
+
+    replica_uuid = models.UUIDField()
+    remote_uuid = models.UUIDField()
+    identity = models.ForeignKey(SyncIdentity, on_delete=models.CASCADE, related_name="peer_aliases")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["replica_uuid", "remote_uuid"], name="sync_peer_alias"),
+        ]
 
 
 class LabelCounter(models.Model):
@@ -151,6 +168,9 @@ class SyncDevice(models.Model):
     token_hash = models.CharField(max_length=64, unique=True)
     last_cursor = models.BigIntegerField(default=0)
     last_seen_at = models.DateTimeField(null=True, blank=True)
+    app_version = models.CharField(
+        max_length=20, blank=True, default="", db_default="",
+        help_text="x.y.z the desktop last said it runs; empty: not known")
     created_at = models.DateTimeField(auto_now_add=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
 
@@ -273,6 +293,7 @@ class SyncPeer(models.Model):
         PAUSED_PROTOCOL = "paused_protocol", "Paused: sync versions differ"
         ERROR = "error", "Error"
         REVOKED = "revoked", "Access removed by the server"
+        SERVER_RESTORED = "server_restored", "Stopped: the server was restored from a backup"
 
     class FileMode(models.TextChoices):
         ALL = "all", "Download all files"
@@ -281,11 +302,26 @@ class SyncPeer(models.Model):
     server_url = models.URLField(max_length=500)
     hub_replica_uuid = models.UUIDField()
     hub_name = models.CharField(max_length=120, blank=True, default="")
+    hub_version = models.CharField(
+        max_length=20, blank=True, default="", db_default="",
+        help_text="x.y.z the server last said it runs; empty: not known")
     device_token = models.TextField(help_text="Bearer token for the hub. Never returned by the API.")
     token_prefix = models.CharField(max_length=16, blank=True, default="")
     last_cursor = models.BigIntegerField(default=0)
     last_pushed_cursor = models.BigIntegerField(
         default=0, help_text="This copy's own SyncChange.seq already sent to the hub (S4)")
+    # Noticing a server restored from an older backup, and catching up with it afterwards (restored.py).
+    hub_position = models.BigIntegerField(
+        default=0, db_default=0, help_text="Highest hub SyncChange.seq this copy has seen; last_cursor can start again")
+    hub_restore_id = models.CharField(
+        max_length=64, null=True, blank=True, help_text="The newest restore of the hub this copy knows of; empty: none, null: never told")
+    rejoin_base = models.BigIntegerField(
+        null=True, blank=True, help_text="Set while catching up with a restored hub: up to here both histories agree")
+    paused_at = models.DateTimeField(null=True, blank=True, help_text="A person paused sync then (pause.py)")
+    paused_until = models.DateTimeField(null=True, blank=True, help_text="The pause ends by itself; empty: until resumed")
+    paused_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     status = models.CharField(max_length=32, choices=Status.choices, default=Status.IDLE)
     status_detail = models.TextField(blank=True, default="")
     file_mode = models.CharField(max_length=16, choices=FileMode.choices, default=FileMode.ALL)
@@ -352,6 +388,8 @@ class SyncConflict(models.Model):
         PENDING = "pending", "Waiting for a decision"
         KEEP_SERVER = "keep_server", "Kept the server version"
         APPLY_DESKTOP = "apply_desktop", "Used the desktop version"
+        MERGE = "merge", "Merged both versions"
+        KEEP_BOTH = "keep_both", "Kept both versions"
 
     table_name = models.CharField(max_length=63)
     model_label = models.CharField(max_length=120)

@@ -24,7 +24,9 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from caseorg_core.cases.merge_models import kept_id
 from caseorg_core.cases.models import ClaimIssue, Party, Proceeding, ProceedingParty
+from caseorg_core.chronology import date_compare
 from caseorg_core.chronology.models import ClaimEvent, EventAccount, EventRole, Precision, RangeMeaning, format_date
 from caseorg_core.chronology.services import PRECISION_RANK, View, _events_qs, event_payload
 
@@ -36,8 +38,8 @@ MAX_ITEMS = 500
 MAX_CONTEXT = 200
 NOT_FOUND = "No such record in this proceeding."
 
-LENSES = ("case", "claim", "incident", "cross", "party")
-DIMENSIONS = ("occurrence", "statement")
+LENSES = ("case", "claim", "incident", "cross", "party", "witness", "procedure", "documents")
+DIMENSIONS = ("occurrence", "statement", "reported")
 MODES = ("union", "strict")
 
 LATER_GROUP = {"id": "later_accounts", "label": "Later accounts"}
@@ -104,6 +106,10 @@ def placement(obj: dict) -> dict:
     if precision == Precision.UNKNOWN or start is None:
         return {"start": None, "end": None, "display": None, "uncertain": True,
                 "_lo": None, "_hi": None}
+    qualifier = obj.get("date_qualifier")
+    if qualifier in ("before", "after", "about"):
+        # Keep the boundary as source wording, not a dated point on the canvas.
+        return {"start": None, "end": None, "display": None, "uncertain": True, "_lo": None, "_hi": None}
     last = end or start
     if precision == Precision.YEAR:
         lo, hi = date(start.year, 1, 1), date(last.year + 1, 1, 1)
@@ -148,11 +154,11 @@ class Entry:
 
     def sort_key(self):
         if self.lo is None:
-            return (1, date.max, "", 9, self.item["type"] != "event", self.item["event_id"], self.id)
-        return (0, self.lo, self.time, self.prank, self.item["type"] != "event", self.item["event_id"], self.id)
+            return (1, date.max, "", 9, self.item["type"] != "event", self.item["event_id"] or 0, self.id)
+        return (0, self.lo, self.time, self.prank, self.item["type"] != "event", self.item["event_id"] or 0, self.id)
 
 
-def _event_item(p: dict, group: str, incidents: list[dict]) -> Entry:
+def _event_item(p: dict, group: str, incidents: list[dict], date_conflicts: set[int]) -> Entry:
     place = placement(p)
     item = {
         "id": f"event:{p['id']}",
@@ -173,7 +179,8 @@ def _event_item(p: dict, group: str, incidents: list[dict]) -> Entry:
         "date_label": p["date_label"],
         "uncertain": place["uncertain"],
         "cases": p["cases"],
-        "disputed": p["disputed"],
+        "disputed": bool(p["competing_count"] or date_conflicts),
+        "date_conflict_count": len(date_conflicts),
         "competing_count": p["competing_count"],
         "account_count": p["account_count"],
         "incidents": incidents,
@@ -188,7 +195,7 @@ def _account_label(acc: dict, event: dict) -> str:
     return _clip(f"{head}: {event['description']}")
 
 
-def _account_item(acc: dict, event: dict, group: str) -> Entry:
+def _account_item(acc: dict, event: dict, group: str, date_conflicts: set[int]) -> Entry:
     """An account placed by the date the statement was made, with the date it describes alongside."""
     place = _statement_place(acc["recorded_on"])
     rec = acc["recorded_on"]
@@ -221,13 +228,26 @@ def _account_item(acc: dict, event: dict, group: str) -> Entry:
         },
         "differs_from_event": acc["differs_from_event"],
         "cases": acc["visible_in"],
-        "disputed": False,
-        "competing_count": 0,
+        "date_conflict": acc["id"] in date_conflicts,
+        "event_disputed": bool(event["competing_count"] or date_conflicts),
+        "disputed": acc["relation"] == EventAccount.Relation.COMPETING or acc["id"] in date_conflicts,
+        "competing_count": int(acc["relation"] == EventAccount.Relation.COMPETING),
         "account_count": 0,
         "describes": {"event_id": event["id"], "date_label": event["date_label"]},
     }
     entry = Entry(item, place["_lo"], place["_hi"], "", 0)
     entry.related.add(f"event:{event['id']}")
+    return entry
+
+
+def _reported_item(acc: dict, event: dict, group: str, date_conflicts: set[int]) -> Entry:
+    """Place the account by its own occurrence interval, retaining its statement date."""
+    entry = _account_item(acc, event, group, date_conflicts)
+    place = placement(acc)
+    entry.item.update(entry.item["account_date"])
+    entry.item.update({key: place[key] for key in ("start", "end", "display", "uncertain")})
+    entry.lo, entry.hi = place["_lo"], place["_hi"]
+    entry.time, entry.prank = acc["time"] or "", PRECISION_RANK[acc["precision"]]
     return entry
 
 
@@ -334,7 +354,7 @@ def _party_or_404(party_id) -> Party:
         pid = int(party_id)
     except (TypeError, ValueError):
         raise AnalysisError("Choose a person or organization for this timeline.", 400) from None
-    party = Party.objects.filter(id=pid).first()
+    party = Party.objects.filter(id=kept_id(pid)).first()
     if party is None:
         raise not_found()
     return party
@@ -377,6 +397,13 @@ def build(
         party_obj = _party_or_404(party)
         spec = Lens("party", [], subject={"type": "party", "id": party_obj.id, "name": party_obj.name},
                     all_linked=True)
+    elif lens == "witness":
+        spec = Lens(lens, [{"id": "witness", "label": "Witnesses"}], all_linked=True)
+    elif lens == "procedure":
+        spec = Lens(lens, [{"id": "procedure", "label": "Court procedure"}], event_ids=set())
+    elif lens == "documents":
+        spec = Lens(lens, [{"id": "documents", "label": "Court documents"},
+                           {"id": "letters", "label": "Correspondence"}], event_ids=set())
     else:
         spec = Lens("case", [])
 
@@ -422,7 +449,22 @@ def build(
         spec.roles = {eid: (g, roles[0] if roles else "account", ", ".join(labels[r] for r in roles) or
                             "Gave an account") for eid, (g, roles) in involved.items()}
 
-    restricted = lens in ("claim", "incident", "party")
+    witness_accounts = {}
+    if lens == "witness":
+        view_ids = [primary.id] if strict else [v.proceeding.id for v in views]
+        witness_ids = set(CaseRole.objects.filter(proceeding_id__in=view_ids, role=CaseRole.Role.WITNESS)
+                          .values_list("party_id", flat=True))
+        witness_ids.update(ProceedingParty.objects.filter(
+            proceeding_id__in=view_ids, role=ProceedingParty.Role.WITNESS,
+        ).values_list("party_id", flat=True))
+        for eid, p in payloads.items():
+            witnesses = {r["party"]["id"] for r in p["roles"] if r["role"] == EventRole.Role.WITNESS}
+            eligible = witness_ids | witnesses
+            witness_accounts[eid] = [a for a in p["accounts"] if a["party"] and a["party"]["id"] in eligible]
+            if witnesses or witness_accounts[eid]:
+                spec.roles[eid] = ("witness", None, None)
+
+    restricted = lens in ("claim", "incident", "party", "witness")
 
     def group_of(eid: int, p: dict) -> str:
         if restricted:
@@ -438,15 +480,17 @@ def build(
         if restricted and eid not in spec.roles:
             continue  # not part of this lens (e.g. party with no visible involvement)
         group = group_of(eid, p)
-        if dimension == "statement":
-            # Statements placed by when they were made; the event date travels in "describes".
-            for acc in p["accounts"]:
-                e = _account_item(acc, p, group)
+        date_conflicts = date_compare.conflicting(p, p["accounts"])
+        accounts = witness_accounts[eid] if lens == "witness" else p["accounts"]
+        if dimension in ("statement", "reported"):
+            make_item = _reported_item if dimension == "reported" else _account_item
+            for acc in accounts:
+                e = make_item(acc, p, group, date_conflicts)
                 e.linked = spec.all_linked
                 entries.append(e)
-            event_entries[eid] = _event_item(p, group, incidents_of.get(eid, []))  # for window checks only
+            event_entries[eid] = _event_item(p, group, incidents_of.get(eid, []), date_conflicts)  # for window checks only
             continue
-        ev = _event_item(p, group, incidents_of.get(eid, []))
+        ev = _event_item(p, group, incidents_of.get(eid, []), date_conflicts)
         ev.linked = spec.all_linked
         if eid in spec.roles:
             ev.item["role"], ev.item["role_label"] = spec.roles[eid][1], spec.roles[eid][2]
@@ -457,19 +501,42 @@ def build(
             ]
         event_entries[eid] = ev
         entries.append(ev)
-        for acc in p["accounts"]:
+        for acc in accounts:
             if _is_later(acc, ev.hi):
-                a = _account_item(acc, p, LATER_GROUP["id"])
+                a = _account_item(acc, p, LATER_GROUP["id"], date_conflicts)
                 a.linked = True
                 ev.related.add(a.id)
                 entries.append(a)
         for rel in p["relations"]:
             ev.related.add(f"event:{rel['other']['id']}")
 
+    if lens in ("procedure", "documents"):
+        from .timeline_records import record_rows
+
+        for proceeding in ([primary] if strict else [primary, *others]):
+            for row in record_rows(proceeding, lens):
+                day = row["day"]
+                time = row.get("time") if day else None
+                precision = Precision.DAY if day else Precision.UNKNOWN
+                place = placement({"precision": precision, "date_start": day, "date_end": None,
+                                   "range_meaning": "", "time": time})
+                item = {
+                    "id": row["id"], "type": "record", "event_id": None, "account_id": None,
+                    "group": row["group"], "label": _clip(row["label"]), "href": row["href"],
+                    "role_label": row["status"], "cases": [proceeding.code], "precision": precision,
+                    "date_label": " ".join(filter(None, (format_date(day, precision), time))),
+                    "date_text": "", "time": time,
+                    "timezone": row.get("timezone", "") if time else "", "range_meaning": "",
+                    "uncertain": place["uncertain"] or row.get("uncertain", False),
+                    "disputed": False, "competing_count": 0, "account_count": 0, "describes": None,
+                    **{k: place[k] for k in ("start", "end", "display")},
+                }
+                entries.append(Entry(item, place["_lo"], place["_hi"], time or "", PRECISION_RANK[precision]))
+
     # ---- window: in / earlier / later; explicit ties to the lens survive as context
     window = date_from is not None or date_to is not None
     lo_w = date_from or date.min
-    hi_w = (date_to + timedelta(days=1)) if date_to else date.max
+    hi_w = (date_to + timedelta(days=1)) if date_to and date_to < date.max else date.max
 
     def where(e: Entry) -> str:
         if e.lo is None:
@@ -517,6 +584,7 @@ def build(
 
     present = {i["id"] for rows in out.values() for i in rows}
     links = []
+    cited_order_links = []
     if dimension == "occurrence":
         seen_rel: set[int] = set()
         for eid, p in payloads.items():
@@ -541,7 +609,12 @@ def build(
                               "relation_kind": rel["kind"], "label": rel["kind_label"],
                               "review_status": rel["review_status"], "dispute_state": rel["dispute_state"],
                               "cases": rel["visible_in"]})
+                if primary.code in rel["visible_in"] and any(source["direction"] == "supports" for source in rel["sources"]):
+                    cited_order_links.append(links[-1])
 
+    from .timeline_language import projected_order
+
+    order = projected_order(cited_order_links)
     # ---- groups: the lens's fixed groups, plus any group an item uses
     used = {i["group"] for rows in out.values() for i in rows}
     groups = list(spec.groups)
@@ -568,6 +641,7 @@ def build(
         "groups": groups,
         "items": out["in"],
         "links": links,
+        "order": order,
         "context": {"earlier": out["earlier"], "later": out["later"], "undated": out["undated"]},
         "truncated": truncated,
     }

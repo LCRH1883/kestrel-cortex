@@ -1,0 +1,99 @@
+/* Add claim › From a template, and Save as template. */
+.ct-tabs {
+  margin-bottom: 14px;
+}
+.ct-tabs .view-tabs {
+  padding: 0;
+}
+.ct-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 320px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+}
+.ct-table {
+  /* Rows keep their own height when the preview beside them is taller. */
+  align-self: start;
+  width: 100%;
+  border-collapse: collapse;
+}
+.ct-table th,
+.ct-table td {
+  height: 31px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--c-line);
+  text-align: left;
+}
+.ct-table .num {
+  text-align: right;
+}
+.ct-table th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-2);
+}
+.ct-row {
+  cursor: pointer;
+}
+.ct-row .ant-radio-wrapper {
+  font-weight: 500;
+}
+.ct-row:hover {
+  background: var(--c-hover);
+}
+.ct-row--on,
+.ct-row--on:hover {
+  background: var(--c-selected);
+}
+.ct-row--on > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.ct-row:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+.ct-count {
+  color: var(--c-text-3);
+  font-weight: 400;
+}
+.ct-preview {
+  padding: 12px 18px;
+  border-left: 1px solid var(--c-line);
+}
+.ct-preview h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.ct-tree {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  line-height: 28px;
+}
+.ct-tree .ct-tree {
+  margin: 0;
+  padding-left: 22px;
+}
+.ct-num {
+  display: inline-block;
+  min-width: 28px;
+  color: var(--c-text-3);
+}
+.ct-hint {
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+.ct-label {
+  display: block;
+  margin: 8px 0 4px;
+}
+.ct-gap {
+  margin-top: 8px;
+}
+.ct-error {
+  color: var(--c-error);
+  margin-top: 8px;
+}

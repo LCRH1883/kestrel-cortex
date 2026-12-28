@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Kestrel Cortex OSINT Capture",
+  "description": "Capture a page you are viewing for a local OSINT investigation.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "action": {
+    "default_title": "Capture page for OSINT",
+    "default_popup": "popup.html"
+  },
+  "background": {"service_worker": "handoff.js"},
+  "externally_connectable": {"matches": ["http://127.0.0.1/*"]}
+}

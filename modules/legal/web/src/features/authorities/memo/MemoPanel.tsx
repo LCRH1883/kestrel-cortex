@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Checkbox, Input, Segmented } from "antd";
+import { Button, Checkbox, Input, Radio } from "antd";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { draftUrl } from "@caseorg/ui/links/urls";
+import { claimUrl, draftUrl } from "@caseorg/ui/links/urls";
+import { LeftOutAll } from "@caseorg/core-web/features/ai/LeftOutAll";
 import { AiModelSelector } from "@caseorg/core-web/features/ai/AiModelSelector";
 import type { AiProfile, ReasoningEffort } from "@caseorg/core-web/features/ai/types";
 import type { LegalBrief } from "../../claims/legalApi";
@@ -113,7 +114,7 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
           {profiles.isError && <> (The AI profiles could not be loaded: {profiles.error.message})</>}
         </p>
         <p className="mm-note">
-          An administrator can add and enable a profile under <Link to={`/c/${encodeURIComponent(code)}/ai`}>AI</Link>.
+          An administrator can add and enable a profile under <Link to="/settings?section=ai-providers">Settings → AI models</Link>.
           You can still write the memo yourself in <Link to={`/c/${encodeURIComponent(code)}/drafts`}>Drafts</Link>.
         </p>
         <Button size="small" disabled>
@@ -174,11 +175,10 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
 
       <div className="mm-field">
         <span id={ids.length}>Length</span>
-        <Segmented
-          size="small"
+        <Radio.Group
           aria-labelledby={ids.length}
           value={length}
-          onChange={(v) => setLength(v as MemoLength)}
+          onChange={(e) => setLength(e.target.value as MemoLength)}
           options={LENGTHS}
         />
       </div>
@@ -208,7 +208,7 @@ function MemoForm({ code, localId }: { code: string; localId: string }) {
               {plural(seen.pinpoints, "pinpoint")} in {plural(seen.authorities, "authority", "authorities")}, with
               propositions, roles and verified flags; quotes only where your sharing rules allow.
             </li>
-            <li>Pinned legislation sections (text and changed/repealed flags) and treatment summaries.</li>
+            <li>Pinned legislation sections, including flags for changes, missing text or repeal, and treatment summaries.</li>
             <li>
               <strong>Your notes are never sent</strong>: authority, section and case notes, review notes and evidence text
               stay here.
@@ -334,7 +334,7 @@ function RunRow({
           )}
         </span>
         {isActive(run.status) && (
-          <Button size="small" onClick={onCancel} loading={cancelling} style={{ marginLeft: "auto" }}>
+          <Button size="small" onClick={onCancel} loading={cancelling} className="mm-cancel">
             Cancel
           </Button>
         )}
@@ -356,6 +356,10 @@ function RunRow({
           <span className="dot m-err" aria-hidden /> {run.error || "The AI run failed without a message."}
         </div>
       )}
+      {!isActive(run.status) && (
+        <LeftOutAll code={code} places={run.left_out} records={run.left_out_text} some={run.some_left_out}
+          to={{ url: claimUrl(code, run.claim.local_id), label: `Open allegation ${run.claim.local_id}` }} />
+      )}
       {run.problems.length > 0 && (
         <details className="mm-problems">
           <summary>
@@ -373,7 +377,7 @@ function RunRow({
           <span className="mm-ai" aria-label="AI-written">
             AI
           </span>
-          <RefLink to={doc.url || draftUrl(code, doc.id)} title="Open the AI-drafted memo in Drafts">
+          <RefLink to={doc.url || draftUrl(code, doc.id)} title="Open the AI-drafted memo">
             Open memo
           </RefLink>
           <span className="mm-meta">{doc.title}</span>

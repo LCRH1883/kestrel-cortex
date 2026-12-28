@@ -11,13 +11,19 @@ import {
   SwapOutlined,
   UploadOutlined,
   DeleteOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import { fileUrl, type EvidenceRow } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { evidenceUrl } from "@caseorg/ui/links/urls";
 import { isDesktopApp, openInDefaultApp } from "../settings/desktopBridge";
 import { canRead, readerLink, readingCopyName } from "./kinds";
 import { copyText as sharedCopy } from "@caseorg/ui/menus/copy";
+import { saveFile } from "../downloads/saveFile";
+import { OPEN_NEW } from "../settings/newWindow";
+
+export function setImportanceItem(onSelect: () => void, ready = true): ContextMenuItem {
+  return { key: "importance", label: "Set importance…", onSelect, disabled: !ready };
+}
 
 type Notify = { success: (s: string) => unknown; error: (s: string) => unknown };
 
@@ -41,6 +47,7 @@ export function evidenceRowItems(
     navigate: (to: string) => void;
     openTab: (tab: "details" | "review" | "uses" | "linked-cases") => void;
     linkEvidence: () => void;
+    setImportance?: ContextMenuItem;
     message: Notify;
     /** Linked cases, for "Also use in"; the item is approved there as it is here. */
     linked?: { code: string; name: string }[];
@@ -64,7 +71,7 @@ export function evidenceRowItems(
   const v = r.version;
   const items: ContextMenuItem[] = [
     { key: "open", label: r.version_count > 1 ? `Details and versions (${r.version_count})` : "Details", icon: <FileOutlined />, onSelect: () => a.openTab("details") },
-    { key: "open-tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => openInNewTab(url) },
+    { key: "open-tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => openInNewTab(url) },
   ];
   if (v) {
     if (canRead(v))
@@ -108,24 +115,25 @@ export function evidenceRowItems(
       key: "download",
       label: "Download original",
       icon: <DownloadOutlined />,
-      onSelect: () => window.location.assign(`${fileUrl(code, r.label, v.number)}&download=1`),
+      onSelect: () => saveFile(`${fileUrl(code, r.label, v.number)}&download=1`),
     });
   }
   items.push(
     { type: "divider" },
+    ...(a.setImportance ? [a.setImportance] : []),
     { key: "link", label: "Link evidence…", icon: <LinkOutlined />, onSelect: a.linkEvidence },
     { key: "review", label: "Privilege and review", icon: <LockOutlined />, onSelect: () => a.openTab("review") },
     { key: "uses", label: "Where it is used", icon: <LinkOutlined />, onSelect: () => a.openTab("uses") },
     {
       key: "linked-cases",
-      label: "Linked cases",
+      label: "Copies & linked cases",
       icon: <BranchesOutlined />,
       onSelect: () => a.openTab("linked-cases"),
     },
     ...(a.linked?.length
       ? [{
           key: "also-use",
-          label: (a.pickedCount ?? 1) > 1 ? `Also use ${a.pickedCount} items in` : "Also use in",
+          label: (a.pickedCount ?? 1) > 1 ? `Send copy of ${a.pickedCount} items to` : "Send copy to",
           icon: <BranchesOutlined />,
           children: a.linked.map((c) => ({
             key: `also-use-${c.code}`,

@@ -1,34 +1,19 @@
 import { RecordLinks } from "../links/RecordLinks";
-import {
-  ClearOutlined,
-  DownloadOutlined,
-  FilePdfOutlined,
-  SaveOutlined,
-  ShareAltOutlined,
-} from "@ant-design/icons";
+import { ClearOutlined, DownloadOutlined, EditOutlined, FilePdfOutlined, FileWordOutlined, SaveOutlined } from "@caseorg/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  Alert,
-  App,
-  Button,
-  Checkbox,
-  Input,
-  Modal,
-  Radio,
-  Segmented,
-  Space,
-  Spin,
-  Tooltip,
-  Typography,
-} from "antd";
+import { Alert, App, Button, Spin } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { SuperDoc as SuperDocType } from "superdoc";
 import { ApiError, apiUrl } from "@caseorg/api-client/api";
-import { Prop, Toolbar } from "@caseorg/ui/shell/parts";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PickMenu, type PickOption } from "@caseorg/ui/menus/PickMenu";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import {
   clearLocalDocx,
   draftsApi,
+  linkedPictureWords,
   newKey,
   readLocalDocx,
   saveDocx,
@@ -37,18 +22,35 @@ import {
   type LocalDocx,
   type SourceLink,
 } from "./draftsApi";
+import { CleanCopyModal } from "./CleanCopyModal";
+import { ConflictAlert, RecoveryAlert, WordFileAlerts } from "./DraftAlerts";
+import { saveFile } from "../downloads/saveFile";
 import { DetailsPanel } from "./DraftPanels";
+import { DraftNotice } from "./draftNotice";
+import { DraftTitle } from "./DraftTitle";
 import { PanelSlot } from "./panelSlots";
 import { AuthoritiesPanel } from "./toa/AuthoritiesPanel";
 import { ArchivedLine } from "./ArchiveControls";
-import { BlockedList, RestrictionLine } from "./RestrictionBanner";
+import { RestrictionLine } from "./RestrictionBanner";
 import { RevisionHistory } from "./RevisionHistory";
-import { SourcesPanel } from "./SourcesPanel";
-import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { useBeforeCopy } from "./cite/BeforeCopy";
+import { CitationLine } from "./cite/CitationLine";
+import { CitationSources } from "./cite/CitationSources";
+import { useShowInWord } from "./cite/useShowInWord";
+import { useCitationFixes } from "./cite/useCitationFixes";
+import { useCitations } from "./cite/useCitations";
 import { useDraftSaving } from "./useDraftSaving";
 import { SaveStatus } from "./SaveStatus";
+import { isDesktopApp } from "../settings/desktopBridge";
+import { WordDraftActions, WordDraftProps } from "./WordDraftDetails";
 
 type Mode = "editing" | "suggesting" | "viewing";
+
+const MODES: PickOption<Mode>[] = [
+  { label: "Editing", value: "editing" },
+  { label: "Suggesting", value: "suggesting" },
+  { label: "Viewing", value: "viewing" },
+];
 
 /**
  * Word draft editor (SuperDoc). The exact DOCX bytes are exported in the browser with tracked
@@ -57,10 +59,19 @@ type Mode = "editing" | "suggesting" | "viewing";
  * Unacknowledged exports are kept in IndexedDB; a stale save becomes a kept conflict branch.
  * SuperDoc telemetry is disabled.
  */
-export function WordEditor({ code, initial, onReload }: { code: string; initial: DraftDetail; onReload: () => void }) {
+export function WordEditor({ code, initial, onReload, onOpenWord }: {
+  code: string;
+  initial: DraftDetail;
+  onReload: () => void;
+  onOpenWord: (id: number) => Promise<void>;
+}) {
   const id = initial.id;
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const navigate = useNavigate();
+  const desktop = isDesktopApp();
+  const { key: locationKey } = useLocation();
+  const [params] = useSearchParams();
+  const requestedEditing = params.get("word") === "edit" && !initial.read_only;
   const queryClient = useQueryClient();
 
   const host = useRef<HTMLDivElement>(null);
@@ -74,8 +85,11 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
   const [links, setLinks] = useState<SourceLink[]>(initial.links);
   const [detail, setDetail] = useState<DraftDetail>(initial);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<Mode>(initial.read_only ? "viewing" : "editing");
+  const [loading, setLoading] = useState(requestedEditing);
+  const [mode, setMode] = useState<Mode | null>(requestedEditing ? "editing" : null);
+  const modeRef = useRef(mode);
+  const browserOpen = mode !== null;
+  const [openingExternal, setOpeningExternal] = useState(false);
   const [recovery, setRecovery] = useState<LocalDocx | null>(null);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [freezing, setFreezing] = useState(false);
@@ -111,6 +125,8 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
     },
   });
 
+  const showInDraft = useShowInWord(sd, () => browserOpen, () => changeMode("viewing"));
+
   // ---- mount SuperDoc with given bytes
 
   const mount = useCallback(
@@ -125,20 +141,23 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
         if (!host.current || !toolbar.current) return;
         host.current.innerHTML = "";
         toolbar.current.innerHTML = "";
-        const file = new File([blob], `${initial.title || "draft"}.docx`, {
+        const file = new File([blob], `${titleRef.current || "draft"}.docx`, {
           type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         });
         sd.current = new SuperDoc({
           selector: host.current,
           document: file,
-          documentMode: initial.read_only ? "viewing" : mode,
+          documentMode: modeRef.current ?? "viewing",
           role: initial.read_only ? "viewer" : "editor",
           user: { name: "You", email: null },
           telemetry: { enabled: false },
-          ui: { toolbar: { container: toolbar.current } },
+          // Comments and tracked-change cards: beside the page when there is room, otherwise inline under the text
+          // (the editor pane is often narrower than a page plus the sidebar).
+          ui: { toolbar: { container: toolbar.current }, comments: { layout: "auto" } },
           onReady: () => {
             ready.current = true;
             setLoading(false);
+            showInDraft.opened();
           },
           onEditorUpdate: () => markChanged(),
           onCommentsUpdate: () => markChanged(),
@@ -151,18 +170,27 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [initial.title, initial.read_only],
+    [initial.read_only],
   );
 
   useEffect(() => {
+    if (!browserOpen) return;
     let cancelled = false;
     (async () => {
-      if (!initial.file_url) {
-        setLoading(false);
-        return; // restricted: the server withholds the bytes; masked text is shown instead
-      }
       try {
-        const res = await fetch(initial.file_url, { credentials: "same-origin" });
+        // External saves can advance the head without remounting an active browser editor.
+        const latest = await draftsApi.get(code, id);
+        if (cancelled) return;
+        titleRef.current = latest.title;
+        setTitle(latest.title);
+        setLinks(latest.links);
+        setDetail(latest);
+        saving.reset(latest.revision);
+        if (latest.read_only || !latest.file_url) {
+          setLoading(false);
+          return;
+        }
+        const res = await fetch(latest.file_url, { credentials: "same-origin" });
         if (!res.ok) throw new ApiError(res.status, `Could not load the Word file (${res.status})`);
         const [blob, local] = await Promise.all([res.blob(), readLocalDocx(code, id)]);
         if (cancelled) return;
@@ -179,12 +207,16 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [browserOpen]);
+
+  useEffect(() => {
+    if (requestedEditing && modeRef.current !== "editing") changeMode("editing");
+  }, [locationKey, requestedEditing]);
 
   // ---- change tracking and saving
 
   function markChanged() {
-    if (!ready.current || initial.read_only) return;
+    if (!ready.current || initial.read_only || modeRef.current === "viewing") return;
     changeSeq.current += 1;
     saving.changed();
   }
@@ -192,8 +224,19 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
   // ---- mode, recovery, conflicts, derivatives
 
   function changeMode(m: Mode) {
+    if (!modeRef.current) setLoading(true);
+    modeRef.current = m;
     setMode(m);
     sd.current?.setDocumentMode(m);
+  }
+
+  async function openExternal() {
+    setOpeningExternal(true);
+    try {
+      await onOpenWord(id);
+    } finally {
+      setOpeningExternal(false);
+    }
   }
 
   async function restoreLocal() {
@@ -237,12 +280,36 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
     onReload();
   }
 
+  /** A fix was saved as a tracked change: show that revision, also in the open editor. */
+  async function showFixed(latest: DraftDetail) {
+    if (!saving.active) return;
+    if (saving.busy()) {
+      message.warning("You typed while the change was saved. Look at both under History.");
+      return;
+    }
+    saving.reset(latest.revision);
+    setDetail(latest);
+    setLinks(latest.links);
+    void queryClient.invalidateQueries({ queryKey: ["draft-revisions", code, id] });
+    void queryClient.invalidateQueries({ queryKey: ["drafts", code] });
+    if (!modeRef.current || !latest.file_url) return;
+    try {
+      const res = await fetch(latest.file_url, { credentials: "same-origin" });
+      if (!res.ok) throw new ApiError(res.status, `Could not load the Word file (${res.status})`);
+      const blob = await res.blob();
+      if (saving.active) await mount(blob);
+    } catch (e) {
+      setLoadError((e as Error).message);
+    }
+  }
+
   async function freeze() {
     setFreezing(true);
     try {
       const r = await draftsApi.freezePdf(code, id, saving.base);
       setDetail((d) => ({ ...d, revision: { ...d.revision, frozen_pdf: r.frozen_pdf } }));
       message.success(`Frozen PDF of revision ${r.number}: ${r.frozen_pdf?.page_count} page(s)`);
+      if (r.linked_pictures) message.warning(linkedPictureWords(r.linked_pictures));
     } catch (e) {
       message.error(`Could not freeze a PDF: ${(e as Error).message}`);
     } finally {
@@ -252,198 +319,150 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
 
   const rev = detail.revision.number;
   const frozen = detail.revision.number === saving.base ? detail.revision.frozen_pdf : null;
-  const shared = detail.uses.export_shared;
   const privateUse = detail.uses.export_private;
   const unsaved = state.kind !== "clean" && state.kind !== "saved";
+
+  const citations = useCitations(code, id, saving.base, { unsaved, followList: true });
+  const fixes = useCitationFixes(code, id, citations, { word: true, unsaved: unsaved || !!recovery || loading, onFixed: showFixed });
 
   const editorPane = (
     <div className="word-pane">
       {loadError && <Alert type="warning" showIcon banner className="u4-alert" title={loadError} />}
-      {initial.read_only ? (
+      {!detail.read_only && <WordFileAlerts review={detail.review} editing={browserOpen && mode !== "viewing"} />}
+      {detail.read_only ? (
         <pre className="word-masked" aria-label="Draft text (passages withheld)">
-          {initial.content}
+          {detail.content}
         </pre>
-      ) : (
+      ) : browserOpen ? (
         <>
           <div ref={toolbar} className="word-toolbar" />
           {loading && (
-            <div style={{ padding: 48, textAlign: "center" }}>
-              <Spin />
-            </div>
+            <div className="u4-loading"><Spin /></div>
           )}
           <div ref={host} className="word-host" aria-label={`Word editor: ${title}`} />
         </>
+      ) : (
+        <EmptyState icon={<FileWordOutlined />} title={desktop ? "Edit this draft in Word" : "Edit this draft in Word or here"}
+          actions={<Button onClick={() => changeMode("viewing")}>Quick view</Button>}>
+          {desktop
+            ? "Save in Word and your changes come back here."
+            : "A downloaded file stays on your computer. To save changes here, choose Edit in browser."}
+        </EmptyState>
       )}
     </div>
   );
 
-  const review = detail.review;
-  const tracked = review ? review.tracked_insertions + review.tracked_deletions : 0;
-
-  const actions = initial.read_only ? (
-    <span className="muted">Read-only while a source is not permitted here.</span>
-  ) : (
-    <>
-      <Tooltip title={unsaved ? "Save first: a PDF is frozen from a saved revision" : "Render this exact saved revision to PDF"}>
-        <Button size="small" icon={<FilePdfOutlined />} onClick={() => void freeze()} loading={freezing} disabled={unsaved || !!frozen}>
-          {frozen ? `PDF frozen (${frozen.page_count} p.)` : "Freeze PDF"}
-        </Button>
-      </Tooltip>
-      <Button size="small" icon={<ClearOutlined />} onClick={() => setCleanOpen(true)} disabled={unsaved}>
-        Clean copy…
-      </Button>
-      <Button
-        size="small"
-        icon={<DownloadOutlined />}
-        href={draftsApi.downloadUrl(code, id, rev)}
-        disabled={privateUse ? !privateUse.allowed : false}
-      >
-        Download .docx
-      </Button>
-      {shared?.allowed ? (
-        <Button size="small" icon={<ShareAltOutlined />} href={draftsApi.downloadUrl(code, id, rev, "export_shared")}>
-          .docx for sharing
-        </Button>
-      ) : (
-        <Tooltip title={shared ? <BlockedList decision={shared} /> : null}>
-          <Button size="small" icon={<ShareAltOutlined />} disabled>
-            Not cleared for sharing
-          </Button>
-        </Tooltip>
-      )}
-      {frozen && (
-        <Button size="small" icon={<FilePdfOutlined />} href={draftsApi.pdfUrl(code, id, rev)}>
-          Frozen PDF (rev {rev})
-        </Button>
-      )}
-    </>
-  );
+  const copies = useBeforeCopy(citations, rev);
+  const file = {
+    frozen, freezing, unsaved,
+    onFreeze: () => copies.before({ title: "Freeze PDF", go: "Freeze anyway", make: () => void freeze() }),
+    onClean: () => setCleanOpen(true),
+    onDownload: (title: string, href: string) => copies.before({ title, go: "Download anyway", make: () => saveFile(href) }),
+  };
+  const downloadUrl = draftsApi.downloadUrl(code, id, rev);
 
   return (
-    <div className="draft-editor" data-draft={id}>
-      <Toolbar>
-        <RecordLinks code={code} source={`draft:${id}`} />
-        <Input
-          aria-label="Draft title"
-          value={title}
-          maxLength={300}
-          disabled={initial.read_only || loading || !!loadError || !!recovery}
-          variant="borderless"
-          className="u4-title"
-          onChange={(e) => {
-            setTitle(e.target.value);
-            titleRef.current = e.target.value;
-            saving.changed();
-          }}
-        />
-        <span className="muted">Word</span>
-        <SaveStatus state={state} />
-        {state.kind === "failed" && (
-          <Button size="small" onClick={() => void saving.save()}>
-            Retry save
-          </Button>
-        )}
-        {!initial.read_only && (
-          <>
-            <Segmented
-              size="small"
-              aria-label="Editing mode"
-              value={mode}
-              onChange={(v) => changeMode(v as Mode)}
-              options={[
-                { label: "Editing", value: "editing" },
-                { label: "Suggesting", value: "suggesting" },
-                { label: "Viewing", value: "viewing" },
+    <div className="draft-editor word-draft-editor" data-draft={id}>
+      <PageHeader
+        title={
+          <DraftTitle
+            label="Draft title"
+            value={title}
+            readOnly={detail.read_only || !browserOpen || mode === "viewing"}
+            disabled={loading || !!loadError || !!recovery}
+            onChange={(next) => {
+              setTitle(next);
+              titleRef.current = next;
+              saving.changed();
+            }}
+          />
+        }
+        name={title}
+        sub={<span className="u4-head-sub"><SaveStatus state={state} /><RecordLinks code={code} source={`draft:${id}`} /></span>}
+        actions={<>
+          {state.kind === "failed" && <Button onClick={() => void saving.save()}>Retry save</Button>}
+          {!detail.read_only && browserOpen && (
+            <>
+              <PickMenu label="Mode" value={mode ?? "viewing"} onChange={changeMode} options={MODES} />
+              <Button aria-label="Save" icon={<SaveOutlined />} onClick={() => void saving.save()} disabled={!unsaved || state.kind === "saving" || state.kind === "conflict"}>
+                Save
+              </Button>
+            </>
+          )}
+          {!detail.read_only && !browserOpen && <Button icon={<EditOutlined />} onClick={() => changeMode("editing")}>Edit in browser</Button>}
+          {!detail.read_only && (
+            <Button
+              type="primary"
+              icon={desktop ? <FileWordOutlined /> : <DownloadOutlined />}
+              href={desktop ? undefined : downloadUrl}
+              download={!desktop}
+              onClick={desktop ? () => void openExternal() : undefined}
+              loading={openingExternal}
+              disabled={unsaved || !!recovery || privateUse?.allowed === false}
+            >
+              {desktop ? "Open in Word" : "Download .docx to edit"}
+            </Button>
+          )}
+          {!detail.read_only && (
+            <MoreMenu
+              label={`More actions for ${title || "this draft"}`}
+              items={[
+                {
+                  key: "freeze", label: frozen ? `PDF frozen (${frozen.page_count} p.)` : "Freeze PDF", icon: <FilePdfOutlined />,
+                  disabled: unsaved || !!frozen || freezing, reason: frozen ? "Under Details" : "Save first: a PDF is frozen from a saved revision",
+                  onSelect: file.onFreeze,
+                },
+                {
+                  key: "clean", label: "Clean copy…", icon: <ClearOutlined />, disabled: unsaved,
+                  reason: "Save first", onSelect: file.onClean,
+                },
               ]}
             />
-            <Button size="small" icon={<SaveOutlined />} onClick={() => void saving.save()} disabled={!unsaved || state.kind === "saving" || state.kind === "conflict"}>
-              Save
-            </Button>
-          </>
-        )}
-      </Toolbar>
+          )}
+        </>}
+      />
 
-      <RestrictionLine draft={initial} />
-      <ArchivedLine code={code} draft={initial} />
+      <RestrictionLine draft={detail} />
+      <ArchivedLine code={code} draft={detail} />
+      <DraftNotice code={code} id={detail.id} />
 
       {recovery && (
-        <Alert
-          type="warning"
-          showIcon
-          banner
-          className="u4-alert"
-          title={`An unsaved Word export from ${formatDateTime(recovery.at)} was kept in this browser.`}
-          description={
-            recovery.base !== initial.revision.number
-              ? `It was edited from revision ${recovery.base}; the draft is now at revision ${initial.revision.number}. Restoring saves it as a separate revision for you to compare.`
-              : "It was never acknowledged by the server."
-          }
-          action={
-            <Space wrap>
-              <Button size="small" type="primary" onClick={() => void restoreLocal()}>
-                Restore it
-              </Button>
-              <Button size="small" danger onClick={() => void discardLocal()}>
-                Discard
-              </Button>
-            </Space>
-          }
-        />
+        <RecoveryAlert word at={recovery.at} base={recovery.base} current={rev}
+          onRestore={() => void restoreLocal()} onDiscard={() => void discardLocal()} />
       )}
-
       {state.kind === "conflict" && (
-        <Alert
-          type="error"
-          showIcon
-          banner
-          className="u4-alert"
-          title="This draft was changed elsewhere."
-          description={`Your document was kept on the server as revision ${state.conflict.saved_revision}; the current version is revision ${state.conflict.head_revision}. Nothing has been discarded.`}
-          action={
-            <Space orientation="vertical">
-              <Button size="small" type="primary" onClick={() => void copyRevision(state.conflict.saved_revision, "conflict")}>
-                Keep mine as a copy
-              </Button>
-              <Button
-                size="small"
-                onClick={() =>
-                  modal.confirm({
-                    title: "Load the latest revision?",
-                    content: `Your version stays on the server as revision ${state.conflict.saved_revision}.`,
-                    onOk: () => void loadLatest(),
-                  })
-                }
-              >
-                Load latest
-              </Button>
-              <Button size="small" onClick={() => makeMineLatest(state.conflict.head_revision)}>
-                Make mine the latest
-              </Button>
-            </Space>
-          }
+        <ConflictAlert
+          word
+          conflict={state.conflict}
+          onKeepCopy={() => void copyRevision(state.conflict.saved_revision, "conflict")}
+          onLoadLatest={loadLatest}
+          onMakeLatest={() => makeMineLatest(state.conflict.head_revision)}
         />
       )}
 
       <div className="draft-body" inert={!!recovery}>{editorPane}</div>
+      <CitationLine citations={citations} />
 
       <PanelSlot name="sources">
-        <SourcesPanel code={code} links={links} />
-        <AuthoritiesPanel
-          code={code}
-          draftId={id}
-          revision={saving.base}
-          format="docx"
-          insertBlocked="Word drafts: copy the table instead"
-          onInserted={onReload}
-          onReload={onReload}
-        />
+        <CitationSources code={code} links={links} citations={citations} onShow={detail.read_only ? undefined : showInDraft.show}
+          fixes={detail.read_only ? undefined : fixes}>
+          <AuthoritiesPanel
+            code={code}
+            draftId={id}
+            revision={saving.base}
+            format="docx"
+            insertBlocked="Word drafts: copy the table instead"
+            onInserted={onReload}
+            onReload={onReload}
+          />
+        </CitationSources>
       </PanelSlot>
       <PanelSlot name="history">
         <RevisionHistory
           code={code}
           draftId={id}
           format="docx"
-          canReopen={!unsaved && !loading && !recovery && !initial.read_only}
+          canReopen={browserOpen && mode !== "viewing" && !unsaved && !loading && !recovery && !detail.read_only}
           onReopen={(_text, n) => void reopenRevision(n)}
           onCopy={(n) => void copyRevision(n)}
         />
@@ -455,42 +474,17 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
           revision={rev}
           links={links}
           onChanged={onReload}
-          actions={actions}
-          extra={
-            <>
-              {review && (tracked > 0 || review.comments > 0) && (
-                <Prop label="Review">
-                  <span className="num">
-                    {tracked} tracked change{tracked === 1 ? "" : "s"}, {review.comments} comment
-                    {review.comments === 1 ? "" : "s"}
-                  </span>
-                  <div className="muted">Kept in revision {rev}; never accepted automatically.</div>
-                </Prop>
-              )}
-              {detail.derivation && detail.derivation.tracked_changes === "accepted" && (
-                <Prop label="Clean copy">
-                  Of revision <span className="num">{String(detail.derivation.source_revision)}</span>: tracked changes
-                  accepted, comments {String(detail.derivation.comments)} (chosen by {String(detail.derivation.chosen_by)}).
-                </Prop>
-              )}
-              {frozen && (
-                <Prop label="Frozen PDF">
-                  <span className="num">
-                    Rev {rev} · {frozen.page_count} p.
-                  </span>
-                  <div className="mono muted u4-hash" title={frozen.sha256}>
-                    {frozen.sha256}
-                  </div>
-                </Prop>
-              )}
-            </>
-          }
+          actions={<WordDraftActions code={code} draft={detail} {...file} />}
+          extra={<WordDraftProps draft={detail} frozen={frozen} />}
         />
       </PanelSlot>
 
+      {copies.dialog}
       <CleanCopyModal
         open={cleanOpen}
         revision={rev}
+        facts={copies.list(() => setCleanOpen(false))}
+        afterClose={copies.closed}
         onClose={() => setCleanOpen(false)}
         onCreate={async (comments) => {
           const copy = await draftsApi.cleanCopy(code, id, rev, comments);
@@ -500,59 +494,5 @@ export function WordEditor({ code, initial, onReload }: { code: string; initial:
         }}
       />
     </div>
-  );
-}
-
-function CleanCopyModal({
-  open,
-  revision,
-  onClose,
-  onCreate,
-}: {
-  open: boolean;
-  revision: number;
-  onClose: () => void;
-  onCreate: (comments: "keep" | "remove") => Promise<void>;
-}) {
-  const [comments, setComments] = useState<"keep" | "remove">("keep");
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Modal
-      title={`Clean copy of revision ${revision}`}
-      open={open}
-      onCancel={onClose}
-      okText="Create clean copy"
-      okButtonProps={{ disabled: !confirm, loading: busy }}
-      onOk={async () => {
-        setBusy(true);
-        setError(null);
-        try {
-          await onCreate(comments);
-          onClose();
-        } catch (e) {
-          setError((e as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-      destroyOnHidden
-    >
-      <Typography.Paragraph>
-        A clean copy is a <strong>new, separate draft</strong> in which every tracked change is accepted. This draft and
-        its revisions keep their tracked changes and comments. Your choice is recorded on the copy.
-      </Typography.Paragraph>
-      <Radio.Group value={comments} onChange={(e) => setComments(e.target.value)} style={{ marginBottom: 12 }}>
-        <Space orientation="vertical">
-          <Radio value="keep">Keep comments</Radio>
-          <Radio value="remove">Remove comments</Radio>
-        </Space>
-      </Radio.Group>
-      <Checkbox checked={confirm} onChange={(e) => setConfirm(e.target.checked)}>
-        Accept all tracked changes in the copy
-      </Checkbox>
-      {error && <Alert type="error" title={error} style={{ marginTop: 12 }} />}
-    </Modal>
   );
 }

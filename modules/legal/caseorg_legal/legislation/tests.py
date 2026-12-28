@@ -113,6 +113,12 @@ def test_missing_instrument_removed_unless_noted(loaded):
     row = _import()
     assert row.counts["instruments_removed"] == 1
     assert set(Instrument.objects.values_list("code", flat=True)) == {"A-1.3", "C-46"}
+    saved = _section("C-46", "1")
+    assert saved.missing_from_source and not saved.explicitly_repealed
+    loaded["github"].members["eng/acts/C-46.xml"] = fixture_bytes("C-46.xml")
+    _import()
+    saved.refresh_from_db()
+    assert not saved.missing_from_source and saved.case_notes.count() == 1
 
 
 def test_failed_download_and_redelivered_job(db, github):
@@ -317,3 +323,35 @@ def test_fetch_is_only_called_by_import_and_check(loaded):
     client.get("/api/proceedings/C1/legislation/search", {"q": "code"})
     assert len(loaded["github"].urls) == before
     assert fetch.COMMIT_URL in loaded["github"].urls
+
+
+@pytest.mark.parametrize("bad", [b"<Statute><broken/>", b"<Statute><Identification/><Body/></Statute>"])
+def test_incomplete_reimport_preserves_previous_copy_and_skips_removals(loaded, bad):
+    old = _section("C-46", "1")
+    source = loaded["github"]
+    source.members["eng/acts/C-46.xml"] = bad
+    source.sha = SHA2
+    del source.members["eng/acts/F-12.xml"]
+    row = _import()
+    assert row.counts["parse_failures"] == ["C-46"]
+    assert row.counts["instruments_removed"] == 0 and "incomplete" in row.message.lower()
+    assert _section("C-46", "1").id == old.id and Instrument.objects.filter(code="F-12").exists()
+    assert services.status_payload()["incomplete"]
+    assert services.check_update(user=loaded["user"])["incomplete"]
+    assert services.section_detail(_section("C-46", "1"))["instrument"]["source_sha"] == "1" * 40
+    assert services.section_detail(_section("A-1.3", "4"))["instrument"]["source_sha"] == SHA2
+    source.members["eng/acts/C-46.xml"] = fixture_bytes("C-46.xml")
+    assert _import().counts["instruments_removed"] == 1
+    assert not services.status_payload()["incomplete"]
+
+
+def test_empty_regulations_folder_does_not_remove_previously_read_regulations(db, github):
+    assert _import(include_regulations=True).status == "ready"
+    regs = set(Instrument.objects.filter(kind="regulation").values_list("id", flat=True))
+    assert regs
+    for name in list(github.members):
+        if name.startswith("eng/") and not name.startswith("eng/acts/"):
+            del github.members[name]
+    row = _import(include_regulations=True)
+    assert row.counts["instruments_removed"] == 0 and "incomplete" in row.message.lower()
+    assert set(Instrument.objects.filter(kind="regulation").values_list("id", flat=True)) == regs

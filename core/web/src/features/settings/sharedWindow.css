@@ -1,0 +1,9 @@
+/* The sidebar's line in a window that shows another computer's app: words only, nothing to press. */
+.rail-shared.rail-sync {
+  cursor: default;
+}
+
+.rail-shared.rail-sync:hover {
+  background: none;
+  color: var(--c-text-3);
+}

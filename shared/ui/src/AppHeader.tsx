@@ -1,19 +1,17 @@
-import { DownOutlined, LogoutOutlined, ProfileOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
+import { FormOutlined, PlusOutlined } from "./icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Dropdown, Input, Select, Space, Tag, Tooltip, Typography } from "antd";
+import { Button, Dropdown, Tooltip } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { INBOX, useImportDrawer } from "@caseorg/core-web/features/evidence/ImportDrawer";
-import { MailImportModal } from "@caseorg/core-web/features/correspondence/MailImportModal";
-import { ChatImportModal } from "@caseorg/core-web/features/chats/import/ChatImportModal";
 import { useFileDropTarget } from "@caseorg/core-web/features/evidence/fileDropTarget";
-import { pillLabel, statusLabel, statusTone, toneColor } from "@caseorg/core-web/features/settings/sync";
-import { useSyncStatus } from "@caseorg/core-web/features/settings/syncApi";
-import { chatsUrl, chatUrl } from "./links/urls";
 import { api, type Proceeding } from "@caseorg/api-client/api";
-import { proceedingLine, proceedingName } from "./cases/proceedingName";
+import { CaseMenu } from "./cases/CaseMenu";
 import { StartCaseModal } from "./cases/StartCaseModal";
-import { HistoryNav } from "./shell/HistoryNav";
+import { chatsUrl } from "./links/urls";
+import { ListBrowser } from "./lists/ListBrowser";
+import { useNoteWindow } from "./notes/noteWindow";
+import { forgetSession } from "./session/heldSession";
 
 const LAST_PROCEEDING = "caseorg:lastProceeding";
 
@@ -39,210 +37,149 @@ export function useActiveCode(): string | undefined {
   return match?.params.code ?? rememberedProceeding() ?? undefined;
 }
 
-export function AppHeader({ username, proceedingDestination }: {
-  username: string;
+/** What the sidebar hands to its search button: the open case, every case, and the case actions. */
+export type HeaderSearch = {
+  code?: string;
+  cases: Proceeding[];
+  collapsed: boolean;
+  onSwitchCase: (code: string) => void;
+  onStartCase: () => void;
+};
+
+/** The top of the sidebar: the open case, search (⌘K), Add and Note. */
+export function SidebarTop({ collapsed, proceedingDestination, search }: {
+  collapsed: boolean;
   proceedingDestination: (next: string, pathname: string, search: string) => string;
+  /** The search button (from the app, which owns the ⌘K box). */
+  search?: (a: HeaderSearch) => React.ReactNode;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const openImport = useImportDrawer();
+  const notes = useNoteWindow();
   const match = useMatch("/c/:code/*");
   const code = match?.params.code ?? rememberedProceeding() ?? undefined;
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const active = proceedings.data?.find((p) => p.code === code);
-  const [query, setQuery] = useState("");
   const [startOpen, setStartOpen] = useState(false);
-  const [mailOpen, setMailOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [dropped, setDropped] = useState<File[]>([]);
-  // The Chats and Correspondence screens take dropped files into their own import.
+  // The Chats screen takes dropped files into its own review. Elsewhere (Mail and Correspondence included) they
+  // open the Add window, which starts files dropped on a mail screen as correspondence.
   const onChats = /^\/c\/[^/]+\/chats(\/|$)/.test(location.pathname);
   const onGeneralMail = /^\/correspondence(\/|$)/.test(location.pathname);
-  const onMail = onGeneralMail || /^\/c\/[^/]+\/(correspondence|letters)(\/|$)/.test(location.pathname);
-  // The general correspondence inbox belongs to no case: imports from there go to it.
-  const mailCode = onGeneralMail ? "" : (active?.code ?? "");
   useFileDropTarget(
     onChats
       ? { title: "Import chats", detail: "WhatsApp, SMS or KakaoTalk exports, or Teams transcripts.",
           onFiles: (f) => navigate(chatsUrl(code!) + "?review=new", { state: { reviewFiles: f } }) }
-      : onMail
-        ? { title: "Import into Correspondence", detail: "Emails and letters. Correspondence is not evidence.",
-            onFiles: (f) => { setDropped(f); setMailOpen(true); } }
-        : null,
+      : null,
   );
-  const searchRef = useRef<HTMLInputElement>(null);
-  const syncPeer = useSyncStatus().data?.peer ?? null;
-  const onSearchPage = /^\/c\/[^/]+\/search/.test(location.pathname);
-  const urlQuery = onSearchPage ? new URLSearchParams(location.search).get("q") ?? "" : null;
-
-  // On /c/:code/search?q=… the box shows the query being displayed (back/forward, links, edits on the page).
-  useEffect(() => {
-    if (urlQuery !== null) setQuery(urlQuery);
-  }, [urlQuery]);
-
   useEffect(() => {
     if (match?.params.code) remember(match.params.code);
   }, [match?.params.code]);
 
-  // ⌘K / Ctrl+K focuses search from anywhere.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const switchProceeding = (next: string) => navigate(proceedingDestination(next, location.pathname, location.search));
+  const casePage = (page: string) => () => navigate(`/c/${encodeURIComponent(active!.code)}/case/${page}`);
+  // In the collapsed sidebar the buttons show their icon; the tooltip carries the word.
+  const word = (text: string) => (collapsed ? { "aria-label": text } : { children: text });
+
+  return (
+    <div className="rail-top">
+      <CaseMenu cases={proceedings.data ?? []} active={active} loading={proceedings.isPending} collapsed={collapsed}
+        onOpen={switchProceeding} onStart={() => setStartOpen(true)} onAll={casePage("all")} onDeleted={casePage("trash")} />
+      {/* ⌘K: search the case, go to any screen, switch case or start an action. */}
+      {search?.({
+        code: active?.code,
+        cases: proceedings.data ?? [],
+        collapsed,
+        onSwitchCase: switchProceeding,
+        onStartCase: () => setStartOpen(true),
+      })}
+      <div className="rail-acts">
+        {/* The one place to add things: the Add window sorts each file to evidence, correspondence or chats. */}
+        <Tooltip title={collapsed ? "Add" : undefined} placement="right">
+          <Button size="small" type={collapsed ? "text" : "default"} icon={<PlusOutlined />} {...word("Add")}
+            onClick={() => openImport(location.pathname.startsWith("/inbox") || onGeneralMail ? INBOX : active?.code)} />
+        </Tooltip>
+        {/* A note beside whatever is open, already linked to it. */}
+        {notes && match && active && (
+          <Tooltip title={collapsed ? "Note" : "Write a note, linked to what is open"} placement={collapsed ? "right" : "bottom"}>
+            <Button size="small" type={collapsed ? "text" : "default"} icon={<FormOutlined />} {...word("Note")}
+              onClick={() => notes.newNote({ code: active.code })} />
+          </Tooltip>
+        )}
+      </div>
+      <StartCaseModal open={startOpen} onClose={() => setStartOpen(false)} />
+    </div>
+  );
+}
+
+const SYNC_MARK = { ok: "m-ok", busy: "m-running", warning: "m-warn", error: "m-err", neutral: "m-ring" } as const;
+
+/** What the sidebar says about sync: a word and its mark. */
+export type SidebarSyncState = { label: string; tone: keyof typeof SYNC_MARK };
+
+/** Sync state in one line, handed in by the app. Null on a standalone copy: nothing shows. */
+export function SidebarSync({ collapsed, state }: { collapsed: boolean; state: SidebarSyncState | null }) {
+  if (!state) return null;
+  const { label, tone } = state;
+  return (
+    <Tooltip title={`${label}. Open sync settings.`} placement="right" mouseEnterDelay={0.3}>
+      <Link to="/settings/sync" className="rail-sync" aria-label={`Sync: ${label}`}>
+        <span className={`dot ${SYNC_MARK[tone]}`} aria-hidden />
+        {!collapsed && <span className="nav-label">{label}</span>}
+      </Link>
+    </Tooltip>
+  );
+}
+
+/** Who is signed in, with the account menu. */
+export function SidebarAccount({ username, collapsed }: { username: string; collapsed: boolean }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const showLists = useRef<(() => void) | null>(null);
 
   async function signOut() {
     await api("auth/logout", { method: "POST" });
     queryClient.clear();
+    forgetSession();
     navigate("/");
     await queryClient.invalidateQueries({ queryKey: ["session"] });
   }
 
-  function switchProceeding(next: string) {
-    navigate(proceedingDestination(next, location.pathname, location.search));
-  }
-
-  function submitSearch() {
-    const q = query.trim();
-    if (!active || !q) return;
-    const params = onSearchPage ? new URLSearchParams(location.search) : new URLSearchParams();
-    params.set("q", q);
-    params.delete("page");
-    navigate(`/c/${active.code}/search?${params.toString()}`);
-  }
-
   return (
-    <header className="app-top">
-      <Link to="/" className="app-brand">
-        <img src="/favicon.svg" width={24} height={24} alt="" />
-        Cortex Case
-      </Link>
-      <HistoryNav />
-      <Select
-        aria-label="Active proceeding"
-        style={{ flex: "0 1 320px", minWidth: 140 }}
-        popupMatchSelectWidth={false}
-        loading={proceedings.isPending}
-        value={active?.code}
-        placeholder="Choose a case"
-        onChange={switchProceeding}
-        showSearch
-        optionFilterProp="label"
-        options={(proceedings.data ?? []).map((p) => ({
-          value: p.code,
-          label: proceedingLine(p),
-        }))}
-      />
-      <Space size={2}>
-        <Tooltip title="Start case">
-          <Button size="small" icon={<PlusOutlined />} aria-label="Start case" onClick={() => setStartOpen(true)} />
-        </Tooltip>
-        {active && (
-          <Tooltip title="Case page: details, parties and people">
-            <Button
-              size="small"
-              type="text"
-              icon={<ProfileOutlined />}
-              aria-label="Case page"
-              onClick={() => navigate(`/c/${active.code}/case`)}
-            />
-          </Tooltip>
-        )}
-      </Space>
-      {active?.is_synthetic && (
-        <Tooltip title="Invented demo data. You can remove it in Settings.">
-          <Tag color="orange" style={{ margin: 0 }}>
-            Synthetic
-          </Tag>
-        </Tooltip>
-      )}
-      <Input
-        ref={(el) => {
-          searchRef.current = el?.input ?? null;
+    <>
+      <Dropdown
+        trigger={["click"]}
+        placement="topLeft"
+        menu={{
+          items: [
+            { key: "lists", label: "Lists on this screen" },
+            { key: "settings", label: "Settings" },
+            { key: "health", label: "System health" },
+            { type: "divider" },
+            { key: "signout", label: "Sign out" },
+          ],
+          onClick: ({ key }) => {
+            if (key === "lists") showLists.current?.();
+            if (key === "settings") navigate("/settings");
+            if (key === "health") navigate("/health");
+            if (key === "signout") void signOut();
+          },
         }}
-        aria-label={`Quick search ${active ? proceedingName(active) : ""}`.trim()}
-        prefix={<SearchOutlined />}
-        suffix={<Typography.Text type="secondary" style={{ fontSize: 11 }}>⌘K</Typography.Text>}
-        placeholder={`Search ${active ? proceedingName(active) : ""}: text, labels, binder locations`}
-        style={{ flex: "1 1 140px", minWidth: 100, maxWidth: 480 }}
-        value={query}
-        disabled={!active}
-        onChange={(e) => setQuery(e.target.value)}
-        onPressEnter={submitSearch}
-      />
-      <Space size={4} style={{ marginLeft: "auto" }}>
-        {/* Only on a computer connected to a server; nothing changes on a standalone copy. */}
-        {syncPeer && (
-          <Tooltip title={`${statusLabel(syncPeer.status)}. Open sync settings.`}>
-            <Link to="/settings/sync" aria-label={`Sync: ${statusLabel(syncPeer.status)}`}>
-              <Tag color={toneColor(statusTone(syncPeer.status))} style={{ margin: 0, cursor: "pointer" }}>
-                {pillLabel(syncPeer.status)}
-              </Tag>
-            </Link>
-          </Tooltip>
-        )}
-        {/* The one place to import: files go to a proceeding or the Inbox, mail and chats to the open proceeding. */}
-        <Dropdown
-          trigger={["click"]}
-          menu={{
-            items: [
-              { key: "files", label: "Files and documents…" },
-              {
-                key: "mail",
-                label: mailCode && active ? `Emails and letters into ${proceedingName(active)}…` : "Emails and letters…",
-              },
-              code && !location.pathname.startsWith("/inbox")
-                ? { key: "review", label: "Review chat in Chats…" }
-                : { key: "chats", label: "Import original chat into Inbox…" },
-            ],
-            onClick: ({ key }) => {
-              if (key === "files")
-                openImport(location.pathname.startsWith("/inbox") || onGeneralMail ? INBOX : active?.code);
-              if (key === "mail") setMailOpen(true);
-              if (key === "review" && code) navigate(chatsUrl(code) + "?review=new");
-              if (key === "chats") setChatOpen(true);
-            },
-          }}
-        >
-          <Button icon={<UploadOutlined />}>
-            Import <DownOutlined />
-          </Button>
-        </Dropdown>
-        <Typography.Text type="secondary" style={{ padding: "0 4px" }}>
-          {username}
-        </Typography.Text>
-        <Tooltip title="Sign out">
-          <Button type="text" icon={<LogoutOutlined />} aria-label="Sign out" onClick={signOut} />
-        </Tooltip>
-      </Space>
-      {(
-        <MailImportModal
-          code={mailCode}
-          open={mailOpen}
-          droppedFiles={dropped}
-          onClose={() => {
-            setMailOpen(false);
-            setDropped([]);
-          }}
-        />
-      )}
-      <ChatImportModal
-        open={chatOpen}
-        droppedFiles={dropped}
-        onClose={() => {
-          setChatOpen(false);
-          setDropped([]);
-        }}
-        proceeding={location.pathname.startsWith("/inbox") ? undefined : active?.code}
-        onImported={(label, proceeding) => navigate(chatUrl(proceeding, label))}
-      />
-      <StartCaseModal open={startOpen} onClose={() => setStartOpen(false)} />
-    </header>
+      >
+        <button type="button" className="rail-user" aria-label={`Account: ${username}`} title={username}>
+          <span className="rail-avatar" aria-hidden>{initials(username)}</span>
+          {!collapsed && <span className="nav-label">{username}</span>}
+        </button>
+      </Dropdown>
+      <ListBrowser key={location.key} showRef={showLists} />
+    </>
   );
+}
+
+/** Up to two letters for the account button: "lena.halden" → "LH", "admin" → "AD". */
+export function initials(name: string): string {
+  const parts = name.split(/[\s._@-]+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return (parts[0] ?? "?").slice(0, 2).toUpperCase();
 }

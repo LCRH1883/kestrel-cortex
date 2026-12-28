@@ -1,0 +1,139 @@
+/* Colour, shape and motion roles (values: palette.ts, checked against this file by palette.test.ts).
+   Screens use roles, never colour values. Document pages (`.paper-page`) stay light in the dark theme. */
+
+:root {
+  color-scheme: light;
+  --c-side: #f4f5f8;
+  --c-centre: #ffffff;
+  --c-raised: #ffffff;
+  --c-inverse: #1b1e25;
+  --c-paper: #f7f8fa;
+  --c-ground: #eef0f4;
+  --c-hover: #eff1f5;
+  --c-active: #e6e9ef;
+  --c-selected: #e9f2ff;
+  --c-row-hover: #f7f8fa;
+  --c-accent: #0e66c8;
+  --c-accent-hover: #0553a6;
+  --c-accent-soft: #e1eeff;
+  --c-accent-line: #c5dfff;
+  --c-on-accent: #ffffff;
+  --c-link: #0553a6;
+  --c-focus: #337fe0;
+  --c-text: #15171c;
+  --c-text-2: #474e5c;
+  --c-text-3: #5a6271;
+  --c-line: #e4e7ec;
+  --c-line-pane: #dcdfe6;
+  --c-line-soft: #eceef2;
+  --c-line-strong: #cfd4dc;
+  --c-line-ctl: #7d8595;
+  --c-ok: #17663a;
+  --c-ok-bg: #e3f4ea;
+  --c-warn: #8a5300;
+  --c-warn-bg: #fdf0d3;
+  --c-error: #b3261e;
+  --c-error-bg: #fde8e6;
+  --c-info: #0553a6;
+  --c-info-bg: #e1eeff;
+  --c-privileged: #8f4304;
+  --c-privileged-bg: #ffeadb;
+  --c-supports: #17663a;
+  --c-contradicts: #6b3fb5;
+  --c-contradicts-bg: #efe8fb;
+  --c-ai: #0b6b70;
+  --c-ai-bg: #e0f4f4;
+  --c-ai-line: #b3dddd;
+
+
+  /* Highlight behind a found word, and marks drawn on a document page. */
+  --c-found: #fde68a;
+  --c-found-text: #392802;
+
+  /* Shape. Shadows only on floating layers and document pages. */
+  --c-radius-tag: 5px;
+  --c-radius-ctl: 8px;
+  --c-radius-panel: 10px;
+  --c-shadow-pop: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 4px 10px rgba(16, 24, 40, 0.06), 0 16px 40px rgba(16, 24, 40, 0.14);
+  --c-shadow-paper: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 2px 8px rgba(16, 24, 40, 0.08);
+  --c-scrim: rgba(16, 20, 28, 0.32);
+
+  /* Sizes. Rows follow the row height chosen in Settings (data-rows on the root element). */
+  --s-ctl: 32px;
+  --s-row: 40px;
+  --s-head: 52px;
+  --s-tabs: 40px;
+  --s-bar: 48px;
+
+  /* Motion: hover, selection, menus and panels only. */
+  --c-dur: 140ms;
+  --c-ease: var(--c-dur) cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --font-sans: "Inter Variable", "Pretendard Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4 Variable", "Noto Serif KR Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root[data-rows="compact"] {
+  --s-row: 32px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-side: #121419;
+  --c-centre: #16181d;
+  --c-raised: #20252d;
+  --c-inverse: #303641;
+  --c-paper: #1a1d23;
+  --c-ground: #101216;
+  --c-hover: #1f232a;
+  --c-active: #272b34;
+  --c-selected: #17283f;
+  --c-row-hover: #1a1d23;
+  --c-accent: #2b6cd4;
+  --c-accent-hover: #3b7ce0;
+  --c-accent-soft: #17283f;
+  --c-accent-line: #24456f;
+  --c-on-accent: #ffffff;
+  --c-link: #8ab8fb;
+  --c-focus: #6aa5f5;
+  --c-text: #e9ebef;
+  --c-text-2: #b1b7c3;
+  --c-text-3: #8c94a3;
+  --c-line: #272b33;
+  --c-line-pane: #30353e;
+  --c-line-soft: #20242b;
+  --c-line-strong: #363b46;
+  --c-line-ctl: #6f7786;
+  --c-ok: #6fd19b;
+  --c-ok-bg: #12301f;
+  --c-warn: #f2c063;
+  --c-warn-bg: #33270d;
+  --c-error: #f59a92;
+  --c-error-bg: #3a1614;
+  --c-info: #8ab8fb;
+  --c-info-bg: #17283f;
+  --c-privileged: #f5ab74;
+  --c-privileged-bg: #3a2110;
+  --c-supports: #6fd19b;
+  --c-contradicts: #c3a6f7;
+  --c-contradicts-bg: #2a1d45;
+  --c-ai: #67cfd3;
+  --c-ai-bg: #0f2b2d;
+  --c-ai-line: #235054;
+  --c-found: #5c4708;
+  --c-found-text: #ffeeb8;
+  --c-shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.6);
+  --c-shadow-paper: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 2px 10px rgba(0, 0, 0, 0.5);
+  --c-scrim: rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --c-dur: 0ms;
+  }
+}
+
+:root[data-motion="reduce"] {
+  --c-dur: 0ms;
+}

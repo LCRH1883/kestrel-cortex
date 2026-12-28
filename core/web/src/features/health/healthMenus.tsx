@@ -1,9 +1,10 @@
-import { CopyOutlined, ExportOutlined, EyeOutlined, FileSearchOutlined, LinkOutlined, ReloadOutlined } from "@ant-design/icons";
+import { CopyOutlined, ExportOutlined, EyeOutlined, FileSearchOutlined, LinkOutlined, ReloadOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp } from "antd";
 import { api, type CoverageSource } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { evidenceUrl } from "@caseorg/ui/links/urls";
+import { OPEN_NEW } from "../settings/newWindow";
 
 /** Queue an incomplete source's processing again (the details panel's Retry). */
 export function useRetrySource(code: string) {
@@ -32,7 +33,7 @@ export function sourceMenuItems(
   return [
     { key: "details", label: "Show details", icon: <EyeOutlined />, onSelect: a.select },
     { key: "open", label: "Open in Evidence", icon: <FileSearchOutlined />, onSelect: () => a.go(url) },
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
     { type: "divider" },
     {
       key: "retry",

@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import api, api_chat_collection, api_chat_exhibit
+from . import api, api_chat_collection, api_chat_exhibit, api_evidence_emails
 
 P = "proceedings/<slug:code>/"
 
@@ -12,6 +12,7 @@ urlpatterns = [
     path(P + "binders/<int:binder_id>/editions", api.binder_editions),
     path(P + "binder-editions/<int:edition_id>", api.edition_detail),
     path(P + "binder-editions/<int:edition_id>/leaves", api.edition_leaves),
+    path(P + "binder-editions/<int:edition_id>/place-emails", api_evidence_emails.place_emails),
     path(P + "binder-editions/<int:edition_id>/place-family", api.edition_place_family),
     path(P + "binder-editions/<int:edition_id>/leaves/<int:leaf_id>", api.edition_leaf_delete),
     path(P + "binder-editions/<int:edition_id>/freeze", api.edition_freeze),

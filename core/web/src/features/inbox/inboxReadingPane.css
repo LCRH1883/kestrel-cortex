@@ -7,8 +7,8 @@
 }
 
 .inbox-read h2 {
-  font-size: 18px;
-  line-height: 1.35;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 600;
   margin: 0;
 }
@@ -17,10 +17,7 @@
   display: grid;
   gap: 4px;
   margin: 10px 0 0;
-  padding: 9px 12px;
-  border-radius: 6px;
-  background: var(--c-side);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .inbox-read-header dl > div {
@@ -39,7 +36,7 @@
 
 .inbox-read-attachments h3 {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -54,7 +51,7 @@
   align-items: center;
   gap: 6px;
   min-height: 30px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .inbox-read-filename {
@@ -70,8 +67,6 @@
   white-space: pre-wrap;
   line-height: 1.55;
 }
-
-.inbox-read > .ant-segmented { justify-self: start; }
 
 .inbox-read-frame {
   width: 100%;

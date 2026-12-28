@@ -188,7 +188,7 @@ export function EditVersionModal({ code, family, version, onClose, onSaved }: Pr
           </label>
           <Input id={`${fid}-corr`} value={corrLabel} onChange={(e) => setCorrLabel(e.target.value)} placeholder="Evidence label" />
         </div>
-        {version && !version.is_current && (
+        {version && !version.is_current && role !== "supplement" && (
           <Checkbox checked={makeCurrent} onChange={(e) => setMakeCurrent(e.target.checked)}>
             Make this the current governing version
           </Checkbox>

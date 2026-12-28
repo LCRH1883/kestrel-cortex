@@ -18,6 +18,8 @@ export interface ReliefItem {
   status: "sought" | "abandoned" | "granted" | "granted_part" | "refused";
   status_label: string;
   order: number;
+  /** How the amount is worked out, kept apart from the wording. */
+  calculation: string;
   notes: string;
   claims: { local_id: string; title: string }[];
   sides: ReliefSides;
@@ -31,6 +33,7 @@ export interface ReliefBody {
   amount?: string | null;
   currency?: string;
   status?: string;
+  calculation?: string;
   notes?: string;
   claims?: string[];
 }

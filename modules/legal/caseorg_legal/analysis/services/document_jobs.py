@@ -30,7 +30,7 @@ from caseorg_core.review import policy
 from ..document_models import DocumentJob, DocumentJobItem, DocumentRow
 from ..mention_models import MentionRow
 from . import mention_scan
-from .transactions import RULE, rows_for
+from .transactions import EARLIER_RULES, PDF_RULE, RULE, rows_for
 
 ACTIVE = ("queued", "running", "waiting")
 TASK = "caseorg_legal.analysis.services.document_jobs.execute"
@@ -87,10 +87,22 @@ def is_disabled(operation):
     return op is not None and not rollout.enabled(op.feature)
 
 
+def _current_rule(operation, kind):
+    if operation == "statements" and kind == "pdf":
+        return PDF_RULE
+    spec = OPERATIONS.get(operation)
+    return spec.rule if spec else None
+
+
 def rule_for(item):
     """The rule an item must still match to resume, publish or be reviewed. An unknown operation never matches."""
-    operation = OPERATIONS.get(item.operation)
-    return operation.rule if operation else None
+    current = _current_rule(item.operation, item.version.kind)
+    # Completed runs retain citable stored rows. An older partial run must
+    # restart because PDF table locators can change between grid versions.
+    if item.operation == "statements" and item.state == "completed" and (
+            item.rule in EARLIER_RULES or (current == PDF_RULE and item.rule == RULE)):
+        return item.rule
+    return current
 
 
 def reason_code(item):
@@ -186,7 +198,9 @@ def start(actor, proceeding, request_id, sources, operation="statements"):
         mapping, frozen = mention_scan.frozen(proceeding) if operation == "mentions" else ({}, None)
         items = DocumentJobItem.objects.bulk_create([
             DocumentJobItem(job=job, version=version, run_id=readings.get(version.pk), operation=operation,
-                            source_hash=version.blob.sha256, rule=op.rule, mapping=dict(mapping),
+                            source_hash=version.blob.sha256,
+                            rule=_current_rule(operation, version.kind),
+                            mapping=dict(mapping),
                             options=dict(frozen) if frozen is not None else options)
             for version, options in zip(versions, configs)
         ])

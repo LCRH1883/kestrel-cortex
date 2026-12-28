@@ -2,14 +2,18 @@ import json
 from datetime import date
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from caseorg_legal.arguments.legal_fixtures import world  # noqa: F401 - pytest fixture
-from caseorg_core.cases.models import PartyGroup, PartyGroupMember, Proceeding, ProceedingParty
+from caseorg_core.cases.models import Party, PartyGroup, PartyGroupMember, Proceeding, ProceedingParty
 from caseorg_core.documents.models import UseGrant
 
 from . import services
-from .models import Event, EventAccount, EventLink, Precision, format_date, format_range, normalize_date
+from .models import (
+    ClaimEvent, Event, EventAccount, EventLink, EventRelation, EventRole, EventTag, Precision,
+    format_date, format_range, normalize_date,
+)
 from .seed import ev0043_anchor
 
 
@@ -131,6 +135,35 @@ def test_case_timeline_sorts_dated_events_and_groups_unknown_last(world):
     assert all(e["cases"] == ["C1"] for e in events)
 
 
+def test_case_and_claim_chronology_order_same_day_by_recorded_time(world):
+    client = world["client"]
+    created = {}
+    for description, time, role in [
+        ("Meeting without a recorded time", None, "core"),
+        ("Follow-up", "14:20", "core"),
+        ("Meeting after the roll call", "09:02:30", "core"),
+        ("Roll call", "09:02", "core"),
+        ("Second record of that roll call", "09:02", "core"),
+        ("Earlier site check", "08:00", "earlier_context"),
+    ]:
+        body = {
+            "description": description, "date_start": "2026-03-03", "claim": "A12", "claim_role": role,
+            **({"time": time, "timezone": "America/Vancouver"} if time else {}),
+        }
+        resp = client.post("/api/proceedings/C1/events", body, format="json")
+        assert resp.status_code == 201, resp.content
+        created[description] = resp.json()["id"]
+    expected = [created[description] for description in (
+        "Roll call", "Second record of that roll call", "Meeting after the roll call", "Follow-up",
+        "Meeting without a recorded time",
+    )]
+    earlier = created["Earlier site check"]
+    case_rows = chron(client, "C1")["events"]
+    assert [row["id"] for row in case_rows if row["id"] in created.values()] == [earlier, *expected]
+    claim_rows = chron(client, "C1", "?claim=A12")["events"]
+    assert [row["id"] for row in claim_rows if row["id"] in created.values()] == [*expected, earlier]
+
+
 def test_cross_case_view_deduplicates_shared_event_and_tags_accounts(world):
     data = chron(world["client"], "C1", "?compare=C2,C3")
     assert data["cases"] == ["C1", "C2", "C3"]
@@ -138,8 +171,8 @@ def test_cross_case_view_deduplicates_shared_event_and_tags_accounts(world):
     assert len(shared) == 1, "one row for the event both proceedings link"
     e = shared[0]
     assert e["cases"] == ["C1", "C2"]
-    tags = {a["relation"]: a["visible_in"] for a in e["accounts"]}
-    assert tags == {"original": ["C1", "C2"], "corroborating": ["C1"]}
+    tags = sorted((a["relation"], tuple(a["visible_in"])) for a in e["accounts"])
+    assert tags == [("corroborating", ("C1",)), ("original", ("C1",)), ("original", ("C2",))]
     # Claim links from both proceedings, each badged with its case.
     assert {(c["case"], c["claim"]) for c in e["claims"]} >= {("C1", "A2"), ("C1", "A12"), ("C2", "A8")}
     # C3's own events are present with their own badge.
@@ -228,6 +261,15 @@ def test_search_hits_respect_account_scope(world):
     assert [h["url"] for h in hits] == [f"/c/C2/chronology?event={hits[0]['id']}"]
 
 
+def test_search_checks_accounts_without_loading_every_event_detail(world):
+    with CaptureQueriesContext(connection) as captured:
+        hits = services.search_provider(user=world["user"], proceeding=world["C1"], query="undecided",
+                                        normalized="undecided", limit=20)
+    assert hits
+    for model in (EventTag, ClaimEvent, EventRole, EventRelation):
+        assert not any(f'FROM "{model._meta.db_table}"' in q["sql"] for q in captured)
+
+
 def test_sharing_an_event_does_not_share_its_restricted_accounts(world):
     client = world["client"]
     stop = Event.objects.get(description__contains="stop work")
@@ -269,17 +311,21 @@ def test_cannot_cite_or_relate_what_the_proceeding_cannot_see(world):
     assert client.post(f"/api/proceedings/C2/events/{shared.id}/claims", {"claim": "A45"}, format="json").status_code == 404
 
 
-def test_new_event_from_a_passage_saves_its_source_in_one_step(world):
+@pytest.mark.parametrize(("recorded_time", "expected_time"), [("14:05:00", "14:05"), ("14:05:47", "14:05:47")])
+def test_new_event_from_a_passage_saves_its_source_in_one_step(world, recorded_time, expected_time):
     client = world["client"]
     anchor = ev0043_anchor()
     body = {"description": "Site meeting about the stop-work notice", "precision": "day", "date_start": "2024-05-03",
-            "time": "14:05", "timezone": "America/Vancouver",
+            "time": recorded_time, "timezone": "America/Vancouver",
             "source": {"anchor_id": anchor.id, "source_text": "WhatsApp chat, message 12", "wording": "See you at 2."}}
     resp = client.post("/api/proceedings/C1/events", body, format="json")
     assert resp.status_code == 201, resp.content
-    (acc,) = resp.json()["accounts"]
+    event = resp.json()
+    (acc,) = event["accounts"]
     assert acc["relation"] == "original" and acc["source_text"] == "WhatsApp chat, message 12"
-    assert acc["source"]["anchor_id"] == anchor.id and acc["date_label"] == resp.json()["date_label"]
+    assert acc["source"]["anchor_id"] == anchor.id
+    assert event["time"] == acc["time"] == expected_time
+    assert event["date_label"] == acc["date_label"] == f"May 3, 2024, {expected_time} (America/Vancouver)"
     assert acc["source"]["where"].startswith("PDF p.")
     # A passage the case can't see: no event is left behind without its source.
     before = Event.objects.count()
@@ -301,11 +347,11 @@ def test_add_account_with_use_and_delete(world):
     assert acc["source"]["use"]["claim"] == "A2" and acc["date_label"] == "May 3, 2024"
     # Removing the evidence link is refused while the account cites it.
     assert client.delete(f"/api/proceedings/C1/evidence-uses/{use.id}").status_code == 409
-    # C2 sees the account (EV-0042 is permitted there) but not C1's interpretation.
+    # C2 does not see an account anchored to C1's per-case evidence copy.
     c2 = by_desc(chron(client, "C2")["events"], "still pending")
-    later = next(a for a in c2["accounts"] if a["relation"] == "later_account")
-    assert "use" not in later["source"]
-    assert client.delete(f"/api/proceedings/C2/event-accounts/{acc['id']}").status_code == 204
+    assert not any(a["relation"] == "later_account" for a in c2["accounts"])
+    assert client.delete(f"/api/proceedings/C2/event-accounts/{acc['id']}").status_code == 404
+    assert client.delete(f"/api/proceedings/C1/event-accounts/{acc['id']}").status_code == 204
     assert not EventAccount.objects.filter(id=acc["id"]).exists()
 
 
@@ -321,3 +367,93 @@ def test_unlink_deletes_event_only_when_no_proceeding_links_it(world):
     assert created["date_label"] == "2023"
     assert client.delete(f"/api/proceedings/C2/events/{created['id']}").status_code == 204
     assert not Event.objects.filter(id=created["id"]).exists()
+
+
+# ------------------------------------------------------------------ capture from the reader (CF2)
+
+
+def capture_prefill(client, text, code="C1"):
+    resp = client.post(f"/api/proceedings/{code}/capture/prefill", {"text": text}, format="json")
+    assert resp.status_code == 200, resp.content
+    return resp.json()
+
+
+def test_prefill_reads_the_date_wording_and_keeps_every_reading(world):
+    c = world["client"]
+    found = capture_prefill(c, "Both boxes are still at Pier 7 as of Tuesday 4 March 2025, and nobody can say when.")
+    (d,) = found["dates"]
+    assert (d["written"], d["date"], d["precision"]) == ("4 March 2025", "2025-03-04", "day")
+    assert d["ambiguous"] is False
+    # 03/04/2025 could be either day: both readings are kept and it is marked for checking.
+    (d,) = capture_prefill(c, "Delivered on 03/04/2025.")["dates"]
+    assert d["readings"] == ["2025-03-04", "2025-04-03"] and d["ambiguous"] is True
+    # A month only stays a month; wording without a year gives no starting date.
+    (d,) = capture_prefill(c, "In October 2024 the crane arrived.")["dates"]
+    assert (d["date"], d["precision"]) == ("2024-10-01", "month")
+    (d,) = capture_prefill(c, "See you on 4 March.")["dates"]
+    assert (d["date"], d["precision"], d["readings"]) == ("", "unknown", ["--03-04"])
+    assert capture_prefill(c, "No dates here.") == {"dates": [], "names": [], "things": []}
+
+
+def test_prefill_offers_known_names_of_this_case_only(world):
+    c = world["client"]
+    people = c.get("/api/proceedings/C1/capture/people").json()
+    assert people and {"id", "name", "kind", "roles", "side", "side_label"} <= set(people[0])
+    person = next(p for p in people if p["kind"] == "person" and len(p["name"]) > 5)
+    found = capture_prefill(c, f"Met with {person['name']} at the site.")
+    assert any(person["id"] in [x["party_id"] for x in n["candidates"]] for n in found["names"])
+    stranger = Party.objects.create(name="Quentin Zebedee-Example", kind="person")
+    assert capture_prefill(c, "Quentin Zebedee-Example called.")["names"] == []
+    assert stranger.id not in {p["id"] for p in people}
+
+
+def test_recent_events_newest_first_searchable_and_scoped(world):
+    c = world["client"]
+    for n in range(7):
+        resp = c.post("/api/proceedings/C1/events", {"description": f"Capture test {n}", "precision": "unknown"},
+                      format="json")
+        assert resp.status_code == 201
+    recent = c.get("/api/proceedings/C1/events/recent").json()
+    assert [e["description"] for e in recent] == [f"Capture test {n}" for n in (6, 5, 4, 3, 2)]
+    assert [e["description"] for e in c.get("/api/proceedings/C1/events/recent?q=test 1").json()] == ["Capture test 1"]
+    assert all("Capture test" not in e["description"] for e in c.get("/api/proceedings/C2/events/recent").json())
+
+
+def test_add_another_passage_to_an_existing_event(world):
+    c = world["client"]
+    anchor = ev0043_anchor()
+    event = c.post("/api/proceedings/C1/events", {
+        "description": "Boxes still at the pier", "precision": "day", "date_start": "2025-03-04",
+        "source": {"anchor_id": anchor.id, "source_text": "EV-0043 p. 2", "wording": "first quote"},
+    }, format="json").json()
+    resp = c.post(f"/api/proceedings/C1/events/{event['id']}/accounts",
+                  {"anchor_id": anchor.id, "source_text": "EV-0043 p. 2", "wording": "second quote"}, format="json")
+    assert resp.status_code == 201, resp.content
+    accounts = resp.json()["accounts"]
+    assert [a["wording"] for a in accounts] == ["first quote", "second quote"]
+    assert all(a["source"]["anchor_id"] == anchor.id for a in accounts)
+    # The same passage cannot be added from a case that cannot see it.
+    assert c.post(f"/api/proceedings/C2/events/{event['id']}/accounts",
+                  {"anchor_id": anchor.id}, format="json").status_code == 404
+
+
+def test_new_event_with_several_passages_and_linked_people_in_one_step(world):
+    c = world["client"]
+    anchor = ev0043_anchor()
+    person = c.get("/api/proceedings/C1/capture/people").json()[0]
+    body = {
+        "description": "Chen tells Patel the boxes are still at the pier", "precision": "unknown",
+        "source": {"anchor_id": anchor.id, "wording": "quote one"},
+        "more_sources": [{"anchor_id": anchor.id, "wording": "quote two"}],
+        "people": [{"party_id": person["id"]}, {"party_id": person["id"], "role": "mentioned"}],
+    }
+    resp = c.post("/api/proceedings/C1/events", body, format="json")
+    assert resp.status_code == 201, resp.content
+    event = resp.json()
+    assert [a["wording"] for a in event["accounts"]] == ["quote one", "quote two"]
+    assert [(r["party"]["id"], r["role"]) for r in event["roles"]] == [(person["id"], "mentioned")]
+    # Someone outside the case is refused and nothing is saved.
+    stranger = Party.objects.create(name="Not In This Case", kind="person")
+    before = Event.objects.count()
+    resp = c.post("/api/proceedings/C1/events", {**body, "people": [{"party_id": stranger.id}]}, format="json")
+    assert resp.status_code == 400 and Event.objects.count() == before

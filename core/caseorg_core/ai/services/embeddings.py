@@ -5,7 +5,9 @@ from __future__ import annotations
 import hashlib
 import heapq
 import math
+import re
 from collections import Counter
+from functools import lru_cache
 from typing import Any
 
 from caseorg_core.cases.models import Proceeding
@@ -21,6 +23,13 @@ from caseorg_core.ai.services import scope as ai_scope
 from .local_embeddings import HASH_MODEL_ID, local_embedding_profile, remote_embed as _remote_embed
 
 DEFAULT_HASH_DIMS = 128
+QUOTES = "\"“”‘’「」『』"
+
+
+@lru_cache(maxsize=200_000)
+def _feature(text: str) -> int:
+    """The same few word pieces come back on every page of a case, so each is hashed once."""
+    return int.from_bytes(hashlib.blake2b(text.encode("utf-8"), digest_size=8).digest(), "little")
 
 
 def hash_embed(text: str, dims: int = DEFAULT_HASH_DIMS) -> list[float]:
@@ -41,8 +50,7 @@ def hash_embed(text: str, dims: int = DEFAULT_HASH_DIMS) -> list[float]:
             for i in range(len(padded) - 2):
                 features.append(f"g:{padded[i : i + 3]}")
     for feat in features:
-        digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=8).digest()
-        val = int.from_bytes(digest, "little")
+        val = _feature(feat)
         idx = val % dims
         sign = 1.0 if ((val >> 8) & 1) else -1.0
         weight = 2.0 if feat.startswith("w:") else 1.0
@@ -197,7 +205,7 @@ def reindex_proceeding_embeddings(
 
 
 def _keyword_score(normalized_query: str, tokens: list[str], text: str) -> float:
-    norm_text = normalize_for_search(text or "")
+    norm_text = normalize_for_search(text or "").replace("’", "'")
     if not norm_text or not tokens:
         return 0.0
     score = 0.0
@@ -217,15 +225,19 @@ def hybrid_retrieve(
     limit: int = 8,
     profile: AiProfile | None = None,
     privilege_override=None,
+    labels: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieve scoped passages (SourceBlocks + approved Snippets) combining keyword + vector similarity.
 
     Strictly filters through ``review.policy.decide(..., destination=destination)``
-    before scoring or returning any text.
+    before scoring or returning any text. ``labels`` (evidence labels) only narrows the search to those items.
     """
     if limit < 1:
         return []
-    scored = _score_passages(user, proceeding, query, destination, profile, privilege_override)
+    scored = _score_passages(user, proceeding, query, destination, profile, privilege_override, labels)
+    if labels:
+        wanted = set(labels)
+        scored = (hit for hit in scored if hit["label"] in wanted)
     # Keep only the requested hits while scanning a large case. Preserve the established tie order.
     ranked = heapq.nsmallest(limit, scored, key=lambda hit: (-hit["score"], hit["passage_id"]))
     return ai_scope.filter_ranked_passages(
@@ -233,70 +245,71 @@ def hybrid_retrieve(
     )
 
 
-def _score_passages(user, proceeding, query, destination, profile, privilege_override):
-    normalized = normalize_for_search(query or "")
-    tokens = [t for t in normalized.split() if t]
+def _score_passages(user, proceeding, query, destination, profile, privilege_override, labels=None):
+    # Quotation marks around a phrase are not part of its words, and either apostrophe is the same one.
+    query = " ".join(filter(None, (t.strip(QUOTES) for t in (query or "").split())))
+    normalized = normalize_for_search(query).replace("’", "'")
+    tokens = normalized.split()
     if not tokens:
         return
 
     q_vec, q_model = embed_text(query, profile=profile)
     q_hash_vec = q_vec if q_model == HASH_MODEL_ID else hash_embed(query)
 
-    allowed_ver_ids = ai_scope.permitted_version_ids(
-        user, proceeding, destination=destination, privilege_override=privilege_override
+    by_run, blocks = ai_scope.readable_blocks(user, proceeding, destination, labels=labels or None)
+    blocks = blocks.select_related("embedding").only(
+        "id", "run_id", "page", "page_hint", "text", "search_text", "embedding__model_id", "embedding__vector",
     )
-    versions = (
-        DocumentVersion.objects.filter(id__in=allowed_ver_ids)
-        .select_related("evidence_item")
-        .order_by("id")
-    )
-
-    # 1. SourceBlocks from each permitted version's newest READY run
-    for version in versions.iterator(chunk_size=100):
-        run = current_run(version)
-        if not run:
-            continue
-        held = policy.blocked_blocks(version, run, destination)
-        blocks = run.blocks.exclude(pk__in=held).select_related("embedding")
-        for block in blocks.iterator(chunk_size=100):
-            kw = _keyword_score(normalized, tokens, block.search_text or block.text)
-            emb = getattr(block, "embedding", None)
-            if emb is not None and emb.vector:
-                if emb.model_id == q_model and len(emb.vector) == len(q_vec):
-                    vec_sim = cosine_similarity(q_vec, emb.vector)
-                elif emb.model_id == HASH_MODEL_ID and len(emb.vector) == len(q_hash_vec):
-                    vec_sim = cosine_similarity(q_hash_vec, emb.vector)
-                else:
-                    vec_sim = cosine_similarity(q_hash_vec, hash_embed(block.search_text or block.text))
+    for block in blocks.order_by("pk").iterator(chunk_size=100):
+        version = by_run[block.run_id]
+        kw = _keyword_score(normalized, tokens, block.search_text or block.text)
+        emb = getattr(block, "embedding", None)
+        if emb is not None and emb.vector:
+            if emb.model_id == q_model and len(emb.vector) == len(q_vec):
+                vec_sim = cosine_similarity(q_vec, emb.vector)
+            elif emb.model_id == HASH_MODEL_ID and len(emb.vector) == len(q_hash_vec):
+                vec_sim = cosine_similarity(q_hash_vec, emb.vector)
             else:
                 vec_sim = cosine_similarity(q_hash_vec, hash_embed(block.search_text or block.text))
+        else:
+            vec_sim = cosine_similarity(q_hash_vec, hash_embed(block.search_text or block.text))
 
-            combined = kw * 0.6 + max(0.0, vec_sim) * 0.8
-            if kw <= 0 and vec_sim < 0.15:
-                continue
-            match_reasons = []
-            if kw > 0:
-                match_reasons.append("keyword")
-            if vec_sim >= 0.15:
-                match_reasons.append("embedding")
-            page = block.page or block.page_hint or 1
-            yield {
-                "passage_id": f"block:{block.id}",
-                "kind": "evidence_passage",
-                "block_id": block.id,
-                "anchor_id": None,
-                "snippet_id": None,
-                "label": version.evidence_item.label,
-                "title": version.evidence_item.title,
-                "version": version.number,
-                "page": page,
-                "quote": (block.text or "")[:1200],
-                "explanation": "",
-                "score": round(combined, 4),
-                "keyword_score": round(kw, 4),
-                "vector_score": round(vec_sim, 4),
-                "match": match_reasons,
-            }
+        combined = kw * 0.6 + max(0.0, vec_sim) * 0.8
+        if kw <= 0 and vec_sim < 0.15:
+            continue
+        match_reasons = []
+        if kw > 0:
+            match_reasons.append("keyword")
+        if vec_sim >= 0.15:
+            match_reasons.append("embedding")
+        page = block.page or block.page_hint or 1
+        text = block.text or ""
+        offset = 0
+        if kw and len(text) > 1200:
+            # Return the actual match even on a page much longer than the excerpt.
+            for term in [normalized, *sorted(tokens, key=len, reverse=True)]:
+                match = re.search(re.escape(term), text, re.IGNORECASE)
+                if match:
+                    offset = max(0, min(match.start() - 300, len(text) - 1200))
+                    break
+        yield {
+            "passage_id": f"block:{block.id}",
+            "kind": "evidence_passage",
+            "block_id": block.id,
+            "anchor_id": None,
+            "snippet_id": None,
+            "label": version.evidence_item.label,
+            "title": version.evidence_item.title,
+            "version": version.number,
+            "page": page,
+            "quote": text[offset:offset + 1200],
+            "offset": offset,
+            "explanation": "",
+            "score": round(combined, 4),
+            "keyword_score": round(kw, 4),
+            "vector_score": round(vec_sim, 4),
+            "match": match_reasons,
+        }
 
     # 2. Approved Snippets in this proceeding (re-checked for destination policy)
     snippets = (
@@ -304,7 +317,12 @@ def _score_passages(user, proceeding, query, destination, profile, privilege_ove
         .select_related("embedding", "source_version__evidence_item")
         .prefetch_related("snippet_anchors__anchor__version__evidence_item")
     )
+    if labels:
+        snippets = snippets.filter(snippet_anchors__order=0, snippet_anchors__anchor__version__evidence_item__label__in=labels)
     for snippet in snippets.iterator(chunk_size=100):
+        if labels and any(link.anchor.version.evidence_item.label not in labels
+                          for link in snippet.snippet_anchors.all()):
+            continue
         if not ai_scope.is_snippet_allowed(
             user, snippet, proceeding, destination=destination, privilege_override=privilege_override
         ):

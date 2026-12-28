@@ -1,0 +1,36 @@
+/* Inbox › Mail, To file: the case a message seems to belong to, why, and the button that files it there. */
+.suggested-case {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.suggested-codes {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggested-case > .ant-btn {
+  flex: none;
+}
+
+.suggested-wait {
+  display: block;
+  width: 96px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--c-selected);
+}
+
+.suggested-undo.ant-btn {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+
+.suggested-held {
+  margin: 0;
+  padding-inline-start: 18px;
+}

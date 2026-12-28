@@ -22,14 +22,18 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from caseorg_legal.arguments.services import paper_for, use_payload, visible_uses
+from caseorg_legal.arguments.services import also_received, fold_twins, paper_for, passage_key, use_payload, visible_uses
 from caseorg_legal.arguments.sources import SourceScope
 from caseorg_core.cases.api import ParagraphRefSerializer, PositionSerializer, ProceedingPartySerializer
 from caseorg_core.cases.groups import claim_side_texts
-from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.cases.models import ClaimIssue, Proceeding, ProceedingParty
+from caseorg_core.cases.roles import counted, show_kept
+
+from caseorg_legal.register.visibility import visible_legacy_pleadings
 
 from ..models import ElementProposition, FactualProposition, LegalElement, ReviewStatus
 from .elements import element_payload
+from .link_targets import name_the_kept, read_claim_pleadings
 from .propositions import position_payload, proposition_summary
 
 DIRECTIONS = ("supports", "contradicts", "context")
@@ -51,9 +55,10 @@ class _Paper:
 
 
 def _evidence(uses: list, paper: _Paper, user) -> dict:
+    """One entry per passage of identical bytes: separately received copies list as ``also_received_as``."""
     groups: dict[str, list] = {d: [] for d in DIRECTIONS}
-    for use in uses:
-        payload = use_payload(use, user)
+    for use, labels in fold_twins(uses):
+        payload = {**use_payload(use, user), **also_received(labels)}
         payload["paper"] = paper(use.anchor.version, use.anchor.page_start)
         groups[use.direction].append(payload)
     return groups
@@ -68,27 +73,36 @@ def _source_counts(uses: list) -> dict:
     for d in DIRECTIONS:
         group = [u for u in uses if u.direction == d]
         out[d] = {
-            "uses": len(group),
+            # Identical bytes received separately cite one passage: count it once.
+            "uses": len({passage_key(u.anchor) for u in group}),
             "distinct_sources": len({u.anchor.version.blob_id for u in group}),
             "origins": origins_count(group),
         }
     return out
 
 
+def _draft_link_gaps(uses: list) -> list[dict]:
+    if any(u.review_status == "draft" for u in uses):
+        return [{"code": "unreviewed_link", "message": "Some linked passages are still drafts"}]
+    return []
+
+
 def _evidence_gaps(uses: list, groups: dict, paper: _Paper) -> list[dict]:
     gaps = []
     if not groups["supports"]:
         gaps.append({"code": "no_support", "message": "No supporting source recorded (a coverage gap, not proof it is false)"})
-    if any(u.review_status == "draft" for u in uses):
-        gaps.append({"code": "unreviewed_link", "message": "Some linked passages are still drafts"})
+    gaps.extend(_draft_link_gaps(uses))
     if paper.has_binders and any(not p["paper"] for d in DIRECTIONS for p in groups[d]):
         gaps.append({"code": "no_paper", "message": "A cited page has no binder placement in this proceeding"})
     return gaps
 
 
-def _proposition_row(prop: FactualProposition, uses: list, sc: SourceScope, paper: _Paper, user) -> dict:
+def _proposition_row(prop: FactualProposition, uses: list, sc: SourceScope, paper: _Paper, user, legacy_ids) -> dict:
     groups = _evidence(uses, paper, user)
-    positions = [position_payload(p, sc) for p in prop.positions.all()]
+    positions = [
+        position_payload(p, sc) for p in prop.positions.all()
+        if p.paragraph_id is None or p.paragraph_id in legacy_ids
+    ]
     gaps = _evidence_gaps(uses, groups, paper)
     if prop.dispute_state == FactualProposition.DisputeState.DISPUTED and not groups["contradicts"]:
         gaps.append({"code": "disputed_no_contrary", "message": "Disputed, but no contrary source linked: what does the other side rely on?"})
@@ -166,12 +180,8 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | None = None) -> dict:
-    claims_qs = (
-        ClaimIssue.objects.filter(proceeding=proceeding)
-        .select_related("advanced_by__party")
-        .prefetch_related("positions__party__party", "positions__paragraph__version", "paragraph_links__paragraph__version")
-    )
+def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | None = None, include_register=False) -> dict:
+    claims_qs = ClaimIssue.objects.filter(proceeding=proceeding).select_related("advanced_by__party")
     if claim_local_id:
         claims_qs = claims_qs.filter(local_id=claim_local_id)
     claims = list(claims_qs)
@@ -202,8 +212,24 @@ def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | Non
         .select_related("advanced_by__party", "paragraph__version", "event")
         .prefetch_related("positions__party__party", "positions__paragraph__version", "positions__anchor__version__evidence_item")
     }
+    legacy_ids = {
+        row.paragraph_id
+        for prop in props.values()
+        for row in (prop, *prop.positions.all())
+        if row.paragraph_id
+    }
+    if not include_register:
+        legacy_ids.update(
+            row.paragraph_id for claim in claims
+            for row in (*claim.paragraph_links.all(), *claim.positions.all())
+            if row.paragraph_id
+        )
+    legacy_ids = set(visible_legacy_pleadings(proceeding, legacy_ids).values_list("pk", flat=True))
+    props = {pid: prop for pid, prop in props.items() if prop.paragraph_id is None or prop.paragraph_id in legacy_ids}
     links = [l for l in links if l.proposition_id in props]
-    prop_rows = {pid: _proposition_row(p, uses_by_prop[pid], sc, paper, user) for pid, p in props.items()}
+    show_kept((claims, "advanced_by"), (elements, "burden_party"), (props.values(), "advanced_by"),
+              ([x for prop in props.values() for x in prop.positions.all()], "party"))
+    prop_rows = {pid: _proposition_row(p, uses_by_prop[pid], sc, paper, user, legacy_ids) for pid, p in props.items()}
     pins = _pinpoints(proceeding, claim_ids, sc)
     steps = _inferences(proceeding)
 
@@ -215,7 +241,11 @@ def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | Non
         for e in claim_elements:
             e_links = [_link_row(l, prop_rows) for l in claim_links if l.element_id == e.id]
             gaps = []
-            if not any(l["role"] in ("supports", "necessary") for l in e_links):
+            if not any(
+                link["review_status"] != ReviewStatus.REJECTED
+                and link["role"] in (ElementProposition.Role.SUPPORTS, ElementProposition.Role.NECESSARY)
+                for link in e_links
+            ):
                 gaps.append({"code": "element_unsupported", "message": "No proposition recorded that establishes this element"})
             if e.review_status != ReviewStatus.REVIEWED:
                 gaps.append({"code": "element_unreviewed", "message": "Element not yet checked against current law for this proceeding"})
@@ -229,15 +259,24 @@ def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | Non
                 "gaps": gaps,
             })
         direct = uses_by_claim[claim.id]
-        paragraphs = sorted(
-            (l.paragraph for l in claim.paragraph_links.all()),
-            key=lambda p: (not p.version.is_current, p.version.filed_on or p.version.created_at.date()),
-        )
+        if include_register:
+            paragraphs, register_paragraphs, positions = read_claim_pleadings(claim, branch=None)
+        else:
+            paragraphs = ParagraphRefSerializer(
+                [link.paragraph for link in claim.paragraph_links.select_related("paragraph__version")
+                 if link.paragraph_id in legacy_ids and link.paragraph.version.is_current], many=True,
+            ).data
+            register_paragraphs = []
+            positions = PositionSerializer(
+                [position for position in claim.positions.all()
+                 if position.paragraph_id is None or position.paragraph_id in legacy_ids], many=True,
+            ).data
         claim_gaps = []
         if not claim_elements:
             claim_gaps.append({"code": "no_elements", "message": "No legal elements recorded for this allegation"})
         if not direct and not claim_links:
             claim_gaps.append({"code": "no_evidence", "message": "No evidence or proposition linked yet"})
+        claim_gaps.extend(_draft_link_gaps(direct))
         out_claims.append({
             "id": claim.id,
             "local_id": claim.local_id,
@@ -246,8 +285,9 @@ def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | Non
             "advanced_by": ProceedingPartySerializer(claim.advanced_by).data if claim.advanced_by_id else None,
             # Both sides as chosen (groups by name), and how the parties against are joined.
             **claim_side_texts(claim),
-            "pleaded": ParagraphRefSerializer([p for p in paragraphs if p.version.is_current], many=True).data,
-            "positions": PositionSerializer(claim.positions.all(), many=True).data,
+            "pleaded": paragraphs,
+            "register_pleaded": register_paragraphs,
+            "positions": positions,
             "evidence": _evidence(direct, paper, user),
             "counts": _source_counts(direct),
             "authorities": pins["claim"].get(claim.id, []),
@@ -257,11 +297,12 @@ def issue_matrix(proceeding: Proceeding, *, user=None, claim_local_id: str | Non
             "gaps": claim_gaps,
         })
 
+    name_the_kept([row["party"] for claim in out_claims for row in claim["positions"]])
     return {
         "proceeding": proceeding.code,
         "has_binders": paper.has_binders,
         "parties": ProceedingPartySerializer(
-            proceeding.parties.select_related("party").order_by("id"), many=True
+            counted(proceeding.parties.select_related("party")).order_by("id"), many=True
         ).data,
         "claims": out_claims,
     }

@@ -13,6 +13,7 @@ import {
   REVIEW_TEXT,
   shorten,
   SOURCE_DIRECTIONS,
+  evidencePlace,
   type PickerData,
   type PremiseKind,
   type SourceDirection,
@@ -31,10 +32,10 @@ export function AddGroupForm({ code, step, onDone, onCancel }: { code: string; s
     <FormShell label="Add premise group" onSubmit={() => !bad && save.mutate()}>
       <PropertyList labelWidth={84}>
         <Prop label="Label">
-          <Input size="small" aria-label="Group label" value={label} maxLength={20} style={{ width: 80 }} onChange={(e) => setLabel(e.target.value)} autoFocus />
+          <Input size="small" aria-label="Group label" value={label} maxLength={20} className="an-tiny" onChange={(e) => setLabel(e.target.value)} autoFocus />
         </Prop>
         <Prop label="Kind">
-          <Select size="small" aria-label="Group kind" value={kind} style={{ width: 170 }} onChange={setKind}
+          <Select size="small" aria-label="Group kind" value={kind} className="an-short" onChange={setKind}
             options={GROUP_KIND_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
         </Prop>
       </PropertyList>
@@ -83,7 +84,7 @@ export function AddPremiseForm({ code, data, step, groupId, fixed, onDone, onCan
     <FormShell label={`Add premise to ${step.local_id}`} onSubmit={() => !problem && save.mutate()}>
       <PropertyList labelWidth={84}>
         <Prop label="Group">
-          <Select size="small" aria-label="Premise group" value={group} style={{ width: "100%" }} onChange={setGroup}
+          <Select size="small" aria-label="Premise group" value={group} className="an-wide" onChange={setGroup}
             options={step.groups.map((g) => ({ value: g.id, label: `Group ${g.label} · ${groupKindLabel(g.kind)}` }))} />
         </Prop>
         <Prop label="Premise">
@@ -113,7 +114,7 @@ function PremiseName({ data, value }: { data: PickerData; value: string }) {
   }
   if (kind === "use") {
     const u = data.uses.find((x) => x.id === id);
-    return <>{u ? `${u.label}${u.page_start ? ` p. ${u.page_start}` : ""} · ${u.target}` : value}</>;
+    return <>{u ? `${evidencePlace(u)} · ${u.target}` : value}</>;
   }
   const s = data.steps.find((x) => x.id === id);
   return <>{s ? `${s.local_id} · ${shorten(s.reasoning)}` : value}</>;
@@ -141,7 +142,7 @@ export function UseAsPremiseForm({ code, data, premise, onDone, onCancel }: {
       <PropertyList labelWidth={84}>
         <Prop label="Step">
           <Select size="small" showSearch optionFilterProp="label" aria-label="Reasoning step" placeholder="Choose a reasoning step"
-            style={{ width: "100%" }} value={stepId} onChange={setStepId} options={options} popupMatchSelectWidth={false}
+            className="an-wide" value={stepId} onChange={setStepId} options={options} popupMatchSelectWidth={false}
             notFoundContent="No reasoning step yet" />
         </Prop>
       </PropertyList>
@@ -181,7 +182,7 @@ export function CiteSourceForm({ code, data, owner, onDone, onCancel }: {
           <RefPicker data={data} kinds={["use"]} value={ref} onChange={setRef} label="Source passage" placeholder="Evidence use" />
         </Prop>
         <Prop label="Bears on it">
-          <Select size="small" aria-label="Direction" value={direction} style={{ width: 140 }} onChange={setDirection} options={SOURCE_DIRECTIONS} />
+          <Select size="small" aria-label="Direction" value={direction} className="an-short" onChange={setDirection} options={SOURCE_DIRECTIONS} />
         </Prop>
         <Prop label="Why">
           <Input.TextArea aria-label="Explanation" autoSize={{ minRows: 1, maxRows: 5 }} value={explanation} onChange={(e) => setExplanation(e.target.value)} />
@@ -215,7 +216,7 @@ export function AuthorityLinkForm({ code, step, onDone, onCancel }: { code: stri
       <PropertyList labelWidth={84}>
         <Prop label="Authority">
           <Select size="small" showSearch optionFilterProp="label" aria-label="Authority" placeholder="Search by name or citation"
-            loading={list.isPending} style={{ width: "100%" }} value={authority}
+            loading={list.isPending} className="an-wide" value={authority}
             onChange={(v: number) => {
               setAuthority(v);
               setPinpoint(undefined);
@@ -223,13 +224,13 @@ export function AuthorityLinkForm({ code, step, onDone, onCancel }: { code: stri
             options={(list.data ?? []).map((a) => ({ value: a.id, label: a.citation }))} />
         </Prop>
         <Prop label="Pinpoint">
-          <Select size="small" aria-label="Pinpoint" disabled={!detail.data} style={{ width: "100%" }} value={pinpoint} onChange={setPinpoint}
+          <Select size="small" aria-label="Pinpoint" disabled={!detail.data} className="an-wide" value={pinpoint} onChange={setPinpoint}
             popupMatchSelectWidth={false}
             notFoundContent="No pinpoints yet: add one on the Authorities page."
             options={(detail.data?.pinpoints ?? []).map((p) => ({ value: p.id, label: `${p.label} — ${shorten(p.proposition, 80)}` }))} />
         </Prop>
         <Prop label="Role">
-          <Select size="small" aria-label="Role" value={role} style={{ width: 170 }} onChange={setRole}
+          <Select size="small" aria-label="Role" value={role} className="an-short" onChange={setRole}
             options={PINPOINT_ROLES.map((r) => ({ value: r.value, label: r.label }))} />
         </Prop>
         <Prop label="Note">

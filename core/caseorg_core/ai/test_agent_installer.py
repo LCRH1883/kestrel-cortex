@@ -139,7 +139,7 @@ def test_agent_install_and_logout_endpoints_require_staff(tmp_path, settings):
     by_id = {a["id"]: a for a in reg.json()["agents"]}
     assert by_id["codex"]["can_install_in_app"] is True
     assert by_id["claude"]["can_install_in_app"] is True
-    assert by_id["gemini"]["can_install_in_app"] is False
+    assert by_id["gemini"]["can_install_in_app"] is True and by_id["gemini"]["can_sign_in"] is False
     assert "auth" in by_id["codex"]
     assert "login_session" in by_id["codex"]
 
@@ -212,3 +212,75 @@ def test_auth_cache_busts_when_auth_file_appears_from_another_worker(tmp_path, s
     second = agent_installer.check_auth_status("codex")
     assert second["signed_in"] is True
     assert "Logged in" in second["detail"]
+
+
+def _fake_version(agent_dir, version, *, at, runnable=True):
+    folder = agent_dir / "codex" / "versions" / version
+    folder.mkdir(parents=True)
+    (folder / "codex").write_text("#!/bin/sh\n")
+    (folder / "codex").chmod(0o755 if runnable else 0o644)
+    os.utime(folder, (at, at))
+
+
+def test_an_earlier_version_can_be_used_again_and_back(tmp_path, settings):
+    _make_agent_dirs(tmp_path, settings)
+    root = agent_installer.agent_data_dir.configured_agent_dir()
+    for at, version in enumerate(("0.9.0", "0.10.0", "0.11.0"), 1_700_000_000):
+        _fake_version(root, version, at=at)
+    _fake_version(root, "0.12.0", at=1_700_000_009, runnable=False)
+    agent_installer._point_current_at(root / "codex" / "versions", "0.11.0")
+    assert agent_installer.kept_versions("codex") == ["0.10.0", "0.9.0"]  # by install time, and only usable ones
+
+    staff = User.objects.create_user(username="admin", password="pw", is_staff=True)
+    reader = User.objects.create_user(username="reader", password="pw")
+    staff_client, reader_client = APIClient(), APIClient()
+    staff_client.force_authenticate(user=staff)
+    reader_client.force_authenticate(user=reader)
+    url = "/api/ai/agents/codex/version"
+    assert reader_client.post(url, {"version": "0.10.0"}, format="json").status_code == 403
+    for bad in ("../../home", "0.12.0", "0.11.0", "current", "", None, 5, ["0.10.0"]):
+        assert staff_client.post(url, {"version": bad}, format="json").status_code == 400, bad
+    assert agent_installer.detect_managed_binary("codex")[1] == "0.11.0"
+
+    done = staff_client.post(url, {"version": "0.10.0"}, format="json")
+    assert done.status_code == 200 and done.json()["kept_versions"] == ["0.11.0", "0.9.0"]
+    binary, version = agent_installer.detect_managed_binary("codex")
+    assert version == "0.10.0" and binary == (root / "codex/versions/0.10.0/codex").resolve()
+    assert staff_client.post(url, {"version": "0.11.0"}, format="json").status_code == 200
+    assert agent_installer.detect_managed_binary("codex")[1] == "0.11.0"
+
+    agent_installer._set_install_state("codex", {"status": "installing", "message": "Downloading", "version": None})
+    assert staff_client.post(url, {"version": "0.10.0"}, format="json").status_code == 400
+
+
+def test_clean_up_keeps_the_version_in_use_and_one_other(tmp_path, settings):
+    _make_agent_dirs(tmp_path, settings)
+    versions = agent_installer.agent_data_dir.configured_agent_dir() / "codex" / "versions"
+    for at, version in enumerate(("0.9.0", "0.10.0", "0.11.0"), 1_700_000_000):
+        _fake_version(versions.parent.parent, version, at=at)
+        os.utime(versions / version / "codex", (at, at))
+        os.utime(versions / version, (at, at))
+
+    agent_installer._point_current_at(versions, "0.9.0")  # gone back to the oldest
+    agent_runtime.cleanup_agent_storage("old_versions")
+    assert sorted(p.name for p in versions.iterdir()) == ["0.11.0", "0.9.0", "current"]
+    assert agent_installer.detect_managed_binary("codex")[1] == "0.9.0"
+    assert agent_installer.kept_versions("codex") == ["0.11.0"]
+
+
+@pytest.mark.django_db
+def test_on_windows_no_agent_is_installed_or_started(tmp_path, settings, monkeypatch):
+    settings.AGENT_DATA_DIR = tmp_path / "agent-data"
+    for module in (agent_launch, agent_installer):
+        monkeypatch.setattr(module, "sys", mock.Mock(platform="win32"))
+    for agent_id in ("claude", "codex", "gemini"):
+        for file_tools in (False, True):
+            how = agent_launch.enforcement(agent_id, file_tools=file_tools)
+            assert not how.enforced and "Windows" in how.detail
+    assert not agent_installer.can_install_in_app("claude")
+    with pytest.raises(agent_installer.AgentInstallError, match="Windows app"):
+        agent_installer.start_install("claude")
+    with pytest.raises(agent_installer.AgentInstallError, match="Windows app"):
+        agent_installer.start_login("codex")
+    with pytest.raises(agent_launch.AgentLaunchRefused, match="Windows app"):
+        agent_runtime.build_cli_launch_spec("claude", "run-1", scratch_dir=tmp_path)

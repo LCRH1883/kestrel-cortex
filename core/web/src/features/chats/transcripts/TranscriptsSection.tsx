@@ -1,4 +1,4 @@
-import { SoundOutlined, StopOutlined } from "@ant-design/icons";
+import { SoundOutlined, StopOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Checkbox, Input, Progress, Select } from "antd";
 import { useId, useState } from "react";
 import { PanelSection } from "@caseorg/ui/shell/parts";

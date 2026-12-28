@@ -140,12 +140,37 @@ export interface OriginGroup {
 
 export interface OriginCandidate {
   key: string; // stable, e.g. "bytes:12" or "family:31"
-  reason: "identical_bytes" | "repeated_attachment" | "quoted_message" | "same_family";
+  reason: "identical_bytes" | "repeated_attachment" | "quoted_message" | "same_family" | "similar_text";
   message: string;
   counted_once: boolean; // identical bytes are already one origin; others need review first
   items: ItemRef[];
   group: string | null; // local id of a group that already covers them
-  group_status?: OriginStatus; // review status of that group
+  group_status?: OriginStatus | null; // review status of that group
+  comparable?: boolean; // shared text was found: the passages can be shown side by side
+}
+
+export interface OriginPassage {
+  segments: { kind: "equal" | "replace" | "delete" | "insert"; left: string; right: string }[];
+  same: boolean;
+  shortened: boolean;
+  pages: (number | null)[];
+  hrefs: string[];
+}
+
+export interface OriginComparison {
+  key: string;
+  kind: "quoted" | "similar";
+  items: ItemRef[];
+  share: number;
+  other_share: number;
+  own_words: number; // words the first item has besides the shared text
+  passages: OriginPassage[];
+}
+
+export interface OriginCheckStatus {
+  total: number;
+  checked: number;
+  failed: number;
 }
 
 export interface OriginsResponse {

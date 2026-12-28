@@ -6,14 +6,17 @@ from datetime import date
 import io
 import re
 
+from django.db.models import Q
 import docx
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
-from caseorg_core.cases.models import Party, PartyGroup, Proceeding
+from caseorg_core.cases.merge_models import kept_id
+from caseorg_core.cases.models import Party, PartyGroup, Proceeding, ProceedingParty
 from caseorg_core.cases.parties import group_members
+from caseorg_core.cases.roles import shown
 
 from .correspondence_models import (
     CorrespondenceClassification,
@@ -235,8 +238,25 @@ def party_contact_info(party: Party) -> tuple[str, str]:
     return email, address
 
 
+def party_entry(role: ProceedingParty, own: ProceedingParty, typed: str) -> tuple[ProceedingParty, str]:
+    """(the role, the name) for a party in a letter's From, To or Cc. ``own``: the kept person's role, when the records of
+    two were merged (``cases.roles``). It replaces the merged one's own name, never one typed for this letter."""
+    if own.pk != role.pk and typed in (role.party.display_name, role.party.name):
+        typed = ""
+    return own, typed or own.party.display_name
+
+
+def person_entry(person_id: int, typed: str) -> tuple[int, str]:
+    """``party_entry`` for a person who is not a party to the claim."""
+    own = kept_id(person_id)
+    if own != person_id and Party.objects.filter(Q(name=typed) | Q(short_name=typed), pk=person_id).exists():
+        typed = ""
+    return own, typed
+
+
 def expand_participant_display(proceeding: Proceeding, entry: dict) -> dict:
-    """Return enriched display info for one From/To/Cc entry (expanding group members if kind == 'group')."""
+    """Return enriched display info for one From/To/Cc entry (expanding group members if kind == 'group').
+    ``as_written``: from a letter signed, sent or received, so the name in it stays."""
     kind = entry.get("kind") or "custom"
     name = (entry.get("name") or "").strip()
     email = (entry.get("email") or "").strip()
@@ -259,7 +279,8 @@ def expand_participant_display(proceeding: Proceeding, entry: dict) -> dict:
     elif kind == "party" and entry.get("id"):
         pp = proceeding.parties.select_related("party").filter(id=entry["id"]).first()
         if pp:
-            name = name or pp.party.display_name
+            if not (name and entry.get("as_written")):
+                pp, name = party_entry(pp, shown(pp), name)
             role_label = role_label or pp.get_role_display()
             p_email, p_addr = party_contact_info(pp.party)
             email = email or p_email
@@ -267,7 +288,10 @@ def expand_participant_display(proceeding: Proceeding, entry: dict) -> dict:
     elif kind == "person" and entry.get("id"):
         from caseorg_core.cases import case_people
 
-        if int(entry["id"]) in case_people.party_ids(proceeding):
+        own, current = person_entry(int(entry["id"]), name)
+        name = name if entry.get("as_written") else current
+        entry = {**entry, "id": own}
+        if own in case_people.party_ids(proceeding):
             p = Party.objects.filter(id=entry["id"]).first()
             if p:
                 name = name or p.display_name

@@ -33,6 +33,46 @@
   scroll-margin-top: 32px;
 }
 
+.ev-importance {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  vertical-align: middle;
+}
+
+.ev-importance-rating {
+  font-weight: 600;
+}
+
+.ev-flag-form {
+  width: 260px;
+}
+
+.ev-flag-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.ev-flag-table .ant-table-tbody > tr {
+  cursor: default;
+}
+
+.ev-flag-table q {
+  font: 14px/21px var(--font-serif);
+}
+
+.ev-flag-note {
+  color: var(--c-text-2);
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+
+.ev-flag-pager {
+  padding: 8px 12px;
+  border-top: 1px solid var(--c-line);
+}
+
 .ev-hash {
   color: var(--c-text-2);
   font-size: 12px;
@@ -89,53 +129,17 @@
   text-overflow: clip;
 }
 
-.ev-uses {
-  padding-block: 6px;
-}
-
-.ev-uses .lr-title,
-.ev-uses .lr-secondary {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.ev-uses .lr-title > span {
-  align-items: baseline !important;
-}
-
-.ev-uses .lr-title .ref-link {
+/* The dark bar for ticked files, under the table so it never covers a row. */
+.ev-bulk.bulk-bar {
   flex: none;
-}
-
-.ev-uses .lr-secondary {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.ev-use-menu {
-  padding-right: 28px;
-}
-
-.ev-use-menu > .cm-more {
-  display: block;
-  top: 6px;
-}
-
-.ev-selection {
-  display: flex;
-  flex: none;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--c-line);
-  background: var(--c-centre);
+  position: static;
   font-size: 13px;
 }
 
-.ev-selection .num {
-  font-weight: 600;
+.ev-bulk .ref-link,
+.ev-bulk .ev-bulk-last,
+.ev-bulk .ev-bulk-last .ant-btn {
+  color: inherit;
 }
 
 .ev-erase-counts > div {
@@ -243,16 +247,6 @@
   overflow: hidden;
 }
 
-.ev-view-name {
-  font-weight: 600;
-}
-
-.tb .ev-search {
-  flex: 1 1 175px;
-  max-width: 300px;
-  margin-left: auto;
-}
-
 .ev-focus-title {
   flex: 1 1 140px;
 }
@@ -261,53 +255,8 @@
   margin-left: auto;
 }
 
-.ev-filters {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-bottom: 1px solid var(--c-line);
-}
-
-.ev-filters .ant-btn-default {
-  font-size: 13px;
-  color: var(--c-accent);
-  background: var(--c-selected);
-  border-color: transparent;
-  max-width: 100%;
-}
-
-.ev-filters .ant-btn-default > span:not(.ant-btn-icon) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ev-filters .ant-btn-default:hover {
-  border-color: var(--c-accent);
-}
-
-.ev-filters .ant-btn-text {
-  margin-left: auto;
-}
-
 @media (max-width: 767px) {
-  .tb:has(.ev-search) {
-    padding: 6px 10px;
-  }
-
-  .tb .ev-search {
-    max-width: none;
-    min-width: 45%;
-    flex-basis: 45%;
-  }
-
-  .ev-filters {
-    padding-inline: 10px;
-  }
-
-  .ev-filters .ant-btn, .ev-focus .ant-btn {
+  .ev-focus .ant-btn {
     min-height: 30px;
   }
 }
@@ -434,11 +383,6 @@
   flex: none;
 }
 
-.ev-preview-tab .ev-preview {
-  --preview-height: max(240px, 56dvh);
-  width: 100%;
-}
-
 @media (max-width: 520px) {
   .ev-link-options li > .ev-candidate-actions {
     flex-direction: column;
@@ -454,4 +398,12 @@
   .ev-candidate-actions .ant-btn {
     min-height: 34px;
   }
+}
+
+.ev-table .empty-state h2 {
+  color: var(--c-text);
+}
+
+.ev-flag-table .ant-table-wrapper .ant-table-small tr > :first-child {
+  padding-inline-start: 20px;
 }

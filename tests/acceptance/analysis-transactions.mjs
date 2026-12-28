@@ -42,6 +42,8 @@ try {
     if (r.status() >= 500) errors.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`);
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  /** The run's documents are the second tab of the right panel. */
+  const documents = () => page.getByRole("tab", { name: "Documents", exact: true }).click();
   const get = async (path) => {
     const response = await page.request.get(BASE + "/api/proceedings/C1" + path);
     assert(response.ok(), "Demo request failed");
@@ -72,9 +74,13 @@ try {
   for (const label of ["EV-0001", "EV-0002"]) {
     await page.getByRole("checkbox", { name: "Select " + label, exact: true }).check();
   }
-  await button("Analyze selected").click();
+  // The jobs for the ticked items are in the ✦ AI view.
+  await button("More actions for the selected files").click();
+  await page.getByRole("menuitem", { name: "Ask AI…" }).click();
+  await button("Read statements").click();
   await page.waitForURL(/analysis\/documents/);
-  await page.getByText("completed", { exact: true }).waitFor();
+  await page.getByRole("status").filter({ hasText: /^Completed$/ }).waitFor();
+  await documents();
   await button("Adjust layout").first().click();
   const layout = page.getByRole("table", { name: "Statement sample" });
   await layout.getByText("Page 1", { exact: true }).waitFor();
@@ -82,7 +88,7 @@ try {
   assert.match(await footer.innerText(), /possible footer/);
   assert.equal(await footer.getByRole("button").count(), 0, "Loose page text cannot be a header");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  const accepted = page.getByText("Decision · accepted", { exact: true });
+  const accepted = page.locator(".di-review [role=status]").filter({ hasText: /^Accepted$/ });
   await button("Repair").click();
   if (!initial.count) {
     await button("Needs more sources").click();
@@ -101,20 +107,24 @@ try {
   await page.locator(".pdf-hl--focus").first().waitFor();
   await page.goBack();
   await accepted.waitFor();
-  await button("EV-0002 · v1").first().click();
+  await button("Add filter").click();
+  await page.getByRole("checkbox", { name: "EV-0002 · v1" }).click();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /승인/ }).first().click();
   if (!initial.count) await button("Accept transaction").click();
   await accepted.waitFor();
-  await page.getByText("1 of 4 transactions reviewed", { exact: true }).waitFor();
-  await page.getByText("1 of 2 transactions reviewed", { exact: true }).waitFor();
-  await page.getByRole("combobox", { name: "Review status" }).click();
-  await page.locator(".ant-select-item-option-content").filter({ hasText: "Awaiting review" }).first().click();
+  await documents();
+  await page.getByText("1 of 4 transactions", { exact: true }).waitFor();
+  await page.getByText("1 of 2 transactions", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /^Review status: / }).click();
+  await page.getByRole("menuitem", { name: /^Awaiting review/ }).click();
   await page.waitForURL(/status=pending/);
   await page.getByRole("button", { name: /승인/ }).first().waitFor({ state: "hidden" });
   await button("Refund").waitFor();
 
   // An alternative interpretation may change the proposal, never the existing decision.
   const priorJob = new URL(page.url()).searchParams.get("job");
+  await documents();
   await button("Adjust layout").first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Default currency").fill("USD");
@@ -128,23 +138,24 @@ try {
   assert.equal(await button("Accept transaction").count(), 0);
   console.log("PASS adjusted layout shows a changed proposal and preserves the accepted currency");
 
-  await page.getByRole("link", { name: "Accepted transactions" }).click();
+  await page.getByRole("tab", { name: "Transactions" }).click();
   const table = page.getByRole("table", { name: "Accepted transactions" });
   await table.waitFor();
-  await page.getByText("220.2500", { exact: true }).waitFor();
+  await page.getByRole("group", { name: "Totals" }).getByText("220.25", { exact: true }).waitFor();
   const list = await get(path);
   assert.equal(list.count, 2);
   assert.deepEqual(list.rows.map((r) => r.position).sort(), ["PDF p. 1", "거래!C2"]);
-  const stamps = table.locator(".di-review-stamp");
-  assert.equal(await stamps.count(), 2);
-  for (const [index, record] of list.rows.entries()) {
+  for (const record of list.rows) {
     if (!initial.count) assert.equal(record.reviewer, DEMO_USERNAME);
-    const stamp = stamps.nth(index);
+    await page.locator(`#transaction-row-${record.id}`).click();
+    const stamp = page.locator(".ws-right .di-review-stamp");
+    await stamp.locator(`time[datetime="${record.reviewed_at}"]`).waitFor();
     assert.equal(await stamp.locator("time").getAttribute("datetime"), record.reviewed_at);
     if (record.reviewer) assert.equal(await stamp.locator("bdi").innerText(), record.reviewer);
     else assert.match(await stamp.innerText(), /Reviewer unavailable/);
   }
-  await button("Private CSV").click();
+  await button("More actions for found items").click();
+  await page.getByRole("menuitem", { name: "Private CSV" }).click();
   const [download] = await Promise.all([page.waitForEvent("download"), button("Download CSV").click()]);
   assert.equal(download.suggestedFilename(), "private-transactions.csv");
   const csv = await readFile(await download.path(), "utf8");
@@ -159,6 +170,19 @@ try {
   const cell = page.locator("mark.src-hl--focus").first();
   await cell.waitFor();
   assert.equal(await cell.innerText(), "10.25");
+  // A linked cell must remain visible as the reader side panels and header reflow.
+  for (const width of [390, 320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForFunction(() => {
+      const mark = document.querySelector("mark.src-hl--focus");
+      const visible = mark?.closest(".src-pane__body")?.getBoundingClientRect();
+      const bounds = mark?.getBoundingClientRect();
+      const title = document.querySelector(".page-title")?.getBoundingClientRect();
+      const lead = document.querySelector(".page-lead")?.getBoundingClientRect();
+      return bounds && visible && bounds.left >= visible.left && bounds.right <= visible.right &&
+        title && lead && lead.left >= title.left && lead.right <= title.right;
+    }, null, { timeout: 5000 });
+  }
   const formula = page.getByRole("button", { name: "=10+5", exact: true });
   await formula.waitFor();
   const formulaCell = page.getByRole("cell").filter({ has: formula });
@@ -194,11 +218,20 @@ try {
   await page.goBack();
   await table.waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("heading", { name: "Accepted transactions" }).waitFor();
-  await page.locator(".ant-select").filter({ has: page.getByLabel("Source document") }).first().click();
-  await page.locator(".ant-select-item-option-content").filter({ hasText: "EV-0001" }).first().click();
+  // The open transaction takes the whole narrow screen until the reviewer returns to the list.
+  await button("Hide right panel").click();
+  await table.waitFor();
+  await button("Add filter").click();
+  await page.getByRole("checkbox", { name: /^EV-0001/ }).click();
+  await page.keyboard.press("Escape");
   await page.waitForURL(/version=/);
-  await page.getByText("210.0000", { exact: true }).waitFor();
+  await page.getByText("1 accepted", { exact: true }).waitFor();
+  const showDetails = button("Show Transaction and totals");
+  if (await showDetails.isVisible()) await showDetails.click();
+  await page.getByRole("tab", { name: "Totals", exact: true }).click();
+  await page.getByRole("region", { name: "Reconciled transaction totals by currency" })
+    .getByText("210.00", { exact: true }).first().waitFor();
+  await button("Hide right panel").click();
   assert.equal(await table.getByRole("link").count(), 1);
   await table.getByRole("link", { name: /EV-0001/ }).click();
   await page.locator(".pdf-hl--focus").first().waitFor();
@@ -276,7 +309,7 @@ try {
     if (before.run.details.included_hidden.length) await changeVisibility(false);
     await changeVisibility(true);
     await page.setViewportSize({ width: 390, height: 844 });
-    await button("Show Pages and passages").waitFor();
+    await button("Show Passages").waitFor();
     await button("Show Passage and details").waitFor();
     assert(await button("2025-03-01").evaluate((cell) => {
       const grid = cell.closest(".src-pane__body").getBoundingClientRect();

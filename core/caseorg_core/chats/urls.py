@@ -3,7 +3,7 @@
 from django.urls import path
 
 from . import (api, api_across, api_anchors, api_appearances, api_assist, api_case_suggest, api_colours, api_compare, api_compare_store,
-               api_excerpts, api_groups, api_languages, api_marks, api_media, api_mentions, api_profiles, api_purview, api_review, api_timeline,
+               api_excerpts, api_format_check, api_groups, api_languages, api_marks, api_media, api_mentions, api_profiles, api_purview, api_review, api_scopes, api_sections, api_timeline,
                api_transcripts, api_translations)
 
 P = "proceedings/<slug:code>/chats"
@@ -15,8 +15,13 @@ urlpatterns = [
     path(f"{P}/reviews/<int:pk>/people", api_colours.review_person),
     path(f"{P}/reviews", api_review.reviews),
     path(f"{P}/reviews/<int:pk>", api_review.review),
+    path(f"{P}/reviews/<int:pk>/sections/<int:section_id>", api_sections.section),
+    path(f"{P}/index", api_sections.index),
+    path(f"{P}/scopes", api_scopes.scopes),
+    path(f"{P}/scopes/<int:scope_id>", api_scopes.scope),
     path("chats/profiles", api_profiles.profile_list),
     path("chats/profiles/<slug:key>", api_profiles.profile_detail),
+    path("chats/check-format", api_format_check.check_format),
     path("chats/import", api.import_chat_files),
     path("chats/import-path", api.import_chat_path),
     path("chats/import-folder", api.import_folder),

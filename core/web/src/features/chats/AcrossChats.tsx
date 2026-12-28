@@ -1,14 +1,19 @@
 import { CombinedEvidence, type useCombinedSelection } from "./CombinedEvidence";
 import { useMemo, useState } from "react";
-import { Alert, Button, Checkbox, Input, Pagination, Select, Spin } from "antd";
+import { Alert, App as AntApp, Button, Checkbox, Input, Pagination, Select, Spin } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { chatsUrl, chatUrl } from "@caseorg/ui/links/urls";
+import { chatsUrl, chatTimelineUrl, chatUrl } from "@caseorg/ui/links/urls";
+import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
+import { ColumnWidthOutlined, CopyOutlined, MessageOutlined } from "@caseorg/ui/icons";
+import { Toolbar } from "@caseorg/ui/shell/parts";
+import { privateLabel } from "./privateColumns";
 import { PersonFilter, personNames } from "./PersonFilter";
 import { matchedText } from "./ReviewMatches";
 import { plural } from "./format";
+import "./review.css";
 
 type Chat = { key: string; title: string } & (
   { review: number; revision: number } | { label: string; v: number; gen: number }
@@ -31,6 +36,9 @@ export function acrossUrl(code: string, people: string[] = []) {
   return chatsUrl(code) + "?" + params;
 }
 
+/** The chat's column name in the side-by-side timeline. */
+const columnOf = (chat: Chat) => "review" in chat ? privateLabel(chat.review) : chat.label;
+
 const source = (chat: Chat) => "review" in chat ? "Private import" : `Filed · ${chat.label}`;
 
 export function AcrossChats({ code, people, selection }: {
@@ -40,6 +48,7 @@ export function AcrossChats({ code, people, selection }: {
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { message } = AntApp.useApp();
   const { chats = [], q = "", page = 1 } = location.state?.across ?? {};
   const filters: Search = { chats, people, q, page };
   const [text, edit] = useState<string>(q);
@@ -60,36 +69,36 @@ export function AcrossChats({ code, people, selection }: {
   const options = useMemo(() => {
     const palette = new Map(colours.data?.map(p => ["p" + p.id, p.colour]));
     return (catalog?.people ?? []).map(p => ({
-      value: p.value, label: p.label, colour: palette.get(p.value),
+      value: p.value, label: p.label, colour: palette.get(p.value), count: p.count,
       detail: [...p.aliases, plural(p.chats, "chat"), plural(p.count, "message")].join(" · "),
     })).sort((a, b) => a.label.localeCompare(b.label));
   }, [catalog, colours.data]);
   const participants = new Map(options.map(o => [o.value, o]));
   return <section className="review-pane across-chats">
-    <div className="chat-pad review-tools">
-      <div className="review-heading">
-        <strong>Search across chats</strong>
-        <span className="muted">{data && `${plural(data.total, "message")} in ${plural(data.matched, "chat")}`}</span>
-        {!!(people.length || chats.length || q) && <Button size="small" type="link" onClick={() => {
-          edit(""); update({ people: [], chats: [], q: "" });
-        }}>Clear filters</Button>}
-      </div>
-      <div className="across-controls">
-        <PersonFilter options={options} value={people} onChange={keys => update({ people: keys })} />
-        <Select mode="multiple" aria-label="Choose chats" placeholder="All chats" allowClear
-          maxTagCount="responsive" showSearch={{ optionFilterProp: "label" }}
-          options={catalog?.chats.map(c => ({ value: c.key, label: `${c.title} · ${source(c)}` }))}
-          value={chats} onChange={keys => update({ chats: keys })} />
-        <Input.Search placeholder="Search messages" aria-label="Search across chat messages"
-          maxLength={300} allowClear value={text} onChange={e => edit(e.target.value)}
-          onSearch={term => update({ q: term.trim() })} />
-      </div>
-      {data && !!people.length && <strong>{personNames(options, people)}</strong>}
-      <span className="muted chat-small">Your private imports and visible filed chats. Blocked sections and flagged evidence are excluded.</span>
-      <CombinedEvidence code={code} groups={selection.groups} change={selection.change} />
+    <Toolbar>
+      <h2 className="chat-title">Search across chats</h2>
+      <span className="muted num">{data && `${plural(data.total, "message")} in ${plural(data.matched, "chat")}`}</span>
+    </Toolbar>
+    <div className="across-controls">
+      <Input.Search placeholder="Search messages" aria-label="Search across chat messages"
+        maxLength={300} allowClear value={text} onChange={e => edit(e.target.value)}
+        onSearch={term => update({ q: term.trim() })} />
+      <PersonFilter options={options} value={people} onChange={keys => update({ people: keys })} />
+      <Select mode="multiple" aria-label="Choose chats" placeholder="All chats" allowClear
+        maxTagCount="responsive" showSearch={{ optionFilterProp: "label" }}
+        options={catalog?.chats.map(c => ({ value: c.key, label: `${c.title} · ${source(c)}` }))}
+        value={chats} onChange={keys => update({ chats: keys })} />
+      {!!(people.length || chats.length || q) && <Button type="text" onClick={() => {
+        edit(""); update({ people: [], chats: [], q: "" });
+      }}>Clear filters</Button>}
     </div>
+    <p className="chat-filterbar">
+      {data && !!people.length && <b>{personNames(options, people)}</b>}
+      <span>Your private imports and visible filed chats. Blocked sections and flagged evidence are excluded.</span>
+    </p>
     {(isPending || isPlaceholderData) && <Spin />}
     {error && <Alert type="error" title={error.message} />}
+    <div className="chat-stage">
     {data && <div className="review-scroll" key={location.key}>
       {!data.groups.length && <p className="chat-pad">No messages match these filters.</p>}
       {data.groups.map(chat => {
@@ -107,22 +116,41 @@ export function AcrossChats({ code, people, selection }: {
             const person = participants.get(row.person);
             const target = "review" in chat ? chatsUrl(code) + `?review=${chat.review}&msg=${row.seq}`
               : chatUrl(code, chat.label, { v: chat.v, gen: chat.gen, msg: row.seq });
+            // Side by side: this chat first, then the other chats in these results (at most four).
+            const columns = [columnOf(chat), ...data.groups.map(columnOf).filter(c => c !== columnOf(chat))].slice(0, 4);
             return <article key={row.seq} data-selected={selected.has(row.seq)}>
-              <div className="chat-bubble review-bubble" data-side={row.owner ? "right" : "left"} data-colour={person?.colour}>
-                <header><Checkbox checked={selected.has(row.seq)}
+              <ContextMenu label={`Actions for message ${row.seq} in ${chat.title}`} items={() => [
+                { key: "open", label: "Open in chat", icon: <MessageOutlined />, onSelect: () => navigate(target) },
+                { key: "side", label: "Open in side-by-side timeline", icon: <ColumnWidthOutlined />,
+                  onSelect: () => navigate(chatTimelineUrl(code, { sources: columns, msg: `0:${row.seq}` })) },
+                { type: "divider" as const },
+                { key: "select", label: selected.has(row.seq) ? "Unselect message" : "Select message",
+                  onSelect: () => selection.toggle(chat.key, reading, [row.seq], !selected.has(row.seq)) },
+                { key: "copy", label: "Copy text", icon: <CopyOutlined />, onSelect: () =>
+                  navigator.clipboard.writeText(`[${row.time}] ${row.sender}: ${row.body}`).then(
+                    () => message.success("Text copied"), () => message.error("Could not copy the text")) },
+              ]}>
+              <div className="chat-msg review-bubble" data-side={row.owner ? "right" : "left"}>
+                <Checkbox checked={selected.has(row.seq)}
                   aria-label={`Select message ${row.seq} from ${chat.title}`}
                   onChange={e => selection.toggle(chat.key, reading, [row.seq], e.target.checked)} />
-                  <strong>{person?.label || row.sender}</strong>
-                  {person?.label !== row.sender && <span>· {row.sender}</span>}<time>{row.time}</time>
+                <header className="chat-head">
+                  <strong className="chat-sender">{person?.label || row.sender}</strong>
+                  {person?.label !== row.sender && <span>{row.sender}</span>}<time className="num">{row.time}</time>
+                  <RefLink to={target}>Open in chat</RefLink>
                 </header>
-                <div className="chat-text" dir="auto">{matchedText(row.body, q)}</div>
-                <RefLink to={target}>Open in chat</RefLink>
+                <div className="chat-body"><div className="chat-bubble" data-colour={person?.colour}>
+                  <div className="chat-text" dir="auto">{matchedText(row.body, q)}</div>
+                </div></div>
               </div>
+              </ContextMenu>
             </article>;
           })}
         </section>;
       })}
     </div>}
+    <CombinedEvidence code={code} groups={selection.groups} change={selection.change} />
+    </div>
     {data && <Pagination size="small" className="chat-side-pad" hideOnSinglePage showSizeChanger={false}
       current={page} pageSize={data.page_size} total={data.total} onChange={p => update({ page: p })} />}
   </section>;

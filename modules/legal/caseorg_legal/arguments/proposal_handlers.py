@@ -14,8 +14,11 @@ from caseorg_core.ai.services.proposals import (
     register_proposal_handler,
 )
 from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.citations.models import Anchor
 from caseorg_core.review import policy
 from caseorg_legal.arguments import services as argument_services
+from caseorg_legal.arguments import evidence_link_proposals
+from caseorg_legal.arguments.evidence_link_proposals import propose_evidence_use  # noqa: F401
 from caseorg_legal.arguments.models import Argument, EvidenceUse
 
 
@@ -80,6 +83,10 @@ def _accept_argument(user, proceeding: Proceeding, payload: dict[str, Any]) -> t
 def _validate_evidence_use(
     user, proceeding: Proceeding, payload: dict[str, Any], *, destination=policy.LOCAL_AI, privilege_override=None
 ) -> dict[str, Any]:
+    if isinstance(payload, evidence_link_proposals.BasisPayload):
+        return dict(payload)
+    if evidence_link_proposals.MARKER in payload or payload.get("proposition_id"):
+        raise ProposalError("Create a proposition proposal through the exact-passage linking service.", 400)
     claim_local_id = str(payload.get("claim_local_id") or "").strip()
     if not claim_local_id:
         raise ProposalError("claim_local_id is required.", 400)
@@ -89,6 +96,13 @@ def _validate_evidence_use(
     anchor = check_anchor_permitted(
         user, proceeding, payload.get("anchor_id"), destination=destination, privilege_override=privilege_override
     )
+
+    # Same passage identity as create_use, including equivalent selections with different anchor ids.
+    if anchor.segments and anchor.kind in (Anchor.Kind.TEXT, Anchor.Kind.REGION) and argument_services.visible_uses(
+        proceeding, claim__local_id=claim_local_id, anchor__version_id=anchor.version_id,
+        anchor__kind=anchor.kind, anchor__segments=anchor.segments, anchor__description=anchor.description,
+    ):
+        raise ProposalError("This passage is already linked to that target.", 409)
 
     role = str(payload.get("role") or payload.get("direction") or EvidenceUse.Direction.SUPPORTS).strip()
     if role not in EvidenceUse.Direction.values:
@@ -140,4 +154,8 @@ def register_legal_proposal_handlers() -> None:
         Proposal.Kind.EVIDENCE_USE,
         validate=_validate_evidence_use,
         accept=_accept_evidence_use,
+        accept_review=evidence_link_proposals.accept_review,
+        render_review=evidence_link_proposals.render_review,
+        resolve_review_result=evidence_link_proposals.resolve_review_result,
+        prepare_reviews=evidence_link_proposals.prepare_reviews,
     )

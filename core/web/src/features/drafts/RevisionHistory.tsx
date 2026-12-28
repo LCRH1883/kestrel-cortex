@@ -1,4 +1,4 @@
-import { DownloadOutlined, EyeOutlined } from "@ant-design/icons";
+import { DownloadOutlined, EyeOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Spin } from "antd";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
@@ -8,6 +8,7 @@ import { LIST_ROW_SELECTOR, ListRow, PanelSection } from "@caseorg/ui/shell/part
 import { draftsApi, type RevisionSummary } from "./draftsApi";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { saveFile } from "../downloads/saveFile";
 
 interface Props {
   code: string;
@@ -35,11 +36,6 @@ export function RevisionHistory({ code, draftId, format = "markdown", canReopen,
     staleTime: Infinity,
   });
   const { bind, menu } = useContextMenuAt();
-  const download = (href: string) => {
-    const a = document.createElement("a");
-    a.href = href;
-    a.click();
-  };
   const revisionMenu = (r: RevisionSummary): ContextMenuItem[] => [
     { key: "preview", label: "Preview and actions", icon: <EyeOutlined />, onSelect: () => setSelected(r.number) },
     { type: "divider" },
@@ -47,7 +43,7 @@ export function RevisionHistory({ code, draftId, format = "markdown", canReopen,
       key: "download",
       label: `Download .${word ? "docx" : "md"}`,
       icon: <DownloadOutlined />,
-      onSelect: () => download(draftsApi.downloadUrl(code, draftId, r.number)),
+      onSelect: () => saveFile(draftsApi.downloadUrl(code, draftId, r.number)),
     },
     ...(word && r.frozen_pdf
       ? [
@@ -55,13 +51,13 @@ export function RevisionHistory({ code, draftId, format = "markdown", canReopen,
             key: "pdf",
             label: "Download frozen PDF",
             icon: <DownloadOutlined />,
-            onSelect: () => download(draftsApi.pdfUrl(code, draftId, r.number)),
+            onSelect: () => saveFile(draftsApi.pdfUrl(code, draftId, r.number)),
           },
         ]
       : []),
   ];
 
-  if (revisions.isPending) return <Spin style={{ margin: 12 }} />;
+  if (revisions.isPending) return <div className="u4-pad"><Spin /></div>;
   if (revisions.isError) {
     return <Alert type="error" banner title="Could not load revisions" description={revisions.error.message} />;
   }
@@ -100,26 +96,25 @@ export function RevisionHistory({ code, draftId, format = "markdown", canReopen,
             <>
               <div className="u4-actions">
                 <Button
-                  size="small"
                   type="primary"
                   disabled={detail.data.read_only || !canReopen}
                   onClick={() => onReopen(detail.data.content, selected)}
                 >
                   Reopen in editor
                 </Button>
-                <Button size="small" onClick={() => onCopy(selected)} disabled={detail.data.read_only}>
+                <Button onClick={() => onCopy(selected)} disabled={detail.data.read_only}>
                   Save as a separate {word ? "draft" : "note"}
                 </Button>
                 <Button
-                  size="small"
                   icon={<DownloadOutlined />}
                   href={draftsApi.downloadUrl(code, draftId, selected)}
+                  download
                   disabled={detail.data.read_only}
                 >
                   .{word ? "docx" : "md"}
                 </Button>
                 {word && detail.data.revision.frozen_pdf && (
-                  <Button size="small" icon={<DownloadOutlined />} href={draftsApi.pdfUrl(code, draftId, selected)}>
+                  <Button icon={<DownloadOutlined />} href={draftsApi.pdfUrl(code, draftId, selected)} download>
                     Frozen PDF
                   </Button>
                 )}
@@ -127,7 +122,9 @@ export function RevisionHistory({ code, draftId, format = "markdown", canReopen,
               <p className="muted u4-p">
                 {canReopen
                   ? "Reopening loads this revision in the editor. The next save creates a new revision."
-                  : "Finish saving or resolving changes before reopening a revision."}
+                  : word
+                    ? "Open the browser editor in Editing mode and finish any pending changes before reopening a revision."
+                    : "Finish saving or resolving changes before reopening a revision."}
               </p>
               <div className="u4-rev-preview">
                 {word ? (

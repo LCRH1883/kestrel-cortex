@@ -77,7 +77,7 @@ def event_links(request, code, event_id):
         if (type(loc.get("start")) is int and type(loc.get("end")) is int
                 and any(start <= loc["start"] < loc["end"] <= end
                         for start, end in segments[(anchor.run_id, loc.get("block_id"))])):
-            names.append({"party": mention.party.display_name, "label": anchor.version.evidence_item.label,
+            names.append({"id": mention.pk, "party": mention.party.display_name, "label": anchor.version.evidence_item.label,
                           "version": anchor.version.number, "page": anchor.page_start, "anchor": anchor.pk})
     item_ids = {anchor.version.evidence_item_id for anchor in by_anchor.values()}
     index = OriginIndex.for_request(proceeding) if item_ids else None

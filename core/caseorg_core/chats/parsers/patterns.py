@@ -27,7 +27,7 @@ AMPM_WORDS = {
 
 def _ampm_alternation() -> str:
     words = sorted({w for ws in AMPM_WORDS.values() for w in ws}, key=len, reverse=True)
-    return "(?:" + "|".join(regex.escape(w).replace(" ", SPACE) for w in words) + ")"
+    return "(?:" + "|".join(SPACE.join(map(regex.escape, w.split(" "))) for w in words) + ")"
 
 
 AMPM = _ampm_alternation()
@@ -43,7 +43,8 @@ def _month_alternation() -> str:
 
 # Bounded pieces. Dates are captured loosely here; their order is resolved per file (dates.py).
 PIECES = {
-    "date": r"(?P<date>\d{1,4}(?:[./\-]" + SPACE + r"?|" + SPACE + r")\d{1,2}(?:[./\-]" + SPACE + r"?|" + SPACE
+    "date": r"(?P<date>\d{4}년" + SPACE + r"?\d{1,2}월" + SPACE + r"?\d{1,2}일|" + _month_alternation()
+            + SPACE + r"\d{1,2}," + SPACE + r"\d{4}|\d{1,4}(?:[./\-]" + SPACE + r"?|" + SPACE + r")\d{1,2}(?:[./\-]" + SPACE + r"?|" + SPACE
             + r")\d{1,4}\.?)",
     "time": r"(?P<time>(?:" + AMPM + SPACE + r"?)?\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:" + SPACE + r"?" + AMPM + r")?)",
     "sender": r"(?P<sender>[^\n]{1,200}?)",

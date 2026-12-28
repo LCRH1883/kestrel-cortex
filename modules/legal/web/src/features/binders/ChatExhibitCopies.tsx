@@ -1,4 +1,4 @@
-import { WarningOutlined } from "@ant-design/icons";
+import { WarningOutlined } from "@caseorg/ui/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Alert, Table } from "antd";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import {
 } from "@caseorg/core-web/features/chats/exhibits/exhibit";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { chatUrl, evidenceUrl } from "@caseorg/ui/links/urls";
-import { Toolbar } from "@caseorg/ui/shell/parts";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 import {
   COPIES_PAGE_SIZE,
@@ -45,15 +45,7 @@ export function ChatExhibitCopies({ code }: { code: string }) {
   const changed = rows.filter((r) => r.warnings.length > 0).length;
   return (
     <>
-      <Toolbar>
-        <strong>Exhibit copies of chats</strong>
-        <span className="muted num">{copies.data ? `${copies.data.count} made in ${code}` : ""}</span>
-        {changed > 0 && (
-          <span className="u4-copy-changed">
-            <WarningOutlined aria-hidden /> {changedWords(changed, rows.length)}
-          </span>
-        )}
-      </Toolbar>
+      {changed > 0 && <p className="bl-lookup-line"><StatusChip tone="warn">{changedWords(changed, rows.length)}</StatusChip></p>}
       <div className="u4-scroll">
         {copies.isError && (
           <Alert type="error" banner title="Could not load the exhibit copies" description={String(copies.error)} />
@@ -148,9 +140,7 @@ export function ChatExhibitCopies({ code }: { code: string }) {
               width: 150,
               render: (_, r) =>
                 r.warnings.length > 0 ? (
-                  <span className="u4-copy-changed">
-                    <WarningOutlined aria-hidden /> {warningWords(r.warnings.length)}
-                  </span>
+                  <StatusChip tone="warn">{warningWords(r.warnings.length)}</StatusChip>
                 ) : (
                   <span className="muted">As when made</span>
                 ),

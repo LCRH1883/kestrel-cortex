@@ -12,6 +12,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
+from caseorg_core.documents import scope
 from caseorg_core.documents.models import Acquisition, EvidenceItem
 from caseorg_core.review.models import ItemTag, Tag
 
@@ -86,7 +87,10 @@ def _apply_item_tags(user, proceeding, label: str, tag_names: list[str]) -> list
     clean_tags = normalize_tags(tag_names)
     if not clean_tags or not label:
         return []
-    item = EvidenceItem.objects.filter(label=label).first()
+    if proceeding is not None:
+        item = scope.find_item(proceeding, label)
+    else:
+        item = EvidenceItem.objects.filter(proceeding__isnull=True, label=label).first()
     if item is None:
         return []
     applied: list[str] = []
@@ -387,7 +391,7 @@ def _import_selected(
         from ..services import sent_folders
 
         if sent_folders.is_sent_key(account, state_folder):
-            sent_folders.mark_sent(row["label"] for row in skipped)
+            sent_folders.mark_sent(account, state_folder, [row["remote_id"] for row in skipped])
         return {
             "account_id": account.id,
             "folder": resolved_folder,
@@ -561,7 +565,7 @@ def _import_selected(
 
     if sent_mail:
         # Includes messages first archived from another folder (e.g. a copy sent to yourself).
-        sent_folders.mark_sent(row["label"] for row in imported + skipped)
+        sent_folders.mark_sent(account, state_folder, [row["remote_id"] for row in imported + skipped])
 
     state.last_uid = max_uid
     state.last_synced_at = timezone.now()

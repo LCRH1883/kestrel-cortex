@@ -14,6 +14,7 @@ urlpatterns = [
     path("legislation/provinces/catalogue", api.province_catalogue),
     path("legislation/provinces/catalogue/refresh", api.province_catalogue_refresh),
     path("legislation/provinces/import", api.province_import),
+    path("legislation/provinces/upload/preview", api.province_upload, {"preview": True}),
     path("legislation/provinces/upload", api.province_upload),
     path("legislation/sections/<int:section_id>", api.section_detail),
     path("proceedings/<slug:code>/legislation/search", api.search),

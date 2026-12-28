@@ -1,4 +1,4 @@
-import { SoundOutlined } from "@ant-design/icons";
+import { SoundOutlined } from "@caseorg/ui/icons";
 import { Alert } from "antd";
 import { ListRow } from "@caseorg/ui/shell/parts";
 import type { ChatRef } from "../api";

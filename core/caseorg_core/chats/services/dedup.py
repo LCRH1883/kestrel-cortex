@@ -34,7 +34,7 @@ def mark(columns, rows) -> dict[tuple[int, int], dict]:
     take part, and only a copy that has a time (so it has a place in the timeline) is pointed at. Of several
     earlier copies the leftmost column wins.
     """
-    teams = [c for c in columns if c.source.platform == Platform.TEAMS and c.run_id is not None]
+    teams = [c for c in columns if c.source is not None and c.source.platform == Platform.TEAMS and c.run_id is not None]
     if len(teams) < 2:
         return {}
     col_of = {c.run_id: c.col for c in teams}

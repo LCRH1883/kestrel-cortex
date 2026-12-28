@@ -135,7 +135,13 @@ class Section(models.Model):
     text_sha = models.CharField(max_length=64, blank=True, help_text="sha256 of text")
     order = models.PositiveIntegerField(default=0)
     anchor = models.CharField(max_length=120, blank=True)
+    # Legacy readers treat this flag as covering both repeal and a retained older copy.
+    # Use explicitly_repealed for a statement about the status of the section.
     repealed = models.BooleanField(default=False)
+    missing_from_source = models.BooleanField(
+        default=False, db_default=False,
+        help_text="Kept for a pin or note after the label disappeared from a later import",
+    )
     search = SearchVectorField(null=True, editable=False)
 
     class Meta:
@@ -145,6 +151,10 @@ class Section(models.Model):
             GinIndex(fields=["search"], name="legislation_section_fts"),
             models.Index(fields=["instrument", "order"], name="legislation_section_order"),
         ]
+
+    @property
+    def explicitly_repealed(self) -> bool:
+        return self.repealed and not self.missing_from_source
 
     def __str__(self) -> str:
         return f"{self.instrument.code} {self.label}"

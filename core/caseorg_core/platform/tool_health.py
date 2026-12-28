@@ -42,7 +42,7 @@ def _file_check() -> dict:
     """Check the same classifier used for uploads, including the local magic database."""
     from caseorg_core.documents import media_type
 
-    source = tools.status("file") if media_type.USE_FILE_COMMAND else {
+    source = tools.status("file") if media_type.uses_command() else {
         "detail": "libmagic", "path": None, "version": None,
     }
     try:

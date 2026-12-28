@@ -27,6 +27,68 @@ def start(client, *versions):
     return f"{BASE}/{pk}", DocumentJobItem.objects.filter(job_id=pk).order_by("id")
 
 
+def _horizontal_statement():
+    from fpdf import FPDF
+
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    for day, label, amount, balance in (
+        (1, "Studio deposit", "70.00", "1070.00"),
+        (3, "Service fee", "-12.50", "1057.50"),
+    ):
+        pdf.add_page()
+        for y in (15, 36, 56):
+            pdf.line(10, y, 195, y)
+        for x in (10, 195):
+            pdf.line(x, 15, x, 56)
+        for y, text in ((20, "Operation"), (24, "date"), (28, "Booked")):
+            pdf.text(12, y, text)
+        for x, label_text in zip((12, 45, 102, 147, 170), ("date", "Details", "Account", "Amount", "Balance")):
+            pdf.text(x, 32, label_text)
+        for x, text in zip((12, 45, 102, 147, 170), (f"2026-04-{day:02}", label, "Synthetic 1", amount, balance)):
+            pdf.text(x, 42, text)
+        pdf.text(12, 48, f"2026-04-{day + 1:02}")
+        pdf.text(45, 48, "Separate memo with 21.75")
+        pdf.text(45, 70, "Closing balance 1057.50")
+    return bytes(pdf.output())
+
+
+@pytest.mark.parametrize(("convention", "directions"), [
+    ("credit_increases", ["credit", "debit"]),
+    ("debit_increases", ["debit", "credit"]),
+    (None, ["", ""]),
+])
+def test_horizontal_statement_uses_signed_amount_with_explicit_convention(user, client, convention, directions):
+    version = ingest(user, _horizontal_statement(), "synthetic-signed.pdf")
+    reading = process(version)
+    assert reading.status == "ready"
+    options = {"currency": "PLN"}
+    if convention:
+        options["convention"] = convention
+    response = client.post(BASE, {
+        "request_id": str(uuid4()), "sources": [
+            {"label": version.evidence_item.label, "version": version.number, "options": options},
+        ],
+    }, format="json")
+    assert response.status_code == 202, response.content
+    pk = response.json()["id"]
+    execute(DocumentJobItem.objects.get(job_id=pk).pk)
+    rows = client.get(f"{BASE}/{pk}/results").json()["rows"]
+    assert len(rows) == 2
+    for row, expected in zip(rows, (
+        ("2026-04-01", "2026-04-02", "Studio deposit", "70.00", "1070.00"),
+        ("2026-04-03", "2026-04-04", "Service fee", "-12.50", "1057.50"),
+    ), strict=True):
+        date, booked, description, quote, balance = expected
+        values = row["values"]
+        assert (values["date"], values["posting_date"], values["description"]) == (date, booked, description)
+        assert (values["amount"], values["balance"], values["currency"]) == (quote.lstrip("-"), balance, "PLN")
+        cell = row["cells"][values["column"]]
+        block = reading.blocks.get(pk=row["block"])
+        assert cell["value"] == block.text[cell["start"]:cell["end"]] == quote
+    assert [row["values"]["direction"] for row in rows] == directions
+
+
 @pytest.mark.parametrize("ruled", [True, False])
 def test_statements_and_decisions(user, client, ruled, settings):
     versions = [ingest(user, data, name) for data, name in [

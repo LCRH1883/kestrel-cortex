@@ -5,7 +5,8 @@ from __future__ import annotations
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.extraction.pdf import normalize_for_search
 
-from .models import Application, ApplicationRequest, OrderTerm
+from . import pinpoints
+from .models import Application, ApplicationRequest
 
 _QUOTES = "\"'“”‘’「」『』"
 
@@ -75,11 +76,10 @@ def search_applications(
             }
         )
 
-    terms_qs = OrderTerm.objects.filter(
-        determination__application__proceeding=proceeding
-    ).select_related("determination__application")
+    terms_qs = pinpoints.readable_terms(proceeding).select_related(
+        "determination__application", "determination__order_family", "source_version__family")
     for term in terms_qs:
-        app = term.determination.application
+        app_id = term.determination.application_id
         hay = normalize_for_search(term.exact_text or "")
         if not _matches(hay, normalized, tokens, literal):
             continue
@@ -88,12 +88,12 @@ def search_applications(
             {
                 "kind": "application",
                 "id": f"term-{term.id}",
-                "title": f"{app.title} · Order term #{term.term_number}",
+                "title": f"{pinpoints.belongs_to(term)} · Order term #{term.term_number}",
                 "label": f"{term.get_kind_display()} #{term.term_number} · {term.get_status_display()}",
                 "snippet": (term.exact_text or "")[:240],
-                "url": f"/c/{proceeding.code}/applications/{app.id}",
+                "url": f"/c/{proceeding.code}/applications/{app_id}" if app_id else pinpoints.term_url(proceeding.code, term),
                 "score": score,
-                "application_id": app.id,
+                "application_id": app_id,
                 "order_term_id": term.id,
             }
         )

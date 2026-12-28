@@ -61,8 +61,13 @@ def process(source: ChatSource) -> ExtractionRun:
     return run
 
 
-def source_for(label: str) -> ChatSource:
-    return ChatSource.objects.select_related("version").get(version__evidence_item__label=label)
+def source_for(label: str, proceeding: str | None = None) -> ChatSource:
+    qs = ChatSource.objects.select_related("version").filter(version__evidence_item__label=label)
+    if proceeding == "":
+        qs = qs.filter(version__evidence_item__proceeding__isnull=True)
+    elif proceeding is not None:
+        qs = qs.filter(version__evidence_item__proceeding__code=proceeding)
+    return qs.get()
 
 
 @pytest.fixture
@@ -200,6 +205,29 @@ def test_list_detail_messages_and_original(client, android):
     start, end = original["lines"][0]["bytes"][0], original["lines"][-1]["bytes"][1]
     assert [start, end] == msg["bytes"]
     assert raw[start:end].decode() == "\n".join(ANDROID_LINES[2:5])
+
+
+def test_very_long_first_message_keeps_its_last_line_and_the_next_speaker(client):
+    first = "1/27/25, 9:14 AM - Ana: Delivery list"
+    last = "1/27/25, 9:35 AM - Bo: Confirmed"
+    lines = [first] + [f"배달 목록 {n}" for n in range(2, 843)] + [last]
+    text = "\r\n".join(lines)
+    label = upload(client, text, timezone="UTC", timezone_confirmed="true")["label"]
+    run = process(source_for(label))
+    assert run.status == ExtractionRun.Status.READY, run.error
+    base = chat_base(label)
+    messages = client.get(f"{base}/messages").json()["messages"]
+    assert [(m["sender"], m["lines"]) for m in messages] == [("Ana", [1, 842]), ("Bo", [843, 843])]
+    raw = text.encode()
+    seen = {}
+    for start in (1, 381, 761):
+        page = client.get(f"{base}/original", {"from": start, "to": start + 450}).json()
+        assert page["line_count"] == 843 and len(page["lines"]) <= 400
+        for row in page["lines"]:
+            a, b = row["bytes"]
+            assert raw[a:b].decode() == row["text"]
+            seen[row["no"]] = row["text"]
+    assert list(seen.values()) == lines
 
 
 def test_settings_change_makes_new_generation(client, android):
@@ -541,6 +569,58 @@ def test_settings_change_does_not_overwrite_a_parse_published_meanwhile(client, 
     assert source.message_count == 8
 
 
+def test_empty_reread_keeps_the_last_messages_and_original_lines_until_recovery(client):
+    label = upload(client, S.WHATSAPP_ANDROID_CA, timezone=VAN, timezone_confirmed="true")["label"]
+    base = chat_base(label)
+    first = process(source_for(label))
+    before = client.get(f"{base}/messages").json()
+    original = client.get(f"{base}/original", {"from": 3, "to": 5}).json()
+    assert client.patch(f"{base}/settings", {"profile_key": "sms-exporter"}, format="json").status_code == 200
+    empty = process(source_for(label))
+    assert empty.status == ExtractionRun.Status.NEEDS_REVIEW
+    current = source_for(label)
+    assert current.current_run_id == first.pk and current.message_count == 8
+    assert current.warnings[-1]["code"] == "last_parse_empty"
+    assert current.warnings[-1]["run"] == empty.pk
+    assert client.get(f"{base}/messages").json() == before
+    assert client.get(f"{base}/original", {"from": 3, "to": 5}).json() == original
+    assert client.get(f"{base}/messages", {"gen": empty.generation}).json()["messages"] == []
+    assert client.patch(f"{base}/settings", {"profile_key": "whatsapp-android"}, format="json").status_code == 200
+    good = process(current)
+    current.refresh_from_db()
+    assert current.current_run_id == good.pk and current.warnings == []
+    assert client.get(f"{base}/messages", {"gen": first.generation}).json()["messages"] == before["messages"]
+
+
+@pytest.mark.parametrize("fails_first", [True, False])
+@pytest.mark.parametrize("older_fails", [True, False])
+def test_chat_warning_follows_the_newest_attempt_in_either_completion_order(client, fails_first, older_fails):
+    label = upload(client, S.WHATSAPP_ANDROID_CA, timezone=VAN, timezone_confirmed="true")["label"]
+    source = source_for(label)
+    older = source.version.extraction_runs.get()
+    newer = ExtractionRun.objects.get(pk=imports.reparse(source))
+    bad, good = (older, newer) if older_fails else (newer, older)
+    bad.status = ExtractionRun.Status.RUNNING
+    bad.save(update_fields=["status"])
+    if fails_first:
+        chat_parse._fail(bad, source, "parse", "Interrupted")
+    assert process(source).id == good.pk
+    if not fails_first:
+        chat_parse._fail(bad, source, "parse", "Interrupted")
+    source.refresh_from_db()
+    assert source.current_run_id == good.pk and source.message_count == 8
+    assert source.status == ChatSource.Status.READY
+    if older_fails:
+        assert source.warnings == []
+    else:
+        assert [(w["code"], w["run"]) for w in source.warnings] == [("last_parse_failed", bad.pk)]
+    # A second callback after publication cannot rewrite a completed attempt.
+    prior = source.warnings
+    chat_parse._fail(good, source, "parse", "Already finished")
+    source.refresh_from_db()
+    assert source.warnings == prior
+
+
 def test_failed_reparse_keeps_current_parse(client):
     data = {"files": [SimpleUploadedFile("export.zip", S.whatsapp_zip())], "proceeding": "C1", "timezone": VAN}
     label = client.post("/api/chats/import", data, format="multipart").json()["results"][0]["label"]
@@ -634,7 +714,8 @@ def test_private_review_before_evidence(client, user):
     def change(action, selection, revision):
         return client.post(detail, dict(action=action, selection=selection, revision=revision), format="json")
 
-    for index, action in enumerate(["ignore", "confidential", "restricted"]):
+    assert change("restricted", [2], 0).status_code == 400  # merged into Confidential
+    for index, action in enumerate(["ignore", "confidential", "confidential"]):
         assert change(action, [index + 2], index).status_code == 200
         assert change("preview", [1, index + 2], index + 1).status_code == 409
         assert change("file", [1, index + 2], index + 1).status_code == 409
@@ -660,7 +741,11 @@ def test_private_review_before_evidence(client, user):
     assert "Messages omitted" in text and "the plan" in text
     assert "Running late" not in text and "Caption" not in text
     assert change("restore", [2], 3).status_code == 200
-    assert client.get(detail).data["marks"] == {"3": "confidential", "4": "restricted"}
+    data = client.get(detail).data
+    assert data["marks"] == {"3": "confidential", "4": "confidential"}
+    # Each marking is one section; restoring its only message removed the Ignored one.
+    assert [(s["status"], s["ranges"]) for s in data["sections"]] == [("confidential", [[3, 3]]),
+                                                                      ("confidential", [[4, 4]])]
 
 
 def test_review_requires_explicit_ambiguous_dates(client):

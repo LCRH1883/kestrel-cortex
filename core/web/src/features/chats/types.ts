@@ -1,5 +1,8 @@
 // Mirrors core/caseorg_core/chats/api.py.
 
+import type { AssistLeft } from "./profiles/assistLeftOutWords";
+import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
+
 export type Platform = "whatsapp" | "sms" | "teams" | "kakao" | "other";
 export type SourceStatus = "pending" | "ready" | "needs_review" | "failed";
 export type DateOrder = "" | "ymd" | "dmy" | "mdy";
@@ -12,7 +15,9 @@ export type MessageKind =
   | "call"
   | "location"
   | "poll"
-  | "contact";
+  | "contact"
+  /** Side-by-side timeline only: a folded Confidential / Ignored section of a private import. */
+  | "section";
 export type Direction = "" | "sent" | "received";
 export type Precision = "second" | "minute";
 export type TzStatus = "ok" | "ambiguous" | "nonexistent" | "unparsed";
@@ -159,6 +164,8 @@ export interface ChatChanges {
     tags: number;
     events: number;
     unchanged: boolean;
+    statuses: Exclude<ChangeStatus, "new">[];
+    uses: Pick<EvidenceUse, "id" | "anchor_id" | "claim" | "target" | "direction_label">[];
     new_from_seq: number | null;
     new_to_seq: number | null;
   }[];
@@ -248,6 +255,8 @@ export interface MediaRef {
 }
 
 export interface ChatMessage {
+  /** Out of the case scope (a scope window): shown marked, never found by a search. */
+  scope?: { key: string; status: "excluded" | "not_included"; name: string };
   seq: number;
   block_id: number;
   sent_at: string | null;
@@ -403,6 +412,7 @@ export interface AssistRun {
     activity?: Activity;
     current_tz?: string;
     skipped_chats?: number;
+    left_out?: AssistLeft;
     /** import_grouping: how many chats were in the list that was sent. */
     chats?: number;
   };

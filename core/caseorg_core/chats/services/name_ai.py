@@ -15,7 +15,7 @@ from __future__ import annotations
 from django.db.models import Max
 
 from ..models import ChatAssistRun, ChatMention, ChatMessage, ChatSource
-from . import assist_prompt, name_scan
+from . import assist_left_out, assist_prompt, name_scan
 from .handles import SELF_WORDS
 
 KIND = "name_proposals"
@@ -47,21 +47,25 @@ def prepare(source: ChatSource, skip: set[int] | frozenset = frozenset()) -> dic
     after = _last_seq(source)
     msgs = (ChatMessage.objects.filter(run_id=source.current_run_id, seq__gt=after).exclude(body_text="")
             .order_by("seq").values_list("seq", "sender", "body_text"))
-    lines, size, first, last = [], 0, None, None
+    lines, size, first, last, cut, names = [], 0, None, None, [], 0
     for seq, sender, body in msgs.iterator():
         if seq in skip:
             continue
-        line = f"#{seq} {sender or '(system)'}: {' '.join((body or '').split())[:600]}"
+        line = f"#{seq} {assist_left_out.field(sender) or '(system)'}: {assist_left_out.body(body)[:600]}"
         if lines and size + len(line) > MAX_CHARS:
             break
         lines.append(line)
         size += len(line) + 1
         first, last = first or seq, seq
+        cut += [seq] if assist_left_out.has_order(body) else []
+        names += assist_left_out.has_order(sender)
     if not lines:
         return None
     total = ChatMessage.objects.filter(run_id=source.current_run_id).aggregate(n=Max("seq"))["n"] or 0
-    return {"system": SYSTEM, "prompt": "<messages>\n" + "\n".join(lines) + "\n</messages>",
-            "checks": {"from_seq": first, "to_seq": last, "last_message": total, "sent": len(lines)}}
+    left = assist_left_out.note(cut, names)
+    return {"system": SYSTEM,
+            "prompt": "<messages>\n" + "\n".join(lines) + "\n</messages>" + (assist_left_out.ASK if left else ""),
+            "checks": {**left, "from_seq": first, "to_seq": last, "last_message": total, "sent": len(lines)}}
 
 
 def finish(run: ChatAssistRun, answer: str) -> tuple[dict, list[str], bool]:
@@ -87,7 +91,7 @@ def finish(run: ChatAssistRun, answer: str) -> tuple[dict, list[str], bool]:
         if text is None:
             problems.append("A name pointed at a message that wasn't sent; it was left out.")
             continue
-        at = text.casefold().find(name.casefold()) if len(name) >= 2 else -1
+        at = assist_left_out.find(text, name) if len(name) >= 2 else -1
         if at < 0 or text[at:at + len(name)].casefold() != name.casefold():
             problems.append(f"{name[:40]!r} is not written in message {seq}; it was left out.")
             continue

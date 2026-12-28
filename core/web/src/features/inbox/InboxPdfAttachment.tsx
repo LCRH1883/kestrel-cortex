@@ -1,4 +1,4 @@
-import { ZoomInOutlined, ZoomOutOutlined } from "@ant-design/icons";
+import { ZoomInOutlined, ZoomOutOutlined } from "@caseorg/ui/icons";
 import { Button, Space } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";

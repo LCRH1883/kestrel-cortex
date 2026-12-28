@@ -46,24 +46,24 @@ try {
   await page.waitForURL(/\/c\//);
   const cases = await (await ctx.request.get(BASE + "/api/proceedings")).json();
   assert.ok(cases.find((c) => c.code === "C1")?.is_synthetic, "Only run against the demo case");
+  await page.goto(BASE + "/c/C1/documents");
   // Let the first document finish opening before selecting the demo amendment.
   await details.getByRole("heading").first().waitFor();
-  await page.locator(".reg-title-main", { hasText: /amended notice of civil claim/i }).first().click();
+  await page.locator("#court-documents .cell2-main", { hasText: /amended notice of civil claim/i }).first().click();
   await details.getByRole("heading", { name: /amended notice of civil claim/i }).waitFor();
-  const versions = section("Versions, drafts and files");
-  const events = section("Procedural events");
-  const record = button(events, "Record event / service");
+  const versions = section("Versions");
+  const events = section("Court events");
+  const record = button(events, "Record event");
   await button(versions, "Add amended version").waitFor();
-  await button(versions, "Add draft").waitFor();
   await button(versions, "Compare versions").waitFor();
   await button(section("Filing details"), "Edit filers").waitFor();
   await assertStacked(false);
   await resize.press("Home");
   await assertStacked(true);
 
-  const toggle = versions.getByRole("button", { name: /^Versions, drafts and files/ });
+  const toggle = versions.getByRole("button", { name: /^Versions/ });
   await toggle.press("Enter");
-  await button(versions, "Add draft").waitFor({ state: "hidden" });
+  await button(versions, "Add amended version").waitFor({ state: "hidden" });
   await toggle.press("Space");
   await versions.getByRole("button", { name: /^Actions for version/ }).first().press("Enter");
   await page.getByRole("menuitem", { name: "Rename / edit details…" }).waitFor();
@@ -73,8 +73,12 @@ try {
   await button(dialog, "Cancel").press("Enter");
   await dialog.waitFor({ state: "hidden" });
 
-  const remove = button(details, "Delete document…");
-  await remove.scrollIntoViewIfNeeded();
+  // Adding a draft and deleting the document sit under the panel's ⋯ menu.
+  await panel.getByRole("button", { name: /^(More|Actions)/ }).first().click();
+  await page.getByRole("menuitem", { name: "Add draft…" }).waitFor();
+  await page.getByRole("menuitem", { name: "Delete document…" }).waitFor();
+  await page.keyboard.press("Escape");
+  await record.scrollIntoViewIfNeeded();
   assert.ok(await details.evaluate((el) => el.scrollTop > 0), "Details own the scroll");
   // Ant Design adds the tab position to the focused tab's accessible name.
   const source = panel.getByRole("tab", { name: /Source/ });
@@ -95,7 +99,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await assertStacked(true);
   assert.ok((await panel.boundingBox()).width > 300, "The inspector gets the available work area");
-  const hide = button(panel, "Hide right panel");
+  // One button in the page header shows and hides the panel.
+  const hide = button(page, "Hide right panel");
   const reopen = page.locator('[data-reopen="right"]');
   await source.click();
   await hide.press("Enter");
@@ -104,8 +109,8 @@ try {
   await assertFocused(source);
   await detailsTab.click();
   await hide.press("Enter");
-  await page.locator(".reg-table-wrap").waitFor();
-  await page.locator(".reg-row-selected .reg-title-main").first().click();
+  await page.locator("#court-documents").waitFor();
+  await page.locator("#court-documents [aria-current] .cell2-main, #court-documents [aria-selected=true] .cell2-main").first().click();
   await assertFocused(detailsTab);
   await assertFits(details);
   await page.setViewportSize({ width: 1440, height: 660 });

@@ -1,0 +1,48 @@
+/* The AI settings button and its form (ModelPicker.tsx). */
+.mpick-button.ant-btn {
+  min-width: 0;
+  max-width: 260px;
+}
+.mpick-button.ant-btn:not(:disabled) .ant-btn-icon {
+  color: var(--c-ai);
+}
+.mpick-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mpick {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 280px;
+  max-width: 85vw;
+}
+.mpick-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mpick-field > span,
+.mpick-quiet {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.mpick-option,
+.mpick-fast,
+.mpick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mpick-fast .mpick-quiet {
+  display: block;
+}
+.mpick-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+.mpick-foot .ant-btn {
+  padding: 0;
+}

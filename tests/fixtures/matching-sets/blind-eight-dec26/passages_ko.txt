@@ -1,0 +1,145 @@
+# Synthetic bilingual holdout for independent review.
+
+= q825 holdout cross
+T | 산책로 입구에 쓰러진 나무는 구청에서 직접 치웠다.
+P | report | synthetic author | 2026-01-05 | 산책로의 쓰러진 나무 두 그루를 각각 표시했다. 입구 쪽 나무에는 빨간 띠를, 벤치 옆 나무에는 파란 띠를 둘렀다.
+P | letter | synthetic author | 2026-01-08 | District office employees removed the tree marked in red. The contractor took care of the one in blue.
+N:other | 2 | letter | synthetic author | 2026-01-08 | District office employees removed the tree marked in blue. The contractor took care of the one in red.
+
+= q826 holdout cross
+T | 동물 보호소가 맡긴 담요 중 스무 장만 세탁을 마쳤다.
+P | report | synthetic author | 2026-01-19 | The animal shelter sent twenty-six blankets to the laundry in a single batch marked L-711. The shelter retained its spare bedding.
+P | letter | synthetic author | 2026-01-21 | L-711로 접수한 담요 중 여섯 장은 세탁을 시작하지 못했고 나머지는 모두 세탁을 마쳤습니다.
+N:other | 1 | report | synthetic author | 2026-01-19 | The animal shelter sent twenty-four blankets to the laundry in a single batch marked L-711. The shelter retained six spare blankets.
+
+= q827 holdout cross
+T | 약속한 납기일이 지나서야 도서관에 서가가 도착했다.
+P | report | synthetic author | 2026-01-28 | The supplier and the library agreed that delivery of the shelving was due by the end of January 28. No extension was granted.
+P | letter | synthetic author | 2026-01-30 | 도서관 서가는 1월 28일에 공장에서 출고했고 도서관 현장에는 1월 29일에 도착했습니다. 현장 서명도 받았습니다.
+N:other | 2 | letter | synthetic author | 2026-01-30 | 도서관 서가는 1월 28일에 도서관 현장에 도착했고 설치 작업은 1월 29일에 끝냈습니다. 현장 서명도 받았습니다.
+
+= q828 holdout cross
+T | 독서 모임의 회비를 대신 보관한 사람은 총무의 동생이다.
+P | report | synthetic author | 2026-02-06 | 독서 모임 회비는 행사 당일 윤하린 씨가 대신 보관했다. 윤하진 씨는 참석자 명단만 관리했다.
+P | letter | synthetic author | 2026-02-09 | As treasurer of the reading group, I can confirm that Harin Yun is my younger sister. Hajin Yun is my older cousin.
+N:other | 1 | report | synthetic author | 2026-02-06 | 독서 모임 회비는 행사 당일 윤하진 씨가 대신 보관했다. 윤하린 씨는 참석자 명단만 관리했다.
+
+= q829 holdout cross
+T | 한옥 체험관에서 대여한 조명은 실내에서만 사용할 수 있었다.
+P | report | synthetic author | 2026-02-13 | The traditional house visitor centre hired lamps under rental agreement LM-80. The same supplier provided its speakers under LM-81.
+P | letter | synthetic author | 2026-02-14 | 대여 계약 LM-80은 실내 사용만 허용합니다. 실내외에서 모두 쓸 수 있는 건 LM-81에 기재된 장비입니다.
+N:other | 2 | letter | synthetic author | 2026-02-14 | 대여 계약 LM-81은 실내 사용만 허용합니다. 실내외에서 모두 쓸 수 있는 건 LM-80에 기재된 장비입니다.
+
+= q830 holdout cross
+T | 박람회에 출품한 모형 배는 운송 도중에 돛대가 부러졌다.
+P | report | synthetic author | 2026-02-23 | 박람회 출품용 모형 배를 운송 기사에게 넘기는 순간까지 돛대는 온전했다. 인계 직전에 찍은 사진에도 그 상태가 보인다.
+P | letter | synthetic author | 2026-02-26 | I drove the model boat straight to the fair. At the end of the journey I found its mast broken while it was still secured in my van.
+N:other | 1 | report | synthetic author | 2026-02-23 | 박람회 출품용 모형 배는 운송 기사에게 넘기기 전에 이미 돛대가 부러진 상태였다. 인계 직전 사진에도 부러진 부분이 보인다.
+
+= q831 holdout cross
+T | 도예 강좌 환불금은 신청인 본인 계좌로 입금됐다.
+P | report | synthetic author | 2026-03-02 | The applicant for the pottery course refund listed her own account ending in 1630 and her mother's account ending in 1360. The bank verified both names.
+P | letter | synthetic author | 2026-03-06 | 도예 강좌 환불금은 끝자리가 1630인 계좌에 전액 입금했습니다. 다른 계좌로는 송금하지 않았습니다.
+N:other | 1 | report | synthetic author | 2026-03-02 | The applicant for the pottery course refund listed her own account ending in 1360 and her mother's account ending in 1630. The bank verified both names.
+
+= q832 holdout cross
+T | 야간 경비원이 자리를 비운 사이에 창고 경보가 울렸다.
+P | report | synthetic author | 2026-03-12 | 3월 12일 야간 경비원은 밤 10시 15분부터 10시 40분까지 초소를 비웠다. 이 시간 외에는 계속 초소를 지켰다.
+P | letter | synthetic author | 2026-03-13 | The warehouse alarm sounded once on March 12, at 10:32 p.m. A technician reset it at 10:48 p.m.
+N:other | 2 | letter | synthetic author | 2026-03-13 | The warehouse alarm sounded once on March 12, at 10:48 p.m. A technician had tested the wiring at 10:32 p.m.
+
+= q833 holdout cross
+T | 공연장 측은 휠체어석을 줄이는 안을 최종 채택했다.
+P | report | synthetic author | 2026-03-24 | The theatre considered two seating plans. The curved aisle would reduce wheelchair spaces from eight to six. The straight aisle would retain all eight.
+P | letter | synthetic author | 2026-03-27 | 공연장 운영진은 직선 통로 배치안을 먼저 검토한 뒤 곡선 통로 배치안을 최종 채택했습니다. 의사록을 첨부합니다.
+N:other | 2 | letter | synthetic author | 2026-03-27 | 공연장 운영진은 곡선 통로 배치안을 먼저 검토한 뒤 직선 통로 배치안을 최종 채택했습니다. 의사록을 첨부합니다.
+
+= q834 holdout cross
+T | 어촌계가 수리를 맡긴 무전기는 아직 부품을 기다리고 있다.
+P | report | synthetic author | 2026-04-01 | 어촌계에서 수리를 맡긴 무전기 뒷면에는 배 이름인 ‘은갈매기’가 새겨져 있다. ‘흰갈매기’라고 새긴 무전기는 개인 소유다.
+P | letter | synthetic author | 2026-04-07 | The radio engraved “은갈매기” is still waiting for a part. We finished the repairs on “흰갈매기” yesterday and returned it to its owner.
+N:other | 1 | report | synthetic author | 2026-04-01 | 어촌계에서 수리를 맡긴 무전기 뒷면에는 배 이름인 ‘흰갈매기’가 새겨져 있다. ‘은갈매기’라고 새긴 무전기는 개인 소유다.
+
+= q835 holdout cross
+T | 산림 조사팀은 출입 허가를 받은 구역 안에서만 작업했다.
+P | report | synthetic author | 2026-04-15 | The forestry team's permit covered the pine grove and the ridge trail. The wetland lay outside the authorised area.
+P | letter | synthetic author | 2026-04-17 | 산림 조사팀의 위치 기록과 작업 일지를 대조했습니다. 모든 작업은 소나무 숲과 능선길 두 곳에서만 이루어졌습니다.
+N:other | 1 | report | synthetic author | 2026-04-15 | The forestry team's permit covered the pine grove and the wetland. The ridge trail lay outside the authorised area.
+
+= q836 holdout cross
+T | 공동 작업실의 월 임대료 인상액은 7만 원이다.
+P | report | synthetic author | 2026-04-27 | 공동 작업실의 기존 월 임대료는 58만 원이다. 관리비는 임대료에 포함되지 않으며 새 계약에서도 별도로 부과한다.
+P | letter | synthetic author | 2026-04-29 | Under the new lease the shared studio's monthly rent rises to 650,000 won. The separate maintenance charge remains 70,000 won.
+N:other | 2 | letter | synthetic author | 2026-04-29 | Under the new lease the shared studio's monthly rent rises to 640,000 won. The separate maintenance charge remains 70,000 won.
+
+= q837 holdout cross
+T | 정비소에서 빌려준 자전거를 돌려준 사람은 수리 의뢰인의 아들이다.
+P | report | synthetic author | 2026-05-04 | The customer left his bicycle with the workshop and took a loaner. His son is named Ijun Choi and his nephew is Iseon Choi.
+P | letter | synthetic author | 2026-05-08 | 정비소에서 빌려드린 자전거는 최이준 씨가 직접 반납했습니다. 최이선 씨는 수리가 끝난 자전거를 찾아가셨습니다.
+N:other | 2 | letter | synthetic author | 2026-05-08 | 정비소에서 빌려드린 자전거는 최이선 씨가 직접 반납했습니다. 최이준 씨는 수리가 끝난 자전거를 찾아가셨습니다.
+
+= q838 holdout cross
+T | 시음 행사에 쓸 사과즙은 전량 유통기한이 지난 상태로 배송됐다.
+P | report | synthetic author | 2026-05-13 | 시음 행사에 쓸 사과즙은 5월 13일에 한꺼번에 배송됐다. 모든 병의 제조 번호는 AJ-509로 같았다.
+P | letter | synthetic author | 2026-05-15 | Every bottle from batch AJ-509 carried the same expiry date, May 12 of this year. I checked the label against the packing record.
+N:other | 1 | report | synthetic author | 2026-05-13 | 시음 행사에 쓸 사과즙은 5월 11일에 한꺼번에 배송됐다. 모든 병의 제조 번호는 AJ-509로 같았다.
+
+= q839 holdout cross
+T | 지붕 누수로 휴업한 가게는 수선집이다.
+P | report | synthetic author | 2026-05-22 | The seamstress runs the clothing repair shop immediately below the water tank. The shoe shop occupies the unit directly below the chimney.
+P | letter | synthetic author | 2026-05-27 | 지붕에서 물이 새 영업을 중단한 가게는 물탱크 바로 아래 점포 한 곳뿐입니다. 굴뚝 바로 아래 점포는 계속 문을 열었습니다.
+N:other | 1 | report | synthetic author | 2026-05-22 | The seamstress runs the clothing repair shop immediately below the chimney. The shoe shop occupies the unit directly below the water tank.
+
+= q840 holdout cross
+T | 입주자 대표가 보낸 이의 신청은 접수 기한 안에 도착했다.
+P | report | synthetic author | 2026-06-02 | 입주자 대표의 이의 신청서는 6월 2일 오후 5시 8분에 관리실에 도착했다. 우편 발송 시각은 전날 오후 3시였다.
+P | letter | synthetic author | 2026-06-05 | We accepted objections received at the management office by 5:30 p.m. on June 2. The postmark was irrelevant to the deadline.
+N:other | 2 | letter | synthetic author | 2026-06-05 | We accepted objections received at the management office by 5 p.m. on June 2. The postmark was irrelevant to the deadline.
+
+= q841 holdout cross
+T | 강변 야영장이 취소한 예약에는 전기 사용료가 포함돼 있었다.
+P | report | synthetic author | 2026-06-16 | The riverside campsite cancelled the booking for the willow pitch. It kept the booking for the oak pitch in place.
+P | letter | synthetic author | 2026-06-18 | 버드나무 자리 예약 금액에는 전기 사용료가 포함돼 있습니다. 참나무 자리에서는 전기 사용료를 현장에서 따로 받습니다.
+N:other | 1 | report | synthetic author | 2026-06-16 | The riverside campsite cancelled the booking for the oak pitch. It kept the booking for the willow pitch in place.
+
+= q842 holdout cross
+T | 장학금 심사에서 동점자 두 명 중 봉사 시간이 더 긴 학생이 선발됐다.
+P | report | synthetic author | 2026-06-25 | 장학금 심사에서 동점을 받은 학생은 지원 번호 73번과 78번 두 명이다. 봉사 시간은 각각 46시간과 64시간으로 확인됐다.
+P | letter | synthetic author | 2026-06-27 | We awarded the scholarship to applicant 78. Applicant 73 was the only person placed on the reserve list.
+N:other | 2 | letter | synthetic author | 2026-06-27 | We awarded the scholarship to applicant 73. Applicant 78 was the only person placed on the reserve list.
+
+= q843 holdout cross
+T | 숙소에서 사라진 여행 가방은 주인이 떠나기 전에 발견됐다.
+P | report | synthetic author | 2026-07-03 | The guest whose suitcase went missing checked out and left the lodge at 10 a.m. on July 3. She did not return that day.
+P | letter | synthetic author | 2026-07-06 | 숙소에서 사라진 여행 가방은 7월 3일 오전 9시 40분에 세탁실에서 발견했습니다. 주인에게 연락이 닿은 건 오전 10시 20분입니다.
+N:other | 1 | report | synthetic author | 2026-07-03 | The guest whose suitcase went missing checked out and left the lodge at 9:30 a.m. on July 3. She did not return that day.
+
+= q844 holdout cross
+T | 등산 모임이 이용한 버스에서는 좌석 안전띠가 한 개만 고장 나 있었다.
+P | report | synthetic author | 2026-07-16 | 등산 모임은 주차장에 대기 중인 전세 버스 두 대 중 유리창에 해바라기 그림이 붙은 차에 전원 탑승했다. 다른 차에는 장미 그림이 있었다.
+P | letter | synthetic author | 2026-07-17 | I checked every seat belt on both coaches before departure. The coach with the sunflower had one faulty belt and the one with the rose had three. Both left in that condition.
+N:other | 2 | letter | synthetic author | 2026-07-17 | I checked every seat belt on both coaches before departure. The coach with the rose had one faulty belt and the one with the sunflower had three. Both left in that condition.
+
+= q845 holdout cross
+T | 전시회 개막식 사진은 소식지에만 게재할 수 있다.
+P | report | synthetic author | 2026-08-07 | The photographer placed the exhibition opening photographs in the folder called Welcome. The folder called Gallery contains only pictures of the empty rooms.
+P | letter | synthetic author | 2026-08-10 | Welcome 폴더의 사진은 소식지에만 게재를 허용했습니다. Gallery 폴더의 사진은 소식지와 홈페이지에 모두 올려도 됩니다.
+N:other | 1 | report | synthetic author | 2026-08-07 | The photographer placed the exhibition opening photographs in the folder called Gallery. The folder called Welcome contains only pictures of the empty rooms.
+
+= q846 holdout cross
+T | 배수관 공사로 단수가 된 날은 세탁소의 정기 휴무일이었다.
+P | report | synthetic author | 2026-08-18 | 세탁소는 매월 첫째와 셋째 화요일에만 정기적으로 쉰다. 8월에는 휴무일 변경 공지가 없었다.
+P | letter | synthetic author | 2026-08-20 | The only water shutoff for the drainage work at the laundry took place on the third Tuesday of August. The crew had surveyed the site the week before.
+N:other | 2 | letter | synthetic author | 2026-08-20 | The only water shutoff for the drainage work at the laundry took place on the second Tuesday of August. The crew returned for an inspection on the third Tuesday.
+
+= q847 holdout cross
+T | 조합이 매각한 트랙터는 경매에서 최저 입찰가보다 30만 원 높은 가격에 팔렸다.
+P | report | synthetic author | 2026-09-01 | The cooperative sold its tractor at auction as lot 52. The minimum bid for that lot was 4.2 million won, excluding any buyer's fee.
+P | letter | synthetic author | 2026-09-04 | 경매 물품 52번의 낙찰가는 450만 원입니다. 구매 수수료 10만 원은 낙찰가와 별도로 청구했습니다.
+N:other | 2 | letter | synthetic author | 2026-09-04 | 경매 물품 52번의 낙찰가는 440만 원입니다. 구매 수수료 10만 원을 더한 최종 청구액은 450만 원입니다.
+
+= q848 holdout cross
+T | 청소년 극단이 실제로 무대에 올린 작품에는 해설자가 등장하지 않았다.
+P | report | synthetic author | 2026-09-14 | 청소년 극단은 초연 직전 공연작을 바꿨다. 당초 준비한 ‘종이 정원’ 대신 ‘유리 골목’을 무대에 올렸다.
+P | letter | synthetic author | 2026-09-16 | I watched both plays in their final form. Paper Garden has a narrator who appears between scenes. Glass Alley has no narrator at all.
+N:other | 1 | report | synthetic author | 2026-09-14 | 청소년 극단은 초연 직전 공연작을 바꿨다. 당초 준비한 ‘유리 골목’ 대신 ‘종이 정원’을 무대에 올렸다.

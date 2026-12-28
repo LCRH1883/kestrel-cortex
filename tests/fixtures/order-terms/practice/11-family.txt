@@ -1,0 +1,18 @@
+parties
+Alex Moreau | Moreau | plaintiff
+Jamie Moreau | | defendant
+page
+ORDER MADE AFTER APPLICATION
+THIS COURT ORDERS that:
+1. Jamie Moreau must provide a sworn financial statement by February 1, 2027.
+2. Moreau shall keep the insurance on the house in force.
+3. The house on Alder Street will be listed for sale by March 1, 2027.
+4. Alex Moreau is to vacate the house by 5:00 p.m. on February 28, 2027.
+5. Neither party shall remove furniture from the house.
+6. The claim for spousal support is adjourned to the trial list.
+expect
+1 | 2027-02-01 | Jamie Moreau
+2 | - | -
+3 | 2027-03-01 | -
+4 | 2027-02-28 | Alex Moreau
+5 | - | -

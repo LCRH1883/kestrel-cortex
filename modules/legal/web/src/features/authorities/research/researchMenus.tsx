@@ -1,4 +1,4 @@
-import { ExportOutlined, FileSearchOutlined, FileTextOutlined } from "@ant-design/icons";
+import { ExportOutlined, FileSearchOutlined, FileTextOutlined } from "@caseorg/ui/icons";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { authorityUrl, claimUrl } from "@caseorg/ui/links/urls";
 import { copyItem, newTabItem, tidy, type MenuKit } from "../../claims/menuKit";

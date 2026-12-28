@@ -6,20 +6,41 @@
   flex: 1;
   min-height: 360px;
   position: relative;
-  background: var(--c-centre);
+  background: var(--c-paper);
 }
+/* The credit is a link, so it is as easy to read and to hit as any other. */
+.pf-canvas .react-flow__attribution {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 24px;
+}
+.pf-canvas .react-flow__attribution a {
+  display: block;
+  color: var(--c-text-2);
+}
+
+/* React Flow's own colours, from the app's roles, so the canvas follows light and dark. */
 .pf-canvas .react-flow {
-  --xy-background-color: var(--c-centre);
+  --xy-background-color: var(--c-paper);
+  --xy-background-pattern-dots-color: var(--c-line-strong);
+  --xy-edge-stroke: var(--pf-edge-colour);
+  --xy-edge-stroke-selected: var(--c-accent);
+  --xy-connectionline-stroke: var(--c-accent);
+  --xy-handle-background-color: var(--c-raised);
+  --xy-handle-border-color: var(--c-text-2);
+  --xy-node-color: var(--c-text);
+  --xy-attribution-background-color: transparent;
+  --xy-selection-background-color: var(--c-selected);
   font-family: inherit;
 }
 
 /* ---- nodes ---- */
 .pf-node {
   box-sizing: border-box;
-  padding: 5px 9px 6px;
-  background: var(--c-paper);
-  border: 1.5px solid var(--c-text-2);
-  border-radius: 4px;
+  padding: 5px 10px 6px;
+  background: var(--c-raised);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
   color: var(--c-text);
   font-size: 13px;
   line-height: 18px;
@@ -39,23 +60,29 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.pf-kind {
-  font-weight: 600;
-}
 .pf-id {
   font-weight: 600;
   color: var(--c-text);
 }
 .pf-tag {
-  padding: 0 4px;
-  border: 1px solid var(--c-line-strong);
-  border-radius: 4px;
-  background: var(--c-centre);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-tag::before {
+  content: "· ";
+}
+.pf-kind,
+.pf-id,
+.pf-pinned {
+  flex: none;
 }
 .pf-pinned {
   color: var(--c-text-3);
 }
 .pf-label {
+  font-weight: 500;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -75,66 +102,64 @@
   gap: 4px;
   align-self: flex-start;
   margin-top: 1px;
-  padding: 0 5px;
   font-size: 12px;
   line-height: 18px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--c-warn);
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  background: var(--c-centre);
 }
 
 /* Shapes per kind. */
 .pf-source {
-  /* passage: folded top-right corner */
-  border-radius: 2px 14px 2px 2px;
-  border-left-width: 4px;
-  border-left-style: double;
-}
-.pf-prop {
-  border-radius: 2px;
-}
-.pf-inference {
-  /* reasoning step: double outline, cut corners */
-  border: 4px double var(--c-text);
-  border-radius: 14px 2px 14px 2px;
-  background: var(--c-centre);
+  /* passage: a sheet with its top-right corner folded over */
+  border-color: var(--c-text-2);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  background:
+    linear-gradient(to bottom left, transparent 50%, var(--c-text-2) 50%, var(--c-text-2) calc(50% + 1px), var(--c-hover) calc(50% + 1px))
+      top right / 14px 14px no-repeat,
+    var(--c-raised);
 }
 .pf-element {
-  border-width: 3px 1px;
-  border-radius: 10px;
+  border-width: 4px 1px;
+  border-block-color: var(--c-text-2);
+  border-radius: 0;
 }
 .pf-claim {
-  border-width: 3px;
-  border-color: var(--c-text);
-  border-radius: 6px;
+  border: 3px solid var(--c-text);
 }
 .pf-argument,
 .pf-argument-opp {
-  border-left-width: 6px;
+  border-left: 6px double var(--c-text-2);
 }
 .pf-argument-opp {
   border-style: dashed;
-  border-left-style: solid;
+  border-left-style: double;
 }
 .pf-challenge {
-  border-style: dashed;
-  border-width: 2px;
-  border-radius: 10px;
+  border: 1.5px dashed var(--c-contradicts);
+}
+.pf-challenge .pf-kind {
+  color: var(--c-contradicts);
+  font-weight: 600;
 }
 .pf-node.pf-pin {
-  border-right-width: 5px;
-  border-right-style: double;
+  border-left: 5px solid var(--c-text-2);
+  border-radius: 2px;
 }
 
 /* Selection: fill, thick accent outline and bold label (never colour alone). */
 .pf-node.is-sel {
-  background: var(--c-selected);
-  outline: 3px solid var(--c-accent);
-  outline-offset: 2px;
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-selected);
+  outline: 2px solid var(--c-accent);
+  outline-offset: 0;
+}
+/* The folded corner cuts an outline off, so a chosen source is marked inside its edge. */
+.pf-node.pf-source.is-sel {
+  outline-offset: -3px;
 }
 .pf-node.is-sel .pf-label {
+  font-weight: 500;
   font-weight: 600;
 }
 .pf-node.is-related:not(.is-sel) {
@@ -148,8 +173,13 @@
 .pf-handle.react-flow__handle {
   width: 9px;
   height: 9px;
-  background: var(--c-centre);
+  background: var(--c-raised);
   border: 1.5px solid var(--c-text-2);
+  opacity: 0;
+}
+.react-flow__node:is(:hover, :focus-visible) .pf-handle,
+.react-flow.connecting .pf-handle {
+  opacity: 1;
 }
 .pf-handle.react-flow__handle:hover {
   background: var(--c-accent);
@@ -163,6 +193,9 @@
 .pf-edge.pf-e-concl {
   stroke: var(--c-text);
 }
+.pf-edge.pf-e-chal {
+  stroke: var(--c-contradicts);
+}
 .pf-edge.is-sel {
   stroke: var(--c-accent);
 }
@@ -170,30 +203,18 @@
   position: absolute;
   pointer-events: all;
   padding: 0 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 15px;
   white-space: nowrap;
   color: var(--c-text-2);
-  background: color-mix(in srgb, var(--c-centre) 92%, transparent);
+  background: var(--c-paper);
   border-radius: 3px;
 }
 .pf-elabel.pf-e-concl {
-  font-weight: 600;
   color: var(--c-text);
 }
-.pf-elabel.pf-e-joint,
-.pf-elabel.pf-e-alt {
-  font-weight: 600;
-}
-.pf-elabel.pf-e-alt {
-  border: 1px dashed var(--c-line-strong);
-}
-.pf-elabel.pf-e-context {
-  border: 1px dotted var(--c-line-strong);
-  font-style: italic;
-}
 .pf-elabel.pf-e-chal {
-  border: 1px dashed var(--c-text-3);
+  color: var(--c-contradicts);
 }
 .pf-elabel.is-sel {
   color: var(--c-accent);
@@ -209,7 +230,7 @@
 
 /* Collapsed premise step (past the chain depth) and its Expand action. */
 .pf-node.pf-collapsed {
-  border-style: double dashed;
+  border-style: dashed;
 }
 .pf-expand {
   padding: 0;
@@ -228,4 +249,208 @@
 .pf-elabel.is-related {
   outline: 1.5px dashed var(--c-warn);
   color: var(--c-text);
+}
+
+/* Relief sought: dotted outline with a heavy base. */
+.pf-node.pf-relief {
+  border: 2px dotted var(--c-text);
+  border-bottom: 5px solid var(--c-text);
+  border-radius: 2px;
+}
+/* Made by the court: square box under a solid bar with reversed heading. */
+.pf-node.pf-ruling {
+  border: 2px solid var(--c-text);
+  border-radius: 0;
+  padding-top: 0;
+}
+.pf-ruling .pf-head {
+  margin: 0 -9px 2px;
+  padding: 0 9px;
+  background: var(--c-text);
+  color: var(--c-paper);
+}
+.pf-ruling .pf-tag {
+  background: none;
+  border-color: currentColor;
+}
+.pf-open {
+  align-self: flex-start;
+  font-size: 12px;
+  line-height: 16px;
+  text-decoration: underline;
+}
+.pf-open:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+/* The page and paragraph, or the amount and status, must stay readable: this line wraps once. */
+.pf-ruling .pf-meta,
+.pf-relief .pf-meta {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* ---- header, bar and key ---- */
+.pf-head-picks {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px;
+}
+/* The claim gives way first; the View menu always shows. */
+.page-sub:has(.pf-head-picks) {
+  min-width: 210px;
+}
+.pf-claim-pick.ant-select {
+  flex: 0 1 auto;
+  min-width: 90px;
+  width: clamp(130px, 38vw - 262px, 290px);
+}
+.pf-head-picks > .pick {
+  flex: none;
+}
+.pf-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+@media (min-width: 1241px) {
+  .pf-bar.is-one-row {
+    flex-wrap: nowrap;
+  }
+  .is-one-row > :not(.pf-pill),
+  .is-one-row > .pf-pill:first-of-type {
+    flex: none;
+  }
+}
+.pf-bar-label {
+  margin-right: 2px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.pf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 0;
+  max-width: 210px;
+  padding: 0 11px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 999px;
+  background: var(--c-raised);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pf-pill > span:last-child,
+.pf-pick-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-pick-text {
+  max-width: 190px;
+}
+.pf-pill:hover {
+  background: var(--c-hover);
+}
+.pf-pill:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
+}
+.pf-pill.is-on {
+  border-color: var(--c-accent);
+  background: var(--c-selected);
+  color: var(--c-link);
+}
+.pf-pick.is-on {
+  color: var(--c-link);
+  font-weight: 600;
+}
+.pf-line {
+  margin: 0;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+.pf-wait {
+  padding: 16px;
+}
+.pf-key {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  max-width: calc(100% - 80px);
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.pf-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pf-key i {
+  width: 24px;
+  border-top: 1.5px solid var(--c-text-2);
+}
+.pf-key .pf-key-source {
+  border-top-style: dotted;
+}
+.pf-key .pf-key-concludes {
+  border-top-width: 3px;
+  border-top-color: var(--c-text);
+}
+.pf-key .pf-key-challenges {
+  border-top: 2px dashed var(--c-contradicts);
+}
+.pf-reading {
+  max-width: 460px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.pf-display {
+  display: grid;
+  gap: 12px;
+  width: 300px;
+}
+.pf-display-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.pf-display-row .ant-select {
+  width: 140px;
+}
+.pf-views {
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+.pf-views h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 1240px) {
+  .pf-save > span:last-child {
+    display: none;
+  }
 }

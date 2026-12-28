@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import tarfile
 import tempfile
 from datetime import datetime, timezone as dt_timezone
@@ -17,7 +16,7 @@ from django.utils import timezone
 
 from caseorg_core import audit
 from caseorg_core.audit import actions
-from caseorg_core.platform import tools, upgrade, version
+from caseorg_core.platform import files, processes, tools, upgrade, version
 from caseorg_core.platform.models import BackupRecord, BackupSchedule
 
 SCHEDULE_NAME = "platform-auto-backup"
@@ -117,20 +116,36 @@ def resolve_archive_path(record: BackupRecord) -> Path | None:
     return None
 
 
-def _archive_blobs_dir(tf: tarfile.TarFile, blobs_dir: Path, seen: set[str]) -> int:
-    """Add every regular file under ``blobs_dir`` into ``tf`` as ``blobs/...``, skipping duplicates."""
+def _archive_blobs_dir(tf: tarfile.TarFile, blobs_dir: Path, seen: set[str], *, prefix: str = "blobs") -> int:
+    """Add every regular file under ``blobs_dir`` into ``tf`` under ``prefix/...``, skipping duplicates."""
     if not blobs_dir.is_dir():
         return 0
     added = 0
     for entry in sorted(blobs_dir.rglob("*")):
         if entry.is_symlink() or not entry.is_file():
             continue
-        arcname = f"blobs/{entry.relative_to(blobs_dir).as_posix()}"
+        arcname = f"{prefix}/{entry.relative_to(blobs_dir).as_posix()}"
         if arcname in seen:
             continue
         tf.add(entry, arcname=arcname, recursive=False)
         seen.add(arcname)
         added += 1
+    return added
+
+
+def _archive_vault_root(tf: tarfile.TarFile, root: Path, seen: set[str]) -> int:
+    """Archive legacy ``blobs/``, ``inbox/blobs/``, and per-case ``cases/<storage_key>/blobs/``."""
+    added = 0
+    added += _archive_blobs_dir(tf, root / "blobs", seen, prefix="blobs")
+    added += _archive_blobs_dir(tf, root / "inbox" / "blobs", seen, prefix="inbox/blobs")
+    cases_dir = root / "cases"
+    if cases_dir.is_dir():
+        for case_dir in sorted(cases_dir.iterdir()):
+            if case_dir.is_symlink() or not case_dir.is_dir():
+                continue
+            added += _archive_blobs_dir(
+                tf, case_dir / "blobs", seen, prefix=f"cases/{case_dir.name}/blobs"
+            )
     return added
 
 
@@ -171,7 +186,7 @@ def _dump_database(db_dump: Path) -> None:
         "-f",
         str(db_dump),
     ]
-    proc = subprocess.run(
+    proc = processes.run(
         cmd,
         env=upgrade._pg_env(),
         capture_output=True,
@@ -183,6 +198,18 @@ def _dump_database(db_dump: Path) -> None:
         if "row-level security" in proc.stderr:
             raise BackupError("Database role cannot export all rows. Check the production backup service.")
         raise BackupError(f"pg_dump failed: {lines[0] if lines else 'unknown error'}")
+
+
+def _count_records(db_dump: Path) -> dict[str, int]:
+    """Read the new dump back and count its records, so a restore can be compared with it."""
+    from caseorg_core.platform import backup_check
+
+    try:
+        return backup_check.dump_facts(db_dump)["counts"]
+    except tools.ToolMissing as exc:
+        raise BackupError(f"Cannot check the database copy: {exc}") from exc
+    except backup_check.NotGood as exc:
+        raise BackupError("The database copy could not be read back, so no backup was kept. Try again.") from exc
 
 
 def create_backup(
@@ -227,6 +254,7 @@ def create_backup(
                 manifest["schema"] = version.schema_state()["fingerprint"]
             except Exception:  # noqa: BLE001
                 manifest["schema"] = None
+            manifest["row_counts"] = _count_records(db_dump)
 
             included_drives: list[dict] = []
             offline_drives: list[dict] = []
@@ -237,7 +265,7 @@ def create_backup(
 
             vault_tar = work / "vault.tar"
             with tarfile.open(vault_tar, "w") as tf:
-                _archive_blobs_dir(tf, Path(settings.VAULT_DIR) / "blobs", seen_members)
+                _archive_vault_root(tf, Path(settings.VAULT_DIR), seen_members)
                 for vol in detected_volumes:
                     try:
                         vol_root = volumes.root_of(vol)
@@ -250,7 +278,7 @@ def create_backup(
                             }
                         )
                         continue
-                    count = _archive_blobs_dir(tf, vol_root / "blobs", seen_members)
+                    count = _archive_vault_root(tf, vol_root, seen_members)
                     included_drives.append(
                         {
                             "label": vol.label,
@@ -276,7 +304,7 @@ def create_backup(
                 gz.add(vault_tar, arcname="vault.tar")
                 gz.add(manifest_path, arcname="manifest.json")
 
-            os.replace(tmp_archive, target)
+            files.replace(tmp_archive, target)
             size_bytes = target.stat().st_size
             digest = _sha256_file(target)
 
@@ -320,15 +348,20 @@ def prune_old_backups(retention_count: int) -> int:
     """Keep the newest ``retention_count`` completed backups; delete older archives and rows.
 
     Never prunes a backup that is the sole remaining verified backup covering files on an
-    evidence drive (for example when that drive was offline during newer backups).
+    evidence drive (for example when that drive was offline during newer backups), one made before a restore
+    (the way to undo it), or the one a restore is planned from.
     """
+    from caseorg_core.platform import restore_work
     from caseorg_core.platform.backup_index import sole_covered_drive_blobs
 
-    keep = max(1, int(retention_count))
+    keep = max(1, min(2, int(retention_count)))
     ok_records = list(
-        BackupRecord.objects.filter(status=BackupRecord.Status.OK).order_by("-created_at", "-id")
+        BackupRecord.objects.filter(status=BackupRecord.Status.OK)
+        .exclude(trigger=BackupRecord.Trigger.BEFORE_RESTORE).order_by("-created_at", "-id")
     )
-    candidates = list(reversed(ok_records[keep:]))  # oldest first so newer covering backups are preferred
+    in_use = restore_work.backup_in_use()
+    # Oldest first, so newer covering backups are preferred.
+    candidates = [r for r in reversed(ok_records[keep:]) if r.stamp != in_use]
     if not candidates:
         return 0
     removed = 0
@@ -360,6 +393,26 @@ def delete_backup(record: BackupRecord, *, force: bool = False, user=None) -> No
     audit.record(user, actions.BACKUP_DELETED, target=("backup", record.id, record.filename),
                  detail={"forced": force})
     record.delete()
+
+
+def check_backup(record: BackupRecord, *, user=None) -> dict:
+    """Read one saved backup from start to end and say whether it is good. Nothing is changed (``backup_check``)."""
+    from caseorg_core.platform import backup_check
+
+    path = resolve_archive_path(record)
+    try:
+        if record.status != BackupRecord.Status.OK:
+            raise backup_check.NotGood("failed", "This backup failed when it was made. There is nothing to check.")
+        if path is None:
+            raise backup_check.NotGood("missing", "The backup file is no longer on the disk.")
+        result = {"ok": True, "problem": None, "part": "", "detail": "", **backup_check.check_archive(path, record.sha256)}
+    except tools.ToolMissing as exc:
+        result = {"ok": False, "problem": "tool", "part": "", "detail": f"Cannot check the database part: {exc}"}
+    except backup_check.NotGood as exc:
+        result = {"ok": False, "problem": exc.code, "part": exc.part, "detail": str(exc)}
+    audit.record(user, actions.BACKUP_CHECKED, target=("backup", record.id, record.filename),
+                 detail={"ok": result["ok"], "problem": result["problem"]})
+    return result
 
 
 def sync_django_q_schedule(cfg: BackupSchedule) -> None:

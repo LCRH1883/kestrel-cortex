@@ -1,0 +1,14 @@
+parties
+Sylvie Farrowden | Farrowden | plaintiff
+Rory Westfold | Westfold | defendant
+page
+1. The court has heard evidence about the spring flooding of the cellar.
+2. The defendant is hereby directed to clear the blocked drain by 7 September 2027.
+3. Within 48 hours after clearance Rory Westfold must furnish the plaintiff with the contractor's certificate.
+4. The plaintiff has permission to engage a second contractor for an inspection.
+5. Should a blockage recur before trial, Sylvie Farrowden shall notify the defendant in writing within one day of discovering it.
+6. The cost of any second inspection remains in issue.
+expect
+2 | 2027-09-07 | Rory Westfold
+3 | - | Rory Westfold
+5 | - | Sylvie Farrowden

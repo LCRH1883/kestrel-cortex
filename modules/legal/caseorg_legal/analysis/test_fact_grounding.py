@@ -105,3 +105,37 @@ def test_refuses_repeated_evidence_examples_wrong_revision_and_excess_claims():
         grounding.validate_output(window, {**output(candidate), "schema": "unknown"})
     with pytest.raises(grounding.GroundingError, match="Too many claims"):
         grounding.validate_output(window, output(*([candidate] * (grounding.MAX_CLAIMS + 1))))
+
+
+LONG = "On 14 March the tenant promised to pay the rent by 30 April."
+
+
+def test_one_word_difference_in_the_evidence_is_corrected_to_the_source_wording():
+    """CF7: a near match inside the window replaces the extractor's wording; both are kept."""
+    window, = grounding.windows_for(4, LONG, block_start=10)
+    wrong = LONG.replace("the rent", "the deposit")
+    claim = {"kind": "promise", "stance": "reported",
+             "evidence": {"start": 0, "end": len(LONG), "text": wrong},
+             "fields": {"action": span(LONG, "promised to pay")}}
+    found, = grounding.validate_output(window, output(claim))
+    assert found.quote_check == "corrected" and found.ai_quote == wrong
+    assert found.evidence.text == LONG and (found.evidence.start, found.evidence.end) == (10, 10 + len(LONG))
+
+
+def test_offsets_off_but_wording_exact_still_matches_at_the_source_offsets():
+    window, = grounding.windows_for(4, LONG)
+    claim = {"kind": "promise", "stance": "reported",
+             "evidence": {"start": 1, "end": len(LONG), "text": LONG},
+             "fields": {"action": span(LONG, "promised to pay")}}
+    found, = grounding.validate_output(window, output(claim))
+    assert found.quote_check == "matches" and found.ai_quote == ""
+    assert (found.evidence.start, found.evidence.end) == (0, len(LONG))
+
+
+def test_absent_evidence_still_rejects_the_window():
+    window, = grounding.windows_for(4, LONG)
+    claim = {"kind": "promise", "stance": "reported",
+             "evidence": {"start": 0, "end": len(LONG), "text": "The landlord refused every single repair request."},
+             "fields": {"action": span(LONG, "promised to pay")}}
+    with pytest.raises(grounding.GroundingError, match="does not match"):
+        grounding.validate_output(window, output(claim))

@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Input, Popconfirm, Tooltip, type GetRef } from "antd";
 import { useEffect, useRef, useState } from "react";
@@ -72,11 +72,8 @@ export function CaseNotes({
 
   const notes = authority.case_notes ?? [];
   return (
-    <PanelSection title="Notes for this case" count={notes.length}>
-      <div className="au-sub">
-        Only visible in <span className="mono">{code}</span>
-      </div>
-      {notes.length === 0 && <p className="u5-hint" style={{ margin: "4px 0", padding: 0 }}>No notes for {code} yet.</p>}
+    <PanelSection title="Why it matters" count={notes.length || undefined}>
+      <p className="au-sub">{notes.length ? `Your notes, seen only in ${code}` : `No notes for ${code} yet.`}</p>
       {notes.map((n) => (
         <div key={n.id} className="au-note">
           <div className="au-note-head">

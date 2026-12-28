@@ -53,16 +53,23 @@ def _layout(ev42, ev43, *, tab6_cover, tab7_cover, insert=None):
 def seed(user) -> list[str]:
     try:
         c1, c2, c3 = (Proceeding.objects.get(code=c) for c in ("C1", "C2", "C3"))
-        ev42 = EvidenceItem.objects.get(label="EV-0042", is_synthetic=True)
-        ev43 = EvidenceItem.objects.get(label="EV-0043", is_synthetic=True)
+        ev42_c1 = EvidenceItem.objects.get(proceeding=c1, label="EV-0042", is_synthetic=True)
+        ev42_c2 = EvidenceItem.objects.get(proceeding=c2, label="EV-0042", is_synthetic=True)
+        ev42_c3 = EvidenceItem.objects.get(proceeding=c3, label="EV-0042", is_synthetic=True)
+        ev43 = EvidenceItem.objects.get(proceeding=c1, label="EV-0043", is_synthetic=True)
     except (Proceeding.DoesNotExist, EvidenceItem.DoesNotExist):
         return ["binders: synthetic EV-0042/EV-0043 not found; skipped"]
     out = []
     procs = {"C1": c1, "C2": c2, "C3": c3}
-    items = {"EV-0042": ev42, "EV-0043": ev43}
+    items = {
+        ("C1", "EV-0042"): ev42_c1,
+        ("C2", "EV-0042"): ev42_c2,
+        ("C3", "EV-0042"): ev42_c3,
+        ("C1", "EV-0043"): ev43,
+    }
 
     for code, label, alias, namespace, issuer in ALIASES:
-        proceeding, item = procs[code], items[label]
+        proceeding, item = procs[code], items[(code, label)]
         if not scope.visible_items(proceeding).filter(pk=item.pk).exists():
             continue
         CaseAlias.objects.get_or_create(
@@ -80,7 +87,7 @@ def seed(user) -> list[str]:
             proceeding=c1, title="Trial record", purpose="Documents for the trial of the claim (synthetic)",
             hearing="Trial, synthetic hearing date", created_by=user,
         )
-        v42, v43 = version(c1, ev42), version(c1, ev43)
+        v42, v43 = version(c1, ev42_c1), version(c1, ev43)
         for number, layout in (
             (1, _layout(v42, v43, tab6_cover=135, tab7_cover=138)),
             (2, _layout(v42, v43, tab6_cover=148, tab7_cover=152, insert=151)),
@@ -98,7 +105,7 @@ def seed(user) -> list[str]:
             hearing="Summary trial application, synthetic date", created_by=user,
         )
         edition = BinderEdition.objects.create(binder=binder, number=1)
-        v42 = version(c2, ev42)
+        v42 = version(c2, ev42_c2)
         _fill(edition, [
             dict(volume=1, tab="12", leaf_start=83, kind=COVER, note="Tab 12 divider"),
             dict(volume=1, tab="12", leaf_start=84, leaf_end=88, version=v42, page_start=1, printed_label="1"),
@@ -109,7 +116,7 @@ def seed(user) -> list[str]:
     # ---- C1 court exhibit (kept separate from working labels)
     CourtExhibit.objects.get_or_create(
         proceeding=c1, hearing="Trial, synthetic hearing date", designation="Exhibit 12",
-        defaults={"evidence_item": ev42, "version": version(c1, ev42), "status": CourtExhibit.Status.MARKED},
+        defaults={"evidence_item": ev42_c1, "version": version(c1, ev42_c1), "status": CourtExhibit.Status.MARKED},
     )
     out.append("binders: C3 has no paper placement for EV-0042")
     return out

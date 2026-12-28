@@ -1,0 +1,13 @@
+parties
+Hester Mickleway | Mickleway | applicant
+Finn Raingate | Raingate | respondent
+page
+1. In place of the draft directions tendered by the respondent, the court directs as follows.
+2. The applicant shall file a short chronology by 30 September 2026.
+3. Within seven days of service of that chronology the respondent must identify in writing each entry he disputes.
+4. A joint chronology would assist the court but is entirely optional.
+5. Neither party may publish the confidential annex while these proceedings are pending.
+expect
+2 | 2026-09-30 | Hester Mickleway
+3 | - | Finn Raingate
+5 | - | -

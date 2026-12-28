@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.db.models import Prefetch, Q
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.cases.roles import show_kept
 from caseorg_core.extraction.pdf import normalize_for_search
 
 from .models import DocumentFamily, DocumentFamilyVersion
@@ -50,6 +51,7 @@ def search_case_documents(
         .select_related("doc_type", "party__party")
         .prefetch_related(Prefetch("versions", queryset=permitted, to_attr="permitted_versions"))
     )
+    show_kept((families, "party"))
     for fam in families:
         dt = fam.doc_type
         form_num = (fam.form_number_override or dt.form_number or "").strip()
@@ -105,7 +107,7 @@ def search_case_documents(
         )
 
     paragraphs = (
-        visible_paragraphs(proceeding)
+        visible_paragraphs(proceeding).filter(left_out=False)  # a left-out row (title page) is not searched
         .select_related("family_version__family__doc_type")
         .order_by("family_version__family_id", "-family_version__version_number", "order", "id")
     )
@@ -113,7 +115,7 @@ def search_case_documents(
         ver = para.family_version
         fam = ver.family
         clean_num = (para.label or "").strip().lstrip("¶").strip()
-        para_body = para.corrected_text or para.text or ""
+        para_body = para.effective_text or ""  # without what an amendment struck out
         para_loc = f"{para.part} ¶{clean_num}".strip() if clean_num else para.part.strip()
         parts = [
             para.part,

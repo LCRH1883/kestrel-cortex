@@ -1,7 +1,7 @@
-import { CheckOutlined } from "@ant-design/icons";
+import { CheckOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { refreshCase } from "../refresh";
-import { Alert, App as AntApp, Button, Checkbox, Modal, Segmented, Space, Spin } from "antd";
+import { Alert, App as AntApp, Button, Checkbox, Modal, Radio, Space, Spin } from "antd";
 import { useMemo, useState } from "react";
 import { ApiError } from "@caseorg/api-client/api";
 import {
@@ -14,6 +14,7 @@ import {
   type ReliefStance,
 } from "./api";
 
+const MERGED_DIFFER = "Two merged records of this person hold different answers. Clear the one shown to see the other.";
 const CLEAR = "clear";
 
 /**
@@ -96,10 +97,10 @@ export function AnswersModal({ code, draftId, title, onClose }: { code: string; 
       }
     >
       {answers.isPending && <Spin />}
-      {answers.isError && <Alert type="error" showIcon message="Couldn't load the answers." />}
+      {answers.isError && <Alert type="error" showIcon title="Couldn't load the answers." />}
       {data && (
         <div className="case-answers">
-          <p className="case-sub" style={{ marginTop: 0 }}>
+          <p className="case-sub">
             For {data.parties.map((x) => x.name).join(", ")} · facts answered {data.counts.facts_answered} of {data.counts.facts} · relief
             answered {data.counts.relief_answered} of {data.counts.relief}
             {locked && " · filed: answers are kept as filed"}
@@ -108,8 +109,8 @@ export function AnswersModal({ code, draftId, title, onClose }: { code: string; 
             <Alert
               type="warning"
               showIcon
-              message="The served pleading's paragraphs aren't recorded yet."
-              description="Open it in Case documents and use Find paragraphs (or Run OCR first if its text can't be read)."
+              title="The served pleading's paragraphs aren't recorded yet."
+              description="Open it under Court case → Documents and use Find paragraphs (or Run OCR first if its text can't be read)."
             />
           )}
 
@@ -138,13 +139,14 @@ export function AnswersModal({ code, draftId, title, onClose }: { code: string; 
                     <strong>{row.label}.</strong> {row.text}
                     {row.claims.length > 0 && <div className="case-missing">Linked to {row.claims.join(", ")}</div>}
                     {row.stance === "mixed" && <div className="case-missing">The responding parties answer this differently.</div>}
+                    {row.to_check && <div className="case-missing">An answer is recorded but not checked. Choose it again to confirm it.</div>}
+                    {row.merged_differ && <div className="case-missing">{MERGED_DIFFER}</div>}
                   </div>
-                  <Segmented
+                  <Radio.Group
                     aria-label={`Answer to paragraph ${row.label}`}
-                    size="small"
                     disabled={locked}
                     value={row.stance && row.stance !== "mixed" ? row.stance : CLEAR}
-                    onChange={(v) => facts.mutate({ ids: [row.id], stance: v === CLEAR ? "" : (v as FactStance) })}
+                    onChange={(e) => facts.mutate({ ids: [row.id], stance: e.target.value === CLEAR ? "" : (e.target.value as FactStance) })}
                     options={[...FACT_STANCES, { value: CLEAR, label: "Not answered" }]}
                   />
                 </div>
@@ -191,7 +193,7 @@ export function AnswersModal({ code, draftId, title, onClose }: { code: string; 
                 </div>
               ))}
               {reliefTicked.length > 0 && (
-                <Button size="small" style={{ margin: "6px 0 10px" }} loading={takeRelief.isPending} onClick={() => takeRelief.mutate(reliefTicked)}>
+                <Button size="small" className="case-after" loading={takeRelief.isPending} onClick={() => takeRelief.mutate(reliefTicked)}>
                   Record {reliefTicked.length} as relief items
                 </Button>
               )}
@@ -207,19 +209,19 @@ export function AnswersModal({ code, draftId, title, onClose }: { code: string; 
                   {r.paragraph && <strong>{r.paragraph}. </strong>}
                   {r.wording}
                   {r.stance === "mixed" && <div className="case-missing">The responding parties answer this differently.</div>}
+                  {r.merged_differ && <div className="case-missing">{MERGED_DIFFER}</div>}
                 </div>
-                <Segmented
+                <Radio.Group
                   aria-label={`Position on ${r.local_id}`}
-                  size="small"
                   disabled={locked}
                   value={r.stance && r.stance !== "mixed" ? r.stance : CLEAR}
-                  onChange={(v) => relief.mutate({ id: r.id, stance: v === CLEAR ? "" : (v as ReliefStance) })}
+                  onChange={(e) => relief.mutate({ id: r.id, stance: e.target.value === CLEAR ? "" : (e.target.value as ReliefStance) })}
                   options={[...RELIEF_STANCES, { value: CLEAR, label: "Not answered" }]}
                 />
               </div>
             ))
           )}
-          <p className="case-missing" style={{ marginTop: 12 }}>
+          <p className="case-missing case-after">
             The legal basis, the responding parties' version of the facts and any defences are written in the draft; record
             defences or a counterclaim as our own claims.
           </p>

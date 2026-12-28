@@ -23,6 +23,9 @@ import lxml.html
 import nh3
 from django.core import signing
 
+from caseorg_core.extraction.html_encoding import decoded_markup
+from caseorg_core.extraction.html_layout import remove_hidden
+
 CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; sandbox"
 PART_TOKEN_SALT = "correspondence.part"
 PART_TOKEN_MAX_AGE = 15 * 60
@@ -104,9 +107,10 @@ def sanitize(html: str, resolve_cid) -> str:
     if not (html or "").strip():
         return ""
     try:
-        doc = lxml.html.document_fromstring(html)
+        doc = lxml.html.document_fromstring(decoded_markup(html), parser=lxml.html.HTMLParser(no_network=True))
     except (ValueError, lxml.etree.ParserError):
         return nh3.clean(html_lib.escape(html))
+    remove_hidden(doc)
     for el in list(doc.iter("img", "image", "input", "picture", "source")):
         src = (el.get("src") or "").strip()
         if el.tag == "img" and src.lower().startswith("cid:"):

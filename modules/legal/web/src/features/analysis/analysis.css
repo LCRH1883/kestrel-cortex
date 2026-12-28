@@ -11,64 +11,15 @@
   min-height: 0;
   overflow: auto;
 }
-.an-tb-title {
-  font-weight: 600;
-}
-.an-tb-claim {
-  min-width: 0;
-  max-width: 420px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.an-tb-sep {
-  flex: 1;
-}
 .an-foot {
   margin: 8px 16px 16px;
   font-size: 12px;
   color: var(--c-text-3);
 }
 
-/* Matrix table: dense, top-aligned cells. */
-.an-matrix .ant-table-cell {
-  vertical-align: top;
-  font-size: 13px;
-  line-height: 1.4;
-}
-.an-matrix .ant-table-tbody > tr {
-  cursor: pointer;
-}
-.an-matrix .ant-table-tbody > tr:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: -2px;
-}
-.an-matrix .ant-table-tbody > tr.an-selected > td {
-  background: var(--c-selected);
-}
-.an-matrix .ant-table-tbody > tr.an-selected > td:first-child {
-  box-shadow: inset 2px 0 0 var(--c-accent);
-}
-.an-matrix tr.an-dim > td {
-  opacity: 0.5;
-}
-.an-matrix tr.an-group-row > td {
-  background: var(--c-side);
-}
-.an-issue {
-  display: grid;
-  gap: 2px;
-}
 .an-kind {
   font-size: 12px;
   color: var(--c-text-3);
-}
-.an-id {
-  font-weight: 600;
-}
-.an-group {
-  font-size: 12px;
-  color: var(--c-text-2);
 }
 .an-stack {
   display: grid;
@@ -100,7 +51,7 @@
   font-size: 12px;
 }
 .an-count {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-3);
   margin-top: 2px;
 }
@@ -125,11 +76,24 @@
   align-items: center;
   margin-top: 8px;
 }
-.an-position {
-  padding: 2px 0;
-}
 .an-form {
   padding: 4px 12px 8px;
+}
+.an-form-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* Field widths inside the details panel. */
+.an-wide {
+  width: 100%;
+}
+.an-short {
+  width: 150px;
+}
+.an-tiny {
+  width: 72px;
 }
 
 /* Match the inspector's inset once, including when the section already supplies it. */
@@ -176,25 +140,11 @@
 .mp-canvas {
   flex: 1;
   min-height: 300px;
-  background: var(--c-centre);
+  background: var(--c-paper) radial-gradient(var(--c-line-strong) 1px, transparent 1px) 0 0 / 16px 16px;
 }
 .mp-canvas:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: -2px;
-}
-.mp-legend {
-  flex: none;
-  margin: 0;
-  padding: 6px 16px 8px;
-  border-top: 1px solid var(--c-line);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--c-text-3);
-}
-.mp-empty {
-  padding: 32px 24px;
-  max-width: 560px;
-  color: var(--c-text-2);
 }
 .mp-truncated {
   display: inline-flex;
@@ -204,8 +154,11 @@
   color: var(--c-warn);
 }
 .mp-pathbar {
-  display: inline-flex;
-  gap: 6px;
+  flex: none;
+  display: flex;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--c-line);
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -221,6 +174,7 @@
 .mp-table {
   padding: 8px 16px 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .mp-table table {
@@ -269,25 +223,119 @@
   font-weight: 600;
 }
 
-/* Left panel. */
+.mp-records th:nth-child(2) {
+  width: 50%;
+}
+/* The bar's controls flow one by one, so a narrow map wraps them into two rows. */
+.mp-bar .filter-bar-trailing,
+.mp-bar .mp-lead {
+  display: contents;
+}
+.mp-bar .mp-find {
+  margin-left: auto;
+}
+@media (max-width: 1200px) {
+  .mp-edge-count {
+    display: none;
+  }
+}
+
+.mp-pathto {
+  width: 260px;
+}
+.mp-add-root {
+  width: 148px;
+}
+.mp-find {
+  width: 92px;
+}
+.mp-states {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mp-more {
+  padding: 0 16px 8px;
+}
+.mp-compare-pick {
+  width: 100%;
+}
+.mp-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* The key on the canvas. */
+.mp-key {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  max-width: calc(100% - 96px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.mp-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mp-line {
+  width: 22px;
+  border-top: 2px solid var(--c-text-2);
+}
+.mp-line--proposed {
+  border-top-style: dashed;
+}
+.mp-line--rejected {
+  border-top-style: dotted;
+}
+.mp-start {
+  width: 18px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 3px double var(--c-text-2);
+  border-radius: 4px;
+}
+.mp-shapes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+  margin: 0 0 8px;
+}
+.mp-shapes > div {
+  display: flex;
+  gap: 6px;
+}
+.mp-shapes dt {
+  font-weight: 600;
+}
+.mp-shapes dd {
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+/* Forms in panels and menus. */
 .mp-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   justify-items: start;
 }
 .mp-field > .ant-select {
   justify-self: stretch;
-}
-.mp-families {
-  display: grid;
-  gap: 2px;
-  margin: 4px 0 0;
-  padding: 0;
-  border: 0;
-}
-.mp-families legend {
-  padding: 0;
-  margin-bottom: 2px;
 }
 .mp-view-row {
   display: flex;
@@ -356,8 +404,7 @@
   font-size: 13px;
 }
 
-/* Analysis tab bar (AnalysisTabBar.tsx): full width under the top bar, above the three panels, the same on every
-   analysis screen. Underline tabs as in the 2026 refresh: 14px, current tab semibold with a 2px accent underline. */
+/* Analysis views (AnalysisLayout.tsx): the view's three panels; "This view" leads the left panel. */
 .an-layout {
   position: absolute;
   inset: 0;
@@ -369,76 +416,42 @@
   flex: 1;
   min-height: 0;
 }
-.an-tabbar {
-  flex: 0 0 40px;
+.an-tools {
   display: flex;
-  align-items: stretch;
-  gap: 2px;
-  min-width: 0;
-  padding: 0 12px 0 16px;
-  background: var(--c-ground);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 0 12px 4px;
 }
-.an-tabbar-label {
+.an-present {
   display: inline-flex;
   align-items: center;
-  margin-right: 12px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--c-text-2);
-}
-.an-tabbar-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto; /* only on very narrow windows; at desktop widths every tab fits */
-  scrollbar-width: none;
-}
-.an-tabbar-tabs::-webkit-scrollbar {
-  display: none;
-}
-.an-tab,
-.an-tabbar-present {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
+  gap: 7px;
+  height: var(--s-ctl);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--c-radius-ctl);
+  background: var(--c-raised);
+  color: var(--c-text);
   font-size: 14px;
-  line-height: 20px;
+  font-weight: 500;
   white-space: nowrap;
-  color: var(--c-text-2);
-  text-decoration: none;
-  border-radius: 6px 6px 0 0;
 }
-.an-tab:hover,
-.an-tabbar-present:hover {
+.an-present:hover {
   color: var(--c-text);
   background: var(--c-hover);
 }
-.an-tab[aria-current="page"],
-.an-tabbar-present[aria-current="page"] {
-  color: var(--c-text);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--c-accent);
+.an-present:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 1px;
 }
-.an-tab:focus-visible,
-.an-tabbar-present:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: -2px;
+.an-compare-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-.an-tabbar-present {
-  flex: none;
-}
-/* Once for every view, right of the tabs: coverage and the case comparison (each opens a popover). */
-.an-tabbar-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  margin-left: auto;
-  padding: 0 8px;
-}
+/* Coverage and the case comparison in the tools row (each opens a popover). */
 .an-tabbar-tool {
   display: inline-flex;
   align-items: center;
@@ -492,8 +505,14 @@
   width: 300px;
 }
 
-/* Allow the active view and the tools to scroll together on a phone. */
-@media (max-width: 900px) {
-  .an-tabbar { overflow-x: auto; scrollbar-width: none; }
-  .an-tabbar-tabs, .an-tabbar-tools { flex: none; }
+
+.an-unlinked {
+  max-width: 68ch;
+  margin: 20px;
+  overflow-wrap: anywhere;
+}
+.an-unlinked blockquote {
+  margin: 16px 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid currentColor;
 }

@@ -20,17 +20,18 @@ from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations import carry
 from caseorg_core.extraction import jobs
 from caseorg_core.extraction.models import ExtractionRun, Rendition
-from caseorg_core.extraction.reading_pin import pinned_reading
+from caseorg_core.extraction.reading_pin import cited_reading, pinned_reading
 from caseorg_core.sync.labels import NoLabelBlock
 
 from caseorg_core import audit
 from caseorg_core.audit import actions
 
-from . import api_links, item_flags, numbering, placement, scope, volumes
+from . import api_links, details, filing_history, item_flags, numbering, placeholders, placement, scope, transfer, volumes
 from .detect import UnsupportedFile
 from .files import blob_response
-from .intake import CORRESPONDENCE, MAIL_AREAS, DuplicateEvidence, ImportMeta, import_file
-from .models import Acquisition, DocumentVersion, EvidenceItem
+from .intake import CORRESPONDENCE, MAIL_AREAS, DuplicateEvidence, ImportMeta, duplicates_in_case, import_file
+from .models import Acquisition, DocumentVersion, EvidenceItem, UseGrant, UseGrantChange
+from .reading import reader_kind
 from .vault import UploadTooLarge
 
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
@@ -52,6 +53,8 @@ class ImportForm(serializers.Serializer):
     attach_to = serializers.CharField(required=False, allow_blank=True, max_length=30)
     # The area of the case the file belongs in when it is not working evidence (see documents.placement).
     placed_in = serializers.RegexField(r"^[a-z][a-z0-9_]{0,29}$", required=False, allow_blank=True)
+    # Client key shared by the files of one Add files drawer: they become one upload (review.ImportBatch).
+    batch = serializers.RegexField(REQUEST_ID_RE, required=False)
 
 
 def run_summary(run: ExtractionRun | None) -> dict | None:
@@ -87,6 +90,7 @@ def version_summary(version: DocumentVersion, *, passages: dict | None) -> dict:
     return {
         "number": version.number,
         "kind": version.kind,
+        "reader_kind": reader_kind(version),
         "original_name": version.original_name,
         "size": version.blob.size,
         "sha256": version.blob.sha256,
@@ -128,10 +132,29 @@ def imports(request: Request) -> Response:
             return Response({"detail": "Choose a case and an item to replace."}, status=400)
         attach_to = scope.item_or_404(proceeding, data["attach_to"])
     elif data.get("attach_to"):
-        # Recording another copy of a known item (it may be held for another proceeding);
-        # the new acquisition gets its own grant, so nothing else of the item becomes visible. Not one in the Trash.
-        attach_to = get_object_or_404(EvidenceItem, label=data["attach_to"], trashed_at__isnull=True)
+        if proceeding is not None:
+            attach_to = (
+                EvidenceItem.objects.filter(
+                    proceeding=proceeding, label=data["attach_to"], trashed_at__isnull=True
+                ).first()
+                or scope.item_or_404(proceeding, data["attach_to"])
+            )
+        else:
+            attach_to = get_object_or_404(
+                EvidenceItem, proceeding__isnull=True, label=data["attach_to"], trashed_at__isnull=True
+            )
+    batch = None
+    if data.get("batch"):
+        from caseorg_core.review import list_views  # review builds on documents, not the reverse
+
+        try:
+            batch = list_views.upload_batch(request.user, data["batch"])
+        except list_views.BatchTaken as exc:
+            return Response({"detail": str(exc)}, status=409)
     upload = data["file"]
+    if (upload.name.lower().endswith(".zip") and not upload.name.lower().endswith(".maildir.zip")
+            and attach_to is None and not data.get("placed_in")):
+        return _import_archive(request, upload, proceeding, data, batch)
     try:
         result = import_file(
             user=request.user,
@@ -153,6 +176,7 @@ def imports(request: Request) -> Response:
             # for a case or for the Inbox. With no area chosen, an email or mailbox is still correspondence, never evidence.
             area=data.get("placed_in") or "",
             area_by_kind=None if data.get("placed_in") else MAIL_AREAS,
+            batch=batch,
         )
     except DuplicateEvidence as exc:
         return Response(
@@ -204,11 +228,53 @@ def imports(request: Request) -> Response:
     )
 
 
+def _import_archive(request, upload, proceeding, data, batch=None) -> Response:
+    """A .zip: every file in it through the normal intake, each keeping its folder (documents.archives)."""
+    from . import archives
+
+    try:
+        result = archives.import_archive(
+            user=request.user, stream=upload, filename=upload.name, proceeding=proceeding,
+            request_id=data["request_id"],
+            meta=ImportMeta(method=data.get("method") or Acquisition.Method.OTHER,
+                            received_from=data.get("received_from", ""), received_on=data.get("received_on"),
+                            conditions=data.get("conditions", "")),
+            batch=batch,
+        )
+    except (UnsupportedFile, UploadTooLarge) as exc:
+        return Response({"detail": str(exc)}, status=400)
+    except NoLabelBlock as exc:
+        return Response({"detail": str(exc)}, status=409)
+    first = result.imported[0] if result.imported else None
+    replayed = bool(result.imported) and all(row["replayed"] for row in result.imported)
+    return Response(
+        {
+            "label": first["label"] if first else "",
+            "title": upload.name,
+            "area": "",
+            "proceeding": proceeding.code if proceeding else None,
+            "inbox": proceeding is None,
+            "replayed": replayed,
+            "duplicate_of": [],
+            "duplicate_elsewhere": False,
+            "archive": result.as_json(),
+        },
+        status=200 if replayed else 201,
+    )
+
+
 @api_view(["GET"])
 def evidence_list(request: Request, code: str) -> Response:
     """Evidence only (EV-). Correspondence and court documents are never evidence and have their own lists; a file
     picker that may choose any stored file (a court document's version, a draft's source) asks for ``?area=all``."""
+    from caseorg_core.review import list_views  # review builds on documents, not the reverse
+
     proceeding = get_object_or_404(Proceeding, code=code)
+    try:
+        # View tabs: ?view=court|privileged|all &reading=unreviewed|part_read &undated=1 &upload=<batch id>
+        view_filters = list_views.parse(request.query_params)
+    except list_views.FilterError as exc:
+        return Response({"detail": str(exc)}, status=400)
     rows = []
     visible = scope.visible_items(proceeding)
     if request.query_params.get("area") != "all":
@@ -232,6 +298,9 @@ def evidence_list(request: Request, code: str) -> Response:
     first_by_item = {a.evidence_item_id: a for a in acquisitions}
     flags = scope.flags_for_items(proceeding, items)
     more = item_flags.extra(proceeding, items)  # badges from other apps, worked out once for the whole list
+    columns = details.summaries(proceeding, items)  # document date, type, author, events, exhibit (CF3)
+    no_file = placeholders.placeholder_ids(item_ids)
+    uploads = list_views.uploads(proceeding, item_ids)  # the upload each item came in with (view tabs)
     from caseorg_core.correspondence.models import Correspondence as CorrModel
 
     placed = placement.areas(proceeding, item_ids)
@@ -251,11 +320,13 @@ def evidence_list(request: Request, code: str) -> Response:
                 "id": item.id,
                 "label": item.label,
                 "title": item.title,
+                "document_date": item.document_date,
                 "kind": latest.kind if latest else None,
                 "in_evidence": corr_in_evidence.get(item.id),
                 "placed_in": placed.get(item.id, ""),
                 "area": item.area,
                 "copied_from": source,
+                "origin": transfer.origin_summary(item),
                 **api_links.link_summary(related.get(item.id, {})),
                 "version": version_summary(latest, passages=passages.get(latest.pk)) if latest else None,
                 "version_count": latest.visible_count if latest else 0,
@@ -264,8 +335,12 @@ def evidence_list(request: Request, code: str) -> Response:
                 "created_at": item.created_at,
                 # Review badges for this proceeding only (privilege, restriction, family hold).
                 "flags": flags.get(item.id, []) + more.get(item.id, []),
+                **columns.get(item.id, {}),
+                "placeholder": item.id in no_file,
+                "upload": uploads.get(item.id),
             }
         )
+    rows = list_views.apply(request.user, proceeding, rows, view_filters)
     if wanted := request.query_params.get("flag"):
         # ?flag=any | none | <code>[,<code>]
         codes = set(wanted.split(","))
@@ -282,13 +357,15 @@ def _grant_summary(grant, *, hide_source: bool) -> dict:
     # Imported lazily: review depends on documents, not the other way round at import time.
     from caseorg_core.review import grants
 
-    latest = grants.change_json(grants.latest_change(grant))
+    history = [grants.change_json(change) for change in grant.filing_changes]
+    latest = history[-1] if history else None
     basis = grant.basis
     # The automatic grant and its first history entry both contain the original label.
     if hide_source and basis.startswith("Copy of "):
         basis = "Copy of an unavailable source"
-        if latest and not latest["from_status"] and latest["reason"] == grant.basis:
-            latest["reason"] = basis
+        for change in history:
+            if not change["from_status"] and change["reason"].startswith("Copy of "):
+                change["reason"] = basis
     return {
         "id": grant.id,
         "purpose": grant.get_purpose_display(),
@@ -296,7 +373,67 @@ def _grant_summary(grant, *, hide_source: bool) -> dict:
         "status": grant.status,
         "basis": basis,
         "latest_change": latest,
+        "history": [{k: v for k, v in row.items() if k != "reason"} for row in history],
     }
+
+
+def _attachment_origins(actor, proceeding, item):
+    """Show recorded or corrected relationships within the current case."""
+    from caseorg_core.correspondence.models import AttachmentReceiptCorrection
+    from caseorg_core.correspondence.services.family import existing_part
+    from caseorg_core.review import policy
+
+    from .models import FamilyLink
+
+    receipts = scope.visible_acquisitions(proceeding)
+    corrections = AttachmentReceiptCorrection.objects.filter(proceeding=proceeding, superseded_by__isnull=True)
+    links = item.family_parents.filter(
+        role__in=[FamilyLink.Role.ATTACHMENT, FamilyLink.Role.EMBEDDED_MESSAGE, FamilyLink.Role.INLINE],
+        child_version__evidence_item=item, child_acquisition__evidence_item=item, child_acquisition__in=receipts,
+        parent_version__in=scope.all_visible_versions(proceeding),
+    ).select_related("parent_version__evidence_item", "child_version", "child_acquisition")
+    result = []
+    for link in ([] if item.area else links):
+        parent = link.parent_version
+        if (link.child_acquisition.blob_id != link.child_version.blob_id
+                or not policy.decide(actor, proceeding, version=link.child_version,
+                                     acquisition=link.child_acquisition).allowed
+                or not policy.decide(actor, proceeding, version=parent).allowed):
+            continue
+        corrected = corrections.filter(parent_version=parent, locator=link.locator)
+        if corrected.exists():
+            # A correction displaces only its own receipt. Keep another receipt's proven instance.
+            other_parents = receipts.filter(evidence_item=parent.evidence_item, blob_id=parent.blob_id).exclude(
+                pk__in=corrected.values("parent_acquisition_id"),
+            )
+            if not any(
+                policy.decide(actor, proceeding, version=parent, acquisition=receipt).allowed
+                and existing_part(receipt, link.locator, item, blob_id=link.child_version.blob_id)
+                == link.child_acquisition
+                for receipt in other_parents
+            ):
+                continue
+        result.append({"parent": parent.evidence_item.label, "version": parent.number,
+                       "child_version": link.child_version.number, "occurrence": link.occurrence})
+
+    for correction in corrections.filter(
+        parent_acquisition__in=receipts, child_acquisition__in=receipts, child_version__evidence_item=item,
+    ).select_related("parent_version__evidence_item", "parent_acquisition", "child_version", "child_acquisition"):
+        heads = corrections.filter(parent_acquisition_id=correction.parent_acquisition_id, locator=correction.locator)
+        parent, child = correction.parent_version, correction.child_version
+        if (heads.exclude(parent_version=parent, child_version=child,
+                          child_acquisition_id=correction.child_acquisition_id).exists()
+                or heads.order_by("pk").values_list("pk", flat=True).first() != correction.pk):
+            continue
+        if (not policy.decide(actor, proceeding, version=parent, acquisition=correction.parent_acquisition).allowed
+                or not policy.decide(actor, proceeding, version=child, acquisition=correction.child_acquisition).allowed):
+            continue
+        result.append({"parent": parent.evidence_item.label, "version": parent.number,
+                       "child_version": child.number, "occurrence": correction.sources.get("family_occurrence"),
+                       "locator": correction.locator, "correction_id": correction.pk,
+                       "parent_receipt_id": correction.parent_acquisition_id,
+                       "child_receipt_id": correction.child_acquisition_id})
+    return result
 
 
 def _copied_from(proceeding, item) -> dict | None:
@@ -312,27 +449,51 @@ def _copied_from(proceeding, item) -> dict | None:
     return {"label": source.label, "version": version}
 
 
-@api_view(["GET"])
+class ItemEditForm(serializers.Serializer):
+    document_date = serializers.DateField(allow_null=True)
+
+
+@api_view(["GET", "PATCH"])
 def evidence_detail(request: Request, code: str, label: str) -> Response:
+    """GET: the item in this case. PATCH {document_date: "YYYY-MM-DD" | null}: the date the document bears."""
     proceeding = get_object_or_404(Proceeding, code=code)
     item = scope.item_or_404(proceeding, label)
+    if request.method == "PATCH":
+        form = ItemEditForm(data=request.data)
+        form.is_valid(raise_exception=True)
+        item.document_date = form.validated_data["document_date"]
+        item.save(update_fields=["document_date"])
     source = _copied_from(proceeding, item)
     versions = list(_versions(proceeding).filter(evidence_item=item))
     passages = carry.summaries(proceeding, versions)
     acquisitions = (
-        scope.visible_acquisitions(proceeding).filter(evidence_item=item).prefetch_related("grants")
+        scope.visible_acquisitions(proceeding).filter(evidence_item=item).select_related("created_by").prefetch_related(
+            Prefetch("grants", queryset=UseGrant.objects.filter(proceeding=proceeding).prefetch_related(
+                Prefetch("changes", queryset=UseGrantChange.objects.select_related("changed_by").order_by(
+                    "changed_at", "pk"
+                ), to_attr="filing_changes")
+            ), to_attr="case_grants")
+        )
     )
     return Response(
         {
             "label": item.label,
             "title": item.title,
+            "document_date": item.document_date,
             "area": item.area,
             "copied_from": source,
+            "origin": transfer.origin_summary(item),
+            "attachment_origins": _attachment_origins(request.user, proceeding, item),
+            "filing_record": filing_history.filing_record(proceeding, item),
+            # Identical bytes recorded separately (e.g. imported on another device), as the import reports it.
+            "duplicate_of": duplicates_in_case(request.user, proceeding, item),
             **api_links.link_summary(api_links.related_types(proceeding, item).get(item.id, {})),
             "evidence_copies": sorted(
                 scope.visible_items(proceeding).filter(copied_from=item).values_list("label", flat=True)
             ),
             "old_labels": sorted(item.label_aliases.values_list("label", flat=True)),
+            # A physical item held with no file: nothing to open, read or download.
+            "placeholder": not versions and placeholders.is_placeholder(item),
             "flags": scope.flags_for(proceeding, item) + item_flags.extra(proceeding, [item]).get(item.id, []),
             "versions": [version_summary(v, passages=passages.get(v.pk)) for v in versions],
             "acquisitions": [
@@ -344,11 +505,11 @@ def evidence_detail(request: Request, code: str, label: str) -> Response:
                     "received_on": a.received_on,
                     "conditions": a.conditions,
                     "created_at": a.created_at,
+                    "recorded_by": a.created_by.get_username(),
                     "grants": [
                         _grant_summary(g, hide_source=source is None and a.request_id.startswith("copy-"))
                         # Only grants for this proceeding: other cases' permissions stay private.
-                        for g in a.grants.all()
-                        if g.proceeding_id == proceeding.id
+                        for g in a.case_grants
                     ],
                 }
                 for a in acquisitions
@@ -361,23 +522,11 @@ def _reading_run(request, proceeding, version, latest):
     """An older citation must use the same PDF bytes and page text as its own reading."""
     if "reading" in request.query_params:
         return pinned_reading(request, proceeding, version)
-    if version.kind != DocumentVersion.Kind.PDF or "anchor" not in request.query_params:
-        return latest
-    from caseorg_core.citations.api import anchor_in_scope
-
-    anchor_id = serializers.IntegerField(min_value=1, max_value=2**63-1).run_validation(request.query_params["anchor"])
-    anchor = anchor_in_scope(proceeding, anchor_id)
-    if anchor.version_id != version.pk:
-        raise Http404
-    runs = version.extraction_runs.select_related("rendition__blob").filter(status=ExtractionRun.Status.READY)
-    if anchor.run_id is not None:
-        return get_object_or_404(runs, pk=anchor.run_id)
-    # Region anchors pin the displayed copy, without a text run. When the
-    # original had no text yet, never substitute a subsequent OCR copy.
-    run = runs.filter(rendition_id=anchor.rendition_id).order_by("-generation").first()
-    if run is None and anchor.rendition_id is not None:
-        raise Http404
-    return run
+    if "anchor" in request.query_params and version.kind in (
+        DocumentVersion.Kind.PDF, DocumentVersion.Kind.DOCX, DocumentVersion.Kind.EMAIL,
+    ):
+        return cited_reading(request, proceeding, version)
+    return latest
 
 
 @never_cache
@@ -389,7 +538,7 @@ def version_file(request: Request, code: str, label: str, number: int):
     copy = request.query_params.get("copy", "original")
     download = request.query_params.get("download") == "1"
     if copy == "reading":
-        runs = version.extraction_runs.filter(status=ExtractionRun.Status.READY)
+        runs = ExtractionRun.readings().filter(version=version, status=ExtractionRun.Status.READY)
         if version.kind != DocumentVersion.Kind.PDF:
             runs = runs.filter(rendition__kind__in=[Rendition.Kind.OCR_PDF, Rendition.Kind.FIXED_PDF])
         latest = runs.select_related("rendition__blob").order_by("-generation").first()
@@ -410,7 +559,7 @@ def version_text(request: Request, code: str, label: str, number: int) -> Respon
     """Text of the pinned PDF reading or newest READY generation. ?page=N limits to one page."""
     proceeding = get_object_or_404(Proceeding, code=code)
     version = scope.version_or_404(proceeding, label, number)
-    latest = version.extraction_runs.filter(status=ExtractionRun.Status.READY).order_by("-generation").first()
+    latest = ExtractionRun.readings().filter(version=version, status=ExtractionRun.Status.READY).order_by("-generation").first()
     run = _reading_run(request, proceeding, version, latest)
     if run is None:
         if latest is not None:

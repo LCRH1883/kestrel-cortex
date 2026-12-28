@@ -1,0 +1,99 @@
+/* The citation line under a draft, and the citations in the Sources tab. State: a shape and words, never colour alone. */
+.cite-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-centre);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ant-modal .check-list { margin: 12px 0; }
+.cite-line-full { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.cite-line-short { display: none; }
+.cite-total { font-weight: 600; margin-right: 6px; }
+.cite-line-note { color: var(--c-text-3); }
+.cite-line-when { margin-left: auto; }
+.cite-line.is-stale .cite-total,
+.cite-line.is-stale .cite-part,
+.cite-line.is-stale .cite-mark { color: var(--c-text-3); }
+
+.cite-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.cite-part:hover { background: var(--c-hover); }
+.cite-part--link { color: var(--c-link); }
+.cite-part:focus-visible,
+.cite-act:focus-visible,
+.cite-item:focus-visible,
+.cite-law:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; border-radius: 6px; }
+
+.cite-mark { display: inline-flex; flex: none; align-items: center; height: 20px; font-size: 16px; }
+.cite-mark--checked { color: var(--c-ok); }
+.cite-mark--to_check,
+.cite-mark--needs_source { color: var(--c-warn); }
+.cite-mark--mismatch { color: var(--c-error); }
+
+.cite-items { list-style: none; margin: 0; padding: 0; }
+.cite-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.cite-item--plain { grid-template-columns: minmax(0, 1fr); }
+.cite-item-body { overflow-wrap: anywhere; }
+.cite-item-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.cite-item-title { color: var(--c-text-2); }
+.cite-item-note { font-size: 13px; line-height: 18px; color: var(--c-text-3); }
+.cite-lock { display: inline-flex; align-items: center; gap: 4px; }
+.cite-compare { display: grid; gap: 6px; margin: 6px 0; }
+.cite-words { font-family: var(--font-serif); font-size: 15px; line-height: 22px; color: var(--c-text); }
+.cite-words.is-cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.cite-diff {
+  padding: 0 1px;
+  background: var(--c-error-bg);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.cite-item-actions { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.cite-act { padding: 2px 0; border: 0; background: none; font: inherit; color: var(--c-link); cursor: pointer; }
+.cite-act:hover { text-decoration: underline; }
+.cite-fixes { display: grid; justify-items: start; gap: 6px; margin: 6px 0; }
+.cite-page { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.cite-page .ant-input { width: 120px; }
+.cite-where { display: grid; gap: 8px; margin: 12px 0; }
+.cite-meaning { margin: 8px 0 0; }
+
+/* The full words need about 660 px; then smaller type; and one short part when even that does not fit (measured in CitationLine). */
+.cite-room { flex: none; container: cite / inline-size; }
+@container cite (max-width: 680px) {
+  .cite-line { font-size: 12px; padding: 0 5px; }
+  .cite-line .cite-total { margin-right: 2px; }
+  .cite-line .cite-part { gap: 3px; padding: 0 3px; }
+  .cite-line .cite-mark { font-size: 14px; }
+}
+.cite-line { position: relative; }
+.cite-line.is-short .cite-line-full { position: absolute; visibility: hidden; width: max-content; }
+.cite-line.is-short .cite-line-short { display: inline-flex; }
+@media print {
+  .cite-room { display: none; }
+}

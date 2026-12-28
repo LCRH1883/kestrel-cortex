@@ -1,0 +1,12 @@
+parties
+Isla Glenrossen | Glenrossen | applicant
+Celyn Dunrack | Dunrack | respondent
+page
+1. The court has considered the competing proposals for access to the roof terrace.
+2. The respondent's proposal for access every evening is rejected.
+3. By 12 noon on 20 April 2027, Isla Glenrossen shall fit a working latch to the terrace gate.
+4. Celyn Dunrack is ordered to keep the gate closed after dusk.
+5. On giving reasonable notice, the applicant may enter to water the planters.
+expect
+3 | 2027-04-20 | Isla Glenrossen
+4 | - | Celyn Dunrack

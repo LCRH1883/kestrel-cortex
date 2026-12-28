@@ -11,7 +11,8 @@ from django.db import transaction
 from django.db.models import ProtectedError
 
 from .models import ClaimIssue, ClaimParty, Joinder, PartyGroup, PartyGroupMember, Proceeding, ProceedingParty
-from .parties import covered_by_links, group_members, role_group, set_claim_selection
+from .roles import standing
+from .parties import covered_by_links, group_members, membership_changed, role_group, set_claim_selection
 
 # Roles that make a group. Witnesses are not parties to the claim.
 GROUP_ROLES = [r for r in ProceedingParty.Role.values if r != ProceedingParty.Role.WITNESS]
@@ -126,9 +127,12 @@ def update_group(group: PartyGroup, changes: dict) -> PartyGroup:
     group.save()
     if "member_ids" in changes:
         wanted = {pp.id for pp in _members(group.proceeding, changes["member_ids"])}
-        PartyGroupMember.objects.filter(group=group).exclude(party_id__in=wanted).delete()
+        removed, _ = PartyGroupMember.objects.filter(group=group).exclude(party_id__in=wanted).delete()
         have = set(PartyGroupMember.objects.filter(group=group).values_list("party_id", flat=True))
-        PartyGroupMember.objects.bulk_create([PartyGroupMember(group=group, party_id=pid) for pid in wanted - have])
+        additions = [PartyGroupMember(group=group, party_id=pid) for pid in wanted - have]
+        PartyGroupMember.objects.bulk_create(additions)
+        if removed or additions:
+            membership_changed.send(sender=PartyGroupMember, group_id=group.pk)
     return group
 
 
@@ -152,7 +156,7 @@ def side_payload(links_qs, joinder: str) -> dict:
     """One side of a selection (claim, relief…): what is chosen, and every party it covers."""
     links = list(links_qs)
     return {
-        "party_ids": [l.party_id for l in links if l.party_id],
+        "party_ids": [pp.id for pp in standing(l.party for l in links if l.party_id)],
         "group_ids": [l.group_id for l in links if l.group_id],
         "joinder": joinder,
         "covered": [

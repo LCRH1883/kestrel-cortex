@@ -1,0 +1,12 @@
+parties
+Sam Okafor | Okafor | plaintiff
+Pinecrest Motors Ltd. | Pinecrest | defendant
+page
+CONSENT ORDER
+BEFORE a master of the court, March 2, 2026.
+THIS COURT ORDERS, by consent, that the defendant Pinecrest Motors Ltd. shall return the vehicle to the plaintiff by March 16, 2026.
+THIS COURT FURTHER ORDERS that the plaintiff shall insure the vehicle until the trial of this action.
+THIS COURT FURTHER ORDERS that the hearing set for March 9, 2026 is adjourned generally.
+expect
+- | 2026-03-16 | Pinecrest Motors Ltd.
+- | - | Sam Okafor

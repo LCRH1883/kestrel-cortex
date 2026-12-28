@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Form, Input, Modal, Radio, Segmented, Select, Space } from "antd";
+import { App, Form, Input, Modal, Radio, Select, Space } from "antd";
 import { useEffect, useState } from "react";
 import { api, type Proceeding } from "@caseorg/api-client/api";
 import { peopleApi, type PersonBrief, type PersonKind } from "@caseorg/ui/people/api";
@@ -187,16 +187,16 @@ export function AddPersonModal({
       onCancel={onClose}
       confirmLoading={saving}
       okText={lockCase && mode === "link" ? "Link to case" : "Add"}
-      destroyOnClose
+      destroyOnHidden
       width={520}
     >
       <Form form={form} layout="vertical" size="middle">
         {lockCase && (
           <Form.Item>
-            <Segmented
-              block
+            <Radio.Group
+              aria-label="New or linked"
               value={mode}
-              onChange={(v) => setMode(v as "new" | "link")}
+              onChange={(e) => setMode(e.target.value as "new" | "link")}
               options={[
                 { value: "new", label: "New person or organization" },
                 { value: "link", label: "Link from another case" },
@@ -220,7 +220,6 @@ export function AddPersonModal({
           <>
             <Form.Item name="kind" label="Type" initialValue="person">
               <Radio.Group
-                optionType="button"
                 options={[
                   { value: "person", label: "Person" },
                   { value: "organization", label: "Organization / firm" },
@@ -272,7 +271,6 @@ export function AddPersonModal({
           <>
             <Form.Item name="role_kind" label="Capacity in this case">
               <Radio.Group
-                optionType="button"
                 options={[
                   { value: "case_role", label: "Lawyer, witness, or other" },
                   { value: "party", label: "Party to the claim" },

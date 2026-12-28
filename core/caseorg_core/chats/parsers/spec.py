@@ -138,6 +138,12 @@ def clean(spec: dict) -> dict:
             if _pattern(errors, f"system.{i}", p, set()):
                 system.append(p)
         out["system"] = system
+        divider = [p for i, p in enumerate(_list(errors, spec, "divider")) if _pattern(errors, f"divider.{i}", p, set())]
+        if divider:
+            out["divider"] = divider
+        notice = [p for i, p in enumerate(_list(errors, spec, "notice")) if _pattern(errors, f"notice.{i}", p, set())]
+        if notice:
+            out["notice"] = notice
         names = [n for n in _list(errors, spec, "self_names") if isinstance(n, str) and 0 < len(n) <= MAX_TEXT]
         out["self_names"] = names
     else:

@@ -37,3 +37,12 @@ test("use scoped excerpts for readable text, including earlier readings during r
     assert.equal(previewMode(version(kind, { generation: 2, status: "failed" })), "sample");
   }
 });
+
+test("verified OpenDocument and Rich Text files preview only their stored readings", () => {
+  for (const reader_kind of ["ods", "odt", "rtf"]) {
+    assert.equal(previewMode({ ...version("other", {}, true), reader_kind }), "sample");
+    assert.equal(previewMode({ ...version("other", { status: "running" }), reader_kind }), "pending");
+    assert.equal(previewMode({ ...version("other", { status: "failed" }), reader_kind }), "unavailable");
+  }
+  assert.equal(previewMode(version("other", {})), "unsupported");
+});

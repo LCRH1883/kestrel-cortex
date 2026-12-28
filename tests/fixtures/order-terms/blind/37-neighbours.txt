@@ -1,0 +1,30 @@
+parties
+Rafferty Oakes | Mr. Oakes | plaintiff
+Imogen Sallow | Ms. Sallow | defendant
+page
+PROVINCIAL COURT OF SOUTH TARRANT
+CIVIL DIVISION
+File C-3307
+
+ORDER
+Judge Ruddock
+Heard: 5 July 2027
+
+A. The defendant is to take down the fence panels standing on the plaintiff's
+side of the survey line by 20 August 2027.
+
+B. The plaintiff is to give the defendant's contractor access to his garden
+for that work.
+
+C. The plaintiff is not to park the trailer across the shared driveway.
+
+D. The counterclaim for noise is dismissed.
+
+E. Neither party is to photograph the other's windows.
+
+F. The survey of 18 March 2027 by Ms. Ottoway is accepted as correct.
+expect
+A | 2027-08-20 | Imogen Sallow
+B | - | Rafferty Oakes
+C | - | Rafferty Oakes
+E | - | -

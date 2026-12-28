@@ -1,33 +1,21 @@
-import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Modal, Select } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { ProceedingParty } from "@caseorg/api-client/api";
-import { PartySelect } from "@caseorg/ui/parties/PartySelect";
+import { EMPTY_DUE, dueBody, dueProblem } from "../calendar/dueDraft";
 import { recordDetermination } from "./api";
 import { hearingDate } from "./hearingTime";
+import { EMPTY_PINPOINT, pinpointBody, pinpointEmpty } from "./pinpoint";
+import { ResultTermFields, type TermDraft } from "./ResultTermFields";
 import {
   HEARING_STATUS_OPTIONS,
-  ORDER_TERM_KIND_OPTIONS,
   REQUEST_DISPOSITION_OPTIONS,
   SOURCE_QUALITY_OPTIONS,
   labelFor,
   type ApplicationDetail,
-  type OrderTermKind,
   type SourceQuality,
 } from "./types";
-
-interface TermDraft {
-  key: number;
-  term_number: string;
-  kind: OrderTermKind;
-  exact_text: string;
-  request_id: number | null;
-  party_bound_id: number | null;
-  due_date: string;
-  trigger_event: string;
-  notes: string;
-}
 
 interface Props {
   code: string;
@@ -101,9 +89,10 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
         exact_text: "",
         request_id: null,
         party_bound_id: null,
-        due_date: "",
-        trigger_event: "",
+        summary: "",
+        due: EMPTY_DUE,
         notes: "",
+        pinpoint: EMPTY_PINPOINT,
       },
     ]);
     setNextTermKey((k) => k + 1);
@@ -118,6 +107,11 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
   }
 
   async function handleSubmit() {
+    const late = terms.find((t) => t.exact_text.trim() && dueProblem(t.due));
+    if (late) {
+      setError(`Term ${late.term_number}: ${dueProblem(late.due)}`);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -135,9 +129,10 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
             kind: t.kind,
             exact_text: t.exact_text.trim(),
             party_bound_id: t.party_bound_id,
-            due_date: t.due_date.trim() || null,
-            trigger_event: t.trigger_event.trim() || undefined,
+            summary: t.summary.trim(),
+            ...dueBody(t.due),
             notes: t.notes.trim() || undefined,
+            ...(pinpointEmpty(t.pinpoint) ? {} : pinpointBody(t.pinpoint)),
           };
         });
 
@@ -156,6 +151,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
 
       await queryClient.invalidateQueries({ queryKey: ["applications", code] });
       await queryClient.invalidateQueries({ queryKey: ["application", code, application.id] });
+      await queryClient.invalidateQueries({ queryKey: ["order-requirements", code] });
       onRecorded?.(res.application);
       onClose();
     } catch (err) {
@@ -182,7 +178,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
         <div className="apps-form-grid">
           <div className="apps-field">
             <label className="apps-field-label">Hearing occurrence</label>
-            <Select
+            <Select aria-label="Hearing occurrence"
               allowClear
               placeholder="Select hearing (optional)…"
               value={hearingId ?? undefined}
@@ -193,7 +189,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
 
           <div className="apps-field">
             <label className="apps-field-label">Source quality</label>
-            <Select
+            <Select aria-label="Source quality"
               value={sourceQuality}
               onChange={(v) => setSourceQuality(v)}
               options={SOURCE_QUALITY_OPTIONS}
@@ -297,7 +293,7 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
                   <span style={{ fontSize: 13 }}>
                     <strong className="num">#{idx + 1}</strong> {r.summary}
                   </span>
-                  <Select
+                  <Select aria-label="Result of this request"
                     size="small"
                     value={dispositions[r.id] ?? r.disposition ?? "pending"}
                     onChange={(v) => setDispositions((prev) => ({ ...prev, [r.id]: v }))}
@@ -323,96 +319,8 @@ export function RecordResultModal({ code, application, open, onClose, parties, o
         ) : (
           <div className="apps-term-list">
             {terms.map((t) => (
-              <div key={t.key} className="apps-term-row">
-                <div className="apps-form-grid">
-                  <div className="apps-field">
-                    <label className="apps-field-label">Term #</label>
-                    <Input
-                      size="small"
-                      placeholder="1"
-                      value={t.term_number}
-                      onChange={(e) => updateTerm(t.key, { term_number: e.target.value })}
-                    />
-                  </div>
-                  <div className="apps-field">
-                    <label className="apps-field-label">Kind</label>
-                    <Select
-                      size="small"
-                      value={t.kind}
-                      onChange={(v) => updateTerm(t.key, { kind: v })}
-                      options={ORDER_TERM_KIND_OPTIONS}
-                    />
-                  </div>
-                  <div className="apps-field">
-                    <label className="apps-field-label">Bound party</label>
-                    <PartySelect
-                      size="small"
-                      label="Bound party"
-                      placeholder="Optional…"
-                      parties={parties}
-                      value={t.party_bound_id}
-                      onChange={(v) => updateTerm(t.key, { party_bound_id: v })}
-                    />
-                  </div>
-                  <div className="apps-field">
-                    <label className="apps-field-label">Due date</label>
-                    <Input
-                      size="small"
-                      type="date"
-                      value={t.due_date}
-                      onChange={(e) => updateTerm(t.key, { due_date: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div className="apps-field">
-                  <label className="apps-field-label">Exact order text</label>
-                  <Input.TextArea
-                    size="small"
-                    rows={2}
-                    placeholder="Exact wording of the order term or finding…"
-                    value={t.exact_text}
-                    onChange={(e) => updateTerm(t.key, { exact_text: e.target.value })}
-                  />
-                </div>
-
-                <div className="apps-form-grid">
-                  {requestOptions.length > 0 && (
-                    <div className="apps-field">
-                      <label className="apps-field-label">Linked request</label>
-                      <Select
-                        size="small"
-                        allowClear
-                        placeholder="Optional…"
-                        value={t.request_id ?? undefined}
-                        onChange={(v) => updateTerm(t.key, { request_id: v ?? null })}
-                        options={requestOptions}
-                      />
-                    </div>
-                  )}
-                  <div className="apps-field">
-                    <label className="apps-field-label">Trigger event</label>
-                    <Input
-                      size="small"
-                      placeholder="Deadline as stated"
-                      value={t.trigger_event}
-                      onChange={(e) => updateTerm(t.key, { trigger_event: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div className="apps-form-actions">
-                  <Button
-                    size="small"
-                    danger
-                    type="text"
-                    icon={<DeleteOutlined />}
-                    onClick={() => removeTerm(t.key)}
-                  >
-                    Remove term
-                  </Button>
-                </div>
-              </div>
+              <ResultTermFields key={t.key} code={code} term={t} parties={parties} requestOptions={requestOptions}
+                onChange={(patch) => updateTerm(t.key, patch)} onRemove={() => removeTerm(t.key)} />
             ))}
           </div>
         )}

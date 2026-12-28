@@ -62,6 +62,11 @@ export interface Pinpoint {
   source_hidden: boolean;
   verified_on: string | null;
   treatment_checked_on: string | null;
+  /** Whether it still points to the newest copy; "" when its passage is not available here. */
+  copy_state?: "current" | "older_copy" | "number_differs" | "by_hand" | "";
+  /** With "older_copy": the newest version here, and whether there is something for a person to decide. */
+  copy_version?: number;
+  copy_ask?: boolean;
 }
 
 export interface AuthorityUse {
@@ -88,6 +93,8 @@ export interface AuthorityRow extends AuthoritySummary {
 export interface AuthorityDetail extends AuthoritySummary {
   pinpoints: (Pinpoint & { uses: AuthorityUse[] })[];
   use_count: number;
+  /** The copy is a text the app got from A2AJ, so a newer one can be looked for. */
+  copy_fetched?: boolean;
   /** This proceeding's notes only. */
   case_notes: AuthorityNoteOut[];
 }

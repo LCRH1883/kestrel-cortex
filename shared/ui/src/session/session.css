@@ -1,0 +1,35 @@
+/* The sign-in cover: above every dialog, and opaque so nothing on the screen can be read. */
+.session-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  overflow: auto;
+  background: var(--c-centre);
+}
+body.session-covered > *:not(.session-cover) {
+  visibility: hidden !important;
+}
+.session-ending {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1900;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-raised);
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: var(--c-shadow-pop);
+}
+.session-ending > .anticon,
+.session-ending > svg {
+  color: var(--c-warn);
+}

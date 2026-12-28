@@ -16,6 +16,8 @@ from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_core.platform.access import SEE_ACTIVITY, can
+
 from . import actions
 from .models import AuditEvent
 
@@ -27,8 +29,7 @@ class IsStaff(BasePermission):
     message = "Only staff can see the activity log."
 
     def has_permission(self, request, view) -> bool:
-        user = request.user
-        return bool(user and user.is_authenticated and (user.is_staff or user.is_superuser))
+        return can(request.user, SEE_ACTIVITY)
 
 
 def _date(raw: str | None) -> dt.date | None:

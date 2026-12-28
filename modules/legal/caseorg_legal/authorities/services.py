@@ -254,7 +254,7 @@ def _copy_in_scope(proceeding: Proceeding, label: str | None) -> EvidenceItem | 
         return None
     from caseorg_core.documents import scope
 
-    item = scope.visible_items(proceeding).filter(label=label).first()
+    item = scope.named_item(proceeding, label)
     if item is None:
         raise AuthorityError("No such evidence in this proceeding.", 404)
     return item
@@ -300,8 +300,12 @@ def validate_authority_url(url: str | None) -> str:
         raise AuthorityError("URL must not contain spaces or control characters.", 400)
     from urllib.parse import urlsplit
 
-    parts = urlsplit(cleaned)
-    if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+    try:
+        parts = urlsplit(cleaned)
+        _ = parts.port  # urlsplit defers port validation
+    except ValueError as exc:
+        raise AuthorityError("Check the URL host and port.", 400) from exc
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
         raise AuthorityError("URL must start with http:// or https://.", 400)
     return cleaned
 
@@ -326,7 +330,11 @@ def update_authority(*, authority: Authority, proceeding: Proceeding, data: dict
         label = data.pop("evidence_label")
         item = _copy_in_scope(proceeding, label) if label else None
         if item != authority.evidence_item and authority.pinpoints.filter(anchor__isnull=False).exists():
-            raise AuthorityError("Pinpoints cite passages in the current copy; it cannot be replaced.", 409)
+            current = authority.evidence_item
+            here = current is not None and SourceScope(proceeding).item_visible(current.id)
+            raise AuthorityError(
+                "Pinpoints cite passages in the current copy. "
+                + (f"Use Replace file on {current.label} instead." if here else "It cannot be exchanged for another."), 409)
         authority.evidence_item = item
     for k, v in data.items():
         setattr(authority, k, v)
@@ -361,7 +369,7 @@ def capture_preview(proceeding: Proceeding, *, url: str, title: str, selection: 
     f = out["reference"]["fields"]
     existing = find_existing(neutral_citation=f["neutral_citation"], canlii_db=f["canlii_db"],
                              canlii_case_id=f["canlii_case_id"])
-    if existing is None and out["reference"]["kind"] == "canlii_url" and not f["neutral_citation"]:
+    if existing is None and out["reference"]["kind"] == "canlii_url" and "canlii" in f["canlii_case_id"]:
         # A CanLII-numbered address: the page title may still carry the neutral citation.
         from_title = canlii_links.parse_reference(capture.clean_text(title, capture.MAX_TITLE))["fields"]
         existing = find_existing(neutral_citation=from_title["neutral_citation"])

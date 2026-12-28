@@ -1,0 +1,402 @@
+# More examples of several passages together, English. All for tuning (dev). Everything in them is made up.
+# Written without sight of the matching code. Same format as passages_en.txt:
+# T = the fact. P = a passage that is needed. D = a passage that is not needed. In reading order.
+# No single P shows the fact; all of them together do.
+# N:trap | which P it replaces | ... = the near miss. With that swap the fact is no longer shown.
+# Kind: adjacent (next to each other in one thread), thread (one thread, others in between), cross (different documents).
+
+= xe01 dev adjacent
+T | Hugo Brandt allowed Ines Calder to keep a dog in the flat.
+P | chat | Ines Calder | 2025-03-11 | quick one hugo, would you be ok with us having a dog in the flat? tiny terrier, house trained
+P | chat | Hugo Brandt | 2025-03-11 | Fine by me as long as it stays off the front lawn
+N:refusal | 2 | chat | Hugo Brandt | 2025-03-11 | I'd rather you didn't. The last one chewed through two doors
+
+= xe02 dev adjacent
+T | Carmen Duarte admitted that the car was scratched while she was renting it.
+P | email | Harbour Rentals | 2025-07-21 | Ms. Duarte, the car came back with a long scratch on the left rear door. Did that happen while you had it?
+P | email | Carmen Duarte | 2025-07-21 | It did, I'm afraid. I misjudged a pillar in the car park.
+N:negated | 2 | email | Carmen Duarte | 2025-07-21 | It was already there when I picked it up. Look at the photo I took at your desk.
+
+= xe03 dev adjacent
+T | Owen Pratt agreed to pay $340 for the broken window.
+P | chat | Lucy Arden | 2025-04-27 | glazier wants $340 for the window your lad put a ball through
+P | chat | Owen Pratt | 2025-04-27 | ugh. ok i'll cover it, all of it
+N:refusal | 2 | chat | Owen Pratt | 2025-04-27 | he was at his gran's all day so no, not my bill
+
+= xe04 dev adjacent
+T | Stellan Ricci quit his job at the bakery on October 6, 2025.
+P | chat | Bea Lomax | 2025-10-06 | its 6am and theres nobody at the ovens. are you coming to work at the bakery today or not
+P | chat | Stellan Ricci | 2025-10-06 | Not today and not ever. I quit
+N:othermatter | 2 | chat | Stellan Ricci | 2025-10-06 | Sorry, 39 degree fever. Should be back Wednesday
+
+= xe05 dev adjacent
+T | Fatima Zahir received the safety gloves.
+P | chat | Neville Cray | 2025-02-05 | did the safety gloves i left on your bench turn up?
+P | chat | Fatima Zahir | 2025-02-05 | They did, wearing them now ta
+N:negated | 2 | chat | Fatima Zahir | 2025-02-05 | Nothing on my bench but a cold coffee
+
+= xe06 dev adjacent
+T | The Lindqvist Clinic told Ray Molina that his blood test was not normal.
+P | email | Lindqvist Clinic | 2025-05-16 | Dear Mr. Molina, this is about the blood test you had with us on Tuesday.
+P | email | Lindqvist Clinic | 2025-05-16 | Two of the values are well outside the normal range and the doctor would like to see you.
+N:missing | 2 | email | Lindqvist Clinic | 2025-05-16 | The lab has not sent us anything yet. We will be in touch when it does.
+
+= xe07 dev adjacent
+T | Walter Oakes refused to let Nell Baird onto his land.
+P | email | Nell Baird | 2025-06-02 | Mr. Oakes, may I come onto your land on Thursday to set the boundary pins?
+P | email | Walter Oakes | 2025-06-03 | You may not. Take it up with my solicitor.
+N:negated | 2 | email | Walter Oakes | 2025-06-03 | Thursday suits me. Use the lower gate, the top one sticks.
+
+= xe08 dev adjacent
+T | Tamsin Ghosh offered to give back half of the fee for the guitar lessons.
+P | email | Rick Sloane | 2025-04-14 | Four of the eight guitar lessons never took place, yet you have had the fee for all eight. What do you suggest?
+P | email | Tamsin Ghosh | 2025-04-15 | That's a fair point. I can return 50% of it.
+N:othermatter | 2 | email | Tamsin Ghosh | 2025-04-15 | I can fit the other four in during May if your evenings are free.
+
+= xe09 dev adjacent
+T | Anya Kessler took her car from the garage knowing that the brake pads were worn out.
+P | chat | Viktor Hale | 2025-01-23 | Your car is here at the garage whenever you want it. Front brake pads are worn right down to the metal, I would not drive it
+P | chat | Anya Kessler | 2025-01-23 | understood but i need it for work. just picked it up, keys were at the desk
+N:negated | 2 | chat | Anya Kessler | 2025-01-23 | understood. leave it where it is then and do the pads first
+
+= xe10 dev adjacent
+T | Beatrix Holm agreed to move the delivery deadline for the catalogues to June 20, 2025.
+P | email | Corvid Printing | 2025-06-05 | We are running a week behind on your catalogues. Could the delivery deadline move from June 13 to June 20, 2025?
+P | email | Beatrix Holm | 2025-06-05 | Yes, but not a day later please.
+N:refusal | 2 | email | Beatrix Holm | 2025-06-05 | No. The trade fair opens on the 14th and I can't stand there empty-handed.
+
+= xe11 dev adjacent
+T | Dominic Faye drove the forklift after drinking at lunch.
+P | chat | Jo Reddy | 2025-08-28 | how many did you have at lunch dom. be honest
+P | chat | Dominic Faye | 2025-08-28 | two pints. maybe three
+P | chat | Dominic Faye | 2025-08-28 | i only moved the forklift 20 ft afterwards tho
+N:negated | 3 | chat | Dominic Faye | 2025-08-28 | didnt go near the forklift afterwards tho, ask pete
+
+= xe12 dev adjacent
+T | Elsie Varga told Northgate Insurance that the missing necklace had been found.
+P | email | Northgate Insurance | 2025-11-12 | Dear Ms. Varga, is there any news of the missing necklace?
+P | email | Elsie Varga | 2025-11-13 | There is, and it's a bit embarrassing. My sister had it in her sewing box the whole time.
+N:negated | 2 | email | Elsie Varga | 2025-11-13 | None at all. We have turned the house upside down.
+
+= xe13 dev adjacent
+T | Gareth Boone approved the extra $1,260 for oak flooring.
+P | email | Milo Renner | 2025-09-10 | Oak flooring comes to $1,260 more than the laminate in the quote. Shall I order it?
+P | email | Gareth Boone | 2025-09-10 | Please do. My wife has her heart set on it.
+N:missing | 2 | email | Gareth Boone | 2025-09-10 | Let me sleep on it. What did the laminate look like again?
+
+= xe14 dev adjacent
+T | Paula Esteves lent Kofi Mensah-Reid $2,500.
+P | chat | Kofi Mensah-Reid | 2025-02-18 | any chance u could lend me $2,500 till payday??
+P | chat | Paula Esteves | 2025-02-18 | sent. check your account. and pay me back this time
+N:refusal | 2 | chat | Paula Esteves | 2025-02-18 | wish i could but im skint as well
+
+= xe15 dev adjacent
+T | Ivo Stanek told Constable Reilly that the blue backpack was his.
+P | email | Constable Reilly | 2025-10-20 | Mr. Stanek, whose is the blue backpack we took from the back seat?
+P | email | Ivo Stanek | 2025-10-21 | Mine. The stuff inside isn't, though.
+N:otherperson | 2 | email | Ivo Stanek | 2025-10-21 | My cousin's. He forgot it there on Sunday.
+
+= xe16 dev adjacent
+T | Greta Nyman missed the mediation because her flight was cancelled.
+P | email | Alder Mediation | 2025-03-19 | Ms. Nyman, we held the mediation room for you until 10:30 and then sent everyone home. What happened?
+P | email | Greta Nyman | 2025-03-19 | I am so sorry. They cancelled my flight and I am still sitting at the airport.
+N:othermatter | 2 | email | Greta Nyman | 2025-03-19 | I am so sorry. I had the wrong day in my diary.
+
+= xe17 dev adjacent
+T | Barrow & Finch agreed to take the sofa back.
+P | email | Leila Abbott | 2025-01-08 | The sofa won't go through our door however we turn it. Could it come back to you?
+P | email | Barrow & Finch | 2025-01-09 | That's no trouble. Our driver will ring you to arrange collection.
+N:refusal | 2 | email | Barrow & Finch | 2025-01-09 | I'm afraid clearance items are final sale.
+
+= xe18 dev adjacent
+T | Duncan Ames cut off the water to Rosa Whitfield's house.
+P | chat | Rosa Whitfield | 2025-07-06 | duncan did u touch the stopcock?? no water at my house since 8
+P | chat | Duncan Ames | 2025-07-06 | yeah that was me, turned the wrong one. on it now
+N:missing | 2 | chat | Duncan Ames | 2025-07-06 | just got in, why whats up
+
+= xe19 dev adjacent
+T | Little Acorns Daycare let Toby leave with his uncle.
+P | email | Little Acorns Daycare | 2025-09-24 | Ms. Farrow, a man called Dale came for Toby at four and we let Toby go with him. Is that all right?
+P | email | Jess Farrow | 2025-09-24 | Dale is his uncle, so yes, but ring me first next time.
+N:otherperson | 2 | email | Jess Farrow | 2025-09-24 | I don't know anyone called Dale. Where is my son?
+
+= xe20 dev adjacent
+T | Pulse Gym ended Irving Locke's membership on January 3, 2026.
+P | email | Irving Locke | 2026-01-03 | I'd like my gym membership to stop today, please. Knee trouble.
+P | email | Pulse Gym | 2026-01-03 | Done, Mr. Locke, and nothing more will be charged. Look after that knee.
+N:refusal | 2 | email | Pulse Gym | 2026-01-03 | Our terms ask for sixty days, Mr. Locke, so we can't do that today.
+
+= xe21 dev thread
+T | Ulrike Stahl told Fenwick Storage about the dripping water before she found her furniture ruined.
+P | email | Ulrike Stahl | 2025-02-03 | Water is dripping from the ceiling of my storage unit. Please send somebody.
+D | email | Fenwick Storage | 2025-02-05 | Your February invoice is attached.
+P | email | Ulrike Stahl | 2025-02-19 | I opened the unit today. The dining table and both armchairs are ruined.
+N:otherdate | 1 | email | Ulrike Stahl | 2025-02-24 | Water is dripping from the ceiling of my storage unit. Please send somebody.
+
+= xe22 dev thread
+T | Harvey Bell was paid twice for his shift on April 26, 2025.
+P | email | Payroll Office | 2025-05-02 | Hi Harvey, $184 for your shift on April 26, 2025 went into your account today.
+D | email | Harvey Bell | 2025-05-02 | Lovely, thanks. Is the canteen open on Sunday?
+P | email | Payroll Office | 2025-05-09 | Hi Harvey, this morning we sent you $184 for the April 26 shift.
+N:otherdate | 2 | email | Payroll Office | 2025-05-09 | Hi Harvey, this morning we sent you $184 for the May 3 shift.
+
+= xe23 dev thread
+T | Monica Lund agreed to look after the horse Juniper for $90 a week.
+P | chat | Abel Winters | 2025-05-28 | would you feed and muck out my horse juniper while im abroad
+D | chat | Monica Lund | 2025-05-28 | how long are you gone
+D | chat | Abel Winters | 2025-05-28 | 6 weeks
+P | chat | Abel Winters | 2025-05-28 | i was thinking $90 a week for it?
+P | chat | Monica Lund | 2025-05-28 | works for me, shes a sweetheart
+N:refusal | 3 | chat | Monica Lund | 2025-05-28 | that won't even cover my petrol, sorry
+
+= xe24 dev thread
+T | Phil Garside sent the crew up the east scaffold after he had read that it was not safe.
+P | email | Hana Cole | 2025-08-12 | Phil, two ties are missing on the east scaffold. It is not safe to use.
+D | email | Phil Garside | 2025-08-12 | Who is paying for the second skip?
+P | email | Phil Garside | 2025-08-12 | And yes, I read your note about the ties.
+P | email | Phil Garside | 2025-08-13 | Morning all. East scaffold today, everybody up there by 7:30 please.
+N:negated | 3 | email | Phil Garside | 2025-08-13 | Morning all. Ground floor only today, nobody goes up the east scaffold.
+
+= xe25 dev thread
+T | Sable Records promised to pay Quinn Adair for the February session by March 31, 2026.
+P | email | Quinn Adair | 2026-03-10 | I still haven't been paid for the February session.
+D | email | Sable Records | 2026-03-11 | Remind me, was that the strings?
+D | email | Quinn Adair | 2026-03-11 | Yes, the strings.
+P | email | Sable Records | 2026-03-12 | Got it. You will have your money by March 31, you have my word.
+N:missing | 2 | email | Sable Records | 2026-03-12 | Got it. I'll pass this on to accounts and see what they say.
+
+= xe26 dev thread
+T | Leonard Fitch and Cass Fitch agreed to sell their mother's house.
+P | chat | Leonard Fitch | 2025-10-14 | cass i think its time we sold mum's house
+D | chat | Cass Fitch | 2025-10-14 | did you feed her cat
+D | chat | Leonard Fitch | 2025-10-14 | twice. hes huge
+P | chat | Cass Fitch | 2025-10-15 | been thinking all night. you're right about the house, let's do it
+N:refusal | 2 | chat | Cass Fitch | 2025-10-15 | been thinking all night. i'm not ready to let the house go, its only been a month
+
+= xe27 dev thread
+T | Omar Tillman asked Greg Mallory for the extension drawings three times.
+P | email | Omar Tillman | 2025-09-01 | Hi Greg, could you send me the extension drawings?
+D | email | Greg Mallory | 2025-09-02 | Away until the 5th, back after that.
+P | email | Omar Tillman | 2025-09-08 | Greg, the extension drawings haven't reached me. Can you send them over?
+P | email | Omar Tillman | 2025-09-15 | Any sign of the extension drawings, Greg? I need them for the council.
+N:othermatter | 3 | email | Omar Tillman | 2025-09-15 | Any sign of the invoice for the skip, Greg? I need it for my taxes.
+
+= xe28 dev thread
+T | Wren Castellano had been told that the brown cake contained walnuts before she ate it.
+P | chat | Posy Lind | 2025-06-28 | heads up wren, the brown cake has walnuts in it. the white one doesnt
+D | chat | Posy Lind | 2025-06-28 | candles are in the drawer
+D | chat | Wren Castellano | 2025-06-28 | found them!
+P | chat | Wren Castellano | 2025-06-28 | had a slice of the brown one just now and my lips are tingling
+N:otherreference | 1 | chat | Posy Lind | 2025-06-28 | heads up wren, the white cake has walnuts in it. the brown one doesnt
+
+= xe29 dev thread
+T | The Harcourt Trust turned down Bram Vos's offer of $48,000 for the paddock.
+P | email | Bram Vos | 2025-11-03 | My offer for the paddock is $48,000, cash, no conditions.
+D | email | Harcourt Trust | 2025-11-04 | The trustees sit on Thursday. Is this still the best number for you?
+P | email | Harcourt Trust | 2025-11-07 | The trustees have looked at your offer, Mr. Vos, and it is not one they can accept.
+N:negated | 2 | email | Harcourt Trust | 2025-11-07 | The trustees have looked at your offer, Mr. Vos, and ask when you can come in to sign.
+
+= xe30 dev thread
+T | Sunita Kapadia paid Thistle & Co $1,900 in total for the wedding flowers.
+P | chat | Sunita Kapadia | 2025-04-01 | just sent you the first $900 for the wedding flowers
+D | chat | Thistle & Co | 2025-04-01 | peonies are over by then btw, ranunculus ok?
+D | chat | Sunita Kapadia | 2025-04-01 | lovely yes
+P | chat | Sunita Kapadia | 2025-04-22 | and thats the other $1,000 for the flowers gone to you a minute ago, so we're all paid up
+N:plan | 2 | chat | Sunita Kapadia | 2025-04-22 | i'll get the other $1,000 for the flowers to you after the honeymoon
+
+= xe31 dev thread
+T | Rhoda Pike gave Elias Brandvold a warning for an absence that she had approved.
+P | email | Elias Brandvold | 2025-05-19 | Could I be off from June 9 to 13?
+P | email | Rhoda Pike | 2025-05-20 | No problem, have a good break.
+D | email | Elias Brandvold | 2025-06-06 | Handover notes are in the blue folder.
+P | email | Rhoda Pike | 2025-06-16 | You were absent without leave from June 9 to 13. Treat this as a written warning.
+N:refusal | 2 | email | Rhoda Pike | 2025-05-20 | We are too thin on the ground that week, so I have to say no.
+
+= xe32 dev thread
+T | Theo Marchbank admitted that he punched Jonah Price.
+P | chat | Jonah Price | 2025-08-03 | you punched me in front of my kids theo
+D | chat | Theo Marchbank | 2025-08-03 | can we talk on the phone
+D | chat | Jonah Price | 2025-08-03 | no. write it down
+P | chat | Theo Marchbank | 2025-08-03 | ok. i did it and i'm ashamed of myself
+N:negated | 2 | chat | Theo Marchbank | 2025-08-03 | ok. i'm sorry you're upset but i never laid a finger on you
+
+= xe33 dev thread
+T | Adele Fournier had left the basement suite by May 29, 2025.
+P | email | Vince Moro | 2025-05-20 | Let me know once you have left the basement suite, and put the keys in the box.
+D | email | Adele Fournier | 2025-05-21 | Is that the green box by the steps?
+D | email | Vince Moro | 2025-05-21 | That's the one.
+P | email | Adele Fournier | 2025-05-29 | All out! Keys are where you wanted them.
+N:plan | 2 | email | Adele Fournier | 2025-05-29 | Movers come on Saturday. Keys will go in there once we're done.
+
+= xe34 dev thread
+T | Crosby Freight could not find Ingrid Moen's crate of sewing machines.
+P | email | Ingrid Moen | 2025-12-01 | What has become of my crate? It holds eleven sewing machines.
+D | email | Crosby Freight | 2025-12-01 | May I have your postcode?
+D | email | Ingrid Moen | 2025-12-01 | It's on the form.
+P | email | Crosby Freight | 2025-12-04 | We searched both depots from top to bottom and it isn't in either. I am sorry.
+N:negated | 2 | email | Crosby Freight | 2025-12-04 | It was behind a pallet of paint. The truck brings it to you tomorrow.
+
+= xe35 dev thread
+T | Julian Moss gave Kat Dunne the code for the shop alarm.
+P | chat | Kat Dunne | 2025-03-02 | whats the code for the shop alarm, im first in tmrw
+D | chat | Julian Moss | 2025-03-02 | why are you first lol
+D | chat | Kat Dunne | 2025-03-02 | swapped w sam
+P | chat | Julian Moss | 2025-03-02 | 4471, dont write it on your hand
+N:refusal | 2 | chat | Julian Moss | 2025-03-02 | ask the boss, im not meant to hand it out
+
+= xe36 dev thread
+T | Rufus Keane asked to pay less child support after he lost his job.
+P | email | Rufus Keane | 2025-07-02 | The plant shut on Monday and I am out of work like everybody else there.
+D | email | Nora Keane | 2025-07-03 | Ben's recital is on Friday at six.
+P | email | Rufus Keane | 2025-07-10 | Could we bring the child support down to $300 for a while?
+N:otherperson | 1 | email | Rufus Keane | 2025-07-02 | They cut half the plant on Monday. My brother is out of work, they kept me on.
+
+= xe37 dev thread
+T | Gordon Slade went into Mirela Popa's flat while she was away.
+P | email | Mirela Popa | 2025-12-01 | Just so you know, I'm at my mother's from the 4th to the 8th and the flat will be empty.
+D | email | Gordon Slade | 2025-12-02 | Bins go out on Wednesdays now.
+P | email | Gordon Slade | 2025-12-06 | I let myself into your flat this morning to look at the radiators.
+N:negated | 2 | email | Gordon Slade | 2025-12-06 | I did the hallway radiators this morning. Yours can wait until you are back.
+
+= xe38 dev thread
+T | Kieran Aldous agreed to keep his rent reduction secret from the other tenants.
+P | email | Marlow Estates | 2025-04-16 | One request about your rent reduction. Please don't mention it to the other tenants.
+D | email | Kieran Aldous | 2025-04-16 | Do I still pay on the 1st?
+D | email | Marlow Estates | 2025-04-16 | You do.
+P | email | Kieran Aldous | 2025-04-17 | As for the other thing, my lips are sealed.
+N:refusal | 2 | email | Kieran Aldous | 2025-04-17 | As for the other thing, I can't promise that. We all talk here.
+
+= xe39 dev thread
+T | Dev Whitcombe had Lorna Whitcombe's permission to use the van on the day it went into a ditch.
+P | chat | Dev Whitcombe | 2025-04-12 | mum can i take the van today
+P | chat | Lorna Whitcombe | 2025-04-12 | go on then. keys on the hook
+D | chat | Lorna Whitcombe | 2025-04-12 | and get milk
+P | chat | Dev Whitcombe | 2025-04-12 | dont freak out. im ok but the vans in a ditch
+N:refusal | 2 | chat | Lorna Whitcombe | 2025-04-12 | no, i need it for the market
+
+= xe40 dev thread
+T | Baxter Dene carried on tiling after Pilar Santos had asked him to stop.
+P | email | Pilar Santos | 2025-05-06 | Please stop tiling until we have settled on the pattern.
+D | email | Baxter Dene | 2025-05-06 | Grout is $35 a bag now, by the way.
+P | email | Baxter Dene | 2025-05-08 | Second wall tiled today, two to go.
+N:negated | 2 | email | Baxter Dene | 2025-05-08 | Tiles are still in their boxes, as you wished. Fitted the sink today instead.
+
+= xe41 dev cross
+T | The ladder that folded under Mitch Corrigan had been recalled.
+P | affidavit | Mitch Corrigan | 2025-09-30 | The ladder folded under me on March 2, 2025. Its label reads model SL-240, batch 1187.
+P | letter | Stepwell Ladders | 2025-01-15 | SAFETY RECALL. Model SL-240, batch 1187. The hinge may give way. Stop using it at once.
+N:otherreference | 2 | letter | Stepwell Ladders | 2025-01-15 | SAFETY RECALL. Model SL-300, batch 2045. The hinge may give way. Stop using it at once.
+
+= xe42 dev cross
+T | Abigail Thorne paid her August 2025 rent late.
+P | letter | Quarry Lane Properties | 2025-01-01 | Lease of 14 Quarry Lane to Abigail Thorne. Rent is payable on the first day of each month.
+P | letter | Quarry Lane Properties | 2025-08-19 | RECEIPT. Abigail Thorne, 14 Quarry Lane, rent for August 2025. Paid August 19, 2025.
+N:otherdate | 2 | letter | Quarry Lane Properties | 2025-07-30 | RECEIPT. Abigail Thorne, 14 Quarry Lane, rent for August 2025. Paid July 30, 2025.
+
+= xe43 dev cross
+T | Gus Hadley was checked in at a hotel in Reno on the night of the fire at 88 Alder Street.
+P | letter | Fire Department | 2025-09-22 | Fire at 88 Alder Street. First call received on September 14, 2025 at 11:52 p.m.
+P | letter | Silver Spur Hotel, Reno | 2025-09-15 | Guest: Gus Hadley. Checked in September 14, 2025, 4:10 p.m. Checked out September 15, 2025, 9:00 a.m.
+N:otherdate | 2 | letter | Silver Spur Hotel, Reno | 2025-09-17 | Guest: Gus Hadley. Checked in September 16, 2025, 4:10 p.m. Checked out September 17, 2025, 9:00 a.m.
+
+= xe44 dev cross
+T | Tallboy Removals charged Wendy Achebe $600 more than its fixed price.
+P | email | Tallboy Removals | 2025-03-03 | Dear Wendy Achebe, the fixed price for your move, job 3306, is $1,400. No extras.
+P | letter | Tallboy Removals | 2025-03-28 | INVOICE, job 3306, Wendy Achebe. Charged to your card: $2,000.
+N:otheramount | 2 | letter | Tallboy Removals | 2025-03-28 | INVOICE, job 3306, Wendy Achebe. Charged to your card: $1,400.
+
+= xe45 dev cross
+T | The building manager had been told about the mould before baby Eli went into hospital.
+P | email | Simone Hurd | 2025-01-14 | Ms. Rowe, as you manage our building: black mould is spreading over the wall beside Eli's cot.
+P | letter | Queensway Hospital | 2025-02-10 | Eli Hurd, aged 7 months, was admitted on February 2, 2025 with breathing trouble.
+N:otherdate | 1 | email | Simone Hurd | 2025-02-09 | Ms. Rowe, as you manage our building: black mould is spreading over the wall beside Eli's cot.
+
+= xe46 dev cross
+T | Cyril Dupree sold a print as an original painting.
+P | chat | Cyril Dupree | 2025-05-03 | Grey Harbour is yours for 3,000. original oil painting, signed by Lund on the back
+P | letter | Mercer Conservation | 2025-07-18 | The "Grey Harbour" you bought from Mr. Dupree is a machine print with varnish brushed over it.
+N:negated | 2 | letter | Mercer Conservation | 2025-07-18 | The "Grey Harbour" you bought from Mr. Dupree is oil on canvas and in Lund's own hand.
+
+= xe47 dev cross
+T | The ambulance took more than forty minutes to reach Petra Novotna on April 4, 2025.
+P | letter | County Dispatch | 2025-04-20 | Call log, April 4, 2025. 14:05, ambulance requested for Petra Novotna, 9 Fern Close.
+P | letter | Valley Ambulance | 2025-04-22 | Crew sheet, April 4, 2025. On scene at 9 Fern Close at 14:52. Patient: Petra Novotna.
+N:othertime | 2 | letter | Valley Ambulance | 2025-04-22 | Crew sheet, April 4, 2025. On scene at 9 Fern Close at 14:16. Patient: Petra Novotna.
+
+= xe48 dev cross
+T | The review signed "Unhappy Diner" was posted from Rowan Tate's account.
+P | affidavit | Maud Esker | 2025-10-02 | The review of my restaurant signed "Unhappy Diner" on ReviewHub shows member number 50218.
+P | letter | ReviewHub | 2025-11-12 | In answer to the court order: member number 50218 is Rowan Tate.
+N:otherperson | 2 | letter | ReviewHub | 2025-11-12 | In answer to the court order: member number 50218 is Fiona Garrick.
+
+= xe49 dev cross
+T | Ellery Vance had been warned that his dog Bruno bit a child before he sold the dog.
+P | letter | Animal Control | 2025-05-09 | Mr. Ellery Vance: your dog Bruno bit a child on May 4, 2025. This is an official warning.
+P | chat | Ellery Vance | 2025-07-01 | got the cash, bruno is officially your dog now. wouldnt hurt a fly
+N:otherreference | 1 | letter | Animal Control | 2025-05-09 | Mr. Ellery Vance: your licence for the dog Bruno is due for renewal. The fee is $30.
+
+= xe50 dev cross
+T | Imogen Sharpe was off work on the day till 4 came up $220 short.
+P | letter | Hartley Stores | 2025-11-10 | Till 4 was $220 short at closing on Saturday, November 8, 2025.
+P | letter | Hartley Stores | 2025-10-31 | ROTA from Monday, November 3, 2025. Imogen Sharpe: working Monday to Thursday, off Friday to Sunday.
+N:otherdate | 2 | letter | Hartley Stores | 2025-10-31 | ROTA from Monday, November 3, 2025. Imogen Sharpe: working Wednesday to Sunday, off Monday and Tuesday.
+
+= xe51 dev cross
+T | The car with plate LND 207 was advertised with a lower mileage than it already had in January 2025.
+P | letter | Roadworthy Test Centre | 2025-01-17 | Plate LND 207. Odometer: 148,200 km. Result: pass.
+P | chat | Pemberton Motors | 2025-03-22 | FOR SALE plate LND 207, one careful owner, just 91,000 km on the clock
+N:otheramount | 2 | chat | Pemberton Motors | 2025-03-22 | FOR SALE plate LND 207, one careful owner, 149,000 km on the clock
+
+= xe52 dev cross
+T | Clement Okoye's deposit reached the account that Harrow Lettings had given him.
+P | email | Harrow Lettings | 2025-05-30 | Mr. Okoye, please pay the deposit for Flat 9 into our account ending 6630.
+P | letter | Union Bank | 2025-06-20 | Transfer from Clement Okoye, $800, "deposit Flat 9". Credited to account ending 6630 on June 3, 2025.
+N:negated | 2 | letter | Union Bank | 2025-06-20 | Transfer from Clement Okoye, $800, "deposit Flat 9". Rejected and returned to the sender on June 3, 2025.
+
+= xe53 dev cross
+T | The wall at 5 Hollis Court was taken down before the permit was issued.
+P | chat | Stan Kubiak | 2025-10-02 | wall at 5 hollis court came down today. dust EVERYWHERE
+P | letter | City Building Office | 2025-10-16 | Permit 25-0871, removal of the wall at 5 Hollis Court. Issued October 16, 2025.
+N:otherdate | 2 | letter | City Building Office | 2025-09-16 | Permit 25-0871, removal of the wall at 5 Hollis Court. Issued September 16, 2025.
+
+= xe54 dev cross
+T | Harold Binns was a witness to a will that left him money.
+P | letter | Edith Crane | 2024-06-11 | Last will of Edith Crane, page 1. To Harold Binns I leave $10,000.
+P | affidavit | Joy Tully | 2025-08-05 | Harold Binns and I were the two witnesses when Edith Crane signed her will on June 11, 2024.
+N:otherperson | 2 | affidavit | Joy Tully | 2025-08-05 | The postman and I were the two witnesses when Edith Crane signed her will on June 11, 2024.
+
+= xe55 dev cross
+T | Selma Igwe was in hospital on the day when Trailhead Tours says she signed the waiver at its desk.
+P | letter | Trailhead Tours | 2025-09-01 | Our records show that Selma Igwe signed the waiver in person at our desk on July 19, 2025.
+P | letter | St. Olave Hospital | 2025-09-12 | Selma Igwe was an inpatient here from July 16 to July 22, 2025 and did not leave the ward.
+N:otherdate | 2 | letter | St. Olave Hospital | 2025-09-12 | Selma Igwe was an inpatient here from July 21 to July 24, 2025 and did not leave the ward.
+
+= xe56 dev cross
+T | Tessaro Foods shipped lettuce from a field where salmonella had been found.
+P | letter | Coastal Laboratory | 2025-06-04 | To Tessaro Foods. Soil from your field 12, sampled June 2, 2025: salmonella found.
+P | letter | Tessaro Foods | 2025-06-05 | DISPATCH NOTE. 300 boxes of lettuce, cut in field 12 on June 5, 2025. Shipped the same day.
+N:otherreference | 2 | letter | Tessaro Foods | 2025-06-05 | DISPATCH NOTE. 300 boxes of lettuce, cut in field 7 on June 5, 2025. Shipped the same day.
+
+= xe57 dev cross
+T | Nigel Farrant offered Flat 31 to holiday guests although his lease does not allow it.
+P | letter | Marlow House Ltd | 2023-02-01 | Lease of Flat 31, Marlow House, to Nigel Farrant. No holiday or short-term letting.
+P | chat | Nigel Farrant | 2025-07-08 | flat 31 at marlow house, free all of august, perfect for a holiday! 120 a night, sleeps four
+N:othermatter | 2 | chat | Nigel Farrant | 2025-07-08 | selling my flat, 31 marlow house. viewings all of august, message me
+
+= xe58 dev cross
+T | Bellweather Heating billed Lydia Marsh for a visit on a day when none of its engineers were working.
+P | letter | Bellweather Heating | 2026-01-08 | INVOICE 2208, Lydia Marsh. Engineer's visit on December 26, 2025: $145.
+P | email | Bellweather Heating | 2026-01-05 | We are back! As every year, none of our engineers worked between December 24 and January 2.
+N:otherdate | 1 | letter | Bellweather Heating | 2026-01-08 | INVOICE 2208, Lydia Marsh. Engineer's visit on December 19, 2025: $145.
+
+= xe59 dev cross
+T | Anton Zielinski's hand injury was entered in the accident book on the day it happened.
+P | affidavit | Anton Zielinski | 2025-11-06 | On February 27, 2025 press no. 3 closed on my left hand.
+P | letter | Orr Pressings | 2025-02-27 | ACCIDENT BOOK. Written February 27, 2025, 3:20 p.m. A. Zielinski, left hand, press no. 3.
+N:otherdate | 2 | letter | Orr Pressings | 2025-03-10 | ACCIDENT BOOK. Written March 10, 2025, 3:20 p.m. A. Zielinski, left hand, press no. 3.
+
+= xe60 dev cross
+T | Dylan Foss's money for the caravan went to an account that was not Marjorie Keel's.
+P | affidavit | Marjorie Keel | 2025-12-03 | I have one bank account only. It ends in 118 and I have never had another.
+P | letter | Granite Bank | 2025-11-20 | $6,400 from Dylan Foss, marked "caravan, M. Keel", was paid into the account ending 905.
+N:otherreference | 2 | letter | Granite Bank | 2025-11-20 | $6,400 from Dylan Foss, marked "caravan, M. Keel", was paid into the account ending 118.

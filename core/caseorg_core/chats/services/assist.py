@@ -21,7 +21,9 @@ timezone messages, the batch read for names); the run's checks record how many (
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import re
 import time
 import uuid
 
@@ -29,14 +31,17 @@ from django.db import transaction
 from django.utils import timezone
 from django_q.tasks import async_task
 
+from caseorg_core.ai.services import left_out
+from caseorg_core.ai.services import local_schema as schema
 from caseorg_core.review import policy
 
 from ..models import ChatAssistRun, ChatFormatProfile, ChatFormatProfileVersion, ChatMessage, ChatSource
 from ..parsers import engine
 from ..parsers import profiles as builtin
 from ..parsers import spec as specs
-from . import assist_prompt, grouping, marks, mask, matches, name_ai, parse, tz_hint, visible
+from . import assist_left_out, assist_prompt, case_scope, grouping, marks, mask, matches, name_ai, parse, tz_hint, visible
 from . import profiles as user_profiles
+from .handles import digits
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +97,15 @@ def _held(source: ChatSource, destination: str) -> tuple[set[int], dict]:
     return skip, note if ids else {}
 
 
+def _excluded(proceeding, source):
+    messages = case_scope.out_messages(proceeding, version_ids=[source.version_id])
+    if messages is None:
+        return set(), ""
+    seqs = set(messages.filter(run_id=source.current_run_id).values_list("seq", flat=True))
+    fingerprint = hashlib.sha256(str(sorted(seqs)).encode()).hexdigest() if seqs else ""
+    return seqs, fingerprint
+
+
 def _marks_unchanged(run: ChatAssistRun) -> bool:
     """What was logged when the question was asked still leaves out every message that is marked now."""
     if run.destination not in policy.MARKS_APPLY or run.kind in (matches.KIND, grouping.KIND):
@@ -144,11 +158,13 @@ def start(
     chat = parse.load(source)
     lines, _ = engine.split_lines(chat.data)
     skip, held = _held(source, profile.destination)
+    excluded, fingerprint = _excluded(proceeding, source)
+    skip.update(excluded)
     # Even masked, the lines of a marked message are not part of the sample.
     out = {no for a, b in ChatMessage.objects.filter(run_id=source.current_run_id, seq__in=skip)
            .values_list("line_start", "line_end") for no in range(a, b + 1)} if skip else set()
-    sample = mask.sample([(ln.no, ln.text) for ln in lines if ln.no not in out],
-                         [x["no"] for x in report["unrecognised_lines"] if x["no"] not in out])
+    sample, orders = mask.sample_and_orders([(ln.no, ln.text) for ln in lines if ln.no not in out],
+                                            [x["no"] for x in report["unrecognised_lines"] if x["no"] not in out])
     key = current["profile_key"]
     try:
         spec, _ = user_profiles.resolve(key)
@@ -162,7 +178,8 @@ def start(
         base_key=key if spec and spec.get("layout") in specs.LAYOUTS else "", masked_sample=sample,
         input_sha256=hashlib.sha256(f"{system}\n\n{prompt}".encode()).hexdigest(),
         checks={
-            "current": summary, "current_key": key,
+            "excluded_messages": fingerprint,
+            "current": summary, "current_key": key, **({"left_out": {"lines": orders}} if orders else {}),
             **({"not_for_court": held} if held else {}),
             **({"reasoning_effort": effective_effort} if effective_effort else {}),
             **({"fast_mode": True} if eff_fast else {}),
@@ -185,9 +202,13 @@ def _start_content(
     fast_mode: bool = False,
 ) -> ChatAssistRun:
     """Questions that send real text: only chats that pass the policy for this destination are included."""
+    from caseorg_core.ai.services import providers
+
     if source.current_run_id is None:
         raise AssistError("This chat has not been read yet.")
     skip, held = _held(source, profile.destination)
+    excluded, fingerprint = _excluded(proceeding, source)
+    skip.update(excluded)
     if kind == tz_hint.KIND:
         prep, skipped = tz_hint.prepare(source, skip), 0
     elif kind == name_ai.KIND:
@@ -201,12 +222,16 @@ def _start_content(
             raise AssistError("There are no other chats in this case that can be sent to this AI.")
         module = grouping if kind == grouping.KIND else matches
         prep, skipped = module.prepare(source, [source, *allowed]), len(others) - len(allowed)
+    if schema.enabled(providers.profile_with_overrides(profile, model_id=model_id or None)):
+        _local_content(kind, prep)
+        prep["checks"]["structured"] = True
     run = ChatAssistRun.objects.create(
         run_id=str(uuid.uuid4()), proceeding=proceeding, source=source, kind=kind, ai_profile=profile,
         provider_name=profile.name, model_id=model_id or profile.model_id, destination=profile.destination,
         masked_sample=prep["prompt"],
         input_sha256=hashlib.sha256(f"{prep['system']}\n\n{prep['prompt']}".encode()).hexdigest(),
         checks={
+            "excluded_messages": fingerprint,
             **prep["checks"], "skipped_chats": skipped,
             **({"not_for_court": held} if held and kind in (tz_hint.KIND, name_ai.KIND) else {}),
             **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
@@ -235,6 +260,20 @@ def execute(run_id: str) -> None:
     try:
         if profile is None or not profile.enabled or profile.destination != run.destination:
             raise AssistError("The AI profile for this run changed or is no longer available.")
+        # The stored prompt can contain material from several chats. Recheck every
+        # contributor before sending, even if only one chat is open in the UI.
+        ids = {run.source_id}
+        for key in ("people", "list"):
+            ids.update(row["source"] for row in run.checks.get(key, []))
+        sources = {s.id: s for s in visible.sources(run.proceeding) if s.id in ids}
+        if (not run.requested_by.is_active or sources.keys() != ids
+                or not all(_allowed(run.requested_by, run.proceeding, s, run.destination)[0]
+                           for s in sources.values())):
+            raise AssistError("Access to a chat changed. Ask again.")
+        if run.kind not in (matches.KIND, grouping.KIND):
+            _, fingerprint = _excluded(run.proceeding, run.source)
+            if fingerprint != run.checks.get("excluded_messages", ""):
+                raise AssistError("The chat messages in case scope changed. Ask again.")
         if not _marks_unchanged(run):
             raise AssistError("The messages marked not for court changed since you asked. Ask again.")
         effective_profile = providers.profile_with_overrides(
@@ -249,8 +288,11 @@ def execute(run_id: str) -> None:
         system, prompt = assist_prompt.build(run.masked_sample, key, _spec_or_none(key), run.checks["current"])
         if hashlib.sha256(f"{system}\n\n{prompt}".encode()).hexdigest() != run.input_sha256:
             raise AssistError("The format rules changed since you asked. Ask again.")
-        answer = _ask(effective_profile, system, prompt)
+        answer = _ask(run, effective_profile, system, prompt)
         reply = assist_prompt.parse_reply(answer)
+        if schema.enabled(effective_profile):
+            # The parser treats each character as removable. A generated "true" can strip real letters.
+            reply["spec"].pop("strip_leading", None)
         try:
             proposal, base_key, problems = assist_prompt.merge(reply, run.base_key)
         except specs.SpecError as exc:
@@ -260,7 +302,14 @@ def execute(run_id: str) -> None:
             return
         result = parse.preview(run.source, spec=proposal, full=True, limit=500)
         checks = {**run.checks, "proposal": check(result["report"], result["senders"], result["date_order"])}
-        outcome = Outcome.PENDING if result["report"]["found"] else Outcome.INVALID
+        current = checks["current"]
+        if (schema.enabled(effective_profile) and run.base_key and current["coverage"] == 1 and current["found"]
+                and not current["backwards"] and checks["proposal"]["found"] < current["found"]):
+            # Keep a known good parse when the generated template drops messages.
+            proposal, base_key, problems = assist_prompt.merge({"base": run.base_key, "spec": {}}, run.base_key)
+            checks["proposal"] = current
+            reply["reason"] = "The AI rules missed messages. The current rules read the whole file and were kept."
+        outcome = Outcome.PENDING if checks["proposal"]["found"] else Outcome.INVALID
         if outcome == Outcome.INVALID:
             problems.append("The proposed rules find no messages in this file.")
         ChatAssistRun.objects.filter(id=run.id).update(
@@ -273,10 +322,125 @@ def execute(run_id: str) -> None:
         _fail(run, "The run stopped unexpectedly. Nothing was saved.")
 
 
-def _ask(profile, system: str, prompt: str) -> str:
+def _local_content(kind, prep):
+    """Log exactly the compact prompt sent. Keep the original row numbers for finish()."""
+    prompt = prep["prompt"]
+    if kind == tz_hint.KIND:
+        # A configured default (often UTC) anchored the model even on unrelated messages.
+        prompt = "<messages>" + prompt.partition("<messages>")[2]
+        prompt += ("\nThe timestamp alone gives no timezone. For each reason include 'quote', the exact "
+                   "time or place clue from the message body. Without a clue return an empty timezone and [].")
+    elif kind == name_ai.KIND:
+        # Remove the export's sender labels so the model cannot mistake them for mentions.
+        prompt = re.sub(r"(?m)^(#\d+) [^\n]*?: ", r"\1: ", prompt)
+        prompt += '\nThe number before each colon is the message ID. If no person is named in the text, return {"names":[]}.'
+    else:
+        rows = []
+        for line in prompt.split("\n"):
+            if not line.startswith("{"):
+                continue  # the tags, and the note that something was left out
+            row = json.loads(line)
+            if not rows:
+                rows.append(json.dumps(list(row)))
+            if kind == matches.KIND:
+                row["chat"] = " ".join(row["chat"].split(" ", 2)[:2])
+            elif row.get("file") == row.get("title", "") + ".txt":
+                row["file"] = ""
+            rows.append(json.dumps(list(row.values()), ensure_ascii=False, separators=(",", ":")))
+        prompt = "\n".join(rows) + "\nGive up to five strong results with a single short reason each, or an empty list."
+        if kind == grouping.KIND:
+            prompt += " Choose pairs with matching titles or files first."
+        if prep["checks"].get("left_out"):
+            prompt += assist_left_out.ASK
+    prep["prompt"] = prompt
+
+
+def _format(run):
+    text, number = schema.TEXT, schema.NUMBER
+    if run.kind == KINDS[0]:
+        base = run.base_key
+        flag = {"type": "boolean"}
+        spec = schema.fields(layout=schema.choice(specs.LAYOUTS),
+                             platform=schema.choice(specs.PLATFORMS),
+                             date_hint=schema.choice(specs.DATE_HINTS),
+                             start=text, sender_sep=text, day_line=text, header=text, edited_marker=text,
+                             title_line=flag, body_after_blank=flag)
+        spec["required"] = []
+        return schema.fields(base=schema.choice(sorted(set(assist_prompt.bases()) | {base})), spec=spec, reason=text)
+    if run.kind == tz_hint.KIND:
+        reason = schema.fields(message=number, quote=text, why=text)
+        return schema.fields(timezone=text, confidence=schema.choice(["low", "medium", "high"]),
+                             reasons=schema.array(reason, 8), other_zones=schema.array(text, 5))
+    if run.kind == name_ai.KIND:
+        sent = [int(n) for n in re.findall(r"(?m)^#(\d+): ", run.masked_sample)]
+        name = schema.fields(name=text, message=schema.choice(sent) if sent else number, note=text)
+        return schema.fields(names=schema.array(name, name_ai.MAX_NAMES))
+    if run.kind == grouping.KIND:
+        ids = schema.choice(range(1, len(run.checks["list"]) + 1))
+        group = schema.fields(chats={**schema.array(ids, 2), "minItems": 2}, name=text, reasons=schema.array(text, 1))
+        return schema.fields(groups=schema.array(group, 5))
+    people = run.checks["people"]
+    mine = [i for i, r in enumerate(people, 1) if r["source"] == run.source_id]
+    others = [i for i, r in enumerate(people, 1) if r["source"] != run.source_id]
+    match = schema.fields(this=schema.choice(mine) if mine else number,
+                          other=schema.choice(others) if others else number, reasons=schema.array(text, 1))
+    return schema.fields(matches=schema.array(match, 5))
+
+
+def _timezone_answer(run, answer):
+    data = assist_prompt.json_object(answer)
+    reasons = []
+    for r in data.get("reasons") or []:
+        if not isinstance(r, dict) or type(r.get("message")) is not int:
+            continue
+        quote = r.get("quote")
+        prefix = f'#{r["message"]} ['
+        if isinstance(quote, str) and len(quote.strip()) >= 2 and isinstance(r.get("why"), str) and any(
+            line.startswith(prefix) and quote in line.partition("] ")[2].partition(": ")[2]
+            for line in run.masked_sample.replace(left_out.NOTE, "").splitlines()
+        ):
+            reasons.append(r)
+    if not reasons:
+        return '{"timezone":"","confidence":"low","reasons":[],"other_zones":[]}'
+    return json.dumps({**data, "reasons": reasons})
+
+
+def _supported_group(group, rows):
+    members = [rows[c["source"]] for c in group["chats"]]
+    if len({m["platform"] for m in members}) != 1:
+        return False
+    common = set.intersection(*(set(m["people"]) for m in members))
+    return len(common) >= 2 or any(members[0][k] and len({m[k] for m in members}) == 1 for k in ("title", "file"))
+
+
+def _supported_match(pair):
+    """Require some shared identifying detail beyond the model's explanation."""
+    a, b = pair["this"], pair["other"]
+    for field in ("phone", "handle"):
+        left, right = a[field] or "", b[field] or ""
+        if field == "phone":
+            left, right = digits(left), digits(right)
+            if len(left) < 7:
+                continue
+        if left and left.casefold() == right.casefold():
+            return True
+    names = [r["name"].strip().casefold() for r in (a, b)]
+    if not all(names) or names[0] == names[1]:
+        return False  # exact matches already have their own list
+    for name, other in zip(names, (b, a)):
+        if len(name) >= 3 and name in (other["handle"] or "").casefold():
+            return True
+    left, right = (re.findall(r"[^\W_]+", name) for name in names)
+    return any(len(x) >= 3 and (x.startswith(y) or y.startswith(x)) and len(y) >= 3
+               for x in left for y in right if x != y or (x == left[-1] == right[-1] and min(len(left), len(right)) > 1))
+
+
+def _ask(run, profile, system: str, prompt: str) -> str:
     from caseorg_core.ai.services import providers
 
-    return providers.adapter_for(profile).complete(profile, system, prompt, max_tokens=MAX_TOKENS,
+    options = {"json_schema": _format(run)} if schema.enabled(profile) else {}
+    system, prompt = providers.completion_text(profile, run.proceeding, system, prompt)
+    return providers.adapter_for(profile).complete(profile, system, prompt, max_tokens=MAX_TOKENS, **options,
                                                    timeout=min(max(profile.timeout_s or 60, 120), JOB_TIMEOUT_S - 60))
 
 
@@ -284,17 +448,35 @@ def _execute_content(run: ChatAssistRun, profile) -> None:
     module = {tz_hint.KIND: tz_hint, grouping.KIND: grouping, name_ai.KIND: name_ai}.get(run.kind, matches)
     if hashlib.sha256(f"{module.SYSTEM}\n\n{run.masked_sample}".encode()).hexdigest() != run.input_sha256:
         raise AssistError("The question changed since it was logged. Ask again.")
-    answer = _ask(profile, module.SYSTEM, run.masked_sample)
+    answer = _ask(run, profile, module.SYSTEM, run.masked_sample)
     if run.kind == tz_hint.KIND:
+        if run.checks.get("structured"):
+            answer = _timezone_answer(run, answer)
         proposal, problems, usable = tz_hint.finish(run.source, answer)
         if not usable:
             problems.append("The AI could not tell the timezone from the messages.")
     elif run.kind == name_ai.KIND:
+        if run.checks.get("structured"):
+            bodies = dict(re.findall(r"(?m)^#(\d+): (.*)$", run.masked_sample))
+            names = assist_prompt.json_object(answer).get("names") or []
+            kept = [m for m in names if isinstance(m, dict) and isinstance(m.get("name"), str)
+                    and m["name"].casefold() in bodies.get(str(m.get("message")), "").casefold()]
+            answer = json.dumps({"names": kept})
         proposal, problems, usable = name_ai.finish(run, answer)
+        if run.checks.get("structured") and len(kept) < len(names):
+            problems.append("Names missing from the quoted message text were left out.")
     elif run.kind == grouping.KIND:
         proposal, problems, usable = grouping.finish(run.source, run.checks.get("list", []), answer)
+        if run.checks.get("structured"):
+            rows = {r["source"]: r for r in run.checks["list"]}
+            groups = proposal["groups"]
+            proposal["groups"] = [g for g in groups if _supported_group(g, rows)]
+            if len(proposal["groups"]) < len(groups):
+                problems.append("Groups without matching chat details were left out.")
     else:
         proposal, problems, usable = matches.finish(run.source, run.checks.get("people", []), answer)
+        if run.checks.get("structured"):
+            proposal["matches"] = [m for m in proposal["matches"] if _supported_match(m)]
         if not proposal["matches"]:
             problems.append("The AI found no further matches.")
     ChatAssistRun.objects.filter(id=run.id).update(

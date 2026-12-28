@@ -1,0 +1,152 @@
+/* Display menu, date window and filter pills of the chronology screens (viewBar.tsx). */
+.vb-panel {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 48px);
+  max-height: min(70vh, 620px);
+  margin: -12px;
+  padding: 4px 0;
+  overflow-y: auto;
+}
+
+.vb-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.vb-group:first-child {
+  border-top: 0;
+}
+
+.vb-group h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+
+.vb-group .ant-select {
+  width: 100%;
+}
+
+.vb-group .ant-radio-group,
+.vb-group .ant-checkbox-group {
+  display: grid;
+  gap: 6px;
+}
+
+.vb-group > .ant-btn,
+.vb-group > .pick,
+.vb-group > .an-tabbar-tool {
+  justify-self: start;
+}
+
+.vb-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.vb-dates {
+  display: grid;
+  gap: 8px;
+}
+
+.vb-dates label,
+.vb-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.vb-window {
+  display: inline-flex;
+  align-items: center;
+}
+
+.vb-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-text-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vb-clear:hover {
+  background: var(--c-hover);
+  color: var(--c-text);
+}
+
+.vb-clear:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.vb-on {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-accent);
+}
+
+/* A filter that is always set reads as an applied filter. */
+.vb-pill {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.vb-pill > .pick {
+  border-radius: 999px;
+  padding: 0 10px 0 12px;
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--c-accent-line);
+  color: var(--c-link);
+}
+
+.vb-pill > .pick .pick-label,
+.vb-pill > .pick .pick-mark {
+  color: inherit;
+}
+
+.vb-pill > .pick .pick-value {
+  font-weight: 600;
+}
+
+.vb-pill .pick-label {
+  font-weight: 400;
+}
+
+.vb-count {
+  font-size: 13px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What the view shows (its pills) stands right after the filters; count, sort and Display keep to the right. */
+.vb-bar .filter-bar-trailing {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.vb-lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}

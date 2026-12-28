@@ -75,17 +75,39 @@ def _evidence_initial() -> int:
     return max(last + 1 if called else last, highest + 1)
 
 
-def _highest_label(prefix: str) -> int:
+def _highest_label(prefix: str, *, proceeding=None) -> int:
     """The highest plain number (PREFIX-0042) held by an item or an old label of one."""
+    from caseorg_core.documents import numbering
     from caseorg_core.documents.models import EvidenceItem, LabelAlias
 
+    items, aliases = EvidenceItem.objects.all(), LabelAlias.objects.all()
+    if proceeding is not None:
+        # Includes items another case still shares with this one: their numbers are in use here too.
+        items = numbering.held(proceeding)
+        aliases = aliases.filter(evidence_item__in=items)
     highest = 0
-    for model in (EvidenceItem, LabelAlias):
-        for value in model.objects.filter(label__startswith=prefix).values_list("label", flat=True):
+    for rows in (items, aliases):
+        qs = rows.filter(label__startswith=prefix)
+        for value in qs.values_list("label", flat=True):
             rest = value[len(prefix):]
             if rest.isdigit():
                 highest = max(highest, int(rest))
     return highest
+
+
+def _case_initial(series: str) -> int:
+    """Per-case evidence/area series: ``case:<storage_key>:<area|evidence>``."""
+    from caseorg_core.documents import numbering
+
+    _, storage_key, area_key = series.split(":", 2)
+    area = numbering.EVIDENCE_AREA if area_key == "evidence" else area_key
+    if not numbering.is_numbered(area):
+        return 1
+    Proceeding = apps.get_model("cases", "Proceeding")
+    proc = Proceeding.all_objects.filter(storage_key=storage_key).first()
+    if proc is None:
+        return 1
+    return _highest_label(numbering.prefix_for(area), proceeding=proc) + 1
 
 
 def _analysis_initial(series: str) -> int:
@@ -118,12 +140,15 @@ def _area_initial(series: str) -> int:
     area = series.split(":", 1)[1]
     if not numbering.is_numbered(area):
         return 1
+    # Across every case, as for evidence: a paired desktop numbers its cases' files from this series too.
     return _highest_label(numbering.prefix_for(area)) + 1
 
 
 def initial_value(series: str) -> int:
     if series == EVIDENCE:
         return _evidence_initial()
+    if series.startswith("case:"):
+        return _case_initial(series)
     if series.startswith("area:"):
         return _area_initial(series)
     if series.startswith("analysis:"):
@@ -149,9 +174,11 @@ def _locked_counter(series: str) -> LabelCounter:
 
 
 def _skip_blocks(series: str, n: int) -> int:
-    """Move n past every reserved block it falls into."""
+    """Move n past every reserved block it falls into. A desktop also numbers a case's files from its block of the
+    series all cases share, so a case's own series keeps clear of those too."""
+    reserved = [series, _legacy_fallback_series(series) or series]
     while True:
-        block = LabelBlock.objects.filter(series=series, start__lte=n, end__gte=n).order_by("start").first()
+        block = LabelBlock.objects.filter(series__in=reserved, start__lte=n, end__gte=n).order_by("start").first()
         if block is None:
             return n
         n = block.end + 1
@@ -175,33 +202,56 @@ def next_number(series: str, *, floor: int | None = None, reuse: bool = False) -
         return n
 
 
+def _legacy_fallback_series(series: str) -> str | None:
+    """When a spoke has not yet received a per-case block, accept a legacy global area block."""
+    if not series.startswith("case:"):
+        return None
+    _, _, area_key = series.split(":", 2)
+    return EVIDENCE if area_key == "evidence" else f"area:{area_key}"
+
+
 def peek_number(series: str) -> int:
     """The number ``next_number`` would give now, without taking it (for a preview)."""
     if current_replica().role == Replica.Role.SPOKE:
-        block = (
-            LabelBlock.objects.filter(series=series, replica=current_replica().uuid, exhausted_at__isnull=True)
-            .order_by("start")
-            .first()
-        )
-        return block.next_value if block else 1
+        candidates = [series]
+        fallback = _legacy_fallback_series(series)
+        if fallback:
+            candidates.append(fallback)
+        for cand in candidates:
+            block = (
+                LabelBlock.objects.filter(series=cand, replica=current_replica().uuid, exhausted_at__isnull=True)
+                .order_by("start")
+                .first()
+            )
+            if block is not None:
+                return block.next_value
+        return 1
     counter = LabelCounter.objects.filter(series=series).first()
     return _skip_blocks(series, counter.next_value if counter else initial_value(series))
 
 
 def _next_from_block(series: str, floor: int | None) -> int:
+    from .clone import check_copied_database
+
+    check_copied_database()  # a copied desktop must not number from the original's blocks
     me = current_replica().uuid
-    blocks = LabelBlock.objects.select_for_update().filter(series=series, replica=me, exhausted_at__isnull=True)
-    for block in blocks.order_by("start"):
-        n = max(block.next_value, floor or 0)
-        if n > block.end:
-            block.exhausted_at = timezone.now()
-            block.save(update_fields=["exhausted_at"])
-            continue
-        block.next_value = n + 1
-        if n == block.end:
-            block.exhausted_at = timezone.now()
-        block.save(update_fields=["next_value", "exhausted_at"])
-        return n
+    candidates = [series]
+    fallback = _legacy_fallback_series(series)
+    if fallback:
+        candidates.append(fallback)
+    for cand in candidates:
+        blocks = LabelBlock.objects.select_for_update().filter(series=cand, replica=me, exhausted_at__isnull=True)
+        for block in blocks.order_by("start"):
+            n = max(block.next_value, floor or 0)
+            if n > block.end:
+                block.exhausted_at = timezone.now()
+                block.save(update_fields=["exhausted_at"])
+                continue
+            block.next_value = n + 1
+            if n == block.end:
+                block.exhausted_at = timezone.now()
+            block.save(update_fields=["next_value", "exhausted_at"])
+            return n
     raise NoLabelBlock(series)
 
 

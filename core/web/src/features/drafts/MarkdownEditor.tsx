@@ -1,5 +1,5 @@
 import { markdown } from "@codemirror/lang-markdown";
-import { BookOutlined } from "@ant-design/icons";
+import { BookOutlined } from "@caseorg/ui/icons";
 import { EditorState, Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { Button, Tooltip } from "antd";

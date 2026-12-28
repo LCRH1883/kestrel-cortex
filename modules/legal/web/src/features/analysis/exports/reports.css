@@ -1,0 +1,216 @@
+/* Print & share → Reports. Plain rows and rules, no cards; shell tokens only. State has a mark and a word. */
+
+/* Left: report list with format badges. */
+.rp-kinds {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+.rp-kind {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.rp-kind:hover {
+  background: var(--c-hover);
+}
+.rp-kind.on {
+  background: var(--c-selected);
+  font-weight: 600;
+}
+.rp-kind-name {
+  flex: 1;
+}
+.rp-fmts {
+  display: inline-flex;
+  gap: 3px;
+}
+/* Centre: form and preview. */
+.rp-fld {
+  display: grid;
+  gap: 6px;
+}
+.rp-n {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--c-side);
+  border: 1px solid var(--c-line-strong);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--c-text-2);
+}
+.rp-wide {
+  width: 100%;
+}
+/* From and to on their own rows: side by side, the date boxes were too narrow to show a whole date. */
+.rp-dates {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.rp-count,
+.rp-lock,
+.rp-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.rp-lbl {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.rp-preview {
+  background: var(--c-ground);
+  padding: 10px 14px;
+  min-width: 0;
+}
+.rp-paper {
+  background: var(--c-centre);
+  border: 1px solid var(--c-line);
+  /* Narrow sides so a three-column preview table fits the centre column without sideways scrolling. */
+  padding: 18px 12px;
+  font-size: 13.5px;
+  line-height: 21px;
+  max-height: 640px;
+  overflow: auto;
+}
+.rp-paper .rp-head {
+  border: 0;
+  padding: 0;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.rp-paper h3 {
+  margin: 8px 0;
+  font-size: 15px;
+}
+.rp-paper p {
+  margin: 0 0 6px;
+}
+.rp-paper .rp-issue {
+  margin-top: 10px;
+}
+.rp-paper .rp-cols {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+.rp-paper .rp-none {
+  font-style: italic;
+  color: var(--c-text-2);
+}
+.rp-paper .rp-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.rp-paper .rp-table th,
+.rp-paper .rp-table td {
+  border: 1px solid var(--c-line-strong);
+  padding: 3px 4px;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* Right: your reports. */
+.rp-made {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rp-made li {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+.rp-made li.on {
+  background: var(--c-selected);
+}
+.rp-made-title {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--c-text);
+  cursor: pointer;
+  text-align: left;
+}
+.rp-dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.rp-form {
+  height: 100%;
+  overflow: auto;
+  container: rpform / inline-size;
+}
+.rp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+.rp-title,
+.rp-fld h3,
+.rp-n-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.rp-hint {
+  color: var(--c-text-3);
+}
+.rp-lock {
+  display: flex;
+  gap: 6px;
+}
+.rp-n-line {
+  margin-bottom: 8px;
+}
+.rp-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+  min-height: calc(100% - 45px);
+}
+.rp-choices {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  padding: 16px 20px;
+  border-right: 1px solid var(--c-line);
+}
+@container rpform (width < 560px) {
+  .rp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rp-choices {
+    border-right: 0;
+    border-bottom: 1px solid var(--c-line);
+  }
+}

@@ -183,9 +183,15 @@ def test_evidence_list_badges_and_flag_filter(client, pdf):
 @pytest.mark.django_db(transaction=True)
 def test_health_coverage_counts_and_scoped_gaps(client, pdf):
     c1 = upload(client, pdf, "C1").json()["label"]
+    # Give C2 a distinct label from C1 (since numbering is per-case) so label-leak checks stay meaningful.
+    upload(client, fixtures.text_pdf([["C2 filler"]]), "C2")
     hidden = upload(client, fixtures.text_pdf([["Only for C2"]]), "C2").json()["label"]
-    for label in (c1, hidden):
-        run = ExtractionRun.objects.get(version__evidence_item__label=label)
+    assert hidden != c1
+    for code, label in (("C1", c1), ("C2", hidden)):
+        run = ExtractionRun.objects.get(
+            version__evidence_item__proceeding__code=code,
+            version__evidence_item__label=label,
+        )
         run.status = ExtractionRun.Status.FAILED
         run.failed_step = "ocr"
         run.error = "Synthetic failure"
@@ -205,7 +211,7 @@ def test_health_coverage_counts_and_scoped_gaps(client, pdf):
 
     # A restriction that seals the item hides it from the C1 gap list too.
     Restriction.objects.create(
-        item=EvidenceItem.objects.get(label=c1),
+        item=EvidenceItem.objects.get(proceeding__code="C1", label=c1),
         category=Restriction.Category.SEALED,
         created_by=get_user_model().objects.first(),
     )
@@ -260,10 +266,13 @@ def test_settings_account_change_username_and_password():
     )
     assert r.status_code == 200
     assert r.json()["username"] == "alice_new"
-    assert client.get("/api/auth/session").json() == {
+    after = client.get("/api/auth/session").json()
+    after.pop("limits")  # when this sign-in ends: test_session_limits.py
+    assert after == {
         "authenticated": True,
         "username": "alice_new",
         "needs_setup": False,
+        "server_owner": False,
     }
 
     # Password change rejects wrong current password, mismatch, and identical password.
@@ -291,10 +300,13 @@ def test_settings_account_change_username_and_password():
         format="json",
     )
     assert r.status_code == 200
-    assert client.get("/api/auth/session").json() == {
+    after = client.get("/api/auth/session").json()
+    after.pop("limits")  # when this sign-in ends: test_session_limits.py
+    assert after == {
         "authenticated": True,
         "username": "alice_new",
         "needs_setup": False,
+        "server_owner": False,
     }
 
     # Old credentials fail; new credentials sign in cleanly.
@@ -319,6 +331,9 @@ def test_settings_backups_schedule_run_download_and_delete(tmp_path, settings):
     # Default schedule is disabled.
     ov = client.get("/api/settings/backups").json()
     assert ov["schedule"]["enabled"] is False
+    assert ov["schedule"]["retention_count"] == 1
+    for invalid in (0, 3, 1.5, True):
+        assert client.patch("/api/settings/backups/schedule", {"retention_count": invalid}, format="json").status_code == 400
     assert ov["backups"] == []
     assert not Schedule.objects.filter(name=SCHEDULE_NAME).exists()
 

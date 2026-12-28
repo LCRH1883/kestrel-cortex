@@ -1,0 +1,32 @@
+/* The passages an AI was not given: an icon and words, with links to read them. */
+.lon {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0;
+}
+.lon > .anticon {
+  margin-top: 3px;
+  color: var(--c-warn);
+}
+.lon p,
+.lon ul {
+  margin: 0 0 4px;
+}
+.lon ul {
+  padding: 0;
+  list-style: none;
+}
+.lon-limits {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+/* Inside a translation, where a part was not translated. */
+.lon-mark {
+  padding: 0 4px;
+  border-left: 2px solid var(--c-warn);
+  font-weight: 600;
+}
+.lon-mark > .anticon {
+  color: var(--c-warn);
+}

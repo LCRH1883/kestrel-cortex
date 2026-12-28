@@ -5,6 +5,7 @@ Parties to the claim stay in ``cases.ProceedingParty`` (pleadings and claims poi
 professionals and people only mentioned.
 """
 
+from django.conf import settings
 from django.db import models
 
 from caseorg_core.cases.models import Party, Proceeding, ProceedingParty
@@ -67,3 +68,31 @@ class CaseRole(models.Model):
         from django.utils import timezone
 
         return self.valid_to is None or self.valid_to >= timezone.localdate()
+
+
+class CasePersonNote(models.Model):
+    """Why one person matters in one case, in the user's own words. Never shown in another case or printed.
+
+    Merging two people keeps both texts: the merged record's stays on it, and is offered beside the
+    kept record's until ``added_at`` says it was added to it (``case_note``).
+    """
+
+    WHY_MAX = 2000
+    stays_on_merge = True  # cases.merge
+
+    proceeding = models.ForeignKey(Proceeding, on_delete=models.CASCADE, related_name="person_notes")
+    party = models.ForeignKey(Party, on_delete=models.PROTECT, related_name="case_notes")
+    why = models.TextField(blank=True, default="", db_default="", max_length=WHY_MAX)
+    added_at = models.DateTimeField(null=True, blank=True, help_text="When it was added to the kept record's text")
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "note on why they matter"
+        verbose_name_plural = "notes on why they matter"
+        constraints = [models.UniqueConstraint(fields=["proceeding", "party"], name="uniq_case_person_note")]
+
+    def __str__(self) -> str:
+        return f"{self.proceeding_id} · {self.party_id}"

@@ -90,8 +90,15 @@ else
 fi
 
 if [ "$status" -ne 0 ]; then
-    echo "Update did not complete (exit $status). The database was left as it was before, or restored" >&2
-    echo "to its restore point; see the log above. The previous version can be started again." >&2
+    echo "Update did not complete (exit $status). See the upgrade log above." >&2
+    echo "If it says the database upgrade failed (manage.py upgrade exit 6), keep the app stopped. The next" >&2
+    echo "update run resumes from the same restore point, or put the database back to that restore point with:" >&2
+    if [ "$MODE" = "dev" ]; then
+        echo "  $COMPOSE run --rm --no-deps app python manage.py upgrade --restore-pending" >&2
+    else
+        echo "  $COMPOSE run --rm migrate python manage.py upgrade --restore-pending" >&2
+    fi
+    echo "Otherwise nothing was changed (exits 3 and 4) and the previous version can be started again." >&2
     exit "$status"
 fi
 

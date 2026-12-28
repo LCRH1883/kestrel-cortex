@@ -30,7 +30,7 @@ function FormButtons({ saving, disabled, onSave, onCancel, label }: {
   saving: boolean; disabled?: boolean; onSave: () => void; onCancel: () => void; label: string;
 }) {
   return (
-    <div className="row-end" style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
+    <div className="row-end an-form-end">
       <Button size="small" onClick={onCancel}>
         Cancel
       </Button>
@@ -104,7 +104,7 @@ export function ElementForm({
         </Prop>
         <Prop label="Review">
           <Select size="small" aria-label="Review" value={review} onChange={setReview} options={REVIEW_OPTIONS}
-            style={{ width: "100%" }} />
+            className="an-wide" />
         </Prop>
         <Prop label="Source">
           <Input size="small" aria-label="Checklist source" value={source} placeholder="Where this checklist came from"
@@ -177,22 +177,22 @@ export function PropositionForm({
         </Prop>
         <Prop label="Dispute">
           <Select size="small" aria-label="Dispute" value={dispute} onChange={setDispute} options={DISPUTE_OPTIONS}
-            style={{ width: "100%" }} />
+            className="an-wide" />
         </Prop>
         <Prop label="Review">
           <Select size="small" aria-label="Review" value={review} onChange={setReview} options={REVIEW_OPTIONS}
-            style={{ width: "100%" }} />
+            className="an-wide" />
         </Prop>
         {!proposition && (
           <>
             <Prop label="Bears on">
               <Select size="small" aria-label="Bears on" value={elementId ?? 0}
-                onChange={(v) => setElementId(v || null)} style={{ width: "100%" }}
+                onChange={(v) => setElementId(v || null)} className="an-wide"
                 options={[{ value: 0, label: `${claim} as a whole` }, ...elements.map((e) => ({ value: e.id, label: e.label }))]} />
             </Prop>
             <Prop label="Role">
               <Select size="small" aria-label="Role" value={role} onChange={setRole} options={ROLE_OPTIONS}
-                style={{ width: "100%" }} />
+                className="an-wide" />
             </Prop>
           </>
         )}
@@ -242,12 +242,12 @@ export function PositionForm({
             onChange={(v) => v !== null && setParty(v)} style={{ width: "100%" }} />
         </Prop>
         <Prop label="Stance">
-          <Select size="small" aria-label="Stance" value={stance} onChange={setStance} style={{ width: "100%" }}
+          <Select size="small" aria-label="Stance" value={stance} onChange={setStance} className="an-wide"
             options={(Object.keys(STANCE_TEXT) as Stance[]).map((s) => ({ value: s, label: STANCE_TEXT[s].label }))} />
         </Prop>
         <Prop label="Paragraph">
           <Select size="small" aria-label="Paragraph" allowClear placeholder="Not from a pleading" value={paragraph ?? undefined}
-            onChange={(v) => setParagraph(v ?? null)} style={{ width: "100%" }}
+            onChange={(v) => setParagraph(v ?? null)} className="an-wide"
             options={paragraphs.map((p) => ({ value: p.id, label: `${p.version_title} ¶${p.label}` }))} />
         </Prop>
         <Prop label="Summary">

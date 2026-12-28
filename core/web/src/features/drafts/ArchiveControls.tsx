@@ -1,6 +1,7 @@
-import { InboxOutlined, UndoOutlined } from "@ant-design/icons";
+import { InboxOutlined, UndoOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Popconfirm } from "antd";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import { draftsApi, type DraftDetail } from "./draftsApi";
 
 /**
@@ -31,7 +32,8 @@ export function useSetArchived(code: string) {
     onSuccess: (doc, { archived }) => {
       queryClient.setQueryData(key(code, doc.id), doc.archived_at ?? null);
       queryClient.invalidateQueries({ queryKey: ["drafts", code] });
-      message.success(archived ? `Archived: ${doc.title}` : `Restored to the notes list: ${doc.title}`);
+      queryClient.invalidateQueries({ queryKey: ["notes", code] });
+      message.success(archived ? `Archived: ${doc.title}` : `Restored to the list: ${doc.title}`);
     },
     onError: (err, { archived }) =>
       message.error(`Could not ${archived ? "archive" : "restore"} the note: ${err instanceof Error ? err.message : err}`),
@@ -53,9 +55,8 @@ export function ArchivedLine({ code, draft }: { code: string; draft: DraftDetail
   if (!archivedAt) return null;
   return (
     <div className="u4-line" role="note">
-      <span className="warn-line u4-line-text">
-        <span className="dot m-warn" aria-hidden />
-        Archived — hidden from the notes list
+      <span className="u4-line-text">
+        <StatusChip>Archived</StatusChip> Hidden from the list.
       </span>
       <button
         type="button"
@@ -77,7 +78,6 @@ export function ArchiveAction({ code, draft }: { code: string; draft: DraftDetai
   if (archivedAt) {
     return (
       <Button
-        size="small"
         icon={<UndoOutlined />}
         loading={setArchived.isPending}
         onClick={() => setArchived.mutate({ id: draft.id, archived: false })}
@@ -91,7 +91,7 @@ export function ArchiveAction({ code, draft }: { code: string; draft: DraftDetai
       {...ARCHIVE_CONFIRM}
       onConfirm={() => setArchived.mutateAsync({ id: draft.id, archived: true }).catch(() => undefined)}
     >
-      <Button size="small" icon={<InboxOutlined />} loading={setArchived.isPending}>
+      <Button icon={<InboxOutlined />} loading={setArchived.isPending}>
         Archive
       </Button>
     </Popconfirm>

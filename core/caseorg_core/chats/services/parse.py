@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from caseorg_core.documents import intake, vault
 from caseorg_core.documents.models import DocumentVersion, FamilyLink
 from caseorg_core.extraction.models import ExtractionRun, Rendition, SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.platform import files
 
 from ..models import ChatMessage, ChatParseSettings, ChatParticipant, ChatSource
 from ..parsers import dates, engine, profiles
@@ -33,7 +33,7 @@ from .sources import ChatFileError, ChatFile, open_chat_file
 log = logging.getLogger(__name__)
 
 SNIFF_THRESHOLD = 0.15
-REVIEW_CODES = {"no_messages", "count_mismatch", "date_order_ambiguous", "unparsed_time"}
+REVIEW_CODES = {"no_messages", "count_mismatch", "date_order_ambiguous", "unparsed_time", "teams_source_unresolved"}
 BATCH = 2000
 IMPORT_STATS = ("purview", "companions")  # Keep import results across readings.
 
@@ -46,7 +46,22 @@ def sniff(data: bytes) -> tuple[str, dict[str, float]]:
     scores = {key: engine.structure_score(data, spec) for key, spec in profiles.BUILT_IN.items()}
     best = max(scores, key=scores.get)
     if scores[best] < SNIFF_THRESHOLD:
-        raise NotRecognised("The chat layout was not recognised by any format profile")
+        # A single pasted list can occupy the first 400 lines. Look for another
+        # complete header in the bounded byte sample. Keep the measured scores
+        # and do not lower the threshold for ordinary prose or quoted logs.
+        sample = engine.sample_head(data)
+        matches = []
+        for key, score in scores.items():
+            if not score:
+                continue
+            result = engine.parse(sample, profiles.get(key), engine.Options(limit=4))
+            if not result.unrecognised and sum(
+                1 for m in result.messages if m.sender and m.local is not None
+            ) >= 2:
+                matches.append(key)
+        if len(matches) != 1:
+            raise NotRecognised("The chat layout was not recognised by any format profile")
+        best = matches[0]
     return best, scores
 
 
@@ -90,8 +105,9 @@ def run_chat(run: ExtractionRun) -> str:
         # One snapshot of the settings this parse used; the source row may change while it runs.
         payload = _settings_payload(source, chat, key, spec, result)
         jsonl = _write_jsonl(work / "chat.jsonl", version, payload, result)
-        temp = vault.receive_path(jsonl)
-        blob, _ = vault.commit(temp, "application/x-ndjson")
+        proc = version.evidence_item.proceeding
+        temp = vault.receive_path(jsonl, proceeding=proc)
+        blob, _ = vault.commit(temp, "application/x-ndjson", proceeding=proc)
         _publish(run, source, chat, key, spec, result, blob, payload, profile_version)
         media_index.queue(source)  # list the export's files and link them to this reading
         languages.queue(source)  # which language each message is in, beside the messages
@@ -104,7 +120,7 @@ def run_chat(run: ExtractionRun) -> str:
         _fail(run, source, "unexpected", f"Unexpected error ({type(exc).__name__}); see worker log for run {run.id}")
         return "failed"
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        files.remove_tree(work)
 
 
 def _settings_payload(source: ChatSource, chat: ChatFile, key: str, spec: dict, result: engine.ParseResult) -> dict:
@@ -226,11 +242,15 @@ def _publish(run, source, chat, key, spec, result: engine.ParseResult, blob, pay
         run.finished_at = timezone.now()
         run.save()
 
+        # Match search and citations, which use the newest reading with text.
+        # Keep an empty attempt available by generation without displacing messages.
         current = source.current_run
-        if current is None or current.generation <= run.generation:
+        publish = current is None or (not empty, run.generation) > (
+            current.status == ExtractionRun.Status.READY, current.generation,
+        )
+        if publish:
             times = [m.sent_at for m in result.messages if m.sent_at]
             source.current_run = run
-            source.status = ChatSource.Status.NEEDS_REVIEW if review else ChatSource.Status.READY
             source.message_count = len(result.messages)
             source.coverage_start = min(times) if times else None
             source.coverage_end = max(times) if times else None
@@ -259,7 +279,8 @@ def _publish(run, source, chat, key, spec, result: engine.ParseResult, blob, pay
                 "media_referenced": sum(len(m.media_refs) for m in result.messages),
                 "media_missing": sum(1 for m in result.messages for r in m.media_refs if r.get("present") is False),
             }
-            source.save()
+        _reading_status(source)
+        source.save(update_fields=None if publish else ["status", "warnings", "updated_at"])
 
 
 def tz_unconfirmed_warning(tz: str) -> dict:
@@ -267,27 +288,36 @@ def tz_unconfirmed_warning(tz: str) -> dict:
             "confirm the timezone of the phone or account that exported this chat"}
 
 
+def _reading_status(source: ChatSource) -> None:
+    """Under the source lock, report the latest attempt, whichever worker finished last."""
+    latest = ExtractionRun.objects.filter(version_id=source.version_id).only("status", "error").latest("generation")
+    transient = {"failed", "last_parse_failed", "last_parse_empty"}
+    warnings = [w for w in source.warnings or [] if w.get("code") not in transient]
+    if latest.status in (ExtractionRun.Status.PENDING, ExtractionRun.Status.RUNNING):
+        source.status = ChatSource.Status.PENDING
+    elif latest.status == ExtractionRun.Status.FAILED and source.current_run_id is None:
+        source.status = ChatSource.Status.FAILED
+        warnings = [{"code": "failed", "message": latest.error}]
+    else:
+        review = any(w.get("code") in REVIEW_CODES for w in warnings)
+        source.status = ChatSource.Status.NEEDS_REVIEW if review else ChatSource.Status.READY
+        if latest.status == ExtractionRun.Status.FAILED:
+            warnings.append({"code": "last_parse_failed", "message": f"The newest re-read failed: {latest.error}"[:300],
+                             "run": latest.pk})
+        elif latest.status == ExtractionRun.Status.NEEDS_REVIEW and latest.pk != source.current_run_id:
+            warnings.append({"code": "last_parse_empty", "run": latest.pk,
+                             "message": "The latest reading found no messages. Check the format in Settings."})
+    source.warnings = warnings
+
+
 def _fail(run: ExtractionRun, source: ChatSource, step: str, message: str) -> None:
     with transaction.atomic():
-        ExtractionRun.objects.filter(id=run.id, status=ExtractionRun.Status.RUNNING).update(
+        if not ExtractionRun.objects.filter(id=run.id, status=ExtractionRun.Status.RUNNING).update(
             status=ExtractionRun.Status.FAILED, failed_step=step, error=message[:300], finished_at=timezone.now(),
-        )
+        ):
+            return
         source = ChatSource.objects.select_for_update().get(id=source.id)
-        if source.current_run_id is None:
-            source.status = ChatSource.Status.FAILED
-            source.warnings = [{"code": "failed", "message": message[:300]}]
-        else:
-            # An earlier parse is still current: keep showing it, and say the newer one failed.
-            warnings = [w for w in source.warnings or [] if w.get("code") != "last_parse_failed"]
-            warnings.append({"code": "last_parse_failed", "message": f"The newest re-read failed: {message}"[:300],
-                             "run": run.id})
-            source.warnings = warnings
-            review = any(w.get("code") in REVIEW_CODES for w in warnings)
-            queued = ExtractionRun.objects.filter(
-                version_id=source.version_id, status__in=(ExtractionRun.Status.PENDING, ExtractionRun.Status.RUNNING),
-            ).exclude(id=run.id).exists()
-            if not queued:
-                source.status = ChatSource.Status.NEEDS_REVIEW if review else ChatSource.Status.READY
+        _reading_status(source)
         source.save(update_fields=["status", "warnings", "updated_at"])
 
 

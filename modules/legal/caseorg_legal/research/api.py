@@ -12,10 +12,12 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_legal.authorities import copies
+from caseorg_legal.authorities import services as authority_services
 from caseorg_legal.authorities.models import Authority
 from caseorg_core.cases.models import Proceeding
 
-from . import a2aj, proposals, services, treatment
+from . import a2aj, decision_copy, proposals, services, treatment
 from .models import CitingCaseReview, ResearchSettings
 
 DOC_TYPES = [("cases", "Cases"), ("laws", "Laws")]
@@ -213,6 +215,20 @@ def save(request: Request, code: str) -> Response:
     except a2aj.ResearchError as exc:
         return _error(exc)
     return Response(payload, status=201 if created else 200)
+
+
+@api_view(["POST"])
+def decision_copy_view(request: Request, code: str, authority_id: int) -> Response:
+    """Get the text of a saved decision, or a newer one. Sends its citation to A2AJ and nothing else."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    authority = get_object_or_404(Authority.objects.select_related("evidence_item"), id=authority_id)
+    try:
+        result = decision_copy.get_copy(authority=authority, user=request.user, proceeding=proceeding)
+    except a2aj.ResearchError as exc:
+        return _error(exc)
+    detail = copies.with_copy_states(
+        authority_services.authority_detail(authority, proceeding), authority, proceeding, request.user)
+    return Response({"result": result, "authority": detail})
 
 
 # ------------------------------------------------------------------ AI-proposed authorities

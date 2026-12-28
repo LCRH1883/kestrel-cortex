@@ -78,17 +78,34 @@ def _stream(path, start: int, length: int):
 def download(request, sha256: str):
     if not blobs.is_sha256(sha256):
         return error("Not a SHA-256 value", 400)
-    blob = Blob.objects.filter(sha256=sha256).first()
-    if blob is None:
+    requested_path = blobs.safe_relative_path(request.GET.get("path"), sha256)
+    candidates = list(Blob.objects.filter(sha256=sha256))
+    if not candidates:
         return error("No such file", 404)
-    if not blobs.is_blob_sync_allowed(blob, request.sync_device.user):
+    if requested_path:
+        exact = [b for b in candidates if b.relative_path == requested_path]
+        if exact:
+            candidates = exact + [b for b in candidates if b.relative_path != requested_path]
+
+    blob = None
+    any_allowed = False
+    path = None
+    for cand in candidates:
+        if not blobs.is_blob_sync_allowed(cand, request.sync_device.user):
+            continue
+        any_allowed = True
+        try:
+            cand_path = cand.path
+            if cand_path.exists():
+                blob = cand
+                path = cand_path
+                break
+        except Exception:  # noqa: BLE001 - an offline evidence drive
+            continue
+
+    if not any_allowed:
         return error("This file stays on the server: its case does not allow syncing it.", 403)
-    try:
-        path = blob.path
-        on_disk = path.exists()
-    except Exception:  # noqa: BLE001 - an offline evidence drive
-        on_disk = False
-    if not on_disk:
+    if blob is None or path is None:
         return error("The file is not available on the server right now.", 404)
 
     size = path.stat().st_size
@@ -133,9 +150,9 @@ def start_upload(request):
         raise BadRequest(f"size must be a whole number from 0 to {vault.MAX_UPLOAD_BYTES}")
     if not isinstance(media_type, str):
         raise BadRequest("media_type must be a string")
-    existing = Blob.objects.filter(sha256=sha256).first()
-    if existing is not None and vault.verify(existing):
-        return JsonResponse({"status": "exists", "sha256": sha256, "size": existing.size})
+    for existing in Blob.objects.filter(sha256=sha256):
+        if vault.verify(existing):
+            return JsonResponse({"status": "exists", "sha256": sha256, "size": existing.size})
     upload = blobs.start_upload(request.sync_device, sha256, size, media_type)
     if size == 0:
         with transaction.atomic():

@@ -8,13 +8,13 @@ import {
   LinkOutlined,
   PartitionOutlined,
   PlusOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ClaimRow } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { argumentUrl, claimUrl, readerUrl } from "@caseorg/ui/links/urls";
 import { copyItem, copyLinkItem, newTabItem, tidy, useMenuKit, type MenuKit } from "./menuKit";
-import { locatorOf } from "./EvidenceUses";
+import { locatorOf, openWords } from "./EvidenceUses";
 import type { ArgumentRow, UseWithPaper } from "./legalApi";
 
 /** The menu of an allegation row (claims workbench and evidence matrix lists). */
@@ -54,7 +54,7 @@ function passageItems(kit: MenuKit, code: string, u: UseWithPaper, openHere: () 
   return [
     {
       key: "open",
-      label: u.page_start ? `Open at p. ${u.page_start}` : "Open passage",
+      label: openWords(u),
       icon: <FilePdfOutlined />,
       onSelect: openHere,
     },

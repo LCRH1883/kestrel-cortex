@@ -1,0 +1,101 @@
+/* Reply dates on court documents (ReplyDate.tsx, ReplyDateModal.tsx). Each colour stands beside a word. */
+.reply-open {
+  color: var(--c-text-2);
+}
+
+.reply-passed,
+.reply-changed {
+  color: var(--c-warn);
+}
+
+.reply-done {
+  color: var(--c-ok);
+}
+
+.reply-bar {
+  display: flex;
+}
+
+.reply-one + .reply-one {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.reply-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.reply-do {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.reply-changed,
+.reply-note {
+  margin: 8px 0 10px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.reply-note {
+  color: var(--c-text-2);
+}
+
+.reply-form {
+  display: grid;
+  gap: 14px;
+}
+
+.reply-form p {
+  margin: 0;
+}
+
+.reply-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.reply-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.reply-field > label,
+.reply-field > span {
+  font-weight: 500;
+}
+
+/* Large enough to hit. */
+.reply-field .ant-select-clear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+  inset-inline-end: 5px;
+  transform: translateY(-50%);
+}
+
+.reply-bases {
+  display: grid;
+  gap: 6px;
+}
+
+.reply-foot {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+}
+
+.reply-foot > span {
+  flex: 1;
+}

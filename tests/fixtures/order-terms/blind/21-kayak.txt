@@ -1,0 +1,29 @@
+parties
+Barnabas Eddowes | Eddowes | plaintiff
+Tideline Kayak Hire Ltd. | Tideline | defendant
+page
+SUPERIOR COURT OF MARROWFIELD
+Between Barnabas Eddowes, plaintiff, and Tideline Kayak Hire Ltd., defendant
+Court File No. CV-27-00842
+
+O R D E R
+
+The plaintiff's motion for further production came before me today by
+telephone. I have read the material filed.
+
+THIS COURT ORDERS that Tideline Kayak Hire Ltd. provide to the plaintiff, by
+12 August 2027, the rental log for 6 July 2026.
+
+THIS COURT ORDERS that the plaintiff's lawyer confirm in writing within seven
+days whether the claim for lost income is still being pursued.
+
+THIS COURT ORDERS that the motion is adjourned to 9 September 2027 on the
+issue of the safety video.
+
+THIS COURT ORDERS that costs are reserved to that date.
+
+J. Hallorand
+28 July 2027
+expect
+- | 2027-08-12 | Tideline Kayak Hire Ltd.
+- | - | -

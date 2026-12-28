@@ -1,0 +1,18 @@
+parties
+Priya Nair | Nair | petitioner
+Glenmore Dental Group | Glenmore | respondent
+page
+- 1 -
+ORDER
+THIS COURT ORDERS that:
+1. Glenmore shall deliver to the petitioner copies of all appointment records between
+page
+- 2 -
+January 1, 2024 and June 30, 2024, by July 17, 2026.
+2. Ms. Nair shall sign an authorization for release of her pharmacy records.
+3. The application is adjourned to August 6, 2026.
+4. Glenmore must not contact Ms. Nair except through her lawyer.
+expect
+1 | 2026-07-17 | Glenmore Dental Group
+2 | - | Priya Nair
+4 | - | Glenmore Dental Group

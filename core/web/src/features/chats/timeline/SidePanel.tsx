@@ -1,16 +1,19 @@
+import { MessageOutlined } from "@caseorg/ui/icons";
+import { useNavigate } from "react-router-dom";
 import { Alert, Button, Input, InputNumber, Spin } from "antd";
 import { useState, type ReactNode } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { chatUrl } from "@caseorg/ui/links/urls";
+import { chatUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 import { Prop, PropertyList, PanelSection } from "@caseorg/ui/shell/parts";
-import { DIRECTION_LABEL, KindMarkers, localFull, PlatformMark, PRECISION_LABEL, TZ_LABEL, utc } from "../format";
-import { OriginalView } from "../MessagePanel";
+import { DIRECTION_LABEL, KindMarkers, localFull, PRECISION_LABEL, TZ_LABEL, utc } from "../format";
+import { MessageLead, OriginalView } from "../MessagePanel";
 import { errorText, useClock, useSetClock } from "./api";
+import { importName, reviewIdOf, reviewMessageUrl } from "../privateColumns";
 import { offsetLabel } from "./Columns";
 import { clock, dayLabel } from "./rows";
 import type { TimelineColumn, TimelineMessage } from "./types";
 
-/** Right panel: the selected message, then its chat's clock correction. */
+/** Right panel: the selected message. */
 export function TimelineSide({
   code,
   message,
@@ -30,6 +33,7 @@ export function TimelineSide({
   /** "Show in original" from a message's menu. */
   originalSignal?: { seq: number; col: number; n: number };
 }) {
+  const navigate = useNavigate();
   if (!message || !column)
     return (
       <p className="muted chat-side-pad">
@@ -39,19 +43,26 @@ export function TimelineSide({
   const m = message;
   const at = Date.parse(m.at);
   const ref = { code, label: column.label, v: column.version, gen: column.generation ?? undefined };
+  const review = reviewIdOf(column.label);
   return (
     <>
-      <PanelSection title="Message">
+      <MessageLead number={m.seq} from={importName(column.title || column.label)} body={m.body}>
+        {review != null ? (
+          <Button size="small" icon={<MessageOutlined />} onClick={() => navigate(reviewMessageUrl(code, review, m.seq))} title="This message in its private import">
+            Open in private import
+          </Button>
+        ) : (
+          <Button size="small" icon={<MessageOutlined />} title="This message in its own chat"
+            onClick={() => navigate(chatUrl(code, column.label, { v: column.version, gen: column.generation ?? undefined, msg: m.seq }))}>
+            Open in single chat
+          </Button>
+        )}
+      </MessageLead>
+      <PanelSection title="Who and when">
         <PropertyList labelWidth={104}>
-          <Prop label="Chat">
-            <span className="id">{column.label}</span> {column.title}{" "}
-            <PlatformMark platform={column.platform} label={column.platform_label} />
-          </Prop>
-          <Prop label="Number">
-            <span className="num">{m.seq}</span>
-          </Prop>
-          <Prop label="As written">
-            <span className="mono">{m.sent_raw || "—"}</span>
+          <Prop label="From">
+            {m.name || m.sender || <span className="muted">none</span>}
+            {m.name && m.name !== m.sender && <div className="muted chat-small">Written in the export as “{m.sender}”</div>}
           </Prop>
           <Prop label="Shown as">
             <span className="num">
@@ -59,21 +70,22 @@ export function TimelineSide({
             </span>
             <span className="muted"> ({tz})</span>
           </Prop>
-          <Prop label="UTC">{utc(m.at)}</Prop>
-          {column.offset_seconds !== 0 && (
-            <Prop label="UTC as read">
-              {utc(m.sent_at)} <span className="muted">(before the clock correction of {offsetLabel(column.offset_seconds)})</span>
-            </Prop>
-          )}
-          <Prop label="Device time">
+          <Prop label="Phone time">
             {localFull(m.sent_local) ?? <span className="muted">not read</span>}
             <span className="muted">
               {" "}
-              ({column.timezone}
-              {column.timezone_confirmed ? "" : ", assumed"})
+              {review != null ? "(as written, no timezone)" : <>({column.timezone}
+              {column.timezone_confirmed ? "" : ", assumed"})</>}
             </span>
           </Prop>
-          <Prop label="Precision">{PRECISION_LABEL[m.precision] ?? m.precision}</Prop>
+          <Prop label="World time">{utc(m.at)}</Prop>
+          {column.offset_seconds !== 0 && (
+            <Prop label="As read">
+              {utc(m.sent_at)} <span className="muted">(before the clock correction of {offsetLabel(column.offset_seconds)})</span>
+            </Prop>
+          )}
+          <Prop label="As written"><span className="mono">{m.sent_raw || "–"}</span></Prop>
+          <Prop label="Precise to">{PRECISION_LABEL[m.precision] ?? m.precision}</Prop>
           {m.tz_status !== "ok" && (
             <Prop label="Clock change">
               <span className="chat-status">
@@ -81,34 +93,30 @@ export function TimelineSide({
               </span>
             </Prop>
           )}
-          <Prop label="Sender">
-            {m.name || m.sender || <span className="muted">none</span>}
-            {m.name && m.name !== m.sender && <div className="muted chat-small">Written in the export as “{m.sender}”</div>}
-          </Prop>
           <Prop label="Direction">{DIRECTION_LABEL[m.direction] ?? m.direction}</Prop>
-          {(m.kind !== "text" || m.media.length > 0 || m.edited) && (
-            <Prop label="Kind">
-              <KindMarkers m={m} />
+          {(m.kind !== "text" || m.media.length > 0 || m.edited) && <Prop label="Kind"><KindMarkers m={m} /></Prop>}
+        </PropertyList>
+      </PanelSection>
+      <PanelSection title="Where it came from">
+        <PropertyList labelWidth={104}>
+          <Prop label="Chat">{importName(column.title)} <span className="muted">{column.platform_label}</span></Prop>
+          {review == null && <Prop label="File"><RefLink className="id" to={evidenceUrl(code, column.label)}>{column.label}</RefLink></Prop>}
+          {review == null && (
+            <Prop label="Lines">
+              <span className="num">{m.lines[0] === m.lines[1] ? m.lines[0] : `${m.lines[0]}–${m.lines[1]}`}</span>
             </Prop>
           )}
-          <Prop label="Lines">
-            <span className="num">{m.lines[0] === m.lines[1] ? m.lines[0] : `${m.lines[0]}–${m.lines[1]}`}</span>
-          </Prop>
         </PropertyList>
-        <div className="ctl-side-links">
-          <RefLink to={chatUrl(code, column.label, { v: column.version, gen: column.generation ?? undefined, msg: m.seq })} title="This message in its own chat">
-            Open in single chat
-          </RefLink>
-        </div>
-        <OriginalView
-          key={`${column.label}:${column.version}:${m.seq}`}
-          chat={ref}
-          lines={m.lines}
-          openSignal={originalSignal?.seq === m.seq && originalSignal.col === m.col ? originalSignal.n : 0}
-        />
+        {review == null && (
+          <OriginalView
+            key={JSON.stringify([code, column.label, column.version, column.generation, m.seq])}
+            chat={ref}
+            lines={m.lines}
+            openSignal={originalSignal?.seq === m.seq && originalSignal.col === m.col ? originalSignal.n : 0}
+          />
+        )}
       </PanelSection>
-      {notes?.(m)}
-      <ClockSection key={column.label} code={code} column={column} />
+      {review == null && notes?.(m)}
     </>
   );
 }
@@ -116,7 +124,7 @@ export function TimelineSide({
 const LIMIT = 7 * 86400;
 
 /** The chat's clock correction: current offset, its history, and setting a new one with a reason. */
-function ClockSection({ code, column }: { code: string; column: TimelineColumn }) {
+export function ClockSection({ code, column }: { code: string; column: TimelineColumn }) {
   const state = useClock(code, column.label);
   const set = useSetClock(code, column.label);
   const [editing, setEditing] = useState(false);

@@ -34,6 +34,9 @@ def _error(exc: AnalysisError) -> Response:
 
 def _detail(proceeding, user, local_id: str, status: int = 200, **extra) -> Response:
     s = svc.suggestion_or_404(proceeding, local_id)
+    from .services import claim_events
+    if not claim_events.available(s, svc.ReadContext(proceeding, user)):
+        return _not_found()
     return Response({**svc.detail_payload(s, svc.ReadContext(proceeding, user)), **extra}, status=status)
 
 

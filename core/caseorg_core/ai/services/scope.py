@@ -8,25 +8,18 @@ affected passages and derived snippets for disallowed destinations.
 
 from __future__ import annotations
 
+from django.db.models import Q
+from django.http import Http404
+
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations.models import Anchor
-from caseorg_core.citations.services import current_run
+from caseorg_core.citations.services import current_ready_runs
 from caseorg_core.documents import scope as doc_scope
 from caseorg_core.documents.models import DocumentVersion, EvidenceItem
+from caseorg_core.extraction.models import SourceBlock
 from caseorg_core.review import policy
 
 from caseorg_core.ai.models import Snippet
-
-
-def _override_sets(proceeding: Proceeding, privilege_override=None) -> tuple[set[int] | None, set[int] | None]:
-    """Extract proceeding-scoped item/version ID sets from an AgentPrivilegeOverride, or (None, None)."""
-    if privilege_override is None:
-        return None, None
-    if getattr(privilege_override, "proceeding_id", None) != proceeding.id:
-        return None, None
-    item_ids = {int(x) for x in (getattr(privilege_override, "evidence_item_ids", None) or []) if isinstance(x, int)}
-    ver_ids = {int(x) for x in (getattr(privilege_override, "document_version_ids", None) or []) if isinstance(x, int)}
-    return (item_ids or None), (ver_ids or None)
 
 
 def decide_item(
@@ -37,14 +30,11 @@ def decide_item(
     *,
     privilege_override=None,
 ) -> policy.Decision:
-    override_items, override_versions = _override_sets(proceeding, privilege_override)
     return policy.decide(
         user,
         proceeding,
         item=item,
         destination=destination,
-        override_item_ids=override_items,
-        override_version_ids=override_versions,
     )
 
 
@@ -56,14 +46,11 @@ def decide_version(
     *,
     privilege_override=None,
 ) -> policy.Decision:
-    override_items, override_versions = _override_sets(proceeding, privilege_override)
     return policy.decide(
         user,
         proceeding,
         version=version,
         destination=destination,
-        override_item_ids=override_items,
-        override_version_ids=override_versions,
     )
 
 
@@ -89,6 +76,16 @@ def is_version_allowed(
     return decide_version(user, version, proceeding, destination, privilege_override=privilege_override).allowed
 
 
+def anchor_withheld(anchor: Anchor, proceeding: Proceeding, destination: str) -> bool:
+    """Case time windows apply to both local and hosted AI, including saved passages."""
+    if policy.anchor_blocked(anchor, destination):
+        return True
+    if destination not in (policy.LOCAL_AI, policy.HOSTED_AI) or anchor.version.kind != DocumentVersion.Kind.CHAT:
+        return False
+    blocks = [part["block_id"] for part in anchor.segments or [] if part.get("block_id")]
+    return bool(out_of_case_scope(proceeding, blocks, version_ids=[anchor.version_id]))
+
+
 def is_anchor_allowed(
     user,
     anchor: Anchor,
@@ -100,7 +97,7 @@ def is_anchor_allowed(
     # A passage over chat messages marked not for court is kept from hosted AI like a privileged item.
     return (
         is_version_allowed(user, anchor.version, proceeding, destination, privilege_override=privilege_override)
-        and not policy.anchor_blocked(anchor, destination)
+        and not anchor_withheld(anchor, proceeding, destination)
     )
 
 
@@ -120,7 +117,7 @@ def is_snippet_allowed(
     """A snippet is visible only if it belongs to ``proceeding`` and EVERY linked anchor is permitted."""
     if snippet.proceeding_id != proceeding.id:
         return False
-    links = list(snippet.snippet_anchors.select_related("anchor__version__evidence_item").all())
+    links = list(snippet.snippet_anchors.all())
     if not links or any(link.order != i for i, link in enumerate(links)):
         return False
     if not all(
@@ -141,35 +138,70 @@ def permitted_version_ids(
     privilege_override=None,
 ) -> set[int]:
     """Return DocumentVersion IDs currently permitted for ``(user, proceeding, destination)``."""
-    allowed_ids: set[int] = set()
-    versions = doc_scope.all_visible_versions(proceeding).select_related("evidence_item").order_by("id")
-    for version in versions.iterator(chunk_size=100):
-        if is_version_allowed(user, version, proceeding, destination, privilege_override=privilege_override):
-            allowed_ids.add(version.id)
-    return allowed_ids
+    versions = doc_scope.all_visible_versions(proceeding)
+    return set(policy.readable_versions(user, proceeding, versions, destination).values_list("pk", flat=True))
+
+
+def out_of_case_scope(proceeding: Proceeding, block_ids, *, version_ids=None) -> set[int]:
+    """Ids among ``block_ids`` of text blocks that are chat messages out of the case scope
+    (``chats.services.case_scope``). AI retrieval leaves them out; index building does not, so switching a scope
+    window on or off takes effect at once."""
+    from caseorg_core.chats.services import case_scope
+
+    return case_scope.out_blocks(proceeding, block_ids, version_ids=version_ids)
+
+
+def out_of_case_scope_query(proceeding: Proceeding):
+    """The same for every block of the case, as a subquery for ``exclude(pk__in=...)``; None when nothing is out."""
+    from caseorg_core.chats.services import case_scope
+
+    return case_scope.out_block_query(proceeding)
+
+
+def readable_blocks(user, proceeding, destination, *, labels=None, ids=None):
+    """Fresh permission and current-reading checks for a scan or its shortlist, in batches."""
+    versions = doc_scope.all_visible_versions(proceeding)
+    if labels is not None:
+        versions = versions.filter(evidence_item__label__in=labels)
+    if ids is not None:
+        versions = versions.filter(pk__in=SourceBlock.objects.filter(pk__in=ids).values("run__version_id"))
+    allowed = policy.readable_versions(user, proceeding, versions, destination)
+    runs = current_ready_runs(allowed.values_list("pk", flat=True)).select_related("version__evidence_item")
+    by_run = {}
+    held = set()
+    for run in runs.iterator(chunk_size=100):
+        by_run[run.pk] = run.version
+        held.update(policy.blocked_blocks(run.version, run, destination))
+    blocks = SourceBlock.objects.filter(run_id__in=by_run).exclude(pk__in=held)
+    if ids is not None:
+        blocks = blocks.filter(pk__in=ids)
+    excluded = out_of_case_scope_query(proceeding)
+    if excluded is not None:
+        blocks = blocks.exclude(pk__in=excluded.filter(block_id__isnull=False))
+    return by_run, blocks
 
 
 def filter_ranked_passages(user, proceeding, ranked, destination, *, privilege_override=None):
     """Recheck the shortlist after scoring. A long scan can outlive a grant or a reading."""
     if not ranked:
         return []
-    blocks = {hit["block_id"]: hit for hit in ranked if hit["block_id"] is not None}
+    # A block may be sent as several pieces (``item_text``): each piece names where it starts with ``offset``.
+    blocks: dict[int, list[dict]] = {}
+    for hit in ranked:
+        if hit["block_id"] is not None:
+            blocks.setdefault(hit["block_id"], []).append(hit)
     snippets = {hit["snippet_id"]: hit for hit in ranked if hit["snippet_id"] is not None}
     keep = set()
-    versions = doc_scope.all_visible_versions(proceeding).filter(
-        extraction_runs__blocks__pk__in=blocks,
-    ).select_related("evidence_item").distinct()
-    for version in versions:
-        if not is_version_allowed(user, version, proceeding, destination, privilege_override=privilege_override):
-            continue
-        run = current_run(version)
-        if not run:
-            continue
-        permitted = blocks.keys() - policy.blocked_blocks(version, run, destination)
-        for pk, text in run.blocks.filter(pk__in=permitted).values_list("pk", "text"):
-            hit = blocks[pk]
+    by_run, current = readable_blocks(user, proceeding, destination, ids=blocks.keys())
+    for pk, run_id, text in current.values_list("pk", "run_id", "text"):
+        version = by_run[run_id]
+        for hit in blocks[pk]:
+            start = hit.get("offset") or 0
+            expected = (text or "")[start:start + 1200]
+            if "offset" in hit and len(hit["quote"]) < len(expected):
+                expected = expected[:len(hit["quote"])]
             if (hit["version"] == version.number and hit["label"] == version.evidence_item.label
-                    and hit["title"] == version.evidence_item.title and hit["quote"] == (text or "")[:1200]):
+                    and hit["title"] == version.evidence_item.title and hit["quote"] == expected):
                 keep.add(hit["passage_id"])
 
     approved = Snippet.objects.filter(proceeding=proceeding, status=Snippet.Status.APPROVED, pk__in=snippets)
@@ -182,6 +214,40 @@ def filter_ranked_passages(user, proceeding, ranked, destination, *, privilege_o
     return [hit for hit in ranked if hit["passage_id"] in keep]
 
 
+def ui_citations(user, proceeding, records):
+    """Resolve a page of question or proposal sources together, with no cross-request cache."""
+    result = {row.pk: [] for row in records}
+    if not getattr(user, "is_authenticated", False):
+        return result
+    entries = [(row.pk, c) for row in records for c in row.citations or [] if isinstance(c, dict)]
+    anchor_ids = {c["anchor_id"] for _, c in entries if type(c.get("anchor_id")) is int}
+    labels = {c["label"] for _, c in entries if not c.get("anchor_id") and isinstance(c.get("label"), str)}
+    versions = policy.readable_versions(user, proceeding, doc_scope.all_visible_versions(proceeding), policy.UI)
+    anchors = dict(Anchor.objects.filter(pk__in=anchor_ids, version__in=versions)
+                   .values_list("pk", "version__evidence_item__label"))
+    items = doc_scope.visible_items(proceeding).filter(Q(label__in=labels) | Q(label_aliases__label__in=labels))
+    current = {}
+    for label, alias in items.values_list("label", "label_aliases__label"):
+        current[label] = label
+        if alias:
+            current.setdefault(alias, label)
+    visible = set(versions.filter(evidence_item__label__in=set(current.values()))
+                  .values_list("evidence_item__label", "number"))
+    for pk, citation in entries:
+        anchor = citation.get("anchor_id")
+        if anchor is not None:
+            label = anchors.get(anchor) if type(anchor) is int else None
+        else:
+            name = citation.get("label")
+            label = current.get(name) if isinstance(name, str) else None
+            number = citation.get("version")
+            if number is not None and (type(number) is not int or (label, number) not in visible):
+                continue
+        if label:
+            result[pk].append({**citation, "label": label})
+    return result
+
+
 def filter_citations(
     user, proceeding: Proceeding, citations: list[dict], destination: str = policy.UI
 ) -> list[dict]:
@@ -189,7 +255,7 @@ def filter_citations(
     if not citations:
         return []
     out: list[dict] = []
-    version_cache: dict[tuple[str, int], bool] = {}
+    labels: dict[tuple[str, int | None], str | None] = {}
     anchor_cache: dict[int, bool] = {}
 
     for cite in citations:
@@ -198,7 +264,9 @@ def filter_citations(
         anchor_id = cite.get("anchor_id")
         if anchor_id is not None:
             if anchor_id not in anchor_cache:
-                anchor = Anchor.objects.select_related("version__evidence_item").filter(id=anchor_id).first()
+                anchor = Anchor.objects.select_related("version__evidence_item").filter(
+                    id=anchor_id, version__in=doc_scope.all_visible_versions(proceeding)
+                ).first()
                 anchor_cache[anchor_id] = bool(anchor and is_anchor_allowed(user, anchor, proceeding, destination))
             if anchor_cache[anchor_id]:
                 out.append(cite)
@@ -206,15 +274,24 @@ def filter_citations(
 
         label = cite.get("label")
         ver_num = cite.get("version")
-        if label and ver_num:
-            key = (str(label), int(ver_num))
-            if key not in version_cache:
-                version = (
-                    DocumentVersion.objects.select_related("evidence_item")
-                    .filter(evidence_item__label=label, number=ver_num)
-                    .first()
-                )
-                version_cache[key] = bool(version and is_version_allowed(user, version, proceeding, destination))
-            if version_cache[key]:
-                out.append(cite)
+        if not isinstance(label, str) or not label:
+            continue
+        if ver_num is not None and (type(ver_num) is not int or ver_num <= 0):
+            continue
+        key = (label, ver_num)
+        if key not in labels:
+            labels[key] = None
+            try:
+                item = doc_scope.item_or_404(proceeding, label)
+            except Http404:
+                continue
+            if ver_num is None:
+                allowed = is_item_allowed(user, item, proceeding, destination)
+            else:
+                version = doc_scope.visible_versions(proceeding, item).filter(number=ver_num).first()
+                allowed = version and is_version_allowed(user, version, proceeding, destination)
+            if allowed:
+                labels[key] = item.label
+        if labels[key]:
+            out.append({**cite, "label": labels[key]})
     return out

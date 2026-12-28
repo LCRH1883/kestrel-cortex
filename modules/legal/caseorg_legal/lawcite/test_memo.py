@@ -469,7 +469,6 @@ def test_openai_complete_sends_plain_request(monkeypatch):
 
 def test_local_complete_posts_chat_and_maps_errors(monkeypatch):
     import io
-    import urllib.request
 
     seen = []
 
@@ -484,8 +483,8 @@ def test_local_complete_posts_chat_and_maps_errors(monkeypatch):
         seen.append((req.full_url, json.loads(req.data), timeout))
         return Resp(json.dumps({"message": {"content": "memo"}}).encode())
 
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    profile = SimpleNamespace(kind=AiProfile.Kind.LOCAL_OLLAMA, base_url="http://127.0.0.1:9", model_id="m",
+    monkeypatch.setattr(providers, "_chat_open", urlopen)
+    profile = AiProfile(destination="local_ai", kind=AiProfile.Kind.LOCAL_OLLAMA, base_url="http://127.0.0.1:9", model_id="m",
                               api_key_env="", timeout_s=60)
     assert providers.LocalCompatibleAdapter().complete(profile, "SYS", "P", max_tokens=9) == "memo"
     url, payload, timeout = seen[0]
@@ -495,7 +494,15 @@ def test_local_complete_posts_chat_and_maps_errors(monkeypatch):
     def down(req, timeout):
         raise OSError("refused")
 
-    monkeypatch.setattr(urllib.request, "urlopen", down)
+    monkeypatch.setattr(providers, "_chat_open", down)
     with pytest.raises(providers.ProviderError):
         providers.LocalCompatibleAdapter().complete(profile, "SYS", "P", max_tokens=9)
 
+
+
+def test_omitted_law_text_is_not_reported_to_the_model_as_a_repeal(case):
+    case.s9.missing_from_source = True
+    case.s9.save(update_fields=["missing_from_source"])
+    material = memo.build_pack(case.c1, case.claim, user=case.user, destination="local_ai").material
+    row = next(s for s in material["legislation"] if s["token"] == f"[[S{case.s9.id}]]")
+    assert row["missing_from_source"] and not row["section_repealed"]

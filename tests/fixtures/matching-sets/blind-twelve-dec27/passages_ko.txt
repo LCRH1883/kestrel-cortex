@@ -1,0 +1,233 @@
+= t1201 holdout cross
+T | 세 배 중 가장 먼저 입항한 배는 냉동 화물을 실었다.
+P | report | synthetic author | 2026-12-01 | 하루 입항 일지에 솔호 06:42, 달호 06:39, 별호 07:01로 찍혔다.
+P | letter | synthetic author | 2026-12-01 | 적하 목록상 달호는 냉동 오징어를, 솔호와 별호는 상온 보관용 목재만 실었다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 하루 입항 일지에 솔호 06:32, 달호 06:39, 별호 07:01로 찍혔다.
+
+= t1202 holdout cross
+T | 두 팀 가운데 마지막으로 철수한 쪽이 무전기 두 대를 빌렸다.
+P | report | synthetic author | 2026-12-01 | 장비 대여표에는 청팀 무전기 두 대, 홍팀 무전기 한 대로 적혀 있다.
+P | letter | synthetic author | 2026-12-01 | 행사 당일 철수 시각은 홍팀 21:08, 청팀 21:18이었다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 장비 대여표에는 청팀 무전기 한 대, 홍팀 무전기 두 대로 적혀 있다.
+
+= t1203 holdout cross
+T | 네 출품작 중 접수가 가장 빨랐던 작품은 수채화다.
+P | report | synthetic author | 2026-12-01 | 개막일 접수 내역은 돌담 09:14, 개울 09:03, 마루 09:11, 고개 09:04다.
+P | letter | synthetic author | 2026-12-01 | 출품 대장에 개울은 수채화, 돌담과 고개는 유화, 마루는 목탄화로 분류됐다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 출품 대장에 고개는 수채화, 돌담과 개울은 유화, 마루는 목탄화로 분류됐다.
+
+= t1204 holdout cross
+T | 세 가마 중 마지막으로 불을 끈 가마에는 백자가 없었다.
+P | report | synthetic author | 2026-12-01 | 이번 소성 때 1호에는 청자만, 2호와 3호에는 백자만 넣었다.
+P | letter | synthetic author | 2026-12-01 | 오늘 불을 끈 시각은 2호 17:45, 1호 18:02, 3호 17:59다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 불을 끈 시각은 2호 18:05, 1호 18:02, 3호 17:59다.
+
+= t1205 holdout cross
+T | 두 지점 중 먼저 문을 연 곳은 지하에 있다.
+P | report | synthetic author | 2026-12-01 | 오늘 실제 개점 시각은 숲점 10:00, 샘점 09:55였다.
+P | letter | synthetic author | 2026-12-01 | 매장 안내도에 숲점은 지상 1층, 샘점은 지하 1층으로 나온다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 실제 개점 시각은 숲점 09:50, 샘점 09:55였다.
+
+= t1206 holdout cross
+T | 세 조 가운데 결승선을 맨 나중에 통과한 조의 배턴은 노란색이었다.
+P | report | synthetic author | 2026-12-01 | 배턴 색은 가조가 흰색, 나조가 노란색, 다조가 빨간색이었다.
+P | letter | synthetic author | 2026-12-01 | 결승 당일 통과 기록은 가조 14:20:57, 나조 14:21:03, 다조 14:21:02였다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 배턴 색은 가조가 흰색, 나조가 빨간색, 다조가 노란색이었다.
+
+= t1207 holdout cross
+T | 세 창고 중 첫 경보가 가장 먼저 울린 곳은 비어 있었다.
+P | report | synthetic author | 2026-12-01 | 어제 첫 경보 시각은 동고 00:12, 서고 00:21, 남고 00:09였다.
+P | letter | synthetic author | 2026-12-01 | 경보 당시 남고는 완전히 비어 있었고 동고와 서고에는 쌀이 쌓여 있었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 경보 당시 동고는 완전히 비어 있었고 남고와 서고에는 쌀이 쌓여 있었다.
+
+= t1208 holdout cross
+T | 네 편의 단편 중 상영이 가장 늦게 끝난 작품은 흑백 영화였다.
+P | report | synthetic author | 2026-12-01 | 영화제 카탈로그에서 우물만 흑백이고 바늘, 타래, 벽은 모두 컬러다.
+P | letter | synthetic author | 2026-12-01 | 폐막일 상영 종료 시각은 우물 20:40, 바늘 20:04, 타래 20:39, 벽 19:58이었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 폐막일 상영 종료 시각은 우물 20:40, 바늘 20:04, 타래 20:49, 벽 19:58이었다.
+
+= t1209 holdout cross
+T | 두 시료 중 먼저 채취한 것은 강 상류에서 얻었다.
+P | report | synthetic author | 2026-12-01 | 같은 날 채취한 시료의 라벨에는 K 12:01, J 11:59라고 적혔다.
+P | letter | synthetic author | 2026-12-01 | 조사 지점표에 따르면 J는 강 상류, K는 하류에서 채취했다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 같은 날 채취한 시료의 라벨에는 K 11:51, J 11:59라고 적혔다.
+
+= t1210 holdout cross
+T | 세 차량 중 차고에 가장 늦게 복귀한 차는 전기차가 아니다.
+P | report | synthetic author | 2026-12-01 | 차량 명부상 4번과 6번은 순수 전기차이고 5번은 경유차다.
+P | letter | synthetic author | 2026-12-01 | 당일 복귀 기록은 4번 22:49, 5번 23:04, 6번 23:00이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 차량 명부상 4번과 5번은 순수 전기차이고 6번은 경유차다.
+
+= t1211 holdout cross
+T | 세 발표자 중 첫 발표를 맡은 사람의 주제는 토양이었다.
+P | report | synthetic author | 2026-12-01 | 오전 세션에서 연사 P는 09:35, Q는 09:05, R은 09:20에 발표를 시작했다.
+P | letter | synthetic author | 2026-12-01 | 발표 주제는 P가 조류, Q가 토양, R이 빙하였다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 발표 주제는 P가 토양, Q가 조류, R이 빙하였다.
+
+= t1212 holdout cross
+T | 두 인쇄 작업 중 더 늦게 완료된 건은 양면 인쇄였다.
+P | report | synthetic author | 2026-12-01 | 작업 지시서에 81번은 단면, 82번은 양면 인쇄로 지정됐고 둘 다 지시대로 출력됐다.
+P | letter | synthetic author | 2026-12-01 | 오늘 출력 완료 알림은 82번이 13:02, 81번이 12:58에 왔다. 알림 시각이 곧 완료 시각이다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 출력 완료 알림은 82번이 13:02, 81번이 13:08에 왔다. 알림 시각이 곧 완료 시각이다.
+
+= t1213 holdout cross
+T | 네 탐사대 중 기지에서 가장 먼저 출발한 대는 서쪽 길을 택했다.
+P | report | synthetic author | 2026-12-01 | 오늘 기지 출발 시각은 잎대 05:50, 뿌리대 05:35, 꽃대 05:53, 열매대 05:38이었다.
+P | letter | synthetic author | 2026-12-01 | 갈림길에서 뿌리대만 서쪽 길로 갔고 나머지 세 대는 동쪽 길로 갔다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 기지 출발 시각은 잎대 05:50, 뿌리대 05:35, 꽃대 05:53, 열매대 05:28이었다.
+
+= t1214 holdout cross
+T | 세 구역 중 전기가 마지막에 복구된 곳은 병동이 있는 구역이다.
+P | report | synthetic author | 2026-12-01 | 단지의 유일한 병동은 C구역에 있다. A구역과 B구역에는 사무실만 있다.
+P | letter | synthetic author | 2026-12-01 | 정전 당일 복구 시각은 C구역 16:36, A구역 16:33, B구역 15:59였다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 단지의 유일한 병동은 A구역에 있다. C구역과 B구역에는 사무실만 있다.
+
+= t1215 holdout cross
+T | 두 반 중 점심을 먼저 먹기 시작한 반은 도시락을 가져왔다.
+P | report | synthetic author | 2026-12-01 | 체험 학습 당일 새싹반은 11:45, 열매반은 11:40에 식사를 시작했다.
+P | letter | synthetic author | 2026-12-01 | 열매반은 도시락을 지참했고 새싹반은 도시락 없이 구내식당을 이용했다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 새싹반은 도시락을 지참했고 열매반은 도시락 없이 구내식당을 이용했다.
+
+= t1216 holdout cross
+T | 세 주문 중 포장이 가장 늦게 끝난 주문의 수량은 열 개 미만이다.
+P | report | synthetic author | 2026-12-01 | 주문 수량은 31번 10개, 32번 9개, 33번 12개였다.
+P | letter | synthetic author | 2026-12-01 | 오늘 포장 완료 시각은 33번 08:51, 31번 09:00, 32번 09:01이었다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 포장 완료 시각은 33번 08:51, 31번 09:10, 32번 09:01이었다.
+
+= t1217 holdout cross
+T | 세 기구 중 맨 먼저 이륙한 기구에는 두 명이 탔다.
+P | report | synthetic author | 2026-12-01 | 축제 첫날 이륙 시각은 줄무늬 기구 06:17, 민무늬 기구 06:07, 물방울 기구 06:12였다.
+P | letter | synthetic author | 2026-12-01 | 당시 탑승 인원은 민무늬 기구가 두 명, 줄무늬와 물방울 기구가 각각 세 명이었다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 축제 첫날 이륙 시각은 줄무늬 기구 06:17, 민무늬 기구 06:07, 물방울 기구 06:02였다.
+
+= t1218 holdout cross
+T | 네 코스 중 마지막으로 통제에 들어간 코스는 길이가 5km를 넘었다.
+P | report | synthetic author | 2026-12-01 | 코스 길이는 능선길 5.0km, 물길 4.8km, 돌길 5.2km, 숲길 3.9km다.
+P | letter | synthetic author | 2026-12-01 | 폭우 당일 통제 시작 시각은 돌길 15:09, 물길 14:59, 숲길 15:07, 능선길 15:08이었다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 코스 길이는 능선길 5.2km, 물길 4.8km, 돌길 5.0km, 숲길 3.9km다.
+
+= t1219 holdout cross
+T | 두 대 중 먼저 검사를 마친 승강기는 화물 전용이다.
+P | report | synthetic author | 2026-12-01 | 정기 점검일에 7호기 검사는 10:33에, 8호기 검사는 10:34에 끝났다.
+P | letter | synthetic author | 2026-12-01 | 설비 목록에서 7호기는 화물 전용, 8호기는 승객 전용으로 구분된다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 설비 목록에서 8호기는 화물 전용, 7호기는 승객 전용으로 구분된다.
+
+= t1220 holdout cross
+T | 세 연주단 중 무대에 가장 늦게 오른 단체가 앙코르를 했다.
+P | report | synthetic author | 2026-12-01 | 공연 일지에는 여울단만 앙코르를 했고 노을단과 이슬단은 본곡으로 마쳤다고 적혔다.
+P | letter | synthetic author | 2026-12-01 | 공연 당일 무대에 오른 시각은 노을단 18:25, 여울단 19:05, 이슬단 18:55였다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 공연 당일 무대에 오른 시각은 노을단 18:25, 여울단 19:05, 이슬단 19:15였다.
+
+= t1221 holdout cross
+T | 도예반 신청서는 기한 안에 접수됐다.
+P | report | synthetic author | 2026-12-01 | 도예반은 5월 9일 18:00 정각까지 접수하며 그 시각도 포함한다.
+P | letter | synthetic author | 2026-12-01 | 올해 도예반 신청서의 서버 접수 시각은 공고와 같은 해 5월 9일 18:00 정각이다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 올해 도예반 신청서의 서버 접수 시각은 공고와 같은 해 5월 9일 18:01이다.
+
+= t1223 holdout cross
+T | 텐트 반납은 약속한 마지막 날보다 하루 빨랐다.
+P | report | synthetic author | 2026-12-01 | 대여 계약상 텐트 반납 기한은 2028년 3월 1일이다.
+P | letter | synthetic author | 2026-12-01 | 창고에서 텐트 반납을 확인한 날짜는 2028년 2월 29일이며 이날 직접 돌려받았다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 대여 계약상 텐트 반납 기한은 2028년 2월 29일이다.
+
+= t1224 holdout cross
+T | 수정 도면은 마감보다 정확히 15분 늦게 올라왔다.
+P | report | synthetic author | 2026-12-01 | 수정 도면의 업로드 완료 기록은 6월 7일 00:05이다.
+P | letter | synthetic author | 2026-12-01 | 이번 수정 도면은 같은 해 6월 6일 23:50까지 업로드를 마쳐야 했다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 수정 도면의 업로드 완료 기록은 6월 7일 00:15이다.
+
+= t1225 holdout cross
+T | 합창단의 대관료는 납부 기한 안에 입금됐다.
+P | report | synthetic author | 2026-12-01 | 합창단 대관료는 이체 신청일과 무관하게 9월 30일까지 입금돼야 한다. 당일도 유효하다.
+P | letter | synthetic author | 2026-12-01 | 이번 합창단 대관료는 9월 29일 이체를 신청해 9월 30일 대관 계좌에 들어왔다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 이번 합창단 대관료는 9월 29일 이체를 신청해 10월 1일 대관 계좌에 들어왔다.
+
+= t1226 holdout cross
+T | 겨울 캠프 취소 요청은 무료 취소 기한을 넘겼다.
+P | report | synthetic author | 2026-12-01 | 이번 겨울 캠프 취소 요청은 12월 20일 16:31에 접수됐다.
+P | letter | synthetic author | 2026-12-01 | 겨울 캠프 무료 취소는 12월 20일 16:30까지 접수된 건에 한한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 겨울 캠프 무료 취소는 12월 20일 16:40까지 접수된 건에 한한다.
+
+= t1227 holdout cross
+T | 전시 참가 서류의 소인은 마감일 당일에 찍혔다.
+P | report | synthetic author | 2026-12-01 | 전시 참가 서류는 도착일 대신 소인 날짜를 본다. 마감일은 2026년 11월 2일이다.
+P | letter | synthetic author | 2026-12-01 | 전시 참가 서류 봉투에는 2026년 11월 2일 소인이 찍혔고 서류는 11월 4일 도착했다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 전시 참가 서류는 도착일 대신 소인 날짜를 본다. 마감일은 2026년 11월 3일이다.
+
+= t1228 holdout cross
+T | 야간 관측 예약은 변경된 마감 시각보다 20분 일찍 확정됐다.
+P | report | synthetic author | 2026-12-01 | 오늘 야간 관측 예약은 17:10에 신청해 17:25에 확정됐다.
+P | letter | synthetic author | 2026-12-01 | 오늘 야간 관측 예약 확정 마감이 17:30에서 17:45로 연장됐다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 야간 관측 예약은 17:10에 신청해 17:35에 확정됐다.
+
+= t1229 holdout cross
+T | 장비 반출 신청 두 건 중 한 건만 기한을 지켰다.
+P | report | synthetic author | 2026-12-01 | 오늘 장비 반출 신청은 14:00 정각까지 도착해야 한다. 정각 도착도 인정한다.
+P | letter | synthetic author | 2026-12-01 | 오늘 장비 반출 신청 도착 기록은 렌즈 13:59, 삼각대 14:01이다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 장비 반출 신청 도착 기록은 렌즈 13:59, 삼각대 14:00 정각이다.
+
+= t1230 holdout cross
+T | 새해 달력의 교정본 승인은 마감일을 이틀 넘겼다.
+P | report | synthetic author | 2026-12-01 | 새해 달력 교정본은 2027년 1월 2일 승인됐다.
+P | letter | synthetic author | 2026-12-01 | 새해 달력 교정본 승인 마감일은 2026년 12월 31일이다. 지연 일수는 달력 날짜로 비교한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 새해 달력 교정본 승인 마감일은 2026년 12월 30일이다. 지연 일수는 달력 날짜로 비교한다.
+
+= t1231 holdout cross
+T | 체험 장비 대여의 마지막 날은 4월 2일이다.
+P | report | synthetic author | 2026-12-01 | 장비를 받은 날을 첫날로 치고 주말을 포함해 달력상 5일간 빌릴 수 있다.
+P | letter | synthetic author | 2026-12-01 | 체험 장비 수령증에 3월 29일 인도 완료로 적혔다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 장비를 받은 다음 날을 첫날로 치고 주말을 포함해 달력상 5일간 빌릴 수 있다.
+
+= t1232 holdout cross
+T | 검수 의견 제출 기한은 2028년 3월 1일에 끝난다.
+P | report | synthetic author | 2026-12-01 | 납품 확인서에 적힌 검수 대상 물품의 납품일은 2028년 2월 27일이다.
+P | letter | synthetic author | 2026-12-01 | 납품일은 빼고 그 다음 날부터 달력상 사흘째 되는 날까지 검수 의견을 받는다. 휴일도 센다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 납품 확인서에 적힌 검수 대상 물품의 납품일은 2028년 2월 28일이다.
+
+= t1233 holdout cross
+T | 사진 선택 마감일은 8일 월요일이다.
+P | report | synthetic author | 2026-12-01 | 촬영일을 포함해 평일 이틀째가 사진 선택 마감일이다. 토요일과 일요일만 뺀다.
+P | letter | synthetic author | 2026-12-01 | 이달 촬영은 5일 금요일에 진행했다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 이달 촬영은 4일 목요일에 진행했다.
+
+= t1234 holdout cross
+T | 교환 신청은 허용 기간 마지막 날에 들어왔다.
+P | report | synthetic author | 2026-12-01 | 물건은 이달 12일 목요일에 배송됐고 교환 신청은 17일 화요일에 접수됐다.
+P | letter | synthetic author | 2026-12-01 | 배송 다음 날부터 세어 세 번째 평일까지 교환을 신청할 수 있다. 토요일과 일요일만 제외한다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 배송 당일부터 세어 세 번째 평일까지 교환을 신청할 수 있다. 토요일과 일요일만 제외한다.
+
+= t1235 holdout cross
+T | 시범 이용권은 다음 해 1월 3일까지 유효하고 그날 만료된다.
+P | report | synthetic author | 2026-12-01 | 활성화 당일을 1일 차로 세어 달력 기준 7일 차가 끝날 때 이용권이 만료된다. 연휴도 포함한다.
+P | letter | synthetic author | 2026-12-01 | 시범 이용권을 활성화한 날짜는 12월 28일이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 활성화 다음 날을 1일 차로 세어 달력 기준 7일 차가 끝날 때 이용권이 만료된다. 연휴도 포함한다.
+
+= t1236 holdout cross
+T | 배송지 변경 요청은 마감일보다 하루 늦었다.
+P | report | synthetic author | 2026-12-01 | 이달 6일 토요일에 주문이 확정됐고 배송지 변경 요청은 10일 수요일에 들어왔다.
+P | letter | synthetic author | 2026-12-01 | 주문 확정일 다음 날부터 토요일과 일요일만 건너뛰어 두 번째 평일까지 배송지 변경을 받는다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 이달 6일 토요일에 주문이 확정됐고 배송지 변경 요청은 9일 화요일에 들어왔다.
+
+= t1237 holdout cross
+T | 설문 응답 마감일은 10월 1일이다.
+P | report | synthetic author | 2026-12-01 | 안내 문자를 보낸 날을 포함해 주말과 공휴일도 모두 세며 열흘째 되는 날 설문을 마감한다.
+P | letter | synthetic author | 2026-12-01 | 설문 안내 문자는 9월 22일에 발송했다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 설문 안내 문자는 9월 21일에 발송했다.
+
+= t1238 holdout cross
+T | 수리 견적서의 회신 기한은 이달 16일 수요일이다.
+P | report | synthetic author | 2026-12-01 | 수리 견적서를 이달 7일 월요일에 받았다.
+P | letter | synthetic author | 2026-12-01 | 견적서를 받은 다음 날부터 평일만 세어 일곱 번째 평일에 회신을 마감한다. 주말 외에는 쉬는 날이 없다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 견적서를 받은 당일부터 평일만 세어 일곱 번째 평일에 회신을 마감한다. 주말 외에는 쉬는 날이 없다.
+
+= t1239 holdout cross
+T | 전시 철거를 마쳐야 할 마지막 날은 3월 2일이다.
+P | report | synthetic author | 2026-12-01 | 폐막일을 빼고 이튿날부터 주말과 공휴일을 포함해 나흘째까지 철거를 끝내야 한다.
+P | letter | synthetic author | 2026-12-01 | 전시는 2027년 2월 26일에 폐막했다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 폐막일을 첫날로 잡아 주말과 공휴일을 포함해 나흘째까지 철거를 끝내야 한다.
+
+= t1240 holdout cross
+T | 시안 수정본은 제출 기한보다 하루 먼저 도착했다.
+P | report | synthetic author | 2026-12-01 | 이달 18일 금요일에 수정 요청을 보냈고 23일 수요일에 수정본이 도착했다.
+P | letter | synthetic author | 2026-12-01 | 수정 요청을 보낸 날부터 그날도 포함해 다섯 번째 평일이 제출 기한이다. 토요일과 일요일만 제외한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 이달 18일 금요일에 수정 요청을 보냈고 24일 목요일에 수정본이 도착했다.

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Stage the standalone desktop runtime (web-dist, backend, Python 3.13, PostgreSQL 16)
 # into apps/legal/desktop/src-tauri/resources/ so `tauri build` produces a self-contained app/.dmg.
+# On macOS the database and OCR tools come from Homebrew. On Linux run this through
+# scripts/build-linux-desktop.sh, which supplies the toolchain they are copied from.
 #
 # Usage:
 #   scripts/stage-desktop-resources.sh [--skip-web] [--skip-python] [--skip-postgres] [--skip-tools]
+# Set CASEORG_KOR_TRAINEDDATA to use a local copy of the pinned Korean OCR data.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -75,6 +78,23 @@ if [ "$SKIP_PYTHON" -eq 0 ]; then
   rm -f "$RES/python/lib/python3.13/EXTERNALLY-MANAGED"
   # Install backend requirements directly into the bundled Python's site-packages.
   uv pip install --python "$RES/python/bin/python3" --system --break-system-packages --no-cache -r "$ROOT/apps/legal/backend/requirements.txt"
+  if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ]; then
+    # The optional MIT-licensed binding runs local GGUF inference in-process on Apple Silicon.
+    # Package the official Metal wheel and its runtime dependencies without bundling a model.
+    uv pip install --python "$RES/python/bin/python3" --system --break-system-packages \
+      --require-hashes --reinstall --no-deps --only-binary :all: -r - <<'REQUIREMENTS'
+llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.22-metal/llama_cpp_python-0.3.22-py3-none-macosx_11_0_arm64.whl \
+    --hash=sha256:4a8fd351c920772f7b9aa70b94d1413bb485804f8115ae25b58e6c23fe320817
+diskcache==5.6.4 --hash=sha256:b7e1a5b62f7a3846abce2e809251c681af45e53f6b1f2ef30d354026cdafb622
+jinja2==3.1.6 --hash=sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67
+markupsafe==3.0.4 --hash=sha256:73e77980c7207854f00fc4e71fb1626868d5740ab4012623d55c7a99ad122a72
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+numpy==2.5.5 \
+    --hash=sha256:7e71ac4284c700afa654e2d15b1b174166710dca932f24045e5dc92001b5bda0 \
+    --hash=sha256:e0cf407a83118faf0463ade48a4533982f1737c7c58aac29e08855f7d9ad2977
+REQUIREMENTS
+    "$RES/python/bin/python3" -I -B -c 'from llama_cpp import Llama'
+  fi
   # Rewrite hardcoded build-machine shebangs in bundled console scripts (e.g. ocrmypdf) to be relocatable.
   python3 - "$RES/python/bin" <<'PY'
 import sys
@@ -103,7 +123,10 @@ PY
 fi
 
 # 4. PostgreSQL 16 binaries + relocatable shared libraries -> resources/postgres/
-if [ "$SKIP_POSTGRES" -eq 0 ]; then
+if [ "$SKIP_POSTGRES" -eq 0 ] && [ "$(uname -s)" = Linux ]; then
+  echo "==> Staging PostgreSQL 16 runtime..."
+  python3 "$ROOT/scripts/stage_linux_runtime.py" postgres "$RES/postgres"
+elif [ "$SKIP_POSTGRES" -eq 0 ]; then
   echo "==> Staging PostgreSQL 16 runtime..."
   PG_PREFIX="${CASEORG_PG_PREFIX:-}"
   if [ -z "$PG_PREFIX" ]; then
@@ -244,6 +267,10 @@ PY
 fi
 
 # 5. Optional self-contained OCR tools (tesseract, gs, qpdf + tessdata/ghostscript) -> resources/tools/
+if [ "$SKIP_TOOLS" -eq 0 ] && [ "$(uname -s)" = Linux ]; then
+  echo "==> Staging bundled OCR and file tools..."
+  python3 "$ROOT/scripts/stage_linux_runtime.py" tools "$RES/tools"
+fi
 if [ "$SKIP_TOOLS" -eq 0 ] && [ "$(uname -s)" = "Darwin" ]; then
   BREW_PREFIX=""
   for cand in /opt/homebrew /usr/local; do
@@ -262,6 +289,21 @@ if [ "$SKIP_TOOLS" -eq 0 ] && [ "$(uname -s)" = "Darwin" ]; then
     [ -d "$BREW_PREFIX/share/tessdata" ] && cp -RL "$BREW_PREFIX/share/tessdata" "$RES/tools/share/tessdata"
     [ -d "$BREW_PREFIX/share/ghostscript" ] && cp -RL "$BREW_PREFIX/share/ghostscript" "$RES/tools/share/ghostscript"
     chmod -R u+w "$RES/tools"
+    (
+      # Match the tessdata_fast 4.1.0 Korean model used in the server image.
+      ocr_temp="$(mktemp -d)"
+      trap 'rm -rf "$ocr_temp"' EXIT
+      if [ -n "${CASEORG_KOR_TRAINEDDATA:-}" ]; then
+        cp "$CASEORG_KOR_TRAINEDDATA" "$ocr_temp/kor.traineddata"
+      else
+        curl --fail --silent --show-error --location --retry 3 \
+          https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/kor.traineddata \
+          --output "$ocr_temp/kor.traineddata"
+      fi
+      (cd "$ocr_temp" && echo "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2  kor.traineddata" | shasum -a 256 -c -)
+      mkdir -p "$RES/tools/share/tessdata"
+      install -m 0644 "$ocr_temp/kor.traineddata" "$RES/tools/share/tessdata/kor.traineddata"
+    )
 
     python3 - "$RES/tools" "$BREW_PREFIX/lib" <<'PY'
 import os
@@ -352,6 +394,29 @@ print(f"Relocated and signed {len(seen)} OCR tool Mach-O binaries/libraries.")
 PY
   else
     echo "==> Skipping bundled OCR tools (tesseract/gs not found in Homebrew)."
+  fi
+fi
+
+if [ "$SKIP_TOOLS" -eq 0 ] && [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ]; then
+  mkdir -p "$RES/tools"
+  python3.13 "$ROOT/scripts/pdf-review/stage_vision.py" "$RES/tools/BilingualVision.app"
+  shasum -a 256 "$RES/tools/BilingualVision.app/Contents/MacOS/VisionOCR" | cut -d' ' -f1 > "$RES/tools/vision.sha256"
+  if [ -n "${CASEORG_PAGE_OCR:-}" ]; then
+    [ -x "$CASEORG_PAGE_OCR" ] && [ -x "$RES/tools/bin/tesseract" ] || exit 1
+    [ "$(shasum -a 256 "$CASEORG_PAGE_OCR" | cut -d' ' -f1)" = "${CASEORG_PAGE_OCR_SHA256:?Missing page OCR pin}" ] || exit 1
+    codesign --verify --strict "$CASEORG_PAGE_OCR"
+    notices=${CASEORG_PAGE_OCR_NOTICES:-$(dirname "$CASEORG_PAGE_OCR")}
+    mkdir -p "$RES/tools/share/doc/page-ocr"
+    for name in LICENSE-MIT NOTICE THIRD-PARTY-LICENSES.txt; do
+      install -m 644 "$notices/$name" "$RES/tools/share/doc/page-ocr/$name"
+    done
+    install -m 755 "$CASEORG_PAGE_OCR" "$RES/tools/bin/page-ocr"
+    printf '%s\n' "$CASEORG_PAGE_OCR_SHA256" > "$RES/tools/page-ocr.sha256"
+  fi
+  office="${CASEORG_LIBREOFFICE_APP:-/Applications/LibreOffice.app}"
+  if [ -d "$office" ]; then
+    codesign --verify --deep --strict "$office"
+    ditto "$office" "$RES/tools/LibreOffice.app"
   fi
 fi
 

@@ -37,7 +37,8 @@ export function activityPath(filters: ActivityFilters, page = 1, pageSize = 50):
 
 /** "Who": the person, or the plain reason there is none. */
 export function personWords(row: Pick<ActivityRow, "person" | "action">): string {
-  if (row.action === "auth.sign_in_failed") return row.person ? `Someone, as “${row.person}”` : "Someone";
+  if (row.action === "auth.sign_in_failed" || row.action === "auth.sign_in_wait")
+    return row.person ? `Someone, as “${row.person}”` : "Someone";
   return row.person ?? "The app";
 }
 

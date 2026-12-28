@@ -1,6 +1,9 @@
-import { DeleteOutlined, DownloadOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from "@ant-design/icons";
-import { Alert, Button, Checkbox, Form, Input, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { RecordTable } from "@caseorg/ui/lists/RecordTable";
+import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from "@caseorg/ui/icons";
+import { Alert, Button, Checkbox, Form, Input, Select } from "antd";
 import { useState } from "react";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { StatusChip } from "@caseorg/ui/shell/parts";
 import {
   allCasesIcsExportUrl,
   createCalendarAccount,
@@ -12,6 +15,7 @@ import {
   type CalendarAccountItem,
   type ExternalCalendarOption,
 } from "./api";
+import { formatDateTime } from "@caseorg/ui/time/zoneTime";
 
 interface Props {
   accounts: CalendarAccountItem[];
@@ -158,43 +162,33 @@ export function CalendarAccountsTab({ accounts, onChanged }: Props) {
   }
 
   return (
-    <div>
+    <div className="cal-tab">
       {error && (
-        <Alert type="error" showIcon closable onClose={() => setError(null)} title={error} style={{ marginBottom: 10 }} />
+        <Alert type="error" showIcon closable onClose={() => setError(null)} title={error} />
       )}
       {notice && (
-        <Alert type="success" showIcon closable onClose={() => setNotice(null)} title={notice} style={{ marginBottom: 10 }} />
+        <Alert type="success" showIcon closable onClose={() => setNotice(null)} title={notice} />
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          Secrets stay in server environment variables (OAuth token with <code>Calendars.ReadWrite</code> for Graph, or
-          app password for CalDAV).
-        </Typography.Text>
-        <Space size={6}>
-          <Button size="small" icon={<DownloadOutlined />} href={allCasesIcsExportUrl()} target="_blank">
-            Download all cases .ics
-          </Button>
-          <Button size="small" icon={<PlusOutlined />} onClick={() => (showForm ? setShowForm(false) : openNew())}>
+      <div className="cal-row">
+        <p className="cal-quiet">
+          Passwords stay in the server's own settings: an OAuth token with <code>Calendars.ReadWrite</code>, or a CalDAV app password.
+        </p>
+        <div className="cal-buttons">
+          <Button icon={<DownloadOutlined aria-hidden />} href={allCasesIcsExportUrl()} download>Download all cases .ics</Button>
+          <Button icon={showForm ? undefined : <PlusOutlined aria-hidden />} onClick={() => (showForm ? setShowForm(false) : openNew())}>
             {showForm ? "Cancel" : "Add calendar account"}
           </Button>
-        </Space>
+        </div>
       </div>
 
       {showForm && (
         <Form
           form={form}
           layout="vertical"
-          size="small"
           onFinish={handleSave}
-          style={{
-            border: "1px solid var(--border)",
-            borderRadius: 6,
-            padding: 12,
-            marginBottom: 12,
-            background: "var(--surface-2)",
-          }}
+          className="cal-form"
         >
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div className="cal-grid">
             <Form.Item name="name" label="Account label" rules={[{ required: true }]}>
               <Input placeholder="Calendar name" />
             </Form.Item>
@@ -230,8 +224,8 @@ export function CalendarAccountsTab({ accounts, onChanged }: Props) {
             )}
           </div>
 
-          <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 8 }}>
-            <Form.Item name="calendar_id" label="Default target calendar" style={{ flex: 1, marginBottom: 0 }}>
+          <div className="cal-buttons">
+            <Form.Item name="calendar_id" label="Default calendar" className="cal-grow">
               {calendars.length > 0 ? (
                 <Select
                   showSearch
@@ -249,7 +243,6 @@ export function CalendarAccountsTab({ accounts, onChanged }: Props) {
             </Form.Item>
             {editing && (
               <Button
-                size="small"
                 icon={<ReloadOutlined />}
                 loading={busy === "calendars"}
                 onClick={() => handleLoadCalendars(editing)}
@@ -259,101 +252,73 @@ export function CalendarAccountsTab({ accounts, onChanged }: Props) {
             )}
           </div>
 
-          <Space wrap style={{ marginBottom: 10 }}>
-            <Form.Item name="include_court_dates" valuePropName="checked" style={{ marginBottom: 0 }}>
-              <Checkbox>Sync Court &amp; Trial Dates</Checkbox>
+          <div className="cal-checks">
+            <Form.Item name="include_court_dates" valuePropName="checked">
+              <Checkbox>Sync court and trial dates</Checkbox>
             </Form.Item>
-            <Form.Item name="include_hearings" valuePropName="checked" style={{ marginBottom: 0 }}>
-              <Checkbox>Sync Application Hearings</Checkbox>
+            <Form.Item name="include_hearings" valuePropName="checked">
+              <Checkbox>Sync application hearings</Checkbox>
             </Form.Item>
-            <Form.Item name="include_order_deadlines" valuePropName="checked" style={{ marginBottom: 0 }}>
-              <Checkbox>Sync Order Compliance Deadlines</Checkbox>
+            <Form.Item name="include_order_deadlines" valuePropName="checked">
+              <Checkbox>Sync order deadlines</Checkbox>
             </Form.Item>
-          </Space>
+          </div>
 
           <div>
-            <Button type="primary" htmlType="submit" size="small" icon={<SaveOutlined />} loading={busy === "save"}>
+            <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={busy === "save"}>
               {editing ? "Save changes" : "Create account"}
             </Button>
           </div>
         </Form>
       )}
 
-      <Table<CalendarAccountItem>
-        size="small"
+      <RecordTable<CalendarAccountItem>
+        listName="calendar accounts"
+        fields={{ Provider: r => r.kind === "microsoft_graph" ? "Microsoft 365" : "CalDAV", "Default calendar": r => r.calendar_name || r.calendar_id, "Last sync": r => r.last_synced_at }}
         rowKey="id"
         pagination={false}
         dataSource={accounts}
         locale={{ emptyText: "No calendar accounts configured yet. Add one or use .ics export." }}
         columns={[
           { title: "Account", dataIndex: "name" },
-          {
-            title: "Provider",
-            render: (_, r) => <Tag>{r.kind === "microsoft_graph" ? "MS Graph" : "CalDAV"}</Tag>,
-          },
+          { title: "Provider", width: 130, render: (_, r) => (r.kind === "microsoft_graph" ? "Microsoft 365" : "CalDAV") },
           {
             title: "Default calendar",
-            render: (_, r) =>
-              r.calendar_name || r.calendar_id ? (
-                <Tag color="blue">{r.calendar_name || r.calendar_id}</Tag>
-              ) : (
-                <Typography.Text type="secondary">Not selected</Typography.Text>
-              ),
+            width: 170,
+            render: (_, r) => r.calendar_name || r.calendar_id || <span className="cal-quiet">Not selected</span>,
           },
           {
-            title: "Secret",
+            title: "Password",
+            width: 100,
             render: (_, r) => (
-              <Tag color={r.secret_configured ? "green" : "orange"}>
-                {r.secret_env_var} {r.secret_configured ? "OK" : "unset"}
-              </Tag>
+              <StatusChip tone={r.secret_configured ? "ok" : "warn"} title={r.secret_env_var}>{r.secret_configured ? "Set" : "Not set"}</StatusChip>
             ),
           },
           {
             title: "Last sync",
+            width: 170,
             render: (_, r) => (
-              <Space size={4} direction="vertical" style={{ gap: 2 }}>
-                <span className="num" style={{ fontSize: 12 }}>
-                  {r.last_synced_at ? r.last_synced_at.slice(0, 16).replace("T", " ") : "Never"}
-                </span>
-                {r.last_error && (
-                  <Tooltip title={r.last_error}>
-                    <Tag color="red" style={{ margin: 0 }}>
-                      Error
-                    </Tag>
-                  </Tooltip>
-                )}
-              </Space>
+              <>
+                <span className="num">{r.last_synced_at ? formatDateTime(r.last_synced_at) : "Never"}</span>
+                {r.last_error && <div><StatusChip tone="bad" title={r.last_error}>Error</StatusChip></div>}
+              </>
             ),
           },
           {
-            title: "Actions",
-            width: 260,
+            title: <span className="sr-only">Actions</span>,
+            width: 190,
             render: (_, r) => (
-              <Space size={4}>
-                <Button size="small" loading={busy === `test-${r.id}`} onClick={() => handleTest(r)}>
-                  Test
-                </Button>
-                <Button
-                  size="small"
-                  type="primary"
-                  ghost
-                  loading={busy === `sync-all-${r.id}`}
-                  disabled={!r.calendar_id}
-                  onClick={() => handleSyncAll(r)}
-                >
+              <div className="cal-buttons">
+                <Button size="small" loading={busy === `sync-all-${r.id}`} disabled={!r.calendar_id} onClick={() => handleSyncAll(r)}>
                   Sync all cases
                 </Button>
-                <Button size="small" onClick={() => openEdit(r)}>
-                  Edit
-                </Button>
-                <Button
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  loading={busy === `del-${r.id}`}
-                  onClick={() => handleDelete(r)}
-                />
-              </Space>
+                <MoreMenu label={`More for ${r.name}`} items={[
+                  { key: "test", label: "Test the connection", icon: <ReloadOutlined />, onSelect: () => void handleTest(r) },
+                  { key: "edit", label: "Edit", icon: <EditOutlined />, onSelect: () => openEdit(r) },
+                  { type: "divider" },
+                  { key: "delete", label: "Delete", icon: <DeleteOutlined />, danger: true, onSelect: () => void handleDelete(r) },
+                ]} />
+              </div>
             ),
           },
         ]}

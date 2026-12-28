@@ -1,4 +1,4 @@
-import { ArrowUpOutlined, FileOutlined, FileTextOutlined, FolderOutlined } from "@ant-design/icons";
+import { ArrowUpOutlined, FileOutlined, FileTextOutlined, FolderOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Breadcrumb, Button, Spin } from "antd";
 import { useState } from "react";

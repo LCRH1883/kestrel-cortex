@@ -1,4 +1,6 @@
-/** Hearing times as court wall-clock time (see HearingTab). */
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+
+/** Hearing times as court wall-clock time (see HearingSection). */
 
 /**
  * Wall-clock court time of a stored hearing, "YYYY-MM-DDTHH:mm". The server sends it in the court's
@@ -10,9 +12,12 @@ export function courtWallClock(iso: string | null | undefined): string {
   return m ? `${m[1]}T${m[2]}` : "";
 }
 
-/** A stored hearing time as court-local "YYYY-MM-DD HH:mm"; "" when unset or unreadable. */
+/** A stored hearing time in court time, in the chosen date style: "10 Jun 2025, 10:00"; "" when unset or unreadable. */
 export function formatHearingTime(iso: string | null | undefined): string {
-  return courtWallClock(iso).replace("T", " ");
+  const [day, time] = courtWallClock(iso).split("T");
+  if (!time) return "";
+  const date = formatDate(day);
+  return `${date}${date === day ? "" : ","} ${time}`;
 }
 
 /** Court-local calendar date of a stored hearing time, "YYYY-MM-DD". */

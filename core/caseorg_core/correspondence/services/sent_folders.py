@@ -12,6 +12,7 @@ from collections.abc import Iterable
 
 from ..connectors.sync import _state_folder
 from ..models import Correspondence, MailAccount, MailArchivedMessage
+from . import ledger
 from .ingest import direction_for
 
 # Folder names mail programs use for sent mail. "sentitems" is Outlook's well-known name.
@@ -55,36 +56,36 @@ def is_sent_key(account: MailAccount, key: str) -> bool:
     return bool(account.sent_folders) and _norm(account, key) in sent_folder_keys(account)
 
 
-def _sent_labels() -> set[str]:
-    labels: set[str] = set()
+def sent_items() -> set[int]:
+    """The items archived from a folder marked as sent mail."""
+    rows_sent: list[int] = []
     for account in MailAccount.objects.all():
         if not account.sent_folders:
             continue
         keys = sent_folder_keys(account)
         rows = MailArchivedMessage.objects.filter(account=account).exclude(evidence_label="")
-        labels |= {label for folder, label in rows.values_list("folder", "evidence_label")
-                   if _norm(account, folder) in keys}
-    return labels
+        rows_sent += [pk for pk, folder in rows.values_list("pk", "folder") if _norm(account, folder) in keys]
+    return set(ledger.item_ids(MailArchivedMessage.objects.filter(pk__in=rows_sent)))
 
 
-def mark_sent(labels: Iterable[str]) -> int:
-    """Record these messages as sent by the mailbox owner."""
-    return (Correspondence.objects.filter(evidence_item__label__in=[label for label in labels if label])
+def mark_sent(account: MailAccount, folder: str, remote_ids: Iterable[str]) -> int:
+    """Record these messages of the account's folder as sent by the mailbox owner."""
+    rows = MailArchivedMessage.objects.filter(account=account, folder=folder, remote_id__in=list(remote_ids))
+    return (Correspondence.objects.filter(evidence_item__in=list(ledger.item_ids(rows)))
             .exclude(direction=Correspondence.Direction.OUTGOING)
             .update(direction=Correspondence.Direction.OUTGOING))
 
 
 def refresh_directions(account: MailAccount) -> int:
     """Re-apply the account's sent folders to everything already archived from it. Returns how many changed."""
-    labels = set(MailArchivedMessage.objects.filter(account=account).exclude(evidence_label="")
-                 .values_list("evidence_label", flat=True))
-    if not labels:
+    items = set(ledger.item_ids(MailArchivedMessage.objects.filter(account=account).exclude(evidence_label="")))
+    if not items:
         return 0
-    sent = _sent_labels()
+    sent = sent_items()
     changed = 0
-    for corr in (Correspondence.objects.filter(evidence_item__label__in=labels)
+    for corr in (Correspondence.objects.filter(evidence_item__in=items)
                  .select_related("evidence_item").prefetch_related("participants")):
-        want = (Correspondence.Direction.OUTGOING if corr.evidence_item.label in sent
+        want = (Correspondence.Direction.OUTGOING if corr.evidence_item_id in sent
                 else direction_for([(p.role, p.address) for p in corr.participants.all()], corr.custodian))
         if corr.direction != want:
             corr.direction = want

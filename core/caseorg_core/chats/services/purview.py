@@ -52,8 +52,8 @@ def _read_head_and_hash(stream) -> tuple[bytes, str]:
     return head, digest.hexdigest()
 
 
-def _facts(lay: pm.Layout, manifest: pm.Manifest, f: pm.ExportFile, sha256: str) -> dict:
-    row = manifest.row_for(f.relative)
+def _facts(lay: pm.Layout, manifest: pm.Manifest, f: pm.ExportFile, sha256: str,
+           row: pm.Row | None) -> dict:
     facts = row.facts if row else {}
     return {
         "export_name": lay.export_name, "export_date": lay.export_date, "export_folder": lay.folder.name,
@@ -77,12 +77,13 @@ def _entry(f: pm.ExportFile, result, visible: bool, facts: dict) -> dict:
     }
 
 
-def _import_one(*, user, proceeding, meta: ImportMeta, lay, manifest, f: pm.ExportFile) -> tuple[str, dict]:
+def _import_one(*, user, proceeding, meta: ImportMeta, lay, manifest, f: pm.ExportFile,
+                row: pm.Row | None) -> tuple[str, dict]:
     """Store one HTML file. Returns ("chats" | "kept", entry)."""
     with imports.open_regular(f.path) as stream:
         head, sha256 = _read_head_and_hash(stream)
         rid = request_id(proceeding, f.relative, sha256)
-        facts = _facts(lay, manifest, f, sha256)
+        facts = _facts(lay, manifest, f, sha256, row)
         translation = f.path.name.lower().endswith(("_trans.html", "_trans.htm"))
         if not translation and teams.looks_like_transcript(head):
             with transaction.atomic():
@@ -120,11 +121,13 @@ def import_export(*, user, raw_path: str, proceeding, meta: ImportMeta, offset: 
     except pm.ManifestError as exc:
         raise imports.ImportPathError(str(exc)) from exc
     limit = max(1, min(limit, PAGE_MAX))
+    matched = manifest.match_files(lay.html)
     page = lay.html[offset:offset + limit]
     out = {"chats": [], "kept": [], "failed": []}
     for f in page:
         try:
-            group, entry = _import_one(user=user, proceeding=proceeding, meta=meta, lay=lay, manifest=manifest, f=f)
+            group, entry = _import_one(user=user, proceeding=proceeding, meta=meta, lay=lay, manifest=manifest,
+                                       f=f, row=matched.get(f.relative))
             out[group].append(entry)
         except (imports.ImportPathError, UnsupportedFile, UploadTooLarge, OSError) as exc:
             out["failed"].append({"file": f.relative, "name": f.path.name, "error": str(exc) or "Could not be read"})

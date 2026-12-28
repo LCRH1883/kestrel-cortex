@@ -123,3 +123,7 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.mm-cancel.ant-btn {
+  margin-left: auto;
+}

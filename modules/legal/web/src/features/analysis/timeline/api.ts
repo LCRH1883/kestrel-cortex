@@ -3,8 +3,8 @@
 import { api } from "@caseorg/api-client/api";
 import type { Precision, SourceRef } from "@caseorg/core-web/features/chronology/types";
 
-export type Lens = "case" | "claim" | "incident" | "cross" | "party";
-export type Dimension = "occurrence" | "statement";
+export type Lens = "case" | "claim" | "incident" | "cross" | "party" | "witness" | "procedure" | "documents";
+export type Dimension = "occurrence" | "statement" | "reported";
 export type VisMode = "union" | "strict";
 
 export interface TimelineRequest {
@@ -28,15 +28,16 @@ export interface TimelineGroup {
 export interface TimelineItem {
   /** "event:12" or "account:31": the same id for the same record in every lens. */
   id: string;
-  type: "event" | "account";
-  event_id: number;
+  type: "event" | "account" | "record";
+  event_id: number | null;
+  href?: string;
   account_id: number | null;
   group: string;
   label: string;
   /** Display placement: ISO date or local datetime; end exclusive. null for undated items. */
   start: string | null;
   end: string | null;
-  display: "point" | "range";
+  display: "point" | "range" | null;
   precision: Precision;
   range_meaning: "lasted" | "between" | "" | null;
   time: string | null;
@@ -46,6 +47,7 @@ export interface TimelineItem {
   uncertain: boolean;
   cases: string[];
   disputed: boolean;
+  date_conflict_count?: number;
   competing_count: number;
   account_count: number;
   describes: { event_id: number; date_label: string } | null;
@@ -56,14 +58,23 @@ export interface TimelineItem {
   role?: string | null;
   role_label?: string | null;
   party_roles?: { role: string; role_label: string }[] | string[];
-  // Account items: their own date fields are the STATEMENT date; the described event's date is in `describes`.
+  // Account items: placement follows the requested dimension; the described event's date is in `describes`.
   relation?: string;
   relation_label?: string;
   party?: { id: number; name: string } | null;
   source?: SourceRef | null;
   recorded_on?: string | null;
   differs_from_event?: boolean;
-  account_date?: string | null;
+  date_conflict?: boolean;
+  event_disputed?: boolean;
+  account_date?: {
+    precision: Precision;
+    range_meaning: TimelineItem["range_meaning"];
+    time: string | null;
+    timezone: string;
+    date_text: string;
+    date_label: string;
+  } | null;
 }
 
 export interface TimelineLink {
@@ -80,6 +91,18 @@ export interface TimelineLink {
   cases?: string[];
 }
 
+export interface PendingTimelineGroup {
+  id: string;
+  source_count: number;
+  has_conflict: boolean;
+  has_corroboration: boolean;
+  accounts: {
+    id: string;
+    relations: ("conflict" | "corroboration" | "related")[];
+    source: { label: string; href: string; quote: string; quote_truncated: boolean; words?: string; words_truncated?: boolean };
+  }[];
+}
+
 export interface TimelineResponse {
   lens: Lens;
   dimension: Dimension;
@@ -89,6 +112,11 @@ export interface TimelineResponse {
   groups: TimelineGroup[];
   items: TimelineItem[];
   links: TimelineLink[];
+  order?: {
+    inferred: { from: string; to: string; relations: number[] }[];
+    conflicts: number[];
+    limited: boolean;
+  };
   context: { earlier: TimelineItem[]; later: TimelineItem[]; undated: TimelineItem[] };
   truncated: boolean;
   /** What the lens is about (claim, incident or party lens). */
@@ -114,6 +142,9 @@ export const LENSES: { value: Lens; label: string }[] = [
   { value: "incident", label: "Incident" },
   { value: "cross", label: "Across cases" },
   { value: "party", label: "Person or organisation" },
+  { value: "witness", label: "Witnesses" },
+  { value: "procedure", label: "Court procedure" },
+  { value: "documents", label: "Documents and correspondence" },
 ];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -130,7 +161,9 @@ export function readRequest(params: URLSearchParams): TimelineRequest {
     party: params.get("party") || undefined,
     compare: params.getAll("compare").flatMap((c) => c.split(",")).filter(Boolean),
     mode: params.get("mode") === "strict" ? "strict" : "union",
-    dimension: params.get("dimension") === "statement" ? "statement" : "occurrence",
+    dimension: lens === "documents" || lens === "procedure"
+      ? "occurrence"
+      : params.get("dimension") === "reported" ? "reported" : params.get("dimension") === "statement" ? "statement" : "occurrence",
     from: ISO.test(from) ? from : undefined,
     to: ISO.test(to) ? to : undefined,
   };

@@ -9,6 +9,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core.cases.models import Party, Proceeding, ProceedingParty
+from caseorg_core.cases.roles import kept_roles, standing
 
 from . import across
 from .models import CaseRole
@@ -20,7 +21,7 @@ def _brief(p: Party | None) -> dict | None:
     return {"party_id": p.id, "name": p.name, "short_name": p.short_name, "kind": p.kind}
 
 
-def role_payload(r: CaseRole) -> dict:
+def role_payload(r: CaseRole, kept: dict | None = None) -> dict:
     return {
         "id": r.id,
         "role": r.role,
@@ -37,7 +38,7 @@ def role_payload(r: CaseRole) -> dict:
         "firm": _brief(r.firm),
         "acts_for": [
             {"id": pp.id, "name": pp.party.name, "role_label": pp.get_role_display()}
-            for pp in r.acts_for.select_related("party")
+            for pp in standing(r.acts_for.all() if kept is not None else r.acts_for.select_related("party"), kept)
         ],
     }
 
@@ -120,7 +121,9 @@ def case_roles(request: Request, code: str) -> Response:
             qs = qs.filter(role=role)
         if exclude := request.query_params.get("exclude"):
             qs = qs.exclude(role=exclude)
-        return Response([role_payload(r) for r in qs])
+        rows = list(qs.prefetch_related("acts_for__party"))
+        kept = kept_roles(pp for r in rows for pp in r.acts_for.all())
+        return Response([role_payload(r, kept) for r in rows])
     data = request.data if isinstance(request.data, dict) else {}
     r = CaseRole(proceeding=proceeding)
     acts_for, err = _apply(r, data, proceeding)

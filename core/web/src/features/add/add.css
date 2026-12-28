@@ -1,0 +1,289 @@
+/* The Add window (AddWindow.tsx): drop zone, one row per thing to add, one line per file. */
+
+.add-window .ant-modal-footer {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
+.add-drop.ant-upload-wrapper .ant-upload-drag {
+  border: 1px dashed var(--c-line-pane);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-paper);
+}
+
+.add-drop.ant-upload-wrapper .ant-upload-drag:hover,
+.add-drop.ant-upload-wrapper .ant-upload-drag.ant-upload-drag-hover {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+
+.add-drop.ant-upload-wrapper .ant-upload-drag .ant-upload-drag-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px;
+}
+
+.add-drop--slim.ant-upload-wrapper .ant-upload-drag .ant-upload-drag-container {
+  flex-direction: row;
+  padding: 0 4px;
+}
+
+.add-drop-mark {
+  font-size: 20px;
+  color: var(--c-accent);
+}
+
+.add-drop--slim .add-drop-mark {
+  font-size: 16px;
+}
+
+/* Looks like a button; the whole zone is the real one. */
+.add-choose {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 4px 11px;
+  border: 1px solid var(--c-line-pane);
+  border-radius: var(--c-radius-ctl);
+  background: var(--c-centre);
+  font-weight: 500;
+}
+
+.add-types {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.add-types,
+.add-quiet,
+.add-promise {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.add-types-all {
+  display: block;
+  margin-top: 4px;
+}
+
+.add-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--c-link);
+  cursor: pointer;
+}
+
+.add-or {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 16px 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.add-or .add-quiet {
+  font-weight: 400;
+}
+
+.add-tiles .ant-upload-wrapper,
+.add-tiles .ant-upload {
+  display: block;
+  width: 100%;
+}
+
+.add-tile,
+.add-web > .ev-hash > summary {
+  display: grid;
+  grid-template-columns: 18px 170px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--c-line-soft);
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-tile:hover:not(:disabled),
+.add-web > .ev-hash > summary:hover {
+  background: var(--c-row-hover);
+}
+
+.add-tile:focus-visible,
+.add-web > .ev-hash > summary:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.add-tile:disabled {
+  cursor: not-allowed;
+  color: var(--c-text-3);
+}
+
+.add-tile-icon,
+.add-file-icon {
+  display: inline-flex;
+  color: var(--c-text-2);
+}
+
+.add-tile-hint {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+.add-tile-go {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+/* The web page row opens in place; it lines up with the rows above. */
+.add-web {
+  position: relative;
+}
+
+.add-web > .add-tile-icon {
+  position: absolute;
+  top: 12px;
+  left: 8px;
+}
+
+.add-web > .ev-hash {
+  margin: 0;
+  font-size: 14px;
+}
+
+.add-web > .ev-hash > summary {
+  display: flex;
+  padding-left: 36px;
+  list-style: none;
+}
+
+.add-web > .ev-hash > :not(summary) {
+  margin-left: 36px;
+}
+
+.add-files {
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.add-files li {
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+}
+
+.add-file-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.add-file-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.add-file-dest {
+  flex: none;
+  width: 170px;
+}
+
+.add-where {
+  margin: 4px 0 8px;
+}
+
+.add-where > summary {
+  padding: 4px 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.add-where > summary .add-quiet {
+  font-weight: 400;
+}
+
+.add-promise {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.add-foot {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-foot-case {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.add-foot-case .ant-select {
+  width: 250px;
+}
+
+/* Over the whole window while files are dragged in from outside. */
+.add-over {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: var(--c-scrim);
+  pointer-events: none;
+}
+
+.add-over-box {
+  padding: 28px 40px;
+  border: 2px dashed var(--c-accent);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+  text-align: center;
+}
+
+.add-over-box > .anticon,
+.add-over-box > svg {
+  margin-bottom: 8px;
+  font-size: 32px;
+  color: var(--c-accent);
+}
+
+.add-over-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+/* The file lines of the web-archive drawer (evidence/ImportDrawer.tsx). */
+.add-archive-text {
+  overflow-wrap: anywhere;
+}
+
+.add-archive-text summary {
+  cursor: pointer;
+}

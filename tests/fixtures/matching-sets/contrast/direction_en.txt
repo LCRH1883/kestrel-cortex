@@ -1,0 +1,30 @@
+= vt1 dev
+T | Gina Hume signed contract NC-789.
+S | email | Gina Hume | 2026-10-10 | I've signed contract NC-789.
+C | email | Gina Hume | 2026-10-10 | I’ve never signed contract NC-789.
+U:actor | email | Lisa Hume | 2026-10-10 | I've signed contract NC-789.
+U:plan | email | Gina Hume | 2026-10-10 | I will have signed contract NC-789 by tomorrow.
+= vt2 dev
+T | Sam Vale paid the studio fee on time.
+S | chat | Sam Vale | 2026-05-10 | I paid the studio fee two days before the deadline.
+C | chat | Sam Vale | 2026-05-10 | I was late paying the studio fee this time.
+U:partial | email | Sam Vale | 2026-05-10 | The studio fee has been paid in full.
+U:actor | email | Sid Vale | 2026-05-10 | I paid the studio fee on time.
+= vt3 dev
+T | Hannah Lake received the camera.
+S | chat | Hannah Lake | 2026-01-19 | The camera just arrived at my desk.
+C | chat | Hannah Lake | 2026-01-19 | I'm still waiting for the camera to arrive.
+U:actor | chat | Hannah Park | 2026-01-19 | I received the camera this morning.
+U:parcel | chat | Hannah Lake | 2026-01-19 | Only the lens arrived, no news about the rest.
+= vt4 dev
+T | Ira Nash approved request RF-851.
+S | email | Tom Bright | 2026-06-14 | Request RF-851 has been approved by Ira Nash.
+C | email | Ira Nash | 2026-06-14 | I've not approved request RF-851.
+U:other | email | Ira Nash | 2026-06-14 | I've approved request RF-815.
+U:question | email | Ira Nash | 2026-06-14 | Have I approved request RF-851?
+= vt5 dev
+T | Jade Stone refunded $320.
+S | chat | Jade Stone | 2026-04-03 | I sent back all $320.
+C | chat | Jade Stone | 2026-04-03 | I refused to refund the $320. I kept it.
+U:amount | chat | Jade Stone | 2026-04-03 | I refunded $32.
+U:actor | chat | Jade Stone | 2026-04-03 | Joel Stone refunded $320.

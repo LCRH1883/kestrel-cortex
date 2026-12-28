@@ -1,153 +1,84 @@
-import { acrossUrl } from "./AcrossChats";
-import { PersonFilter, personKey, personNames, personOptions } from "./PersonFilter";
-import { ReviewMatches, matchedText } from "./ReviewMatches";
-import { CalendarOutlined, SearchOutlined, LockOutlined, MessageOutlined } from "@ant-design/icons";
-import { RecordLinks, evidenceLink, personLink } from "../links/RecordLinks";
-import { MessageLinks, reviewIndex, type Filed } from "./MessageLinks";
-import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
-import { LinkSender } from "./LinkSender";
-import { PeopleColours, usePalette } from "./PeopleColours";
-import { messageSide } from "./messageSide";
-import type { Direction } from "./types";
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Modal, Button, Checkbox, Input, Pagination, Select, Space, Spin } from "antd";
+import { CalendarOutlined, CloseOutlined, ColumnWidthOutlined, FileAddOutlined, SearchOutlined } from "@caseorg/ui/icons";
+import { Alert, Button, Input, Pagination, Spin } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { chatsUrl, chatUrl, evidenceUrl } from "@caseorg/ui/links/urls";
+import { chatTimelineUrl, evidenceUrl } from "@caseorg/ui/links/urls";
+import { useListSetting } from "@caseorg/ui/lists/useListSetting";
+import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
+import { Toolbar } from "@caseorg/ui/shell/parts";
+import { RecordLinks, evidenceLink, personLink } from "../links/RecordLinks";
+import { acrossUrl } from "./AcrossChats";
+import { refreshAfterSections } from "./ChatIndex";
+import { tickable, withTicked } from "./confidentialPick";
 import { dayLabel, plural } from "./format";
-import { ChatImportModal } from "./import/ChatImportModal";
+import { LinkSender } from "./LinkSender";
+import { reviewIndex } from "./MessageLinks";
+import { PeopleBar } from "./PeopleBar";
+import { PeopleColours, usePalette } from "./PeopleColours";
+import { PersonFilter, personKey, personNames, personOptions } from "./PersonFilter";
+import { importName, privateLabel, reviewsPath, useReviewImports } from "./privateColumns";
+import { FilingPreview, NameSection } from "./ReviewDialogs";
+import { labels, verbs, type Draft, type Links, type Mark, type Outgoing, type Row, type Section } from "./reviewDraft";
+import { ReviewMatches } from "./ReviewMatches";
+import { ReviewMessage } from "./ReviewMessage";
+import "./review.css";
 
-type Mark = "ignore" | "confidential" | "restricted";
-type Row = { sender_seq?: number; phone?: string; handle?: string; clock?: string; direction?: Direction; kind?: string; seq: number; day: string; time: string; sender: string; body: string };
-type Links = { owner_seq: number | null; links: Record<number, number> };
-type Draft = Links & { filed: Filed[]; name: string; rows: Row[]; marks: Record<number, Mark>; revision: number };
-type Props = { code: string; id: number | "new"; restrictedLabel: string };
-const base = (code: string) => `proceedings/${code}/chats/reviews`;
-const url = (code: string, id: Props["id"]) => chatsUrl(code) + "?review=" + id;
+const PAGE_SIZE = 150;
 
-type ImportSummary = { id: number; name: string; count: number; first_day?: string; last_day?: string };
-
-function importName(name: string) {
-  return name.replace(/\.(txt|zip|json|xml|csv)$/i, "") || name;
+/** A private import, read message by message to choose what becomes evidence. */
+export function ReviewPane({ code, id }: { code: string; id: number }) {
+  const path = reviewsPath(code) + "/" + id;
+  const draft = useQuery({ queryKey: [path], queryFn: () => api<Draft>(path) });
+  if (draft.error) return <Alert className="chat-pad" type="error" title={draft.error.message} />;
+  return draft.data ? <Review key={draft.data.revision} {...{ code, path }} draft={draft.data} /> : <Spin className="chat-pad" />;
 }
 
-export function ReviewList({ code, selected }: { code: string; selected: Props["id"] | false }) {
-  const list = useQuery({ queryKey: [base(code)], queryFn: () => api<ImportSummary[]>(base(code)) });
-  const navigate = useNavigate();
-  const [term, search] = useState("");
-  const imports = useMemo(() => {
-    const counts = new Map<string, number>();
-    return [...(list.data ?? [])].reverse().map(item => {
-      const name = importName(item.name);
-      const ordinal = (counts.get(name) ?? 0) + 1;
-      counts.set(name, ordinal);
-      return { ...item, display: ordinal === 1 ? name : `${name} (${ordinal})` };
-    }).reverse();
-  }, [list.data]);
-  const entries = imports.filter(item => [item.name, item.display].some(value =>
-    value.toLowerCase().includes(term.trim().toLowerCase())));
-  const active = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = active.current?.querySelector<HTMLElement>(".is-current");
-    if (el && active.current) active.current.scrollTop = el.offsetTop;
-  }, [selected, list.data, term]);
-  return <div className="chat-side-pad review-list">
-    <Button block type="primary" onClick={() => navigate(url(code, "new"))}>Import chat for review</Button>
-    <Button block icon={<SearchOutlined />} onClick={() => navigate(acrossUrl(code))}>Search across chats</Button>
-    <strong><LockOutlined /> Private imports <span className="muted">{list.data?.length}</span></strong>
-    {list.error && <Alert type="error" title={list.error.message} />}
-    {(list.data?.length ?? 0) > 4 && <Input prefix={<SearchOutlined />} allowClear value={term}
-      placeholder="Find an import" onChange={e => search(e.target.value)} />}
-    <div ref={active} className="review-imports">
-      {entries.map(item => <RefLink key={item.id} className={selected === item.id ? "is-current" : ""}
-        title={item.name} to={url(code, item.id)}>
-        <MessageOutlined />
-        <span>{item.display}</span>
-        <small>{plural(item.count, "message")}{item.first_day && <> · {dayLabel(item.first_day)}
-          {item.last_day && item.last_day !== item.first_day && <> – {dayLabel(item.last_day)}</>}</>}</small>
-      </RefLink>)}
-      {term && !entries.length && <span className="muted">No matching imports.</span>}
-    </div>
-  </div>;
-}
-
-export function ReviewPane({ code, id, restrictedLabel }: Props) {
-  const navigate = useNavigate();
-  const client = useQueryClient();
-  const location = useLocation();
-  const files: File[] = location.state?.reviewFiles ?? [];
-  const [file, setFile] = useState<File | undefined>(files.length === 1 ? files[0] : undefined);
-  const [direct, setDirect] = useState(false);
-  const [order, setOrder] = useState("");
-  const upload = useMutation({
-    mutationFn: () => {
-      const body = new FormData();
-      body.append("file", file!);
-      body.append("order", order);
-      return api<{ id: number }>(base(code), { method: "POST", body });
-    },
-    onSuccess: result => {
-      client.invalidateQueries({ queryKey: [base(code)] });
-      navigate(url(code, result.id), { replace: true });
-    },
-  });
-  const path = base(code) + "/" + id;
-  const draft = useQuery({ queryKey: [path], queryFn: () => api<Draft>(path), enabled: id !== "new" });
-  if (id === "new") return <section className="chat-pad">
-    <h2>Import a chat for review</h2>
-    <p>Review a WhatsApp, SMS, KakaoTalk or Teams transcript. Only you can see this draft on this installation.</p>
-    <p>Nothing enters evidence until you choose messages or the full eligible log.</p>
-    <Space orientation="vertical" size="middle">
-      {files.length > 1 && <Alert type="warning" title="Choose one transcript at a time." />}
-      <label>Transcript or ZIP · up to 16 MiB<br />
-        <input type="file" onChange={e => setFile(e.target.files?.[0])} /></label>
-      {file && <strong>{file.name}</strong>}
-      <label>Date order <Select value={order} onChange={setOrder} style={{ width: 190 }}
-        options={["Detect", "Day / month / year", "Month / day / year", "Year / month / day"]
-          .map((label, i) => ({ label, value: ["", "dmy", "mdy", "ymd"][i] }))} /></label>
-      <Button type="primary" disabled={!file} loading={upload.isPending} onClick={() => upload.mutate()}>Import for review</Button>
-      {upload.error && <Alert type="error" title={upload.error.message} />}
-    </Space>
-    <details className="review-original">
-      <summary>Original file and folder imports</summary>
-      <p>This separate workflow includes the entire original. Private review exclusions do not apply.</p>
-      <Button onClick={() => setDirect(true)}>File original chat directly as evidence</Button>
-      {direct && <ChatImportModal open proceeding={code} onClose={() => setDirect(false)}
-        onImported={(label, proceeding) => navigate(chatUrl(proceeding, label))} />}
-    </details>
-  </section>;
-  if (draft.error) return <Alert type="error" title={draft.error.message} />;
-  return draft.data ? <Review key={draft.data.revision} {...{ code, path, restrictedLabel }} draft={draft.data} /> : <Spin />;
-}
-
-function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: string; code: string; restrictedLabel: string }) {
+function Review({ draft, path, code }: { draft: Draft; path: string; code: string }) {
   const location = useLocation();
   const [jump, setJump] = useState(() => Number(new URLSearchParams(location.search).get("msg")));
   const [inContext, setContext] = useState(false);
   const [personTarget, setPersonTarget] = useState<number>();
   const [title, setTitle] = useState("");
   const [dates, showDates] = useState(false);
+  const [finding, setFinding] = useState(false);
   const client = useQueryClient();
   const [filed, setFiled] = useState<string>();
-  const [mode, setMode] = useState<"open" | "filed" | "remaining" | "ignore" | "protected">("open");
-  const [query, setQuery] = useState("");
+  const [mode, setMode] = useListSetting<"open" | "filed" | "remaining" | "ignore" | "protected">(`review:${path}:mode`, "open");
+  const [query, setQuery] = useListSetting(`review:${path}:query`, "");
   const [selected, select] = useState(new Set<number>());
   const [start, setStart] = useState<number>();
   const [from, setFrom] = useState("");
   const [before, setBefore] = useState("");
   const [expanded, expand] = useState(new Set<number>());
   const [page, setPage] = useState(1);
-  const labels = { ignore: "Ignored", restricted: restrictedLabel, confidential: "Confidential" };
   const { rows, marks, revision } = draft;
+  // Each marked message is in one named section.
+  const sectionOf = useMemo(() => {
+    const out = new Map<number, Section>();
+    for (const s of draft.sections ?? []) for (const [a, b] of s.ranges) for (let seq = a; seq <= b; seq++) out.set(seq, s);
+    return out;
+  }, [draft.sections]);
+  const [naming, setNaming] = useState<{ action: Mark; selection: number[] }>();
+  const askName = (action: Mark, selection: number[]) => setNaming({ action, selection });
   const senders = useMemo(() => rows.filter(r => r.sender_seq === r.seq).map(r => ({
     key: String(r.seq), name: r.sender, party: draft.links[r.seq], detail: r.phone || r.handle,
   })), [draft.links, rows]);
   const palette = usePalette(code, senders, draft.owner_seq ? String(draft.owner_seq) : undefined);
   const navigate = useNavigate();
-  const acrossKey = (key: string) => key.startsWith("p") ? key : `r${path.split("/").at(-1)}-${key.slice(1)}`;
-  const [personFilter, filterPerson] = useState<string[]>([]);
+  const reviewId = Number(path.split("/").at(-1));
+  const acrossKey = (key: string) => key.startsWith("p") ? key : `r${reviewId}-${key.slice(1)}`;
+  const imports = useReviewImports(code).data;
+  // Side by side: this import first, then up to three of your other imports.
+  const sideBySide = (seq?: number) => navigate(chatTimelineUrl(code, {
+    sources: [privateLabel(reviewId), ...(imports ?? []).filter(i => i.id !== reviewId).slice(0, 3).map(i => privateLabel(i.id))],
+    msg: seq != null ? `0:${seq}` : null,
+  }));
+  const [personFilter, filterPerson] = useListSetting<string[]>(`review:${path}:personFilter`, []);
   const fixedOwner = useMemo(() => rows.some(r => r.direction === "sent"), [rows]);
   const link = useMutation({
     mutationFn: (body: { sender_seq: number | null; party?: number | null; new_person?: string }) =>
@@ -173,7 +104,7 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
     return rows.filter(r => {
       const mark = marks[r.seq];
       if (mode === "ignore" ? mark !== "ignore" :
-          mode === "protected" ? mark !== "restricted" && mark !== "confidential" : !!mark) return false;
+          mode === "protected" ? mark !== "confidential" : !!mark) return false;
       if (mode === "filed" && !linked.has(r.seq)) return false;
       if (mode === "remaining" && linked.has(r.seq)) return false;
       if (!term) return true;
@@ -202,22 +133,26 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
     const groups: Row[][] = [];
     for (const r of filtered ? candidates : rows) {
       const last = groups.at(-1);
-      if (last && marks[r.seq] && marks[last[0].seq] === marks[r.seq] && !filtered) last.push(r);
+      if (last && marks[r.seq] && sectionOf.get(last[0].seq) === sectionOf.get(r.seq) && marks[last[0].seq] === marks[r.seq] && !filtered) last.push(r);
       else groups.push([r]);
     }
     const earliest = candidates.reduce((day, row) =>
       row.day && (!day || row.day < day) ? row.day : day, "");
     return { groups, earliest };
-  }, [marks, rows, filtered, candidates]);
+  }, [marks, rows, filtered, candidates, sectionOf]);
+  // What goes to the server: the chosen messages plus those of each ticked Confidential section in the stretch.
+  const outgoing = ({ selection, full, include }: Outgoing) => ({
+    selection: withTicked(selection, tickable(draft.sections ?? [], selection, full), include), include,
+  });
   const preview = useMutation({
-    mutationFn: ({ selection }: { selection: number[]; full: boolean }) =>
-      api<{ text: string }>(path, { method: "POST", body: JSON.stringify({ revision, action: "preview", selection }) }),
+    mutationFn: (pick: Outgoing) =>
+      api<{ text: string; confidential?: number }>(path, { method: "POST", body: JSON.stringify({ revision, action: "preview", ...outgoing(pick) }) }),
     onError: () => client.invalidateQueries({ queryKey: [path] }),
     gcTime: 0,
   });
   const change = useMutation({
-    mutationFn: ({ action, selection }: { action: Mark | "restore" | "file"; selection: number[] }) =>
-      api<{ label?: string }>(path, { method: "POST", body: JSON.stringify({ revision, action, selection, title: action === "file" ? title.trim() : undefined }) }),
+    mutationFn: ({ action, selection, name, include }: { action: Mark | "restore" | "file"; selection: number[]; name?: string; include?: number[] }) =>
+      api<{ label?: string }>(path, { method: "POST", body: JSON.stringify({ revision, action, selection, name, include, title: action === "file" ? title.trim() : undefined }) }),
     onSuccess: async result => {
       select(new Set());
       setStart(undefined);
@@ -225,16 +160,19 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
         preview.reset();
         setFiled(result.label);
         await client.invalidateQueries();
-      } else await client.invalidateQueries({ queryKey: [path] });
+      } else await refreshAfterSections(client, code);
     },
     onError: () => client.invalidateQueries({ queryKey: [path] }),
   });
-  function file(selection: number[], full = false) {
+  const autoTitle = (selection: number[], count: number) => {
     const first = rows[selection.reduce((a, b) => Math.min(a, b)) - 1];
     const day = first?.day ? ` · ${dayLabel(first.day)}` : "";
-    setTitle(`${importName(draft.name)}${day} · ${plural(selection.length, "message")}`.slice(0, 300));
+    return `${importName(draft.name)}${day} · ${plural(count, "message")}`.slice(0, 300);
+  };
+  function file(selection: number[], full = false) {
+    setTitle(autoTitle(selection, selection.length));
     change.reset();
-    preview.mutate({ selection, full });
+    preview.mutate({ selection, full, include: [] });
   }
   function between(a: number, b: number) {
     select(new Set(candidates.filter(r => r.seq >= Math.min(a, b) && r.seq <= Math.max(a, b)).map(r => r.seq)));
@@ -247,7 +185,6 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
     setPage(1);
     setStart(undefined);
   }
-  const pageSize = 150;
   const jumped = useRef(false);
   function showMatch(seq: number) {
     jumped.current = false;
@@ -263,140 +200,125 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
   const jumpGroup = jump && !jumped.current ? groups.findIndex(group => group.some(r => r.seq === jump)) : -1;
   useLayoutEffect(() => {
     if (jumpGroup < 0) return;
-    const destination = Math.floor(jumpGroup / pageSize) + 1;
+    const destination = Math.floor(jumpGroup / PAGE_SIZE) + 1;
     if (page !== destination) { setPage(destination); return; }
     document.querySelector("[data-chat-bookmark=true]")?.scrollIntoView({ block: "center" });
     jumped.current = true;
   }, [jumpGroup, page, inContext, jump]);
   const pending = preview.variables;
+  const ticks = useMemo(() => pending ? tickable(draft.sections ?? [], pending.selection, pending.full) : [],
+    [pending, draft.sections]);
+  // Counted from what is sent, so a Confidential message already in the selection is never counted twice.
+  const sent = pending ? outgoing(pending).selection : [];
+  const ticked = sent.filter(seq => marks[seq] === "confidential").length;
+  const chosen = sent.length - ticked;
+  function tick(id: number, on: boolean) {
+    if (!pending) return;
+    const include = on ? [...pending.include, id] : pending.include.filter(i => i !== id);
+    const count = (p: { include: number[] }) => outgoing({ ...pending, include: p.include }).selection.length;
+    // The name made for you follows the ticks; a name you typed stays.
+    if (title === autoTitle(pending.selection, count(pending))) setTitle(autoTitle(pending.selection, count({ include })));
+    change.reset();
+    preview.mutate({ ...pending, include });
+  }
   const overlap = useMemo(() => pending?.selection.filter(seq => linked.has(seq)).length ?? 0,
     [pending, linked]);
-  const visibleGroups = groups.slice((page - 1) * pageSize, page * pageSize);
-  function bubble(r: Row, controls: boolean) {
-    const style = palette.styles.get(String(r.sender_seq));
-    return <div className="chat-bubble review-bubble" data-side={messageSide(r, style?.owner)} data-colour={style?.colour} key={r.seq}>
-      <header title={`Message #${r.seq}`}>
-        {controls && <Checkbox aria-label={`Select message ${r.seq}`} checked={selected.has(r.seq)} onChange={e => {
-          const next = new Set(selected);
-          if (e.target.checked) next.add(r.seq); else next.delete(r.seq);
-          select(next);
-        }} />}
-        <strong>{matchedText(r.sender, query) || (r.kind === "system" ? "System" : "No sender")}</strong>
-        {style?.person && style.person !== r.sender && <span>· {matchedText(style.person, query)}</span>}
-        <MessageLinks code={code} seq={r.seq} style={style} links={linked.get(r.seq)} />
-        <time title={r.time}>{controls && r.day ? r.clock || r.time : r.time}</time>
-      </header>
-      <div className="chat-text" dir="auto">{matchedText(r.body, query)}</div>
-      <footer>
-        {marks[r.seq] && labels[marks[r.seq]]}
-        {controls && filtered && editable && <Button type="link" size="small"
-          onClick={() => showMatch(r.seq)}>Show in chat</Button>}
-        {controls && <Button className="review-start" type="link" size="small" onClick={() => {
-          if (start) between(start, r.seq);
-          else { select(new Set()); setStart(r.seq); }
-        }}>{start === r.seq ? "Start line" : start ? "Finish" : "Start here"}</Button>}
-      </footer>
-    </div>;
-  }
+  const visibleGroups = groups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const searching = finding || !!personFilter.length || !!query;
+  const pickOne = (seq: number, on: boolean) => {
+    const next = new Set(selected);
+    if (on) next.add(seq); else next.delete(seq);
+    select(next);
+  };
+  const message = (r: Row, controls: boolean) => <ReviewMessage key={r.seq} code={code} row={r} query={query}
+    style={palette.styles.get(String(r.sender_seq))} links={linked.get(r.seq)} mark={marks[r.seq]}
+    pick={controls ? { checked: selected.has(r.seq), onChange: on => pickOne(r.seq, on) } : undefined}
+    onShow={controls && filtered && editable ? () => showMatch(r.seq) : undefined}
+    start={controls ? { from: start, onClick: () => {
+      if (start) between(start, r.seq);
+      else { select(new Set()); setStart(r.seq); }
+    } } : undefined} />;
   return <section className="review-pane">
+    {naming && <NameSection action={naming.action} count={naming.selection.length} busy={change.isPending} onClose={() => setNaming(undefined)}
+      onSave={name => change.mutate({ ...naming, name }, { onSuccess: () => setNaming(undefined) })} />}
     {personTarget && <LinkSender palette={palette} senderKey={String(personTarget)}
       count={rows.filter(r => r.sender_seq === personTarget).length} onClose={() => setPersonTarget(undefined)}
       onSave={(party, new_person) => link.mutateAsync({ sender_seq: personTarget, party, new_person })} />}
-    {pending && <Modal open width={760} title={pending.full ? "Preview full eligible log" : "Preview selected messages"}
-      okText="Add to evidence" okButtonProps={{ disabled: !title.trim() || !preview.data || change.isError }}
-      confirmLoading={change.isPending} cancelButtonProps={{ disabled: change.isPending }}
-      onCancel={() => { if (!change.isPending) preview.reset(); }}
-      onOk={() => change.mutate({ action: "file", selection: pending.selection })}>
-      <label>Evidence name
-        <Input maxLength={300} value={title} disabled={change.isPending} onChange={e => setTitle(e.target.value)} />
-      </label>
-      <p>Evidence details will link back to this section of your private chat.</p>
-      <strong>{pending.selection.length} of {rows.length} messages · {rows.length - eligible.length} blocked
-        {!pending.full && ` · ${eligible.length - pending.selection.length} unselected`}</strong>
-      {overlap > 0 && <Alert showIcon type="warning"
-        title={`${plural(overlap, "message")} already in evidence. Filing again creates a separate transcript.`} />}
-      {pending.full && query && <Alert showIcon type="warning"
-        title="The full log includes eligible messages outside your search." />}
-      {preview.isPending && <Spin />}
-      {preview.error && <Alert type="error" title={preview.error.message} />}
-      {change.error && <Alert type="error" title={change.error.message} />}
-      {preview.data && <pre className="review-preview" tabIndex={0}>{preview.data.text}</pre>}
-      <p>Only this text will be filed. Attachments and the original stay out. Later changes cannot remove filed text.</p>
-    </Modal>}
-    <div className="chat-pad review-tools">
-      <div className="review-heading">
-        <div className="review-name">
-          <strong title={draft.name}>{importName(draft.name)}</strong>
-          <span>{eligible.length} of {rows.length} eligible · {linked.size} in evidence</span>
-        </div>
-        <RecordLinks code={code} source={`review:${path.split("/").at(-1)}`} name="Linked records for this import" links={[
-          ...draft.filed.map(e => evidenceLink(code, e.label, e.title)),
-          ...[...palette.styles.values()].flatMap(s => s.partyId && s.person ? [personLink(code, s.partyId, s.person)] : []),
-        ]} />
-        <PeopleColours palette={palette} busy={link.isPending} error={link.error}
-          ownerHint={fixedOwner ? "Direction comes from the export." : undefined}
-          onOwner={fixedOwner ? undefined : key => link.mutate({ sender_seq: key ? Number(key) : null })}
-          onLink={(key, party) => link.mutate({ sender_seq: Number(key), party })} />
-        {!inContext && !personFilter.length && mode === "open" && !selected.size && !start && <Button size="small" disabled={!eligible.length || change.isPending}
-          onClick={() => file(eligible.map(r => r.seq), true)}>Add full eligible log ({eligible.length})</Button>}
-      </div>
-      {!inContext && <div className="review-filters">
-        <Select aria-label="Message view" value={mode} onChange={m => { setMode(m); setQuery(""); reset(); }}
+    {pending && <FilingPreview pending={pending} title={title} setTitle={setTitle} ticks={ticks} onTick={tick} overlap={overlap}
+      summary={`${sent.length} of ${rows.length} messages · ${rows.length - eligible.length - ticked} blocked${
+        pending.full ? "" : ` · ${eligible.length - chosen} unselected`}${ticked > 0 ? ` · ${plural(ticked, "Confidential message")} ticked in` : ""}`}
+      searching={!!query} preview={preview} saving={change.isPending} saveError={change.error}
+      onSave={() => change.mutate({ action: "file", ...outgoing(pending) })} onClose={() => preview.reset()} />}
+    <Toolbar>
+      <h2 className="chat-title" title={draft.name}>{importName(draft.name)}</h2>
+      <span className="muted num chat-small chat-covers" title="Messages that can become evidence">{eligible.length} of {rows.length} eligible · {linked.size} in evidence</span>
+      <RecordLinks code={code} source={`review:${reviewId}`} name="Linked records for this import" links={[
+        ...draft.filed.map(e => evidenceLink(code, e.label, e.title)),
+        ...[...palette.styles.values()].flatMap(s => s.partyId && s.person ? [personLink(code, s.partyId, s.person)] : []),
+      ]} />
+      <span className="toolbar-spacer" />
+      {!inContext && <>
+        <PickMenu label="Message view" hideLabel value={mode} onChange={m => { setMode(m); setQuery(""); reset(); }}
           options={[{ value: "open", label: "Conversation" }, { value: "filed", label: "In evidence" },
             { value: "remaining", label: "Not yet filed" }, { value: "ignore", label: "Ignored" },
             { value: "protected", label: "Confidential" }]} />
-        <PersonFilter options={choices} value={personFilter} onChange={key => { filterPerson(key); reset(); }} />
-        <Input prefix={<SearchOutlined />} allowClear disabled={change.isPending} placeholder="Search this view"
-          value={query} onChange={e => { setQuery(e.target.value); reset(); }} />
-        <Button aria-label="Select by date" icon={<CalendarOutlined />} aria-expanded={dates} onClick={() => showDates(!dates)}>Select by date</Button>
-      </div>}
-      {inContext && <ReviewMatches count={matches.length} position={matches.findIndex(r => r.seq === jump)}
-        move={index => showMatch(matches[index].seq)} clearsSelection={clearsSelection}
-        back={() => {
-          if (clearsSelection) { select(new Set()); setStart(undefined); }
-          jumped.current = false;
-          setContext(false);
-          if (!matches.some(r => r.seq === jump)) { setJump(0); setPage(1); }
-        }} />}
-      {filtered && <div className="review-match">
-        <span role="status">{plural(candidates.length, "message")}</span>
-        {!!personFilter.length && <Button type="link" size="small"
-          onClick={() => navigate(acrossUrl(code, personFilter.map(acrossKey)))}>Find across chats</Button>}
-        {personFilter.length > 1 && <span className="chat-filter-names">{personNames(choices, personFilter)}</span>}
-        {!!candidates.length && <Button size="small" type="link" onClick={() => {
+        <Button type="text" aria-label="Select by date" title="Select by date" icon={<CalendarOutlined />} aria-expanded={dates} onClick={() => showDates(!dates)} />
+        <Button type="text" aria-label="Search this chat" title="Search this chat" icon={<SearchOutlined />}
+          aria-expanded={searching} disabled={!!query || !!personFilter.length} onClick={() => setFinding(!finding)} />
+      </>}
+      <MoreMenu label="More actions for this import" items={[
+        { key: "side", label: "View side by side", icon: <ColumnWidthOutlined />,
+          onSelect: () => sideBySide(visibleGroups.flat().find(r => r.day && r.clock)?.seq) },
+        { key: "all", label: `Add full eligible log (${eligible.length})`, icon: <FileAddOutlined />,
+          disabled: inContext || !!personFilter.length || mode !== "open" || !!selected.size || !!start || !eligible.length || change.isPending,
+          reason: eligible.length ? "Show the whole conversation and clear the selection first" : "No message can be filed",
+          onSelect: () => file(eligible.map(r => r.seq), true) },
+      ]} />
+    </Toolbar>
+    {!inContext && searching && <div className="chat-findbar"><div className="chat-find">
+      <Input size="small" prefix={<SearchOutlined />} allowClear autoFocus={finding} disabled={change.isPending} placeholder="Search this view"
+        value={query} onChange={e => { setQuery(e.target.value); setFinding(true); reset(); }} />
+      <PersonFilter options={choices} value={personFilter} onChange={key => { filterPerson(key); reset(); }} />
+    </div></div>}
+    {!inContext && dates && <div className="chat-findbar review-dates">
+      <label>From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
+      <label>Before <input type="date" value={before} onChange={e => setBefore(e.target.value)} /></label>
+      <Button size="small" disabled={(!from && !before) || (!!from && !!before && from >= before)}
+        onClick={() => {
           setStart(undefined);
-          select(new Set(candidates.map(r => r.seq)));
-        }}>Select all matches</Button>}
-      </div>}
-      {dates && <Space wrap>
-        <label>From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
-        <label>Before <input type="date" value={before} onChange={e => setBefore(e.target.value)} /></label>
-        <Button disabled={(!from && !before) || (!!from && !!before && from >= before)}
-          onClick={() => {
-            setStart(undefined);
-            showDates(false);
-            select(new Set(candidates.filter(r => r.day && (!from || r.day >= from) && (!before || r.day < before)).map(r => r.seq)));
-          }}>
-          Select matching dates</Button>
-      </Space>}
-      {(selected.size > 0 || start != null) && <Space wrap size="small">
-        <strong>{selected.size} selected</strong>
-        {selected.size > 0 && (editable ? <>
-          {(["ignore", "confidential", "restricted"] as const).map(action =>
-            <Button key={action} disabled={!selected.size || change.isPending}
-              onClick={() => change.mutate({ action, selection: [...selected] })}>
-              {action === "ignore" ? "Ignore" : labels[action]}</Button>)}
-          <Button type="primary" disabled={!selected.size || change.isPending} onClick={() => file([...selected])}>Add selection to evidence</Button>
-        </> : <Button disabled={!selected.size || change.isPending}
-          onClick={() => change.mutate({ action: "restore", selection: [...selected] })}>Restore selection</Button>)}
-        <Button type="text" onClick={() => { select(new Set()); setStart(undefined); }}>Clear selection</Button>
-      </Space>}
-      {start && <span className="muted chat-small">Start at #{start}. Choose Finish to select through another message in this view.</span>}
-      {filed && <Alert type="success" closable title={<>
-        Transcript added to evidence · <RefLink to={evidenceUrl(code, filed)}>Open {filed}</RefLink>
-      </>} onClose={() => setFiled(undefined)} />}
-      {change.error && <Alert type="error" title={change.error.message} />}
-    </div>
+          showDates(false);
+          select(new Set(candidates.filter(r => r.day && (!from || r.day >= from) && (!before || r.day < before)).map(r => r.seq)));
+        }}>Select matching dates</Button>
+    </div>}
+    {!inContext && <PeopleBar people={choices} value={personFilter} onChange={keys => { filterPerson(keys); reset(); }}>
+      <PeopleColours palette={palette} busy={link.isPending} error={link.error}
+        ownerHint={fixedOwner ? "Direction comes from the export." : undefined}
+        onOwner={fixedOwner ? undefined : key => link.mutate({ sender_seq: key ? Number(key) : null })}
+        onLink={(key, party, new_person) => link.mutateAsync({ sender_seq: Number(key), party, new_person })} />
+    </PeopleBar>}
+    {inContext && <ReviewMatches count={matches.length} position={matches.findIndex(r => r.seq === jump)}
+      move={index => showMatch(matches[index].seq)} clearsSelection={clearsSelection}
+      back={() => {
+        if (clearsSelection) { select(new Set()); setStart(undefined); }
+        jumped.current = false;
+        setContext(false);
+        if (!matches.some(r => r.seq === jump)) { setJump(0); setPage(1); }
+      }} />}
+    {filtered && <div className="chat-filterbar">
+      <span role="status">{plural(candidates.length, "message")}</span>
+      {personFilter.length > 1 && <span className="chat-filter-names">{personNames(choices, personFilter)}</span>}
+      {!!candidates.length && <Button size="small" type="link" onClick={() => {
+        setStart(undefined);
+        select(new Set(candidates.map(r => r.seq)));
+      }}>Select all matches</Button>}
+      {!!personFilter.length && <Button type="link" size="small"
+        onClick={() => navigate(acrossUrl(code, personFilter.map(acrossKey)))}>Find across chats</Button>}
+    </div>}
+    {filed && <Alert banner type="success" closable title={<>
+      Transcript added to evidence · <RefLink to={evidenceUrl(code, filed)}>Open {filed}</RefLink>
+    </>} onClose={() => setFiled(undefined)} />}
+    {change.error && <Alert banner type="error" title={change.error.message} />}
+    <div className="chat-stage">
     <div key={page + mode + query + inContext} className="review-scroll" data-selecting={!!start || !!selected.size} data-filtered={filtered} onMouseUp={e => {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || !sel.rangeCount) return;
@@ -409,8 +331,8 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
       {visibleGroups.map((group, index) => {
         const { seq } = group[0];
         const mark = marks[seq];
-        if (!filtered && mark) return <div key={seq} data-chat-bookmark={group.some(r => r.seq === jump)} className="chat-pad review-gap">
-          {labels[mark]} · {plural(group.length, "message")}
+        if (!filtered && mark) return <div key={seq} data-chat-bookmark={group.some(r => r.seq === jump)} className="review-gap">
+          <strong>{labels[mark]}</strong>{sectionOf.get(seq)?.name ? <> · {sectionOf.get(seq)!.name}</> : null} · {plural(group.length, "message")}
           {mark === "ignore" && <>
             <Button type="link" onClick={() => {
               const next = new Set(expanded);
@@ -420,7 +342,7 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
             <Button size="small" disabled={change.isPending} onClick={() => change.mutate({
               action: "restore", selection: group.map(r => r.seq),
             })}>Restore section</Button>
-            {expanded.has(seq) && group.map(r => bubble(r, false))}
+            {expanded.has(seq) && group.map(r => message(r, false))}
           </>}
         </div>;
         const r = group[0];
@@ -440,9 +362,9 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
             <ContextMenu label={`Actions for message ${seq}`} className="review-menu" items={() => [
               ...(editable ? [{ key: "file", label: "Add to evidence",
                 onSelect: () => file(selected.has(seq) ? [...selected] : [seq]) }] : []),
-              ...(editable ? (["ignore", "confidential", "restricted"] as const).map(action => ({
-                key: action, label: action === "ignore" ? "Ignore" : labels[action],
-                onSelect: () => change.mutate({ action, selection: selected.has(seq) ? [...selected] : [seq] }),
+              ...(editable ? (["ignore", "confidential"] as const).map(action => ({
+                key: action, label: verbs[action],
+                onSelect: () => askName(action, selected.has(seq) ? [...selected] : [seq]),
               })) : [{ key: "restore", label: "Restore to conversation",
                 onSelect: () => change.mutate({ action: "restore", selection: selected.has(seq) ? [...selected] : [seq] }) }]),
               ...(r.sender_seq ? [{ key: "across", label: "Find this person across chats",
@@ -455,14 +377,30 @@ function Review({ draft, path, code, restrictedLabel }: { draft: Draft; path: st
                   reset();
                 } }, { key: "person", label: "Link as a person",
                 onSelect: () => setPersonTarget(r.sender_seq) }] : []),
+              { type: "divider" as const },
+              { key: "side", label: "Open in side-by-side timeline", icon: <ColumnWidthOutlined />,
+                disabled: !r.day || !r.clock, reason: "This message has no readable time",
+                onSelect: () => sideBySide(seq) },
             ]}>
-              {bubble(r, true)}
+              {message(r, true)}
             </ContextMenu>
           </article>
         </Fragment>;
       })}
     </div>
+    {(selected.size > 0 || start != null) && <div className="bulk-bar chat-rangebar" role="group" aria-label="Selected messages">
+      {start != null ? <span>Start at #{start}. Choose Finish on another message.</span> : <b>{selected.size} selected</b>}
+      {selected.size > 0 && (editable ? <>
+        <Button size="small" type="text" icon={<FileAddOutlined />} disabled={change.isPending} onClick={() => file([...selected])}>Add selection to evidence</Button>
+        {(["ignore", "confidential"] as const).map(action =>
+          <Button key={action} size="small" type="text" disabled={change.isPending}
+            onClick={() => askName(action, [...selected])}>{verbs[action]}</Button>)}
+      </> : <Button size="small" type="text" disabled={change.isPending}
+        onClick={() => change.mutate({ action: "restore", selection: [...selected] })}>Restore selection</Button>)}
+      <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Clear selection" title="Clear selection" onClick={() => { select(new Set()); setStart(undefined); }} />
+    </div>}
+    </div>
     <Pagination className="chat-side-pad" hideOnSinglePage size="small" showSizeChanger={false}
-      current={page} pageSize={pageSize} total={groups.length} onChange={setPage} />
+      current={page} pageSize={PAGE_SIZE} total={groups.length} onChange={setPage} />
   </section>;
 }

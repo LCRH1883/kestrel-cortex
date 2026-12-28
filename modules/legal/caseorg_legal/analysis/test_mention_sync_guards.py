@@ -22,7 +22,8 @@ from .test_mention_sync import _damage, _export, _row, _scanned, decide, review 
 
 def _alarm(user, change):
     summary = applier.apply_batch([change], default_user=user)
-    assert summary["skipped"] == 1 and not summary["errors"] and not summary["applied"], summary
+    # Refused rows are skipped; rows whose person, case or anchor has not arrived yet are held until it does.
+    assert summary["skipped"] + summary.get("held", 0) == 1 and not summary["errors"] and not summary["applied"], summary
     return summary["integrity_alarms"][0]["fields"] if summary["integrity_alarms"] else None
 
 

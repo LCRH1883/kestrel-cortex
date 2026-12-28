@@ -104,7 +104,12 @@ def test_timeline_rows_carry_the_chosen_layer_of_each_column(client, two):
 
 
 def test_timeline_shows_nothing_of_a_layer_that_is_not_this_columns(client, two):
+    from caseorg_core.documents import numbering
+
     a, b = two
+    c2 = Proceeding.objects.get(code="C2")
+    for _ in range(2):
+        numbering.next_label("", proceeding=c2)
     hidden = _chat(client, CHAT_A.replace("Morning", "Evening"), "WhatsApp Chat - Other.txt", proceeding="C2")
     lh = layer(client, hidden, code="C2")
     typed(client, hidden, lh, 1, "SECRET evening plan", code="C2")
@@ -123,15 +128,20 @@ def test_timeline_shows_nothing_of_a_layer_that_is_not_this_columns(client, two)
     # In its own proceeding the layer shows.
     assert by_id(tl(client, [hidden], code="C2", layers=str(lh)))["0:1"]["translation"]["text"] == "SECRET evening plan"
 
-    # A chat both proceedings can see: a layer made in C2 is C2's work and is not shown in C1.
-    item = source_for(a).version.evidence_item
-    c2 = Proceeding.objects.get(code="C2")
-    UseGrant.objects.create(acquisition=item.acquisitions.get(), proceeding=c2, status=UseGrant.Status.APPROVED,
-                            basis="shared for the test", reviewed_at=timezone.now())
-    CaseEvidence.objects.get_or_create(proceeding=c2, evidence_item=item)
-    l2 = layer(client, a, code="C2")
-    typed(client, a, l2, 1, "C2 wording", code="C2")
-    assert by_id(tl(client, [a], code="C2", layers=str(l2)))["0:1"]["translation"]["text"] == "C2 wording"
+    # A copy of the same chat sent to C2: a layer made in C2 is C2's work and is not shown in C1.
+    from .test_api import process
+
+    sent = client.post(
+        "/api/proceedings/C1/send-evidence",
+        {"case": "C2", "labels": [a]},
+        format="json",
+    )
+    assert sent.status_code == 200, sent.content
+    a_c2 = sent.json()["sent"][0]["to_label"]
+    process(source_for(a_c2, proceeding="C2"))
+    l2 = layer(client, a_c2, code="C2")
+    typed(client, a_c2, l2, 1, "C2 wording", code="C2")
+    assert by_id(tl(client, [a_c2], code="C2", layers=str(l2)))["0:1"]["translation"]["text"] == "C2 wording"
     here = tl(client, [a], layers=str(l2))
     assert by_id(here)["0:1"]["translation"] is None and here.json()["columns"][0]["translation_layers"] == []
 
@@ -220,6 +230,71 @@ def test_import_matches_by_teams_message_id_and_lists_the_rest(client, teams):
     # The same file again is refused and stores nothing more.
     assert bring(client, teams).status_code == 409
     assert EvidenceItem.objects.count() == items + 1 and TranslationLayer.objects.count() == 1
+
+
+def test_import_stores_the_bytes_used_for_matching_even_on_a_single_pass_upload(teams, user):  # noqa: F811
+    from caseorg_core.chats.services import translation_import
+
+    class Upload:
+        def read(self, size):
+            return TRANS.encode()[:size]
+
+    source = source_for(teams)
+    result = translation_import.import_transcript(
+        user=user, proceeding=Proceeding.objects.get(code="C1"), source=source, run_id=source.current_run_id,
+        upload=Upload(), filename=NAME, target_language="fr",
+    )
+    layer = TranslationLayer.objects.get(pk=result["layer"]["id"])
+    assert layer.imported_version.blob.sha256 == result["file"]["sha256"] == hashlib.sha256(TRANS.encode()).hexdigest()
+
+
+def test_rejected_language_never_writes_a_translation_file(client, teams, monkeypatch):
+    from caseorg_core.chats.services import translation_import
+
+    def unexpected(**kwargs):
+        pytest.fail("Import started before validating the language")
+
+    monkeypatch.setattr(translation_import, "import_file", unexpected)
+    response = bring(client, teams, target_language="English or French")
+    assert response.status_code == 400
+    assert not TranslationLayer.objects.exists()
+
+
+def test_overlapping_imports_of_the_same_transcript_create_only_one_layer(client, teams, monkeypatch):
+    from caseorg_core.chats.services import translation_import
+
+    # Complete a second request during the slow part of the first one, before it stores anything.
+    pair = translation_import.pair
+
+    def while_reading(*args):
+        monkeypatch.setattr(translation_import, "pair", pair)
+        assert bring(client, teams, name="other-name_trans.html").status_code == 201
+        return pair(*args)
+
+    original_count = EvidenceItem.objects.count()
+    monkeypatch.setattr(translation_import, "pair", while_reading)
+    assert bring(client, teams).status_code == 409
+    assert EvidenceItem.objects.count() == original_count + 1
+    assert TranslationLayer.objects.count() == TranslationJob.objects.count() == 1
+    assert ChatTranslation.objects.count() == 2
+
+
+def test_translation_rechecks_access_after_matching_the_file(client, teams, monkeypatch):
+    from caseorg_core.chats.services import translation_import
+
+    pair = translation_import.pair
+    item_id = source_for(teams).version.evidence_item_id
+    original_count = EvidenceItem.objects.count()
+
+    def during_match(*args):
+        matched = pair(*args)
+        EvidenceItem.objects.filter(pk=item_id).update(trashed_at=timezone.now())
+        return matched
+
+    monkeypatch.setattr(translation_import, "pair", during_match)
+    assert bring(client, teams).status_code == 404
+    assert EvidenceItem.objects.count() == original_count
+    assert not TranslationLayer.objects.exists()
 
 
 def test_import_can_arrive_to_review(client, teams):

@@ -65,7 +65,7 @@ export function ChallengeForm({ code, data, target, prefill, onDone, onCancel }:
         </Prop>
         {needsPremise && (
           <Prop label="Premise">
-            <Select size="small" aria-label="Disputed premise" placeholder="Choose a premise of this step" style={{ width: "100%" }}
+            <Select size="small" aria-label="Disputed premise" placeholder="Choose a premise of this step" className="an-wide"
               value={premise} onChange={setPremise} options={premises} popupMatchSelectWidth={false} />
           </Prop>
         )}

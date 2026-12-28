@@ -1,0 +1,9 @@
+parties
+Edra Summerlee | Summerlee | claimant
+Marko Bathern | Bathern | defendant
+page
+1. The defendant's application was based on a missing page of the stock list.
+2. The court notes that Edra Summerlee supplied the page on 9 January 2027.
+3. The request that the claimant be compelled to supply it again is dismissed as academic.
+4. There will be no further hearing of this application.
+expect

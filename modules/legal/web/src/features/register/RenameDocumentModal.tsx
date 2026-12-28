@@ -1,4 +1,5 @@
-import { CloseOutlined, PlusOutlined } from "@ant-design/icons";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { CloseOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Checkbox, Input, Modal, Space, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { renameDocument } from "./api";
@@ -102,7 +103,7 @@ export function RenameDocumentModal({ code, family, open, onClose, onSaved }: Pr
           {history.map((v) => (
             <div key={v.id}>
               v{v.version_number} · {v.title || <span className="muted">title not recorded</span>}
-              {v.meaningful_date && <span className="muted num"> · {v.meaningful_date}</span>}
+              {v.meaningful_date && <span className="muted num"> · {formatDate(v.meaningful_date)}</span>}
             </div>
           ))}
           <span className="muted" style={{ fontSize: 12 }}>

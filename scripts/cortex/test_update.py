@@ -44,6 +44,20 @@ class OperatorConfig(unittest.TestCase):
             self.assertEqual(open_url.call_args.args[0].full_url,
                              'https://git.example.invalid/api/v1/repos/org/project/actions/runs')
 
+    def test_push_checks_cannot_authorize_a_build(self):
+        self.path.write_text(json.dumps(self.config))
+        u.configure(self.path)
+        sha = "a" * 40
+        check = dict(workflow_id="checks.yml", commit_sha=sha, prettyref="main", status="success")
+        with patch.object(u, "run", return_value="username=test\npassword=test"), \
+                patch.object(u.urllib.request, "urlopen") as open_url:
+            response = open_url.return_value.__enter__.return_value
+            response.read.return_value = json.dumps({"workflow_runs": [check]}).encode()
+            self.assertEqual(u.approved(sha), "pending")
+            release = dict(check, workflow_id="cortex.yml")
+            response.read.return_value = json.dumps({"workflow_runs": [check, release]}).encode()
+            self.assertEqual(u.approved(sha), "success")
+
 
 class ForwardOnly(unittest.TestCase):
     def setUp(self):
@@ -73,7 +87,14 @@ class ForwardOnly(unittest.TestCase):
         for release, fingerprint in [('0.9.21','s-181-cb41c5'), ('0.9.22','s-181-cb41c5'),
                                      ('0.9.23','s-187-921f36'), ('0.9.24','s-192-f6361c'),
                                      ('0.9.25','s-196-2e0dcd'), ('0.9.26','s-203-1eab82'),
-                                     ('0.10.0','s-203-1eab82')]:
+                                     ('0.10.0','s-203-1eab82'), ('0.10.1','s-203-1eab82'),
+                                     ('0.10.2','s-204-c47d46'), ('0.10.3','s-205-95f6ee'), ('0.10.4','s-206-8f0532'),
+                                     ('0.10.6','s-206-8f0532'), ('0.10.7','s-215-a87087'),
+                                     ('0.10.9','s-215-a87087'), ('0.10.10','s-244-3b3441'),
+                                     ('0.11.0','s-254-d5c132'), ('0.12.0','s-256-282bf7'), ('0.13.0','s-257-e17704'),
+                                     ('0.14.0','s-258-94e2b7'), ('0.15.0','s-269-755172'),
+                                     ('0.16.0','s-291-fcb17d'), ('0.17.0','s-293-b43721'),
+                                     ('0.18.0','s-294-66e156')]:
             self.assertEqual(u.expected_schema(release), {'status':'up_to_date','fingerprint':fingerprint})
 
     def test_incompatible_changes(self):
@@ -111,7 +132,7 @@ class DesktopPanel(unittest.TestCase):
                                 published=(self.sha,'0.9.20'),approved='success',
                                 metadata={'version':'0.9.19','commit':'a'*40},
                                 wait_mac={'version':'0.9.19','commit':'a'*40},
-                                paired=['synced','12345'],guard=None,update=None).items():
+                                paired=['synced','12345'],sync_pause=None,guard=None,update=None).items():
             stack.enter_context(patch.object(u,name,return_value=result))
 
     def test_check_records_only_operator_status(self):
@@ -186,11 +207,93 @@ class DesktopPanel(unittest.TestCase):
                 self.assertEqual(u.panel.get('available',False),available)
         u.update.assert_not_called()
 
+    def test_a_paused_sync_is_said_before_installing(self):
+        u.sync_pause.return_value=PAUSE
+        u.run_panel('check',None)
+        report=json.loads((u.ROOT/'panel.json').read_text())
+        self.assertTrue(report['available'])
+        self.assertEqual(report['sync'],'paused')
+        self.assertIn('pauses it again afterwards',report['message'])
+        self.assertTrue(u.agreed(PAUSE))
+        self.assertFalse(u.agreed(['2026-12-25T09:00:00+00:00','','1']))
+
     def test_panel_does_not_offer_operator_only_commands(self):
         for command in ('auto','stop','deploy','arbitrary'):
             with self.assertRaises(RuntimeError):
                 u.run_panel(command,None)
         u.nas.assert_not_called()
+
+
+PAUSE = ['2026-12-25T08:00:00.12+00:00','2099-12-26T16:00:00+00:00','7']
+
+
+class PausedSync(unittest.TestCase):
+    """The operator sees a pause, lifts it for the update and puts it back. No database: the calls are recorded."""
+
+    def setUp(self):
+        stack=ExitStack()
+        self.addCleanup(stack.close)
+        self.root=u.Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        stack.enter_context(patch.multiple(u,ROOT=self.root,LOG=self.root/'history.log',panel=None))
+        stack.enter_context(patch.object(u.time,'sleep'))
+        self.steps=[]
+        self.rows='|'.join(PAUSE)
+        self.finishes=True
+        stack.enter_context(patch.object(u,'db',side_effect=self.db))
+        stack.enter_context(patch.object(u,'paired',side_effect=self.paired))
+        self.install=stack.enter_context(patch.object(u,'install',side_effect=lambda *a: self.steps.append('install')))
+
+    def db(self,tool,*args):
+        sql=args[-1]
+        if sql.startswith('select'): return self.rows
+        if 'paused_at=null' in sql: self.steps.append('resume'); self.rows=''
+        else: self.steps.append('pause'); self.rows='|'.join(PAUSE); self.sql=sql
+        return ''
+
+    def paired(self):
+        return ['synced',str(int(u.time.time())+5)] if self.finishes else ['synced','12']
+
+    def run_update(self):
+        u.update('f'*40,'0.99.0',[],{},{})
+
+    def test_no_pause_installs_as_before(self):
+        self.rows=''
+        self.run_update()
+        self.assertEqual(self.steps,['install'])
+
+    def test_resumes_waits_installs_and_pauses_again_as_it_was(self):
+        (self.root/'pause-seen').write_text(PAUSE[0])
+        self.run_update()
+        self.assertEqual(self.steps,['resume','install','pause'])
+        for part in PAUSE: self.assertIn(part,self.sql)
+        self.assertIn('paused_at is null',self.sql)
+
+    def test_a_pause_the_person_was_not_told_about_stops_before_anything(self):
+        with self.assertRaisesRegex(RuntimeError,'Check for updates again'): self.run_update()
+        self.assertEqual(self.steps,[])
+
+    def test_no_fresh_sync_or_a_failed_install_still_pauses_again(self):
+        (self.root/'pause-seen').write_text(PAUSE[0])
+        self.finishes=False
+        with self.assertRaisesRegex(RuntimeError,'No installation changed'): self.run_update()
+        self.assertEqual(self.steps,['resume','pause'])
+        self.finishes=True
+        self.install.side_effect=RuntimeError('Build failed.')
+        with self.assertRaisesRegex(RuntimeError,'Build failed'): self.run_update()
+        self.assertEqual(self.steps[2:],['resume','pause'])
+
+    def test_a_closed_app_does_not_hide_why_the_update_failed(self):
+        (self.root/'pause-seen').write_text(PAUSE[0])
+        def fail(*args):
+            u.db.side_effect=RuntimeError('psql failed')
+            raise RuntimeError('Server revision does not match.')
+        self.install.side_effect=fail
+        with self.assertRaisesRegex(RuntimeError,'Server revision'): self.run_update()
+        self.assertIn('could not be paused again',(self.root/'history.log').read_text())
+
+    def test_odd_values_never_reach_a_statement(self):
+        self.rows="2026-12-25T08:00:00+00:00|'; drop table x|1"
+        with self.assertRaises(RuntimeError): u.sync_pause()
 
 
 if __name__=='__main__':

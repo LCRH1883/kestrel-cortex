@@ -1,3 +1,5 @@
+import type { PinpointBody } from "./pinpoint";
+import type { RequirementBody } from "./requirementTypes";
 import type { ClaimSide } from "@caseorg/api-client/api";
 
 export type ApplicationRoute =
@@ -82,7 +84,9 @@ export type OrderTermStatus =
   | "varied"
   | "stayed"
   | "satisfied"
-  | "appealed";
+  | "appealed"
+  | "replaced"
+  | "set_aside";
 
 export interface OptionItem<T extends string = string> {
   value: T;
@@ -191,6 +195,8 @@ export const ORDER_TERM_STATUS_OPTIONS: OptionItem<OrderTermStatus>[] = [
   { value: "stayed", label: "Stayed" },
   { value: "satisfied", label: "Satisfied" },
   { value: "appealed", label: "Appealed" },
+  { value: "replaced", label: "Replaced" },
+  { value: "set_aside", label: "Set aside" },
 ];
 
 export function labelFor<T extends string>(options: readonly OptionItem<T>[], value: string | null | undefined, serverLabel?: string): string {
@@ -263,6 +269,7 @@ export interface HearingOccurrenceItem {
   status: HearingStatus | string;
   status_label?: string;
   scheduled_for?: string | null;
+  scheduled_occurrence?: string;
   duration_minutes?: number | null;
   location?: string;
   judicial_officer?: string;
@@ -291,6 +298,26 @@ export interface OrderTermItem {
   compliance_family_id?: number | null;
   compliance_family_title?: string | null;
   notes?: string;
+  /** Where the court said it, and what it covers. */
+  source_version_id?: number | null;
+  source_document?: string | null;
+  source_family_id?: number | null;
+  source_page?: number | null;
+  source_paragraph?: string;
+  scope?: string;
+  pinpoint?: string;
+  /** What is still needed before the proof map can show it as decided by the court. */
+  pinpoint_missing?: string | null;
+}
+
+export interface OrderDocument {
+  version_id: number;
+  family_id: number;
+  /** The file to read; null for a paper-only document. */
+  reader: { label: string; version: number } | null;
+  label: string;
+  type: string;
+  date: string | null;
 }
 
 export interface DeterminationItem {
@@ -419,7 +446,7 @@ export interface CreateDeterminationPayload {
   costs_treatment?: string;
   summary?: string;
   request_dispositions?: { request_id: number; disposition: string }[];
-  terms?: {
+  terms?: ({
     request_id?: number | null;
     term_number?: number;
     kind?: string;
@@ -427,11 +454,17 @@ export interface CreateDeterminationPayload {
     party_bound_id?: number | null;
     due_date?: string | null;
     trigger_event?: string;
+    summary?: string;
+    due_basis?: string;
+    due_counted_from?: string | null;
+    due_basis_note?: string;
     notes?: string;
-  }[];
+  } & Partial<PinpointBody>)[];
 }
 
-export interface UpdateOrderTermPayload {
+export interface UpdateOrderTermPayload extends Partial<PinpointBody>, Partial<Omit<RequirementBody, "changes" | "make_task">> {
+  done_on?: string | null;
+  changed_by_id?: number | null;
   status?: string;
   compliance_family_id?: number | null;
   notes?: string;

@@ -1,20 +1,63 @@
 """REST API for applications, relief requests, hearings, determinations, and order terms."""
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_legal.analysis.services import suggestion_runs
+from caseorg_legal.analysis.services.common import AnalysisError
+from caseorg_legal.court_calendar.times import CourtTimeError
 
-from . import services
+from . import pinpoints, requirements, services, term_finder, terms
 from .models import (
     Application,
     ApplicationMaterial,
     ApplicationRequest,
     HearingOccurrence,
-    OrderTerm,
 )
+
+
+@api_view(["GET"])
+def order_documents(request: Request, code: str) -> Response:
+    """Orders and reasons in this case's court documents that a ruling can be pinned to."""
+    return Response(pinpoints.order_documents(get_object_or_404(Proceeding, code=code)))
+
+
+@api_view(["GET", "POST"])
+def order_requirements(request: Request, code: str) -> Response:
+    """GET: what this case's orders tell someone to do. POST: add what an order made without an application requires."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    if request.method == "POST":
+        try:
+            term = terms.add_without_application(proceeding, request.user, request.data)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response(terms.term_payload(proceeding, term), status=201)
+    return Response({**requirements.case_requirements(proceeding), "find_with": term_finder.offered()})
+
+
+@api_view(["POST"])
+def order_find(request: Request, code: str) -> Response:
+    """Ask AI to look for what one order requires. Body: ``version_id`` and nothing else. 202 with the run; what it finds
+    waits as suggestions."""
+    proceeding = get_object_or_404(Proceeding, code=code)
+    data = request.data if isinstance(request.data, dict) else {}
+    try:
+        with transaction.atomic():
+            run = term_finder.start(proceeding, request.user, version_id=data.get("version_id"),
+                                    other=sorted(set(data) - {"version_id"}))
+    except AnalysisError as exc:
+        return Response({"detail": str(exc), "code": exc.code}, status=exc.status)
+    return Response(suggestion_runs.run_payload(run), status=202)
+
+
+def _term_or_404(proceeding: Proceeding, term_id: int, app_id: int | None):
+    """A term this case may read; under an application's address, one of that application."""
+    rows = pinpoints.readable_terms(proceeding)
+    return get_object_or_404(rows if app_id is None else rows.filter(determination__application_id=app_id), id=term_id)
 
 
 @api_view(["GET", "POST"])
@@ -108,6 +151,8 @@ def application_add_hearing(request: Request, code: str, app_id: int) -> Respons
     app = get_object_or_404(Application, proceeding=proceeding, id=app_id)
     try:
         hearing = services.add_hearing(app, request.data)
+    except CourtTimeError as exc:
+        return Response(exc.payload, status=400)
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
     return Response(services.serialize_hearing(hearing), status=201)
@@ -123,6 +168,8 @@ def application_update_hearing(
     )
     try:
         hearing = services.update_hearing(hearing, request.data)
+    except CourtTimeError as exc:
+        return Response(exc.payload, status=400)
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
     return Response(services.serialize_hearing(hearing))
@@ -138,7 +185,7 @@ def application_add_determination(request: Request, code: str, app_id: int) -> R
         return Response({"detail": str(exc)}, status=400)
     return Response(
         {
-            "determination": services.serialize_determination(det),
+            "determination": services.serialize_determination(det, pinpoints.hidden_families(proceeding)),
             "application": services.get_application_detail(proceeding, app.id),
         },
         status=201,
@@ -146,36 +193,41 @@ def application_add_determination(request: Request, code: str, app_id: int) -> R
 
 
 @api_view(["POST"])
-def term_create_task(request: Request, code: str, app_id: int, term_id: int) -> Response:
+def term_create_task(request: Request, code: str, term_id: int, app_id: int | None = None) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
-    term = get_object_or_404(
-        OrderTerm,
-        determination__application__proceeding=proceeding,
-        determination__application_id=app_id,
-        id=term_id,
-    )
-    task, term, created = services.create_task_for_term(term, request.user, request.data)
+    term = _term_or_404(proceeding, term_id, app_id)
+    task, term, created = terms.create_task_for_term(term, request.user, request.data)
     return Response(
         {
-            "task": services._serialize_task(task),
-            "term": services.serialize_term(term),
+            "task": terms.serialize_task(task),
+            "term": terms.term_payload(proceeding, term),
             "created": created,
         },
         status=201 if created else 200,
     )
 
 
-@api_view(["PATCH"])
-def term_update(request: Request, code: str, app_id: int, term_id: int) -> Response:
+@api_view(["POST"])
+def term_add(request: Request, code: str, det_id: int, app_id: int | None = None) -> Response:
     proceeding = get_object_or_404(Proceeding, code=code)
-    term = get_object_or_404(
-        OrderTerm,
-        determination__application__proceeding=proceeding,
-        determination__application_id=app_id,
-        id=term_id,
-    )
+    # Without an application in the address: only an order made without one.
+    det = get_object_or_404(pinpoints.readable_results(proceeding), application_id=app_id, id=det_id)
     try:
-        term = services.update_term(term, request.data)
+        term = terms.add(det, request.user, request.data)
     except ValueError as exc:
         return Response({"detail": str(exc)}, status=400)
-    return Response(services.serialize_term(term))
+    return Response(terms.term_payload(proceeding, term), status=201)
+
+
+@api_view(["PATCH", "DELETE"])
+def term_update(request: Request, code: str, term_id: int, app_id: int | None = None) -> Response:
+    proceeding = get_object_or_404(Proceeding, code=code)
+    term = _term_or_404(proceeding, term_id, app_id)
+    try:
+        if request.method == "DELETE":
+            terms.remove(term)
+            return Response(status=204)
+        term = terms.update_term(term, request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
+    return Response(terms.term_payload(proceeding, term))

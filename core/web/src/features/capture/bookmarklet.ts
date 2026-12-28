@@ -1,5 +1,5 @@
 /**
- * The "Send to Case Organizer" browser button (a bookmarklet), and how the capture screen reads what it sends.
+ * The "Send to Cortex Case" browser button (a bookmarklet), and how the capture screen reads what it sends.
  *
  * What it does, run on any page the user is reading (CanLII, a court site, …):
  *   1. reads ONLY `location.href`, `document.title` (≤ 300 chars) and the highlighted text (≤ 4000 chars);

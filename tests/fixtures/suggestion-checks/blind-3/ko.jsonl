@@ -1,0 +1,260 @@
+{"id": "blind3-ko3-001", "kind": "fault", "suggestion": {"title": "", "date": "2019-06-05"}, "passage": "분만예정일은 2019년 6월 25일이었으나 2019년 6월 11일 양수가 터져 입원하였습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-002", "kind": "fault", "suggestion": {"title": "", "date": "2016-12-11"}, "passage": "외국 예식장 혼인 서약서에 두 사람 이름과 11/12/2016이 있습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-003", "kind": "fault", "suggestion": {"title": "", "date": "2020-09-28"}, "passage": "선산을 팔기로 문중 어른들이 도장 찍은 날이 2002년 9월 28일입니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-004", "kind": "fault", "suggestion": {"title": "", "date": "2021-05-12"}, "passage": "해외 렌터카 과속 범칙금 고지서입니다. 위반일이 12/05/2021로 나오네요.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-005", "kind": "ok", "suggestion": {"title": "", "date": "2018-09-21"}, "passage": "사직원 상단에 '18년 9월 21일 접수, 인사담당'이라는 고무인이 있다.", "expect": []}
+{"id": "blind3-ko3-006", "kind": "ok", "suggestion": {"title": "", "date": "2019-01-30"}, "passage": "스님 말씀으로는 사십구재를 2019년 1월 30일에 지냈다고 합니다.", "expect": []}
+{"id": "blind3-ko3-007", "kind": "fault", "suggestion": {"title": "", "date": "2018-05-13"}, "passage": "한전 고객센터 이력: 계량기 교체 2018-05-31 기사 방문", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-008", "kind": "fault", "suggestion": {"title": "", "date": "2020-07-16"}, "passage": "견본과 색이 다릅니다. 바닥재 전부 다시 시공해 주시든지 값을 깎아 주시든지 하세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-009", "kind": "fault", "suggestion": {"title": "", "date": "2023-10-24"}, "passage": "2023년 하반기 중 입주 예정, 정확한 날짜는 추후 개별 통보", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-010", "kind": "fault", "suggestion": {"title": "", "date": "2022-09-08"}, "passage": "원산지증명서\nCertificate No. CO-118\nIssued 09/08/2022\n품명 가구 부품", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-011", "kind": "fault", "suggestion": {"title": "", "date": "2019-01-08"}, "passage": "폐차 인수증 2019년 1월 18일, 번호판 두 장 회수", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-012", "kind": "fault", "suggestion": {"title": "", "date": "2021-12-03"}, "passage": "노래연습장 등록증 재발급 2019. 7. 25. 구청장", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-013", "kind": "ok", "suggestion": {"title": "", "date": "2016-11-24"}, "passage": "경찰서에서 조사받은 것은 이천십육년 십일월 이십사일 오후였다.", "expect": []}
+{"id": "blind3-ko3-014", "kind": "fault", "suggestion": {"title": "", "date": "2017-11-10"}, "passage": "국제우편 등기 수취확인 엽서에 배달원이 10/11/2017이라 적어 돌려보냈습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-015", "kind": "fault", "suggestion": {"title": "", "date": "2024-10-07"}, "passage": "앱스토어 영수증 캡처예요. ORDER DATE 10/07/2024, 게임 아이템. 아이가 결제한 듯합니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-016", "kind": "fault", "suggestion": {"title": "", "date": "2022-02-07"}, "passage": "토지 이용계획: 계획관리지역, 가축사육제한구역, 도로 접함(소로)", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-017", "kind": "fault", "suggestion": {"title": "", "date": "2019-08-03"}, "passage": "직구 영양제 병 바닥 MFG 03/08/2019, 유통기한은 지워짐", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-018", "kind": "fault", "suggestion": {"title": "", "date": "2025-08-12"}, "passage": "도시가스 안전점검 결과 안내\n점검일자 2024/12/27\n가스레인지 호스 노후, 교체 요망", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-019", "kind": "fault", "suggestion": {"title": "", "date": "2021-09-11"}, "passage": "해외 카드 결제 분쟁 신청서에 Transaction date 11/09/2021, 가맹점 불명이라고 적었습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-020", "kind": "fault", "suggestion": {"title": "", "date": "2022-09-04"}, "passage": "추석 전 벌초비로 2022년 9월 14일 이십만원을 보냈습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-021", "kind": "fault", "suggestion": {"title": "", "date": "2018-10-26"}, "passage": "처방전 교부번호 00312, 2018년 10월 16일, 혈압약 60일분", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-022", "kind": "ok", "suggestion": {"title": "", "date": "2019-09-19"}, "passage": "임명장\n위 사람을 부녀회장에 임명함\n서기 2019년 9월 19일\n마을 이장", "expect": []}
+{"id": "blind3-ko3-023", "kind": "fault", "suggestion": {"title": "", "date": "2023-09-04"}, "passage": "외국 호텔 분실물 담당의 답장: \"Item found 04/09/2023, room 512. We ship at your cost.\"", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-024", "kind": "fault", "suggestion": {"title": "", "date": "2018-09-10"}, "passage": "간호기록: 보호자가 수액 속도를 임의로 조절함. 하지 않도록 설명함. 보호자 불만 표시.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-025", "kind": "fault", "suggestion": {"title": "", "date": "2023-03-21"}, "passage": "스터디카페 이용권 결제 2023.03.12 50시간권 환불규정 동의함", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-026", "kind": "fault", "suggestion": {"title": "", "date": "2024-02-20"}, "passage": "녹취 파일은 세 개입니다. 2024년 1월 9일, 2024년 1월 16일, 2024년 2월 2일에 각각 녹음했어요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-027", "kind": "fault", "suggestion": {"title": "", "date": "2021-05-31"}, "passage": "임원 해임의 건은 출석 조합원 과반수 찬성으로 가결되었음을 선포함.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-028", "kind": "ok", "suggestion": {"title": "", "date": "2019-07-02"}, "passage": "해녀회 물질 작업일 기록: 2019년 7월 1일 쉼, 7월 2일 열두 명 나감", "expect": []}
+{"id": "blind3-ko3-029", "kind": "fault", "suggestion": {"title": "", "date": "2022-02-06"}, "passage": "현지 병원 엑스레이 필름 귀퉁이에 이름과 06/02/2022가 찍혀 있어 제출합니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-030", "kind": "ok", "suggestion": {"title": "", "date": "2024-01-17"}, "passage": "돼지 40마리 출하함. 2024년 1월 17일. 운임은 농장 부담.", "expect": []}
+{"id": "blind3-ko3-031", "kind": "fault", "suggestion": {"title": "", "date": "2023-09-19"}, "passage": "이 땅은 원래 논이었고 할아버지가 흙을 사다 부어서 밭으로 만들었다고 들었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-032", "kind": "fault", "suggestion": {"title": "", "date": "2019-02-10"}, "passage": "해외 거주 고모가 보낸 위임장 하단에 \"Signed 02/10/2019\"라고만 있습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-033", "kind": "fault", "suggestion": {"title": "", "date": "2017-04-25"}, "passage": "2007년 4월 25일 작성된 각서에는 \"다시는 도박하지 않겠다\"고 쓰여 있다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-034", "kind": "fault", "suggestion": {"title": "", "date": "2022-06-22"}, "passage": "수리비는 완료 후 보름 안에 지급하고, 늦으면 하루에 만원씩 더한다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-035", "kind": "fault", "suggestion": {"title": "", "date": "2025-02-27"}, "passage": "토지거래허가 신청이 2025. 2. 17. 반려되었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-036", "kind": "ok", "suggestion": {"title": "", "date": "2023-08-09"}, "passage": "태풍 오기 전날이 2023년 8월 9일이었고 그날 간판을 묶어 두었습니다.", "expect": []}
+{"id": "blind3-ko3-037", "kind": "ok", "suggestion": {"title": "", "date": "2020-06-30"}, "passage": "상반기 마지막 날인 2020년 6월 30일자로 사업장을 폐쇄하기로 의결하였다.", "expect": []}
+{"id": "blind3-ko3-038", "kind": "ok", "suggestion": {"title": "", "date": "2018-08-08"}, "passage": "정밀안전진단은 2018년 8월 6일부터 사흘간 하였고 마지막 날은 8월 8일이었다.", "expect": []}
+{"id": "blind3-ko3-039", "kind": "fault", "suggestion": {"title": "", "date": "2020-05-03"}, "passage": "국제결혼 중개업체가 준 영문 건강검진표 Exam date 03/05/2020, 결핵 음성", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-040", "kind": "fault", "suggestion": {"title": "", "date": "2022-12-27"}, "passage": "희망퇴직 신청은 2022년 12월 17일 18시에 마감하며 이후에는 받지 않는다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-041", "kind": "fault", "suggestion": {"title": "", "date": "2023-07-09"}, "passage": "제가 층간소음 매트를 깐 게 2023년 7월 19일이에요. 그 뒤로는 연락 없었잖아요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-042", "kind": "fault", "suggestion": {"title": "", "date": "2025-06-03"}, "passage": "전자공시 정정신고서 제출일 2025년 6월 30일, 정정사유 단순 오기", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-043", "kind": "fault", "suggestion": {"title": "", "date": "2024-06-04"}, "passage": "교정성적서 번호 K-77 Calibration date 04/06/2024, 압력계 1대, 외국 제조사 발행", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-044", "kind": "fault", "suggestion": {"title": "", "date": "2021-06-15"}, "passage": "공장 화재감지기 오작동 신고 2022년 6월 15일 02:20 소방서 출동 후 철수", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-045", "kind": "ok", "suggestion": {"title": "", "date": "2025-04-29"}, "passage": "2025년 4월\n28일 월 휴무\n29일 화 납품 2건\n30일 수 결산", "expect": []}
+{"id": "blind3-ko3-046", "kind": "fault", "suggestion": {"title": "", "date": "2022-11-01"}, "passage": "상대방이 제출한 영문 진술서는 11/01/2022에 서명된 것으로 되어 있다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-047", "kind": "fault", "suggestion": {"title": "", "date": "2020-07-02"}, "passage": "수입 CCTV 녹화 화면 왼쪽 위에 07/02/2020 03:14:55라고 뜨는데 설정을 바꾼 적은 없답니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-048", "kind": "fault", "suggestion": {"title": "", "date": "2024-03-09"}, "passage": "외국인 환자가 적은 문진표, last period 09/03/2024, 통역 없이 작성함", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-049", "kind": "ok", "suggestion": {"title": "", "date": "2016-09-13"}, "passage": "지진이 난 이튿날 2016년 9월 13일에 학교에서 균열을 살펴보았다.", "expect": []}
+{"id": "blind3-ko3-050", "kind": "fault", "suggestion": {"title": "", "date": "2019-10-06"}, "passage": "해외이사 물품목록 맨 위 Packed on 06/10/2019, 상자 41개, 파손 표시 두 개", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-051", "kind": "ok", "suggestion": {"title": "", "date": "2020-04-28"}, "passage": "수리 맡기신 시계 20/04/28 접수, 전지 교환, 찾아가실 때 이 표를 주세요", "expect": []}
+{"id": "blind3-ko3-052", "kind": "fault", "suggestion": {"title": "", "date": "2022-08-05"}, "passage": "외국 학교 재학증명서에는 enrolled since 05/08/2022라고 적혀 있습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-053", "kind": "fault", "suggestion": {"title": "", "date": "2019-09-11"}, "passage": "1심 판결선고 2018. 6. 22.\n2심 판결선고 2019. 2. 14.\n상고 없이 확정", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-054", "kind": "fault", "suggestion": {"title": "", "date": "2025-09-02"}, "passage": "다음 주쯤 한번 뵙고 말씀 나누시죠. 주말 말고 평일 저녁이면 좋겠습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-055", "kind": "ok", "suggestion": {"title": "", "date": "2023-01-22"}, "passage": "설날 당일(2023년 1월 22일) 큰집에서 재산 얘기가 처음 나왔다.", "expect": []}
+{"id": "blind3-ko3-056", "kind": "fault", "suggestion": {"title": "", "date": "2022-08-30"}, "passage": "각하. 신청인에게는 이 사건을 신청할 자격이 없다. 비용은 신청인이 부담한다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-057", "kind": "ok", "suggestion": {"title": "", "date": "2022-01-17"}, "passage": "한파 주의! 2022년 1월 17일(월) 06시부터 온수 배관 잠급니다 - 관리소", "expect": []}
+{"id": "blind3-ko3-058", "kind": "fault", "suggestion": {"title": "", "date": "2016-11-02"}, "passage": "퇴근 시간이 지났는데도 계속 남으라고 하였고 밤 열 시가 넘어서야 보내 주었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-059", "kind": "fault", "suggestion": {"title": "", "date": "2018-01-16"}, "passage": "경리가 인감을 맡은 것은 2016년 1월 16일이라고 합니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-060", "kind": "fault", "suggestion": {"title": "", "date": "2024-08-21"}, "passage": "상가 권리금 이천만원은 2021년 8월 21일 전 임차인에게 현금으로 건넸습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-061", "kind": "ok", "suggestion": {"title": "", "date": "2018-03-27"}, "passage": "초진차트 2018/3/27 좌측 무릎 통증, 계단 내려갈 때 심함", "expect": []}
+{"id": "blind3-ko3-062", "kind": "fault", "suggestion": {"title": "", "date": "2018-04-19"}, "passage": "봄에 한 번, 가을에 한 번 정화조를 비웁니다. 비용은 세대별로 나눕니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-063", "kind": "fault", "suggestion": {"title": "", "date": "2018-05-10"}, "passage": "외국 요리학교 추천서 말미에 10/05/2018과 교장 서명", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-064", "kind": "ok", "suggestion": {"title": "", "date": "2025-06-13"}, "passage": "회의 참석자 서명부 표지, 2025년도 제2차 정기회의, 6월 13일 10시", "expect": []}
+{"id": "blind3-ko3-065", "kind": "ok", "suggestion": {"title": "", "date": "2024-06-28"}, "passage": "부가세 신고 자료는 2024-06-28(금)까지 메일로 주세요. 늦으면 가산세 나옵니다.", "expect": []}
+{"id": "blind3-ko3-066", "kind": "fault", "suggestion": {"title": "", "date": "2023-05-09"}, "passage": "해외 송장 조회 결과: Delivered 05/09/2023 13:02 Signed by K. 저는 받은 적이 없습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-067", "kind": "fault", "suggestion": {"title": "", "date": "2021-03-08"}, "passage": "수입차 전 소유자 정비수첩에 08/03/2021 timing belt라고 손글씨로 적혀 있어요.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-068", "kind": "fault", "suggestion": {"title": "", "date": "2023-04-19"}, "passage": "산후조리원 예약금 30만원 입금 확인했습니다. 입금일 23.09.27, 남은 금액은 입실 때 주세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-069", "kind": "fault", "suggestion": {"title": "", "date": "2023-03-10"}, "passage": "공연 비자용 초청장, dated 10/03/2023, 초청인은 해외 극단", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-070", "kind": "ok", "suggestion": {"title": "", "date": "2021-10-25"}, "passage": "통신장애가 있던 2021년 10월 25일 점심때 카드결제가 안 되어 장부에 외상으로 달아 두었다.", "expect": []}
+{"id": "blind3-ko3-071", "kind": "ok", "suggestion": {"title": "", "date": "2022-12-16"}, "passage": "연말정산 안내문은 2022년 12월 16일에 전 직원에게 돌렸고 수령 서명도 받았습니다.", "expect": []}
+{"id": "blind3-ko3-072", "kind": "fault", "suggestion": {"title": "", "date": "2020-10-30"}, "passage": "호적등본을 떼어 보니 분가 신고가 1980년 10월 30일에 되어 있더라고요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-073", "kind": "fault", "suggestion": {"title": "", "date": "2024-04-03"}, "passage": "피의자는 술에 취해 기억이 나지 않는다고 진술하면서도 택시비를 낸 사실은 인정하였다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-074", "kind": "fault", "suggestion": {"title": "", "date": "2021-03-09"}, "passage": "점심시간 직후 지게차가 뒤로 움직였고 곧바로 비명이 들렸습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-075", "kind": "fault", "suggestion": {"title": "", "date": "2025-01-10"}, "passage": "해외 숙소 주인 메시지: \"damage reported 10/01/2025, lamp broken\". 저희는 건드린 적 없습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-076", "kind": "fault", "suggestion": {"title": "", "date": "2016-09-12"}, "passage": "중고 요트 매매서류의 Survey date 12/09/2016, 선체 균열 없음이라고 번역됨", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-077", "kind": "fault", "suggestion": {"title": "", "date": "2016-05-26"}, "passage": "묘지 사용료는 2006년 5월 3일에 십 년 치, 2016년 6월 20일에 다시 십 년 치를 냈다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-078", "kind": "fault", "suggestion": {"title": "", "date": "2025-08-10"}, "passage": "구매대행 업체 창고 입고 사진에 스티커가 붙어 있고 거기 10/08/2025 IN이라고 되어 있어요.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-079", "kind": "fault", "suggestion": {"title": "", "date": "2018-11-02"}, "passage": "외국 박물관 대여협정 부록에 condition checked 11/02/2018이라고 기재되어 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-080", "kind": "fault", "suggestion": {"title": "", "date": "2016-12-28"}, "passage": "거래조건: 현금가 십 퍼센트 할인, 카드 수수료 별도, 배송비 착불", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-081", "kind": "fault", "suggestion": {"title": "", "date": "2021-06-11"}, "passage": "국제중재 신청서 접수 확인, Received 11/06/2021, 사건번호 미정", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-082", "kind": "fault", "suggestion": {"title": "", "date": "2022-07-23"}, "passage": "미용실 원장입니다. 손님께서 펌 하신 건 2022년 11월 3일이고 두피 이상은 말씀 없으셨어요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-083", "kind": "ok", "suggestion": {"title": "", "date": "2019-12-09"}, "passage": "사건 당일은 2019년 12월 9일 월요일입니다. 분리수거하는 날이라 기억합니다.", "expect": []}
+{"id": "blind3-ko3-084", "kind": "fault", "suggestion": {"title": "", "date": "2023-10-08"}, "passage": "외국 변호사 시간기록표에서 발췌: 08/10/2023 call with client 0.4h", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-085", "kind": "ok", "suggestion": {"title": "", "date": "2022-03-31"}, "passage": "폐업사실증명\n폐업일 2022년 03월 31일\n업종 음식점\n세무서장", "expect": []}
+{"id": "blind3-ko3-086", "kind": "ok", "suggestion": {"title": "", "date": "2025-12-01"}, "passage": "신규 요금은 2025. 12. 1. 검침분부터 적용됩니다.", "expect": []}
+{"id": "blind3-ko3-087", "kind": "fault", "suggestion": {"title": "", "date": "2023-04-01"}, "passage": "영문 이력서에 입사일을 01/04/2023라고 쓰셨던데 몇 월 며칠인지 확인 바랍니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-088", "kind": "fault", "suggestion": {"title": "", "date": "2025-10-02"}, "passage": "키오스크가 멈추면 전원 코드를 뽑지 말고 옆면의 작은 단추를 길게 누르십시오.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-089", "kind": "ok", "suggestion": {"title": "", "date": "2023-09-26"}, "passage": "2023년 9월 25일 저녁에 다투었고 그 이튿날인 9월 26일 아내가 짐을 싸서 나갔습니다.", "expect": []}
+{"id": "blind3-ko3-090", "kind": "fault", "suggestion": {"title": "", "date": "2016-07-15"}, "passage": "영농조합 법인은 2010년 7월 15일 설립등기를 마쳤다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-091", "kind": "fault", "suggestion": {"title": "", "date": "2023-12-19"}, "passage": "성명, 주소, 연락처를 정자로 기재하고 해당하는 곳에 동그라미를 치십시오.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-092", "kind": "fault", "suggestion": {"title": "", "date": "2023-05-23"}, "passage": "체불임금 내역: 2023년 2월 10일분 120만원, 2023년 3월 10일분 180만원, 2023년 4월 10일분 전액 미지급", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-093", "kind": "ok", "suggestion": {"title": "", "date": "2024-08-16"}, "passage": "선고기일이 2024. 8. 9.에서 2024. 8. 16.으로 변경되었음을 알려 드립니다.", "expect": []}
+{"id": "blind3-ko3-094", "kind": "fault", "suggestion": {"title": "", "date": "2024-08-07"}, "passage": "우리 애는 때린 적 없대요. 밀친 건 맞는데 걔가 먼저 욕했다고 하네요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-095", "kind": "fault", "suggestion": {"title": "", "date": "2023-01-06"}, "passage": "해외여행자보험 청구서류 중 현지 경찰 신고서: \"Date of loss 06/01/2023, item: wallet\"", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-096", "kind": "ok", "suggestion": {"title": "", "date": "2017-08-23"}, "passage": "공탁서 접수 2017년 8월 23일 공탁금 7,500,000원 피공탁자 임대인", "expect": []}
+{"id": "blind3-ko3-097", "kind": "ok", "suggestion": {"title": "", "date": "2021-12-28"}, "passage": "화해권고결정이 2021년 12월 28일 확정되어 더는 다툴 수 없다.", "expect": []}
+{"id": "blind3-ko3-098", "kind": "fault", "suggestion": {"title": "", "date": "2025-11-20"}, "passage": "사무실 이사 견적 두 건 있습니다. 하나는 2025년 10월 21일자, 다른 하나는 2025년 11월 4일자예요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-099", "kind": "fault", "suggestion": {"title": "", "date": "2024-05-08"}, "passage": "당근에 올린 자전거 판 날짜 2024년 10월 27일 맞고요 직거래로 넘겼습니다", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-100", "kind": "fault", "suggestion": {"title": "", "date": "2017-09-05"}, "passage": "해외 산악구조대 출동기록, call-out 05/09/2017 04:20, 부상자 한국인 1명", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-101", "kind": "ok", "suggestion": {"title": "", "date": "2017-11-15"}, "passage": "지진으로 담이 갈라진 날, 곧 2017년 11월 15일부터 그 방은 쓰지 않습니다.", "expect": []}
+{"id": "blind3-ko3-102", "kind": "fault", "suggestion": {"title": "", "date": "2024-09-08"}, "passage": "외국 보험사 손해사정 메모에는 \"site visit 08/09/2024, no one present\"로 기록됨", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-103", "kind": "fault", "suggestion": {"title": "", "date": "2017-10-02"}, "passage": "영문 가족관계 진술서(affidavit)의 서명일은 02/10/2017이고 공증인 이름은 흐려서 읽을 수 없다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-104", "kind": "fault", "suggestion": {"title": "", "date": "2024-11-05"}, "passage": "수출용 냉동창고 온도기록지 출력물 START 05/11/2024 00:00 SET -20C", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-105", "kind": "ok", "suggestion": {"title": "", "date": "2020-02-13"}, "passage": "확진자 동선 문의가 많은데 저희 식당은 20년 2월 13일 하루 소독하고 다시 열었습니다.", "expect": []}
+{"id": "blind3-ko3-106", "kind": "ok", "suggestion": {"title": "", "date": "2017-05-09"}, "passage": "대통령 선거가 있던 2017년 5월 9일에는 식당 문을 닫았습니다.", "expect": []}
+{"id": "blind3-ko3-107", "kind": "ok", "suggestion": {"title": "", "date": "2016-05-31"}, "passage": "종합소득세 납부영수증, 납부일 2016년 5월 31일, 수납인 날인", "expect": []}
+{"id": "blind3-ko3-108", "kind": "fault", "suggestion": {"title": "", "date": "2019-06-01"}, "passage": "영문 차용증(IOU): I owe Park 3,000, 01/06/2019. 서명은 알파벳 첫 글자뿐임", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-109", "kind": "fault", "suggestion": {"title": "", "date": "2022-07-06"}, "passage": "스캔 파일 속성에 Created: 06/07/2022 09:31로 나오나 컴퓨터 언어설정은 확인되지 않음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-110", "kind": "fault", "suggestion": {"title": "", "date": "2023-04-05"}, "passage": "하자담보책임기간은 인도일부터 2년으로 하되 방수는 5년으로 한다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-111", "kind": "fault", "suggestion": {"title": "", "date": "2023-08-12"}, "passage": "혈통서(수입견)\nWhelped 12/08/2023\nSex: F\nCoat: fawn\n번식자 서명 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-112", "kind": "fault", "suggestion": {"title": "", "date": "2021-07-27"}, "passage": "굴삭기 할부금 완납증명 2020년 7월 27일 캐피탈 고객지원팀", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-113", "kind": "fault", "suggestion": {"title": "", "date": "2025-06-07"}, "passage": "신용장 개설 통지\nDate of issue: 07/06/2025\n개설은행 외국계\n금액은 별지 참조", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-114", "kind": "fault", "suggestion": {"title": "", "date": "2025-01-23"}, "passage": "화물차 운행기록: 24.12.18 광양, 24.12.26 평택, 25.01.06 군산", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-115", "kind": "fault", "suggestion": {"title": "", "date": "2021-10-14"}, "passage": "위임장\n본인은 아래 사람에게 인감증명서 발급에 관한 모든 권한을 위임합니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-116", "kind": "fault", "suggestion": {"title": "", "date": "2019-03-06"}, "passage": "업체 이름이 지워진 외국 수리 태그에 06/03/2019 repaired라고 되어 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-117", "kind": "fault", "suggestion": {"title": "", "date": "2024-07-26"}, "passage": "혈액투석 받으신 날은 2024년 7월 1일, 7월 3일, 7월 5일, 7월 8일입니다. 보호자 동행 안 하셨어요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-118", "kind": "fault", "suggestion": {"title": "", "date": "2018-02-26"}, "passage": "분양계약 해제 통보는 2017. 9. 18. 문자메시지로 받았고 서면은 오지 않았습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-119", "kind": "fault", "suggestion": {"title": "", "date": "2018-04-10"}, "passage": "기술도입계약 부속서 B, Rev. 10/04/2018, 기술료 산정표 포함", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-120", "kind": "ok", "suggestion": {"title": "", "date": "2021-07-08"}, "passage": "원고 대리인은 2021. 6. 24. 및 같은 해 7. 8. 준비서면을 냈다.", "expect": []}
+{"id": "blind3-ko3-121", "kind": "fault", "suggestion": {"title": "", "date": "2024-12-09"}, "passage": "김장 품앗이 온 사람들 단체사진, 찍은 날 2024년 12월 19일", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-122", "kind": "fault", "suggestion": {"title": "", "date": "2025-04-09"}, "passage": "외국 본사 인사팀의 해고 통보 메일: \"Your last working day is 09/04/2025.\"", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-123", "kind": "fault", "suggestion": {"title": "", "date": "2025-01-14"}, "passage": "2024년 겨울방학 때 학원을 끊었고 개학하고 나서는 연락한 적 없어요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-124", "kind": "fault", "suggestion": {"title": "", "date": "2020-11-26"}, "passage": "장례식장 빈소 사용 확인서 / 입실 2020. 11. 16. / 3호실", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-125", "kind": "fault", "suggestion": {"title": "", "date": "2024-01-04"}, "passage": "직장 내 괴롭힘 신고서 접수: 2023년 1월 4일, 인사팀 수령", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-126", "kind": "fault", "suggestion": {"title": "", "date": "2020-12-01"}, "passage": "외국 제조사의 리콜 안내문에는 \"units made after 12/01/2020\"이라고 쓰여 있다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-127", "kind": "ok", "suggestion": {"title": "", "date": "2025-02-07"}, "passage": "발신: 총무과 / 시행 2025. 2. 7. / 수신: 각 동 주민센터 / 제목: 제설제 배부", "expect": []}
+{"id": "blind3-ko3-128", "kind": "fault", "suggestion": {"title": "", "date": "2019-08-06"}, "passage": "이혼 조정이 성립된 날짜는 2018. 8. 6.이고 양육비는 그 다음 달부터 받기로 했습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-129", "kind": "fault", "suggestion": {"title": "", "date": "2019-10-02"}, "passage": "며칠 전부터 냉장고 소리가 커졌어요. 요즘은 잠을 못 잘 정도예요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-130", "kind": "fault", "suggestion": {"title": "", "date": "2021-10-09"}, "passage": "해외 직원 근태표에 Leave from 09/10/2021이라고 기재, 복귀일은 공란", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-131", "kind": "fault", "suggestion": {"title": "", "date": "2023-02-28"}, "passage": "정기예금 가입 2022-02-22, 만기 2023-02-22, 자동재예치 아님", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-132", "kind": "ok", "suggestion": {"title": "", "date": "2024-09-27"}, "passage": "저당권설정계약서 작성일: 2024 년 9 월 27 일 채무자란 도장 흐림", "expect": []}
+{"id": "blind3-ko3-133", "kind": "ok", "suggestion": {"title": "", "date": "2024-10-02"}, "passage": "임시공휴일 다음 날인 2024년 10월 2일에 출근하니 책상이 치워져 있었습니다.", "expect": []}
+{"id": "blind3-ko3-134", "kind": "fault", "suggestion": {"title": "", "date": "2021-11-05"}, "passage": "가게가 어려워진 것은 2020년 무렵부터이고 직원은 그때 다 내보냈습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-135", "kind": "ok", "suggestion": {"title": "", "date": "2020-01-20"}, "passage": "개통일 2020-01-20, 요금제 변경 없음, 명의자 본인 확인 완료", "expect": []}
+{"id": "blind3-ko3-136", "kind": "ok", "suggestion": {"title": "", "date": "2020-12-11"}, "passage": "2020년 12월 중 야근한 날: 4일, 11일, 18일. 수당은 하나도 안 나왔어요.", "expect": []}
+{"id": "blind3-ko3-137", "kind": "fault", "suggestion": {"title": "", "date": "2016-10-04"}, "passage": "등기필증 여백에 '2015년 5월 11일 잔금 완납'이라는 연필 글씨가 있다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-138", "kind": "ok", "suggestion": {"title": "", "date": "2019-05-24"}, "passage": "매매대금 2,300만원을 2019. 5. 24. 수표로 받았음을 확인함. 매도인", "expect": []}
+{"id": "blind3-ko3-139", "kind": "ok", "suggestion": {"title": "", "date": "2020-08-16"}, "passage": "호우 피해 접수대장 2020년\n8월 15일 축사 침수\n8월 16일 농로 유실\n8월 17일 해당 없음", "expect": []}
+{"id": "blind3-ko3-140", "kind": "fault", "suggestion": {"title": "", "date": "2020-11-07"}, "passage": "해외 공연장 대관계약 제3조, load-in 07/11/2020 at 08:00, 취소수수료 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-141", "kind": "fault", "suggestion": {"title": "", "date": "2016-02-05"}, "passage": "수입 의료기기 라벨 Sterilized 05/02/2016, 일회용, 재사용 금지", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-142", "kind": "fault", "suggestion": {"title": "", "date": "2016-07-05"}, "passage": "외국 은행 거래명세 가운데 \"05/07/2016 CASH WITHDRAWAL 900.00\" 한 줄에 형광펜 표시가 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-143", "kind": "fault", "suggestion": {"title": "", "date": "2018-06-02"}, "passage": "외국 세관 압수물 목록 Seized 02/06/2018, watches 14 ea", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-144", "kind": "fault", "suggestion": {"title": "", "date": "2023-12-06"}, "passage": "진술서 정정합니다. 2023년 11월 9일이라고 썼으나 2023년 11월 14일이 맞습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-145", "kind": "fault", "suggestion": {"title": "", "date": "2023-07-08"}, "passage": "다국적 회사 내부감사 양식: Interview held 07/08/2023, 배석자 없음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-146", "kind": "fault", "suggestion": {"title": "", "date": "2022-10-12"}, "passage": "선박 기관일지 영문 기재: 12/10/2022 main engine stopped 25 min", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-147", "kind": "fault", "suggestion": {"title": "", "date": "2020-03-24"}, "passage": "조합장 선거는 2020년 2월 21일 공고하고 2020년 3월 12일 투표하였으며 2020년 3월 13일 당선인을 확정하였다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-148", "kind": "fault", "suggestion": {"title": "", "date": "2023-12-02"}, "passage": "현지 공장 검사보고서\nInspected: 02/12/2023\nDefects: 3 of 200\n검사원 서명", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-149", "kind": "fault", "suggestion": {"title": "", "date": "2016-03-11"}, "passage": "외국 대학 졸업증명서 발급일란에 11/03/2016로 인쇄되어 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-150", "kind": "ok", "suggestion": {"title": "", "date": "2018-01-31"}, "passage": "월식 보던 밤이 2018년 1월 31일이었는데 그때 옥상 문은 열려 있었어요.", "expect": []}
+{"id": "blind3-ko3-151", "kind": "ok", "suggestion": {"title": "", "date": "2023-06-05"}, "passage": "비파괴검사 필름 식별표: 배관 L-12, 촬영 2023. 06. 05., 판정 합격", "expect": []}
+{"id": "blind3-ko3-152", "kind": "fault", "suggestion": {"title": "", "date": "2020-09-03"}, "passage": "골프채 정품 카드에 Sold 03/09/2020이라 되어 있고 판매점은 해외 매장입니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-153", "kind": "fault", "suggestion": {"title": "", "date": "2021-01-25"}, "passage": "폭설로 비닐이 주저앉은 날짜는 2021년 1월 15일로 면사무소 피해대장에 올라 있다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-154", "kind": "fault", "suggestion": {"title": "", "date": "2020-04-08"}, "passage": "항공화물운송장 사본, Executed on 08/04/2020, 품명 기계부품, 2 PCS", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-155", "kind": "fault", "suggestion": {"title": "", "date": "2017-05-18"}, "passage": "공소시효가 언제 끝나는지는 마지막 행위가 언제였는지에 달려 있다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-156", "kind": "ok", "suggestion": {"title": "", "date": "2022-10-31"}, "passage": "축제 안전요원 근무기간: 2022년 10월 29일부터 31일까지, 일당 12만원", "expect": []}
+{"id": "blind3-ko3-157", "kind": "fault", "suggestion": {"title": "", "date": "2024-11-21"}, "passage": "학교폭력대책심의위원회 개최 통지: 2024년 7월 9일 15시, 교육지원청 소회의실", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-158", "kind": "fault", "suggestion": {"title": "", "date": "2020-12-04"}, "passage": "기계식주차장 고장이력 20/08/13 센서, 20/09/21 체인, 20/11/17 턴테이블", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-159", "kind": "fault", "suggestion": {"title": "", "date": "2023-11-23"}, "passage": "정수기 렌탈 약정 시작일: 2020-11-23 / 방문관리 포함 / 월 32,900원", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-160", "kind": "fault", "suggestion": {"title": "", "date": "2022-01-11"}, "passage": "계약금 21.11.25 / 중도금 21.12.20 / 잔금 22.02.18 (영수증 각 1부씩 받을 것)", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-161", "kind": "fault", "suggestion": {"title": "", "date": "2021-04-07"}, "passage": "자가격리 시작 2021년 3월 15일, 해제 2021년 3월 29일. 담당 공무원 전화 매일 받음.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-162", "kind": "ok", "suggestion": {"title": "", "date": "2024-11-14"}, "passage": "수능 날인 2024년 11월 14일 아침, 시험장 앞 도로에서 접촉사고가 났습니다.", "expect": []}
+{"id": "blind3-ko3-163", "kind": "ok", "suggestion": {"title": "", "date": "2023-02-14"}, "passage": "졸업앨범비 환불 2023년 2월 14일 완료, 학부모 계좌로 입금", "expect": []}
+{"id": "blind3-ko3-164", "kind": "fault", "suggestion": {"title": "", "date": "2017-10-17"}, "passage": "형수님, 어머님 약값은 제가 낼 테니 병원만 좀 모시고 가 주세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-165", "kind": "fault", "suggestion": {"title": "", "date": "2022-11-09"}, "passage": "도서관 앞 은행나무가 쓰러진 2019년 11월 9일 이후 그 자리에는 의자를 놓았다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-166", "kind": "fault", "suggestion": {"title": "", "date": "2025-04-15"}, "passage": "과외 수업일지\n2025.3.4 함수\n2025.3.11 함수 복습\n2025.3.18 미분\n선생님 확인", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-167", "kind": "fault", "suggestion": {"title": "", "date": "2020-05-06"}, "passage": "증인신문사항 7. 증인은 피고가 도장을 찍는 모습을 직접 보았나요?", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-168", "kind": "fault", "suggestion": {"title": "", "date": "2024-10-08"}, "passage": "한약 지은 날 23.10.8. 스무 첩. 아침저녁 식후.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-169", "kind": "ok", "suggestion": {"title": "", "date": "2025-10-14"}, "passage": "피부과 레이저 3회차 25.10.14. 붉은기 조금, 연고 드림", "expect": []}
+{"id": "blind3-ko3-170", "kind": "ok", "suggestion": {"title": "", "date": "2021-08-31"}, "passage": "구독 해지 처리되었습니다. 이용 종료일은 2021년 8월 31일이며 그때까지는 보실 수 있어요.", "expect": []}
+{"id": "blind3-ko3-171", "kind": "fault", "suggestion": {"title": "", "date": "2020-06-01"}, "passage": "번역 의뢰서\n원문: 영문 진단서 1장\n원문상 날짜: 06/01/2020\n날짜 표기는 의뢰인에게 확인할 것", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-172", "kind": "fault", "suggestion": {"title": "", "date": "2016-01-22"}, "passage": "특허등록원부에 존속기간 만료일이 2031년 8월 14일로 올라 있음", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-173", "kind": "fault", "suggestion": {"title": "", "date": "2020-08-05"}, "passage": "초등학교 이학년 때 이사 와서 군대 갈 때까지 그 집에 살았습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-174", "kind": "ok", "suggestion": {"title": "", "date": "2025-09-05"}, "passage": "단체대화방 공지 2025년 9월 5일: 운동회 천막 자원봉사 구합니다, 김밥 드려요", "expect": []}
+{"id": "blind3-ko3-175", "kind": "fault", "suggestion": {"title": "", "date": "2017-06-20"}, "passage": "막걸리 두 병, 파전 하나, 도토리묵 하나. 외상. 이장님 앞으로.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-176", "kind": "fault", "suggestion": {"title": "", "date": "2024-05-02"}, "passage": "아포스티유 증명서 5번 칸(발급일)에 02/05/2024라고 되어 있습니다. 발급국 표시는 스캔이 잘려 안 보입니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-177", "kind": "fault", "suggestion": {"title": "", "date": "2022-05-16"}, "passage": "저희 교회 증축헌금 장부를 보면 2021년 3월 7일에 집사님 이름으로 백만원이 적혀 있습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-178", "kind": "fault", "suggestion": {"title": "", "date": "2020-04-14"}, "passage": "드론으로 찍은 산비탈 사진입니다. 촬영일은 2020년 4월 24일, 비 온 직후였습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-179", "kind": "fault", "suggestion": {"title": "", "date": "2021-09-05"}, "passage": "아이 돌봄 선생님이 처음 오신 날이 2021년 9월 15일이라 그 전 일은 모르세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-180", "kind": "fault", "suggestion": {"title": "", "date": "2023-08-26"}, "passage": "전세보증금 반환 내용증명\n발신 2022. 12. 9.\n본 서면 도달 즉시 보증금 1억 2천만원을 반환하여 주시기 바랍니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-181", "kind": "fault", "suggestion": {"title": "", "date": "2019-07-12"}, "passage": "재외국민 의뢰인이 보낸 엽서에는 12/07/2019, \"아버지 땅 문제 부탁합니다\"라고 쓰여 있었다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-182", "kind": "fault", "suggestion": {"title": "", "date": "2025-03-29"}, "passage": "배달대행 계약은 2023년 6월 24일에 맺었고 오토바이는 회사에서 빌려주었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-183", "kind": "ok", "suggestion": {"title": "", "date": "2017-02-03"}, "passage": "채권양도 통지서가 2017. 2. 3. 도달한 사실은 다툼이 없다.", "expect": []}
+{"id": "blind3-ko3-184", "kind": "fault", "suggestion": {"title": "", "date": "2018-03-30"}, "passage": "도면상 방화문이 있어야 할 자리에 합판이 대어져 있었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-185", "kind": "fault", "suggestion": {"title": "", "date": "2025-07-17"}, "passage": "헌법재판소 앞 집회 신고는 2024년 7월 17일자로 되어 있고 인원은 50명이다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-186", "kind": "fault", "suggestion": {"title": "", "date": "2025-05-01"}, "passage": "외국 투자자가 투자확약서(LOI)에 01/05/2025로 날짜를 쓰고 팩스로 보냄", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-187", "kind": "fault", "suggestion": {"title": "", "date": "2019-04-10"}, "passage": "모내기 끝나고 품삯을 주기로 했는데 가을걷이가 다 되도록 소식이 없었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-188", "kind": "fault", "suggestion": {"title": "", "date": "2017-01-18"}, "passage": "사채업자에게 2016년 10월 6일 삼백, 2016년 12월 2일 이백을 갚았다는 영수증 두 장", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-189", "kind": "fault", "suggestion": {"title": "", "date": "2024-01-08"}, "passage": "외국인 배우자의 미혼증명서, issued 01/08/2024, 번역공증 필요", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-190", "kind": "fault", "suggestion": {"title": "", "date": "2023-10-11"}, "passage": "대리운전 기사 배정 완료 알림, 2024년 4월 6일 23:48, 출발지 회식 장소 앞", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-191", "kind": "ok", "suggestion": {"title": "", "date": "2024-04-11"}, "passage": "제 진술은 이렇습니다. 2024년 4월 10일 투표하고, 그 다음 날인 4월 11일 부산으로 내려갔습니다.", "expect": []}
+{"id": "blind3-ko3-192", "kind": "fault", "suggestion": {"title": "", "date": "2023-01-03"}, "passage": "업무용 노트북 지급대장\n지급 2022.01.03\n반납란 비어 있음", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-193", "kind": "ok", "suggestion": {"title": "", "date": "2017-07-21"}, "passage": "2017년 07월 21일 14시 05분 현장도착, 문 잠김, 신고자 연락 안 됨 (지구대 근무일지)", "expect": []}
+{"id": "blind3-ko3-194", "kind": "fault", "suggestion": {"title": "", "date": "2017-12-21"}, "passage": "택시 블랙박스 영상의 화면 표시는 2017년 12월 12일이고 소리는 녹음되지 않았다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-195", "kind": "fault", "suggestion": {"title": "", "date": "2021-02-04"}, "passage": "외국 헬스장 자동결제 해지 확인서 cancelled 02/04/2021", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-196", "kind": "fault", "suggestion": {"title": "", "date": "2023-06-01"}, "passage": "사장님 떡볶이에서 머리카락 나왔어요. 사진 보내 드릴 테니 환불해 주세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-197", "kind": "fault", "suggestion": {"title": "", "date": "2025-05-28"}, "passage": "도장 보수공사 하자보증서\n발행 2024년 5월 28일\n보증내용 외벽 균열", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-198", "kind": "fault", "suggestion": {"title": "", "date": "2022-12-03"}, "passage": "비트코인 지갑 메모장에 \"sent 03/12/2022 to J\" 이렇게 써 놨더라구요", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-199", "kind": "ok", "suggestion": {"title": "", "date": "2019-04-05"}, "passage": "식목일이던 2019년 4월 5일에 옮겨 심은 소나무가 말라 죽었습니다.", "expect": []}
+{"id": "blind3-ko3-200", "kind": "fault", "suggestion": {"title": "", "date": "2018-12-07"}, "passage": "외국 선박회사 도착통지(Arrival Notice) ETA 07/12/2018, 창고료 별도", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-201", "kind": "fault", "suggestion": {"title": "", "date": "2017-08-09"}, "passage": "할머니는 새벽 네 시면 일어나 두부를 쑤셨고 우리는 해 뜰 때쯤 밥을 먹었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-202", "kind": "fault", "suggestion": {"title": "", "date": "2022-03-02"}, "passage": "유치원 입학식 사진 뒤에 '2021. 3. 2. 해님반'이라고 쓰여 있네요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-203", "kind": "ok", "suggestion": {"title": "", "date": "2022-06-13"}, "passage": "월요일 새벽 2022.06.13 04:50 기계실 침수 경보, 펌프 수동 가동", "expect": []}
+{"id": "blind3-ko3-204", "kind": "fault", "suggestion": {"title": "", "date": "2018-06-28"}, "passage": "1990년대에 지은 건물이라 설계도가 남아 있지 않습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-205", "kind": "fault", "suggestion": {"title": "", "date": "2021-08-24"}, "passage": "가압류 2019. 10. 2., 압류 2020. 5. 27., 경매개시결정 2021. 1. 13.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-206", "kind": "fault", "suggestion": {"title": "", "date": "2017-04-08"}, "passage": "와인 경매 낙찰서 Lot 88, 08/04/2017, 보관료 구매자 부담", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-207", "kind": "fault", "suggestion": {"title": "", "date": "2021-02-17"}, "passage": "벌초하러 갔더니 봉분 앞에 말뚝이 박혀 있었습니다. 그게 2020년 9월 26일입니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-208", "kind": "fault", "suggestion": {"title": "", "date": "2018-08-11"}, "passage": "외국 법원 결정문 첫 장의 Filed 11/08/2018 도장 외에는 날짜를 알 수 있는 기재가 없다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-209", "kind": "fault", "suggestion": {"title": "", "date": "2018-12-20"}, "passage": "연탄가스 사고가 난 겨울, 정확히는 1988년 12월 20일에 형을 잃었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-210", "kind": "fault", "suggestion": {"title": "", "date": "2018-01-03"}, "passage": "외국 관공서의 출생증명서 Date registered 03/01/2018, 아이 이름 철자가 여권과 다름", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-211", "kind": "fault", "suggestion": {"title": "", "date": "2024-03-07"}, "passage": "태양광 발전량 이상 알림이 처음 뜬 건 2024년 3월 17일 아침이었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-212", "kind": "fault", "suggestion": {"title": "", "date": "2022-05-04"}, "passage": "비밀유지계약(NDA) 영문본의 Effective Date는 04/05/2022이고 국문본에는 날짜가 비어 있다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-213", "kind": "fault", "suggestion": {"title": "", "date": "2016-08-02"}, "passage": "교통사고사실확인원에 발생일시가 2016년 8월 20일 18시 10분으로 나옵니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-214", "kind": "fault", "suggestion": {"title": "", "date": "2017-06-09"}, "passage": "외국어로 된 유언장 사본에 06/09/2017이 있고 증인 두 사람의 서명이 이어진다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-215", "kind": "fault", "suggestion": {"title": "", "date": "2024-07-11"}, "passage": "2024년 7월분 관리비에는 옥상 청소비가 포함되어 있습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-216", "kind": "fault", "suggestion": {"title": "", "date": "2019-07-30"}, "passage": "공동현관 비밀번호 바꿨습니다. 새 번호는 관리실로 직접 오셔서 물어보세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-217", "kind": "fault", "suggestion": {"title": "", "date": "2023-02-15"}, "passage": "임금은 매월 말일 마감하여 다음 달 초에 준다고 들었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-218", "kind": "fault", "suggestion": {"title": "", "date": "2022-03-01"}, "passage": "게임회사 해외 서버 제재 통지: \"Account suspended 01/03/2022\". 이의신청 기한은 안 나옴", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-219", "kind": "fault", "suggestion": {"title": "", "date": "2020-01-07"}, "passage": "병적증명서: 입대 1998년 3월 17일, 만기전역, 계급 병장", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-220", "kind": "fault", "suggestion": {"title": "", "date": "2024-07-01"}, "passage": "번역자 주: 원문의 \"07/01/2024\"는 월과 일 순서를 알 수 없어 그대로 옮겼음.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-221", "kind": "fault", "suggestion": {"title": "", "date": "2022-04-12"}, "passage": "지붕개량 보조금 교부결정 통지, 2023. 4. 12. 면장", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-222", "kind": "fault", "suggestion": {"title": "", "date": "2017-03-06"}, "passage": "소장부본 송달 2017. 3. 16. 수령인 동거인(처)", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-223", "kind": "fault", "suggestion": {"title": "", "date": "2017-07-04"}, "passage": "농협 조합원 가입신청서가 접수된 것은 2016년 11월 28일이다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-224", "kind": "fault", "suggestion": {"title": "", "date": "2020-06-24"}, "passage": "고소인은 2020년 10월 19일 고소장을 냈다가 다음 해에 취하하였다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-225", "kind": "fault", "suggestion": {"title": "", "date": "2019-11-28"}, "passage": "사주단자 봉투에 적힌 날은 서기 1974년 4월 23일이었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-226", "kind": "fault", "suggestion": {"title": "", "date": "2019-01-09"}, "passage": "미술품 감정서 뒷면에 외국 화랑이 09/01/2019라고 적고 도장을 찍었다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-227", "kind": "ok", "suggestion": {"title": "", "date": "2020-10-05"}, "passage": "기안일자 20201005 문서명 분실 신분증 재발급 요청", "expect": []}
+{"id": "blind3-ko3-228", "kind": "fault", "suggestion": {"title": "", "date": "2019-05-07"}, "passage": "주민등록초본(말소자)\n전출 2018-04-30\n이후 주소변동 사항 없음", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-229", "kind": "fault", "suggestion": {"title": "", "date": "2021-01-04"}, "passage": "외주 개발자 청구 메모에 \"work done 04/01/2021, 5h\"라고 되어 있는데 시간당 단가는 없음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-230", "kind": "fault", "suggestion": {"title": "", "date": "2024-06-07"}, "passage": "지방노동위원회 심문회의는 2024년 6월 17일 14시에 열립니다. 신분증을 지참하세요.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-231", "kind": "fault", "suggestion": {"title": "", "date": "2019-05-11"}, "passage": "특허 사용권 계약 영문 표지에 'Execution copy 11/05/2019'라고 되어 있다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-232", "kind": "ok", "suggestion": {"title": "", "date": "2023-03-15"}, "passage": "23-03-15 수 맑음. 감자 심음. 품삯 두 사람 이십만원.", "expect": []}
+{"id": "blind3-ko3-233", "kind": "fault", "suggestion": {"title": "", "date": "2022-04-03"}, "passage": "해외 부동산 임대 종료 확인 메일, vacated 03/04/2022, 보증금 공제 항목 네 가지", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-234", "kind": "fault", "suggestion": {"title": "", "date": "2021-08-02"}, "passage": "유학원에서 받은 등록금 납입 확인: paid 08/02/2021, 환불 규정은 뒷면", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-235", "kind": "fault", "suggestion": {"title": "", "date": "2020-02-25"}, "passage": "결혼 초에는 사이가 좋았으나 둘째가 태어난 다음부터 다툼이 잦아졌다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-236", "kind": "fault", "suggestion": {"title": "", "date": "2024-02-13"}, "passage": "이 집은 장마철만 되면 부엌 쪽 벽지가 들뜹니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-237", "kind": "fault", "suggestion": {"title": "", "date": "2020-02-11"}, "passage": "도메인 등록 확인 화면을 캡처해 두었습니다. Created 11/02/2020, 등록기관은 해외업체.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-238", "kind": "fault", "suggestion": {"title": "", "date": "2024-09-13"}, "passage": "보이스피싱 피해 신고 접수증, 접수일자 2025-02-08, 피해액 870만원", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-239", "kind": "fault", "suggestion": {"title": "", "date": "2024-02-12"}, "passage": "외국 약사가 쓴 복약 안내에 start 12/02/2024 one tablet daily라고 되어 있습니다.", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-240", "kind": "fault", "suggestion": {"title": "", "date": "2025-03-04"}, "passage": "외국인 근로자 숙소 벽에 'gas check 04/03/2025'라고 써 놓은 종이가 붙어 있음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-241", "kind": "ok", "suggestion": {"title": "", "date": "2018-10-02"}, "passage": "임야대장 등본 발급 2018년 10월 02일 민원24", "expect": []}
+{"id": "blind3-ko3-242", "kind": "ok", "suggestion": {"title": "", "date": "2018-07-13"}, "passage": "18.7.13(금) 야간조 인원 셋, 프레스 2호기 소음 심함, 반장에게 보고", "expect": []}
+{"id": "blind3-ko3-243", "kind": "fault", "suggestion": {"title": "", "date": "2025-02-08"}, "passage": "해외 거래소 거래내역 csv 첫 줄: 02/08/2025,SELL,0.35 나머지 줄은 깨져서 안 열림", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-244", "kind": "fault", "suggestion": {"title": "", "date": "2018-11-09"}, "passage": "형은 2018년 8월 27일에, 누나는 2018년 9월 4일에 상속포기 신고를 하였다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-245", "kind": "fault", "suggestion": {"title": "", "date": "2018-07-05"}, "passage": "경비원은 2018년 6월 7일 밤과 2018년 6월 21일 새벽에 같은 차를 보았다고 말했다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-246", "kind": "fault", "suggestion": {"title": "", "date": "2019-02-19"}, "passage": "수목장 계약자는 큰아들이고 계약일은 2017년 2월 19일로 확인됩니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-247", "kind": "fault", "suggestion": {"title": "", "date": "2022-12-13"}, "passage": "2022년산 햅쌀 20kg 열 포대, 도정한 지 얼마 안 된 것", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-248", "kind": "fault", "suggestion": {"title": "", "date": "2022-10-07"}, "passage": "치킨집 위생점검은 2022년 4월 26일, 2022년 6월 15일 두 번 있었고 모두 지적사항이 없었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-249", "kind": "fault", "suggestion": {"title": "", "date": "2019-10-21"}, "passage": "고시원 총무가 방을 비워 달라고 말한 날은 2019년 10월 12일이었다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-250", "kind": "ok", "suggestion": {"title": "", "date": "2021-05-06"}, "passage": "2021. 5. 7.자 경위서에 \"어제 오후 창고 문을 잠그지 않고 퇴근하였다\"고 자백함", "expect": []}
+{"id": "blind3-ko3-251", "kind": "fault", "suggestion": {"title": "", "date": "2025-07-03"}, "passage": "온라인 강의 사이트 수료증 Completed 07/03/2025 이수시간 12시간", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-252", "kind": "fault", "suggestion": {"title": "", "date": "2020-10-04"}, "passage": "가상서버 접속기록 화면 | last login 10/04/2020 22:41 | 사용자 admin2", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-253", "kind": "fault", "suggestion": {"title": "", "date": "2023-06-10"}, "passage": "외국 거래처 메일 원문: \"On 10/06/2023 you accepted our revised price.\" 우리 쪽 답장은 못 찾음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-254", "kind": "fault", "suggestion": {"title": "", "date": "2021-12-08"}, "passage": "물질안전보건자료(수입 세척제) Revision date: 12/08/2021, 국문 요약 없음", "expect": ["date_two_ways"]}
+{"id": "blind3-ko3-255", "kind": "ok", "suggestion": {"title": "", "date": "2022-08-19"}, "passage": "전세계약서 특약\n잔금일은 2022년 8월 19일로 하고 등기부에 변동이 없어야 한다.", "expect": []}
+{"id": "blind3-ko3-256", "kind": "fault", "suggestion": {"title": "", "date": "2019-12-24"}, "passage": "차량 하부 부식 심함, 엔진오일 누유, 타이어 마모 한계 초과. 매입 불가.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-257", "kind": "fault", "suggestion": {"title": "", "date": "2025-04-24"}, "passage": "본 메일은 발신전용입니다. 문의사항은 고객센터 누리집을 이용해 주시기 바랍니다.", "expect": ["date_not_in_words"]}
+{"id": "blind3-ko3-258", "kind": "ok", "suggestion": {"title": "", "date": "2023-11-10"}, "passage": "의원면직 처분은 2023년 11월 10일 00시부로 효력이 생긴다.", "expect": []}
+{"id": "blind3-ko3-259", "kind": "ok", "suggestion": {"title": "", "date": "2016-04-15"}, "passage": "배 사진 세 장은 모두 2016년 4월 15일에 찍은 것이며 휴대전화 원본이 남아 있습니다.", "expect": []}
+{"id": "blind3-ko3-260", "kind": "ok", "suggestion": {"title": "", "date": "2021-04-21"}, "passage": "치매안심센터 상담기록 (2021년 4월 21일, 수요일) 날짜와 요일을 묻자 모두 맞게 답함", "expect": []}

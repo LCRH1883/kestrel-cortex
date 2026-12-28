@@ -1,6 +1,7 @@
 """Bounded, read-only comparison of two explicitly selected text readings."""
 
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -68,6 +69,15 @@ def passages(run, kind, *, limit=MAX_UNITS):
                 return out, True
             out.append(Passage(part, pk, order, page if pdf else hint, line if pdf else None, origin == "ocr"))
     return out, limited
+
+
+def shingles(passages):
+    """Distinct five-word runs within a passage. Never join separately cited sections."""
+    result = set()
+    for text in passages:
+        words = re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
+        result.update(tuple(words[i:i + 5]) for i in range(len(words) - 4))
+    return result
 
 
 def overlap(left, right):

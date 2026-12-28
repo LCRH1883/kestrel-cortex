@@ -1,6 +1,7 @@
 // Reader model for non-PDF sources (server/extraction/api.py `reader`).
 
 import { api, type RunSummary } from "@caseorg/api-client/api";
+import { readerPin, type ReaderPin } from "./readerPins";
 
 export interface CsvOptions {
   encoding: "auto" | "utf-8" | "utf-16" | "cp949" | "cp1252";
@@ -8,7 +9,7 @@ export interface CsvOptions {
   quoting?: "double" | "single" | "none";
 }
 
-export type SheetPin = { anchor: number } | { row: number };
+export type { SheetPin } from "./readerPins";
 export type HiddenGroup = "rows" | "columns" | "sheets" | "very_hidden";
 export type WorkbookCounts = Record<HiddenGroup, number>;
 
@@ -40,6 +41,7 @@ export interface ReaderModel {
   label: string;
   version: number;
   kind: string;
+  reader_kind?: string;
   kind_help: string;
   original_name: string;
   media_type: string;
@@ -88,7 +90,6 @@ export interface ReaderModel {
   } | null;
 }
 
-type ReaderPin = SheetPin | { reading: number };
 
 export function readerModel(code: string, label: string, v: number, pin?: ReaderPin) {
   const suffix = !pin ? "" : "reading" in pin ? `?reading=${pin.reading}` : "anchor" in pin ? `?anchor=${pin.anchor}` : `?row=${pin.row}`;
@@ -97,8 +98,7 @@ export function readerModel(code: string, label: string, v: number, pin?: Reader
 
 /** The main reader and the embedded viewer must share the same pinned generation. */
 export function readerQuery(code: string, label: string, v: number, kind?: string, anchor?: number, row?: number, reading?: number) {
-  const sheet = kind === "xlsx" || kind === "csv";
-  const pin: ReaderPin | undefined = reading ? { reading } : !sheet ? undefined : anchor ? { anchor } : row ? { row } : undefined;
+  const pin = readerPin(kind, anchor, row, reading);
   return {
     queryKey: pin ? ["reader", code, label, v, pin] : ["reader", code, label, v],
     queryFn: () => readerModel(code, label, v, pin),

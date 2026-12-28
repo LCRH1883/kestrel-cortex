@@ -45,6 +45,17 @@ export function caseRoleSummary(roles: RoleWords[], caseCode?: string): string {
   return labels.join(", ");
 }
 
+/** The quiet line under a name: a title, who they act for, their firm, and a state other than settled. */
+export function roleNotes(roles: (RoleWords & { title?: string; firm?: string; acts_for?: string[] })[]): string {
+  const notes = roles.flatMap((r) => [
+    r.title ?? "",
+    r.acts_for?.length ? `Acts for ${r.acts_for.join(", ")}` : "",
+    r.firm ?? "",
+    r.status === "proposed" || r.status === "removed" ? r.status_label : r.is_current ? "" : "Earlier",
+  ]).filter(Boolean);
+  return [...new Set(notes)].join(" · ");
+}
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-CA")} ${n === 1 ? one : many}`;
 
 /** "named 3 times, 2 more to review" · "2 possible names to review" · "" when there are none. */

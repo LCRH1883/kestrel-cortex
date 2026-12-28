@@ -1,0 +1,233 @@
+= k1001 holdout cross
+T | 도예 수업 대기자 중 맨 앞에 있던 사람이 저녁 반에 등록했다.
+P | report | synthetic author | 2026-02-11 | 오늘 처리한 저녁 반 등록 명단에 이가람 씨를 추가했어요. 수강료도 전액 들어왔습니다.
+P | letter | synthetic author | 2026-02-11 | 도예 강좌에 자리가 나면 이가람 씨에게 제일 먼저 연락해 주세요. 그다음 순서는 문채원 씨입니다. 대기자는 한 반에만 등록할 수 있어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 처리한 오후 반 등록 명단에 이가람 씨를 추가했어요. 수강료도 전액 들어왔습니다.
+
+= k1002 holdout cross
+T | 빵집에서 주문한 새 오븐은 뒷문으로 들여왔다.
+P | report | synthetic author | 2026-02-11 | 빵집에 오늘 들어올 물건은 오븐과 반죽기 한 대씩이에요. 둘 중 바퀴가 달린 건 새로 주문한 오븐뿐입니다.
+P | letter | synthetic author | 2026-02-11 | 오늘 빵집에 기계를 옮길 때 바퀴 달린 쪽은 골목에 면한 뒷문으로 밀어 넣고 나머지는 정문을 썼어요.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 오늘 빵집에 기계를 옮길 때 바퀴 달린 쪽은 정문으로 밀어 넣고 나머지는 골목에 면한 뒷문을 썼어요.
+
+= k1003 holdout cross
+T | 편집부가 표지로 고른 사진을 찍은 사람에게 인화비가 지급됐다.
+P | report | synthetic author | 2026-02-11 | 편집부 투표에서 안개 낀 나루터가 갈대밭을 한 표 차로 이겼어요. 이번 호 앞표지는 나루터로 확정했습니다.
+P | letter | synthetic author | 2026-02-11 | 나루터를 촬영한 배지안 작가에게 인화비를 송금했습니다. 갈대밭을 찍은 한솔 작가의 영수증은 아직 기다리고 있어요.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 갈대밭을 촬영한 한솔 작가에게 인화비를 송금했습니다. 나루터를 찍은 배지안 작가의 영수증은 아직 기다리고 있어요.
+
+= k1005 holdout cross
+T | 오전에 물이 샌 회의실에서 열릴 예정이던 면접은 화상으로 진행됐다.
+P | report | synthetic author | 2026-02-11 | 느티실을 예약했던 채용팀은 지원자 전원을 영상 통화로 만났습니다. 소나무실에 배정된 면접은 예정대로 대면으로 진행했어요.
+P | letter | synthetic author | 2026-02-11 | 천장 배관에서 물이 떨어져 오전 내내 느티실을 닫아 두었습니다. 건너편 소나무실은 정상적으로 쓸 수 있어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | 소나무실을 예약했던 채용팀은 지원자 전원을 영상 통화로 만났습니다. 느티실에 배정된 면접은 다른 방을 빌려 대면으로 진행했어요.
+
+= k1006 holdout cross
+T | 손님이 덜 맵게 해 달라고 한 도시락에는 달걀 대신 두부가 들어갔다.
+P | report | synthetic author | 2026-02-11 | 오늘 단체 주문 중 백유리 씨 몫만 고추 양을 줄여 달라는 요청이 있었어요. 뚜껑에 이름을 써 두었습니다.
+P | letter | synthetic author | 2026-02-11 | 포장 전에 백유리 씨 도시락의 달걀말이를 빼고 그 자리에 두부구이를 담았어요. 나머지는 원래 식단대로 나갔습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 포장 전에 백유리 씨 도시락의 달걀말이를 빼고 그 자리에 버섯구이를 담았어요. 나머지는 원래 식단대로 나갔습니다.
+
+= k1010 holdout cross
+T | 도서관이 기증받은 여행 안내서 중 개정판만 이동도서관으로 보냈다.
+P | report | synthetic author | 2026-02-11 | 오늘 기증받은 여행책은 두 권입니다. 섬 여행 안내서는 초판이고 산길 안내서는 내용을 고쳐 다시 낸 판이에요.
+P | letter | synthetic author | 2026-02-11 | 기증 도서 가운데 산길 안내서는 순회 문고 차량에 실었고 섬 여행 안내서는 본관 자료실로 보냈습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 기증 도서 가운데 섬 여행 안내서는 순회 문고 차량에 실었고 산길 안내서는 본관 자료실로 보냈습니다.
+
+= k1012 holdout cross
+T | 골목길 정비안에 반대표를 던진 위원이 다음 회의의 진행을 맡기로 했다.
+P | report | synthetic author | 2026-02-11 | 다음 주민 회의에서는 서지후 위원이 사회를 보고 남가을 위원이 발언 내용을 기록하기로 했습니다.
+P | letter | synthetic author | 2026-02-11 | 골목길 정비안 표결에서 서지후 위원 한 분만 반대하셨고, 남가을 위원을 포함한 나머지 분들은 모두 찬성하셨습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | 다음 주민 회의에서는 남가을 위원이 사회를 보고 서지후 위원이 발언 내용을 기록하기로 했습니다.
+
+= k1013 holdout cross
+T | 배달 기사가 첫 번째로 들른 가게에서 빈 상자를 가장 많이 내줬다.
+P | report | synthetic author | 2026-02-11 | 오늘 회수한 빈 상자는 꽃집에서 일곱 개, 과일 가게에서 다섯 개, 떡집에서 네 개였습니다.
+P | letter | synthetic author | 2026-02-11 | 오늘 배달은 꽃집부터 시작해 과일 가게를 거쳐 마지막으로 떡집에 들렀어요. 다른 곳은 가지 않았습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 회수한 빈 상자는 꽃집에서 일곱 개, 과일 가게에서 여덟 개, 떡집에서 네 개였습니다.
+
+= k1014 holdout cross
+T | 점심시간에 접수된 자전거 수리 건은 부품을 기다리느라 당일에 끝내지 못했다.
+P | report | synthetic author | 2026-02-11 | 접이식 자전거는 교체할 체인이 내일 들어와서 작업을 미뤘고 아동용은 오늘 고쳐서 내보냈습니다.
+P | letter | synthetic author | 2026-02-11 | 오늘 점심시간에 들어온 수리 요청은 접이식 자전거 한 대뿐이었어요. 바구니 달린 아동용 자전거는 아침에 맡긴 겁니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | 아동용 자전거는 교체할 체인이 내일 들어와서 작업을 미뤘고 접이식은 오늘 고쳐서 내보냈습니다.
+
+= k1015 holdout cross
+T | 연극 연습을 하루 쉬자고 제안한 배우가 대신 대본 읽기 모임을 열었다.
+P | report | synthetic author | 2026-02-11 | 소극장 난방이 고장 나자 극 중 우체부를 연기하는 최이든 씨가 오늘은 연습을 쉬자고 했어요. 선생님 역의 유라온 씨도 동의했습니다.
+P | letter | synthetic author | 2026-02-11 | 무대 연습 대신 마련된 대본 낭독 모임은 우체부 역 배우가 주최했고 선생님 역 배우가 연습실 열쇠를 빌려 줬어요.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 무대 연습 대신 마련된 대본 낭독 모임은 선생님 역 배우가 주최했고 우체부 역 배우가 연습실 열쇠를 빌려 줬어요.
+
+= k1016 holdout cross
+T | 설문에서 가장 인기가 많았던 빵은 오후 시식회에 나오지 않았다.
+P | report | synthetic author | 2026-02-11 | 오후 시식용 쟁반에는 호두빵과 단팥빵 두 종류만 올렸습니다. 밤식빵은 촬영용으로 전부 빼 두었어요.
+P | letter | synthetic author | 2026-02-11 | 신제품 선호도 조사에서 밤식빵이 절반 넘는 표를 받아 1위였습니다. 다음은 호두빵, 마지막은 단팥빵이었어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오후 시식용 쟁반에는 호두빵과 밤식빵 두 종류만 올렸습니다. 단팥빵은 촬영용으로 전부 빼 두었어요.
+
+= k1017 holdout cross
+T | 수영장 강습을 그만둔 회원이 쓰던 사물함은 새 회원에게 배정됐다.
+P | report | synthetic author | 2026-02-11 | 오늘 처음 가입한 권하루 씨에게 창가 맨 위 사물함을 내드렸습니다. 복도 쪽 맨 위 칸은 수건 보관용으로 남겼어요.
+P | letter | synthetic author | 2026-02-11 | 수영 강습 해지를 마친 정다온 씨가 창가 맨 위 칸 열쇠를 돌려줬습니다. 창가 아래 칸은 아직 서은재 씨가 쓰고 있어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 처음 가입한 권하루 씨에게 복도 쪽 맨 위 사물함을 내드렸습니다. 창가 맨 위 칸은 수건 보관용으로 남겼어요.
+
+= k1018 holdout cross
+T | 손님이 예산 안에서 고를 수 있는 꽃다발 중 가장 큰 것은 튤립 열다섯 송이짜리였다.
+P | report | synthetic author | 2026-02-11 | 오늘 판매하는 꽃다발은 장미 열 송이에 3만 원, 튤립 열다섯 송이에 4만 원, 프리지어 스무 송이에 4만 5천 원이 전부입니다.
+P | letter | synthetic author | 2026-02-11 | 손님이 꽃값으로 최대 4만 원까지 쓸 수 있다고 했어요. 그 안에서 꽃송이 수가 가장 많은 다발을 원합니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 판매하는 꽃다발은 장미 열 송이에 3만 원, 튤립 열다섯 송이에 4만 원, 프리지어 스무 송이에 3만 5천 원이 전부입니다.
+
+= k1019 holdout cross
+T | 버스에 두고 내린 악기를 찾아 준 사람이 감사 공연에 초대받았다.
+P | report | synthetic author | 2026-02-11 | 바이올린을 되찾은 학생이 감사의 뜻으로 여는 작은 연주회에 홍단비 씨를 초대했어요. 안우진 씨에게는 감사 편지만 보냈습니다.
+P | letter | synthetic author | 2026-02-11 | 마을버스 뒷자리에서 바이올린을 발견해 주인에게 돌려준 분은 홍단비 씨입니다. 버스 기사인 안우진 씨가 연락처를 연결해 주셨어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | 바이올린을 되찾은 학생이 감사의 뜻으로 여는 작은 연주회에 안우진 씨를 초대했어요. 홍단비 씨에게는 감사 편지만 보냈습니다.
+
+= k1020 holdout cross
+T | 이번에 새로 연 지점은 원두를 공급받는 곳과 같은 건물에 있다.
+P | report | synthetic author | 2026-02-11 | 오늘 문을 연 카페 분점은 물결상가 1층입니다. 기존 본점은 여전히 솔빛상가에 있어요.
+P | letter | synthetic author | 2026-02-11 | 두 카페에 볶은 원두를 납품하는 작업장은 물결상가 3층에 있고, 솔빛상가 2층에는 포장재 업체가 있습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 두 카페에 볶은 원두를 납품하는 작업장은 솔빛상가 3층에 있고, 물결상가 2층에는 포장재 업체가 있습니다.
+
+= k1021 holdout cross
+T | 낭독회 참석자 전원이 앉으려면 행사장에 의자를 두 개 더 가져와야 한다.
+P | report | synthetic author | 2026-02-11 | 낭독회장에 앉을 수 있는 자리는 접이식 의자 스물일곱 개가 전부입니다. 필요하면 창고에서 더 꺼내세요.
+P | letter | synthetic author | 2026-02-11 | 낭독회 입장을 마감했습니다. 관객 스물여섯 명과 낭독자 세 명이 들어왔고 모두 한 자리씩 필요해요.
+N:other | 1 | report | synthetic author | 2026-02-11 | 낭독회장에 앉을 수 있는 자리는 접이식 의자 스물여덟 개가 전부입니다. 필요하면 창고에서 더 꺼내세요.
+
+= k1022 holdout cross
+T | 입양 상담을 먼저 받은 가족이 데려간 고양이는 보호소에서 가장 오래 지낸 고양이였다.
+P | report | synthetic author | 2026-02-11 | 오늘은 한 씨 가족이 먼저 상담을 받고 호두를 데려갔습니다. 뒤이어 온 신 씨 가족은 모카를 입양했어요.
+P | letter | synthetic author | 2026-02-11 | 오늘 아침 기준으로 보호소 고양이 중 호두가 제일 오래 머물렀어요. 모카는 호두보다 한 달 늦게 들어왔습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 오늘 아침 기준으로 보호소 고양이 중 모카가 제일 오래 머물렀어요. 호두는 모카보다 한 달 늦게 들어왔습니다.
+
+= k1023 holdout cross
+T | 정기 배송을 신청한 손님은 첫 주문부터 배달료를 면제받았다.
+P | report | synthetic author | 2026-02-11 | 오늘 채소 꾸러미 결제 내역을 보니 채시온 씨는 상품값만 냈고 노지민 씨는 배송비까지 냈습니다.
+P | letter | synthetic author | 2026-02-11 | 오늘 첫 주문을 한 두 분 중 채시온 씨는 매주 채소 꾸러미를 받기로 했고, 노지민 씨는 한 번만 받아 보기로 했습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 채소 꾸러미 결제 내역을 보니 노지민 씨는 상품값만 냈고 채시온 씨는 배송비까지 냈습니다.
+
+= k1024 holdout cross
+T | 공연장 출입구에 걸린 현수막은 초안을 만든 사람이 직접 설치했다.
+P | report | synthetic author | 2026-02-11 | 공연장 입구 쪽 현수막은 강온유 씨가 사다리에 올라가 직접 달았고, 무대 뒤쪽 현수막은 문소리 씨가 걸었습니다.
+P | letter | synthetic author | 2026-02-11 | 현수막 작업은 강온유 씨가 처음 시안을 잡고 문소리 씨가 글자 간격과 색을 다듬는 방식으로 진행했습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | 공연장 입구 쪽 현수막은 문소리 씨가 사다리에 올라가 직접 달았고, 무대 뒤쪽 현수막은 강온유 씨가 걸었습니다.
+
+= k1025 holdout cross
+T | 박물관에서 어린이 관람객을 안내한 해설사가 마지막 투어도 맡았다.
+P | report | synthetic author | 2026-02-11 | 오늘 박물관의 마지막 해설은 미나가 맡았습니다. 로빈은 그보다 한 시간 전에 해설을 마쳤어요.
+P | letter | synthetic author | 2026-02-11 | The schoolchildren toured the museum with Mina this morning. Robin took the group of visiting architects around at the same time.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 박물관의 마지막 해설은 로빈이 맡았습니다. 미나는 그보다 한 시간 전에 해설을 마쳤어요.
+
+= k1026 holdout cross
+T | 식당에서 예약 인원을 늘린 일행은 안뜰에 자리를 잡았다.
+P | report | synthetic author | 2026-02-11 | 저녁 예약을 확인하면서 노라 일행은 네 명에서 여섯 명으로 늘렸고 테오 일행은 원래대로 여섯 명을 유지했어요.
+P | letter | synthetic author | 2026-02-11 | We seated Nora's party in the courtyard and Theo's party by the fireplace in the main dining room.
+N:other | 2 | letter | synthetic author | 2026-02-11 | We seated Theo's party in the courtyard and Nora's party by the fireplace in the main dining room.
+
+= k1027 holdout cross
+T | 매장에서 진열용으로 쓰던 책상은 새 제품보다 5만 원 싸게 팔렸다.
+P | report | synthetic author | 2026-02-11 | 오늘 판매한 참나무 책상은 황동 손잡이가 달린 게 18만 원, 나무 손잡이가 달린 게 23만 원이었습니다.
+P | letter | synthetic author | 2026-02-11 | We sold both oak desks. The one with a brass handle was our floor model and the one with a wooden handle was brand new in its box.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오늘 판매한 참나무 책상은 황동 손잡이가 달린 게 23만 원, 나무 손잡이가 달린 게 18만 원이었습니다.
+
+= k1028 holdout cross
+T | 새 산책로의 이름을 제안한 주민이 개통식에서 리본을 잘랐다.
+P | report | synthetic author | 2026-02-11 | At the opening ceremony, Lena cut the ribbon while Milo held one end for her.
+P | letter | synthetic author | 2026-02-11 | 새 산책로 이름으로 채택된 ‘바람길’은 주민 레나의 아이디어입니다. 이웃인 마일로는 안내판 그림을 그렸어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | At the opening ceremony, Milo cut the ribbon while Lena held one end for him.
+
+= k1029 holdout cross
+T | 오후에 취소된 수업의 수강생들은 보충 수업을 토요일에 받기로 했다.
+P | report | synthetic author | 2026-02-11 | We had to call off the afternoon pottery class when the kiln broke down. The morning weaving session had also been cancelled because the instructor was ill.
+P | letter | synthetic author | 2026-02-11 | 도예반 수강생들은 토요일에, 직조반 수강생들은 일요일에 빠진 수업을 보충하기로 합의했습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 직조반 수강생들은 토요일에, 도예반 수강생들은 일요일에 빠진 수업을 보충하기로 합의했습니다.
+
+= k1030 holdout cross
+T | 배가 출항할 때 선착장에 남아 있던 짐은 사진기자의 것이었다.
+P | report | synthetic author | 2026-02-11 | When the boat pulled away, the bag with the blue cord was still on the pier. The one with the white cord was already on board.
+P | letter | synthetic author | 2026-02-11 | 오늘 취재팀 짐은 외관이 비슷해서 구분하기 쉽게 사진기자 가방에는 파란 끈을, 통역사 가방에는 흰 끈을 맸습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | When the boat pulled away, the bag with the white cord was still on the pier. The one with the blue cord was already on board.
+
+= k1032 holdout cross
+T | 행사장에서 무료로 나눠 준 수첩의 표지는 재생지로 만들었다.
+P | report | synthetic author | 2026-02-11 | For the event order, we used recycled paper for the covers of the tall notebooks and new linen fabric for the square ones.
+P | letter | synthetic author | 2026-02-11 | 행사 기념품 중 세로로 긴 수첩은 입장객에게 한 권씩 무료로 드렸고 정사각형 수첩은 매대에서 판매했어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | For the event order, we used recycled paper for the covers of the square notebooks and new linen fabric for the tall ones.
+
+= k1033 holdout cross
+T | 도시락을 가져오지 않은 참가자도 점심을 먹고 오후 강연 시작 전에 돌아왔다.
+P | report | synthetic author | 2026-02-11 | 오후 강연은 강사가 도착한 뒤인 1시 반에 시작했습니다. 질의응답은 2시부터 진행했어요.
+P | letter | synthetic author | 2026-02-11 | Only one workshop participant, Felix, forgot to bring lunch. He came back from eating at a nearby café at 1:20 p.m.
+N:other | 1 | report | synthetic author | 2026-02-11 | 오후 강연은 강사가 도착한 뒤인 1시 10분에 시작했습니다. 질의응답은 2시부터 진행했어요.
+
+= k1034 holdout cross
+T | 축제 운영진은 비가 와도 사용할 수 있는 무대를 어린이 공연에 배정했다.
+P | report | synthetic author | 2026-02-11 | The festival organizers booked the stage outside the station for the children's show and the riverside stage for the jazz trio.
+P | letter | synthetic author | 2026-02-11 | 축제 무대 중 강변 무대는 비가 오면 쓸 수 없어요. 역 앞 무대는 지붕과 옆 가림막이 있어 빗속에서도 공연할 수 있습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | The festival organizers booked the riverside stage for the children's show and the stage outside the station for the jazz trio.
+
+= k1035 holdout cross
+T | 호텔에서 가장 늦게 퇴실한 손님이 공항까지 가는 차를 미리 예약해 두었다.
+P | report | synthetic author | 2026-02-11 | 아이리스는 호텔을 떠나기 전에 공항행 차량을 예약해 두었고, 레오는 기차역까지 걸어가겠다고 했습니다.
+P | letter | synthetic author | 2026-02-11 | Iris was the last guest to check out of the hotel today. Leo handed in his key a few minutes before her.
+N:other | 1 | report | synthetic author | 2026-02-11 | 레오는 호텔을 떠나기 전에 공항행 차량을 예약해 두었고, 아이리스는 기차역까지 걸어가겠다고 했습니다.
+
+= k1036 holdout cross
+T | 출판사가 번역을 맡긴 원고는 교정만 맡긴 원고보다 분량이 두 배였다.
+P | report | synthetic author | 2026-02-11 | 출판사는 등대에 관한 원고를 다른 언어로 옮겨 달라고 했고, 어시장에 관한 원고는 오탈자만 봐 달라고 했습니다.
+P | letter | synthetic author | 2026-02-11 | The manuscript about the lighthouse runs to 80 pages. The piece about the fish market is 40 pages long in the same format.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The manuscript about the lighthouse runs to 40 pages. The piece about the fish market is 80 pages long in the same format.
+
+= k1038 holdout cross
+T | 제과점이 새로 거래를 시작한 농장에서 온 딸기는 케이크에만 썼다.
+P | report | synthetic author | 2026-02-11 | Every strawberry from Hill Farm went into cakes. We split the delivery from Creek Farm between cakes and jam.
+P | letter | synthetic author | 2026-02-11 | 제과점에 오늘 처음 납품한 곳은 언덕 농장입니다. 개울 농장에서는 지난봄부터 딸기를 받아 왔어요.
+N:other | 1 | report | synthetic author | 2026-02-11 | Every strawberry from Creek Farm went into cakes. We split the delivery from Hill Farm between cakes and jam.
+
+= k1039 holdout cross
+T | 대회 결승에서 진 팀이 관객 투표에서는 이겼다.
+P | report | synthetic author | 2026-02-11 | The Otters beat the Foxes in the final round of the school debate tournament. Both teams stayed for the audience award.
+P | letter | synthetic author | 2026-02-11 | 토론 대회 관객 투표에서는 여우 팀이 54표를 얻어 46표를 받은 수달 팀을 앞섰습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 토론 대회 관객 투표에서는 수달 팀이 54표를 얻어 46표를 받은 여우 팀을 앞섰습니다.
+
+= k1040 holdout cross
+T | 기차에서 내린 뒤 우편물을 찾으러 간 사람은 역 보관함을 이용할 필요가 없었다.
+P | report | synthetic author | 2026-02-11 | Ella had left all her luggage at the hotel, so she had no need for a station locker. Hugo needed one for his suitcase and rented it for an hour.
+P | letter | synthetic author | 2026-02-11 | 기차에서 내리자마자 엘라는 우체국으로 소포를 받으러 갔고 휴고는 역 맞은편에서 친구를 만났습니다.
+N:other | 1 | report | synthetic author | 2026-02-11 | Hugo had left all his luggage at the hotel, so he had no need for a station locker. Ella needed one for her suitcase and rented it for an hour.
+
+= k1041 holdout cross
+T | 사진 전시회에서 처음 팔린 작품은 액자 값이 판매가에 포함돼 있었다.
+P | report | synthetic author | 2026-02-11 | The first photograph sold at the exhibition was a close-up of a fishing net. The portrait of a boat builder sold shortly afterwards.
+P | letter | synthetic author | 2026-02-11 | 그물 사진은 액자까지 합친 가격으로 팔았고 배를 만드는 장인의 초상 사진은 액자 비용을 따로 받았습니다.
+N:other | 2 | letter | synthetic author | 2026-02-11 | 배를 만드는 장인의 초상 사진은 액자까지 합친 가격으로 팔았고 그물 사진은 액자 비용을 따로 받았습니다.
+
+= k1042 holdout cross
+T | 회사에서 교통비를 지원해 준 직원은 퇴근할 때 동료와 택시를 같이 탔다.
+P | report | synthetic author | 2026-02-11 | 이번 야근 귀가 비용은 루카가 낸 영수증만 회사에서 정산해 줬어요. 조이의 택시비는 본인이 부담했습니다.
+P | letter | synthetic author | 2026-02-11 | Luca shared a cab home from the office with a colleague from accounting. Joy took a separate taxi home on her own.
+N:other | 2 | letter | synthetic author | 2026-02-11 | Joy shared a cab home from the office with a colleague from accounting. Luca took a separate taxi home on his own.
+
+= k1043 holdout cross
+T | 체험 농장 방문객이 직접 딴 사과를 모두 담으려면 바구니가 적어도 네 개 필요했다.
+P | report | synthetic author | 2026-02-11 | 체험 농장에서 수확한 사과를 담는 바구니는 모두 같은 크기예요. 한 바구니에 사과를 최대 열 개까지 넣을 수 있습니다.
+P | letter | synthetic author | 2026-02-11 | Visitors picked 31 apples in the orchard themselves. The farm shop gave them nine more apples in a separate gift bag.
+N:other | 1 | report | synthetic author | 2026-02-11 | 체험 농장에서 수확한 사과를 담는 바구니는 모두 같은 크기예요. 한 바구니에 사과를 최대 열두 개까지 넣을 수 있습니다.
+
+= k1045 holdout cross
+T | 합주에 빠진 연주자의 악보는 같은 악기를 연주하는 동료가 대신 가져갔다.
+P | report | synthetic author | 2026-02-11 | 합주가 끝난 뒤 오스카가 준의 악보를 대신 챙겨 갔고 앨리스는 자기 악보만 가져갔습니다.
+P | letter | synthetic author | 2026-02-11 | The only musician missing from rehearsal was June. She and Oscar play the cello, while Alice plays the viola.
+N:other | 1 | report | synthetic author | 2026-02-11 | 합주가 끝난 뒤 앨리스가 준의 악보를 대신 챙겨 갔고 오스카는 자기 악보만 가져갔습니다.
+
+= k1046 holdout cross
+T | 영화 상영이 끝나고 관객과의 대화가 시작될 때까지 쉬는 시간은 15분이었다.
+P | report | synthetic author | 2026-02-11 | 독립 영화 시사회에서 마지막 자막까지 다 올라가고 상영이 끝난 시각은 저녁 7시 45분이었어요. 그때부터 잠시 쉬기로 했습니다.
+P | letter | synthetic author | 2026-02-11 | The audience discussion began at eight in the evening, bringing the break to an end. The director took the first question.
+N:other | 2 | letter | synthetic author | 2026-02-11 | The audience discussion began at a quarter past eight in the evening, bringing the break to an end. The director took the first question.
+
+= k1048 holdout cross
+T | 동아리에서 새로 뽑은 회장과 회계 담당자는 같은 분과 출신이다.
+P | report | synthetic author | 2026-02-11 | 동아리 임원 선거 결과 사샤가 새 회장으로, 벤이 회계 담당자로 뽑혔습니다. 니나는 행사 준비를 맡게 됐어요.
+P | letter | synthetic author | 2026-02-11 | Sasha and Ben both came from the club's hiking section. Nina was a member of the cycling section.
+N:other | 2 | letter | synthetic author | 2026-02-11 | Sasha and Nina both came from the club's hiking section. Ben was a member of the cycling section.

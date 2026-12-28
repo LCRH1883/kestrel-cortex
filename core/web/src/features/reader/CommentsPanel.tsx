@@ -1,23 +1,12 @@
-import {
-  CheckCircleOutlined,
-  CheckSquareOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  RedoOutlined,
-} from "@ant-design/icons";
+import { CheckOutlined, CheckSquareOutlined, FileTextOutlined, RedoOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Input, Popconfirm, Select, Skeleton, Space, Tag, Tooltip } from "antd";
+import { App as AntApp, Button, Skeleton } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError, apiUrl } from "@caseorg/api-client/api";
-import {
-  COMMENT_CATEGORIES,
-  type CommentCategory,
-  type SourceComment,
-} from "@caseorg/viewers/pdf/PdfReader";
+import type { CommentCategory, SourceComment } from "@caseorg/viewers/pdf/PdfReader";
 import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
-import { shortDate } from "../evidence/kinds";
+import { CommentEditor, CommentHead } from "./CommentParts";
 import { commentMenuItems } from "./readerMenus";
 import "./reader.css";
 
@@ -30,13 +19,6 @@ export interface CommentsPanelProps {
   selectedCommentId?: number;
   onJumpToComment: (comment: SourceComment) => void;
 }
-
-const CATEGORY_COLOR: Record<CommentCategory, string> = {
-  note: "gold",
-  question: "blue",
-  issue: "volcano",
-  followup: "cyan",
-};
 
 function pageBadge(c: SourceComment): string | null {
   const { page_start, page_end } = c.anchor;
@@ -184,7 +166,7 @@ export function CommentsPanel({
     setEditCategory(c.category);
   }
 
-  if (loading) return <Skeleton active style={{ padding: 12 }} />;
+  if (loading) return <div className="pad"><Skeleton active /></div>;
 
   if (!comments.length) {
     return (
@@ -200,11 +182,11 @@ export function CommentsPanel({
   return (
     <div className="cm-list">
       {resolvedCount > 0 && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12 }}>
+        <div className="cm-count">
           <span className="muted">
             {comments.length - resolvedCount} open · {resolvedCount} resolved
           </span>
-          <Button size="small" type="link" style={{ padding: 0 }} onClick={() => setShowResolved((v) => !v)}>
+          <Button size="small" type="text" onClick={() => setShowResolved((v) => !v)}>
             {showResolved ? "Hide resolved" : "Show resolved"}
           </Button>
         </div>
@@ -240,160 +222,32 @@ export function CommentsPanel({
               className={`cm-item${c.resolved ? " cm-item--resolved" : ""}`}
               aria-current={isSelected ? "true" : undefined}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                {badge && (
-                  <Button
-                    size="small"
-                    className="mono"
-                    style={{ height: 22, padding: "0 6px", fontSize: 12 }}
-                    onClick={() => onJumpToComment(c)}
-                  >
-                    {badge}
-                  </Button>
-                )}
-                <Tag color={CATEGORY_COLOR[c.category] ?? "default"} className="cm-cat" style={{ marginInlineEnd: 0 }}>
-                  {c.category_label}
-                </Tag>
-                {c.resolved && (
-                  <span className="cm-resolved">
-                    <span className="dot m-ok" aria-hidden />
-                    Resolved
-                  </span>
-                )}
-                <span style={{ flex: 1 }} />
-                <span className="muted num" style={{ fontSize: 12 }}>
-                  {shortDate(c.created_at)}
-                </span>
-              </div>
-
-              {(c.anchor.quote || c.anchor.description) && (
-                <div
-                  className="quote"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onJumpToComment(c)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onJumpToComment(c);
-                    }
-                  }}
-                  style={{
-                    cursor: "pointer",
-                    fontSize: 12,
-                    lineHeight: "17px",
-                    maxHeight: 68,
-                    overflow: "hidden",
-                  }}
-                  title="Jump to passage"
-                >
-                  “{c.anchor.quote || c.anchor.description}”
-                </div>
-              )}
-
+              <CommentHead comment={c} where={badge} onJump={() => onJumpToComment(c)} />
               {isEditing ? (
-                <div style={{ display: "grid", gap: 6 }}>
-                  <Select
-                    size="small"
-                    aria-label="Category"
-                    value={editCategory}
-                    onChange={setEditCategory}
-                    options={COMMENT_CATEGORIES.map((cat) => ({ value: cat.value, label: cat.label }))}
-                  />
-                  <Input.TextArea
-                    aria-label="Edit comment"
-                    autoSize={{ minRows: 2, maxRows: 6 }}
-                    value={editBody}
-                    onChange={(e) => setEditBody(e.target.value)}
-                  />
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 4 }}>
-                    <Button size="small" onClick={() => setEditingId(null)}>
-                      Cancel
-                    </Button>
-                    <Button
-                      size="small"
-                      type="primary"
-                      disabled={!editBody.trim()}
-                      loading={patchComment.isPending}
-                      onClick={() =>
-                        patchComment.mutate({ id: c.id, patch: { body: editBody.trim(), category: editCategory } })
-                      }
-                    >
-                      Save
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ fontSize: 13, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{c.body}</div>
-              )}
-
-              {!isEditing && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 4,
-                    paddingTop: 2,
-                  }}
-                >
+                <CommentEditor category={editCategory} onCategory={setEditCategory} body={editBody} onBody={setEditBody}
+                  saving={patchComment.isPending} onCancel={() => setEditingId(null)}
+                  onSave={() => patchComment.mutate({ id: c.id, patch: { body: editBody.trim(), category: editCategory } })} />
+              ) : <>
+                <div className="cm-body">{c.body}</div>
+                <div className="cm-actions">
+                  <Button size="small" type="text" aria-label={c.resolved ? "Reopen comment" : "Resolve comment"}
+                    icon={c.resolved ? <RedoOutlined /> : <CheckOutlined />}
+                    onClick={() => patchComment.mutate({ id: c.id, patch: { resolved: !c.resolved } })}>
+                    {c.resolved ? "Reopen" : "Resolve"}
+                  </Button>
                   {c.saved_note_id && c.saved_note_url ? (
-                    <Link to={c.saved_note_url} style={{ fontSize: 12, marginRight: 4 }}>
-                      <FileTextOutlined /> Open note
-                    </Link>
+                    <Link className="cm-note" to={c.saved_note_url}><FileTextOutlined /> Open note</Link>
                   ) : (
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<FileTextOutlined />}
-                      loading={savingNoteId === c.id}
-                      onClick={() => saveAsNote(c)}
-                    >
+                    <Button size="small" type="text" icon={<FileTextOutlined />} loading={savingNoteId === c.id} onClick={() => saveAsNote(c)}>
                       Save as note
                     </Button>
                   )}
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<CheckSquareOutlined />}
-                    loading={creatingTaskId === c.id}
-                    onClick={() => turnIntoTask(c)}
-                  >
+                  <Button size="small" type="text" icon={<CheckSquareOutlined />} loading={creatingTaskId === c.id}
+                    onClick={() => turnIntoTask(c)}>
                     Turn into task
                   </Button>
-                  <span style={{ flex: 1 }} />
-                  <Space size={0}>
-                    <Tooltip title={c.resolved ? "Reopen comment" : "Mark resolved"}>
-                      <Button
-                        size="small"
-                        type="text"
-                        aria-label={c.resolved ? "Reopen comment" : "Resolve comment"}
-                        icon={c.resolved ? <RedoOutlined /> : <CheckCircleOutlined />}
-                        onClick={() => patchComment.mutate({ id: c.id, patch: { resolved: !c.resolved } })}
-                      />
-                    </Tooltip>
-                    <Tooltip title="Edit comment">
-                      <Button
-                        size="small"
-                        type="text"
-                        aria-label="Edit comment"
-                        icon={<EditOutlined />}
-                        onClick={() => startEdit(c)}
-                      />
-                    </Tooltip>
-                    <Popconfirm
-                      title="Delete this comment?"
-                      okText="Delete"
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => removeComment.mutate(c.id)}
-                    >
-                      <Tooltip title="Delete comment">
-                        <Button size="small" type="text" danger aria-label="Delete comment" icon={<DeleteOutlined />} />
-                      </Tooltip>
-                    </Popconfirm>
-                  </Space>
                 </div>
-              )}
+              </>}
             </div>
           </ContextMenu>
         );

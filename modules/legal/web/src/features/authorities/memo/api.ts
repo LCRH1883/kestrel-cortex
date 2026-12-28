@@ -14,6 +14,10 @@ export interface MemoRun {
   problems: string[];
   source_counts: { authorities?: number; pinpoints?: number; sections?: number; withheld_quotes?: number } | null;
   document: { id: number; title: string; url: string } | null;
+  /** What the AI was not given, because it is addressed to an AI. Shown beside the memo, never in it. */
+  left_out?: unknown;
+  left_out_text?: unknown;
+  some_left_out?: boolean;
   profile: { id: number; name: string; destination: AiDestination } | null;
   created_at: string;
   finished_at: string | null;
@@ -39,6 +43,9 @@ export const memoKeys = {
 export const memoApi = {
   runs: (code: string, claim: string) =>
     api<{ results: MemoRun[] }>(`${base(code)}/research-memo-runs?claim=${enc(claim)}`).then((r) => r.results),
+  /** The run that wrote a draft, if one did. */
+  ofDraft: (code: string, draft: number) =>
+    api<{ results: MemoRun[] }>(`${base(code)}/research-memo-runs?document=${draft}`).then((r) => r.results[0] ?? null),
   start: (code: string, claim: string, body: MemoOptions) =>
     api<{ run: MemoRun } | MemoRun>(`${base(code)}/claims/${enc(claim)}/research-memo`, {
       method: "POST",

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import "./links.css";
 
@@ -20,7 +20,8 @@ export function RefLink({
   title?: string;
   className?: string;
   newTab?: boolean;
-  onClick?: () => void;
+  /** Prevent the default to do something else than follow the link. */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
     <Link
@@ -31,7 +32,7 @@ export function RefLink({
       className={`ref-link${className ? ` ${className}` : ""}`}
       onClick={(e) => {
         e.stopPropagation(); // a reference inside a clickable row opens the reference, not the row
-        onClick?.();
+        onClick?.(e);
       }}
     >
       {children}

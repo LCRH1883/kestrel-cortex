@@ -1,0 +1,11 @@
+parties
+Tobin Larkshaw | Larkshaw | applicant
+Mara Fellcombe | Fellcombe | respondent
+page
+1. Having considered the chart of tides, the court approves the two alternative sailing windows.
+2. Mara Fellcombe shall carry out the transfer of the dinghy on either 6 May 2027 or 8 May 2027, at her choice.
+3. The applicant must arrange a berth before the selected transfer.
+4. He may nominate a harbour agent to receive the dinghy.
+expect
+2 | ? | Mara Fellcombe
+3 | - | Tobin Larkshaw

@@ -1,0 +1,75 @@
+/* Files as a sources table (CF3): details, column chooser, folders. */
+.files-note { margin: 4px 0; font-size: 12px; color: var(--c-text-2); }
+.files-field { display: grid; gap: 2px; }
+.files-date { display: flex; gap: 6px; }
+.files-date .ant-select { min-width: 92px; }
+.files-preview { margin: 4px 0 0; font-size: 13px; }
+.files-columns {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--c-raised);
+  border-radius: var(--c-radius-panel);
+  box-shadow: var(--c-shadow-pop);
+}
+.files-tree { padding: 6px 8px; }
+.files-tree hr { margin: 6px 8px; border: 0; border-top: 1px solid var(--c-line); }
+.files-tree .note { padding: 0 8px; }
+.files-folder { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.files-folder .anticon { flex: none; color: var(--c-text-3); }
+.files-folder > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-depth-1 { padding-inline-start: 28px; }
+.files-depth-2 { padding-inline-start: 46px; }
+.files-depth-3 { padding-inline-start: 64px; }
+.files-depth-4 { padding-inline-start: 82px; }
+
+.ev-table .ant-table-thead > tr > .files-resizable-column {
+  position: relative;
+  padding-inline-end: 12px;
+}
+.files-column-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.files-column-resize-handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 9px;
+  cursor: col-resize;
+  z-index: 1;
+}
+.ev-table thead:not(:hover, :focus-within) .files-column-resize-handle::after { opacity: 0; }
+.files-column-resize-handle::after {
+  content: "";
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-end: 3px;
+  width: 1px;
+  background: var(--c-line-strong);
+}
+.files-column-resize-handle:hover::after,
+.files-column-resize-handle:focus-visible::after {
+  width: 2px;
+  background: var(--c-accent);
+}
+.ev-table .ant-table .files-column-spacer { padding-inline: 0; }
+
+/* One line for the title, a quiet second line only when there is something to say. */
+.ev-table .ev-title { align-items: center; gap: 8px; min-width: 0; }
+.ev-table .ev-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-table .ev-title .file-tag { flex: none; }
+.ev-table .ev-meta:empty { display: none; }
+/* The row's linked records: shown on the row you are on, so the list stays quiet. Touch screens always show it. */
+@media (hover: hover) {
+  .ev-table tr:not(:hover, :focus-within, .is-selected) .record-links:not(:has([aria-expanded="true"])) { opacity: 0; }
+}
+
+.files-tree .lr-line { align-items: center; }
+/* A row has two lines at most: what does not fit is cut, and is in the details. */
+.ev-table .ant-table-wrapper .ev-meta { flex-wrap: nowrap; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ev-table .ant-table-wrapper .ev-meta > * { flex: none; }
+.ev-table .ant-table-wrapper .ev-meta > .ev-coding { display: block; }
+.ev-table .ant-table-wrapper .ev-coding > * + * { margin-left: 8px; }
+.ev-table .ant-table-wrapper .ev-meta > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

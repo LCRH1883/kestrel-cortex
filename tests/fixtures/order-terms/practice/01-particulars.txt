@@ -1,0 +1,30 @@
+parties
+Jordan Lee | Lee | plaintiff
+Northgate Builders Ltd. | Northgate | defendant
+page
+No. S-DEMO-0001
+Vancouver Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: JORDAN LEE, PLAINTIFF
+AND: NORTHGATE BUILDERS LTD., DEFENDANT
+ORDER MADE AFTER APPLICATION
+ON THE APPLICATION of the defendant coming on for hearing at Vancouver on October 5, 2026,
+THIS COURT ORDERS that:
+1. The plaintiff shall give the address of each witness named in the notice of civil claim by October 20, 2026.
+2. The plaintiff shall file and serve an amended notice of civil claim stating the date of
+each request for approval, by November 20, 2026.
+3. The balance of the application is dismissed.
+page
+4. The plaintiff shall deliver a list of documents to the defendant no later than January 8, 2027.
+5. Northgate shall provide the names of all persons who were instructed to stop work.
+6. Costs of this application are in the cause.
+7. The parties are at liberty to apply for further directions.
+THE FOLLOWING PARTIES APPROVE THE FORM OF THIS ORDER:
+Signature of lawyer for the plaintiff
+By the Court
+Registrar
+expect
+1 | 2026-10-20 | Jordan Lee
+2 | 2026-11-20 | Jordan Lee
+4 | 2027-01-08 | Jordan Lee
+5 | - | Northgate Builders Ltd.

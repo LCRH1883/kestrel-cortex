@@ -1,100 +1,19 @@
-import { refreshPassageLinks } from "@caseorg/viewers/pdf/passageLinks";
-import { CopyOutlined } from "@ant-design/icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Input, Radio, Select, Skeleton, Typography } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { passageText } from "@caseorg/viewers/pdf/cite";
+import { CloseOutlined, CopyOutlined } from "@caseorg/ui/icons";
+import { App as AntApp, Button, Skeleton } from "antd";
+import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { EvidenceDetail, VersionSummary } from "@caseorg/api-client/api";
-import { storedOnLine } from "../settings/storage";
-import {
-  anchorWhere,
-  binderSummary,
-  citationText,
-  createUse,
-  DIRECTIONS,
-  type Anchor,
-  type Direction,
-  type EvidenceUse,
-  targetHref,
-  targetTitle,
-} from "@caseorg/viewers/pdf/types";
-import { claimTarget, LinkTargetSelect, targetBody, usePassageTargets, type LinkTarget } from "@caseorg/viewers/pdf/LinkTargetSelect";
+import { anchorWhere, citationText, targetHref, targetTitle, type Anchor, type EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { samePassage } from "@caseorg/viewers/pdf/linkTargets";
-import { RefLink } from "@caseorg/ui/links/RefLink";
 import { ContextMenu } from "@caseorg/ui/menus/ContextMenu";
-import { binderLocationUrl, evidenceUrl } from "@caseorg/ui/links/urls";
-import { ListRow, PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
-import { FlagBadges } from "../evidence/FlagBadges";
-import { VersionFiles } from "../evidence/VersionFiles";
-import { RelatedEvidence } from "../evidence/RelatedEvidence";
-import { bytes, kindLabel, shortDate } from "../evidence/kinds";
-import { ProcessingStatus } from "../evidence/ProcessingStatus";
+import { ListRow, PanelSection, Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
+import { ImportanceControl } from "../evidence/ImportanceControl";
 import { DirectionDot } from "../evidence/StatusDot";
+import { LinkPassageForm } from "./LinkPassageForm";
+import { OnThisPage } from "./OnThisPage";
 import { arrowNav, pageOf, passageLine } from "./ReaderLists";
 import { usePassageMenu } from "./readerMenus";
-
-export { CommentsPanel } from "./CommentsPanel";
-
-/** Link an existing passage to an allegation, inline in the right panel. */
-function LinkForm({ code, anchor, defaultClaim }: { code: string; anchor: Anchor; defaultClaim?: string }) {
-  const qc = useQueryClient();
-  const { message } = AntApp.useApp();
-  const [claim, setClaim] = useState<LinkTarget | undefined>(claimTarget(defaultClaim));
-  const targets = usePassageTargets(code, anchor, claim);
-  const [direction, setDirection] = useState<Direction>("supports");
-  const [explanation, setExplanation] = useState("");
-  useEffect(() => {
-    setClaim(claimTarget(defaultClaim));
-    setDirection("supports");
-    setExplanation("");
-  }, [anchor.id, defaultClaim]);
-  const save = useMutation({
-    mutationFn: () => createUse(code, { ...targetBody(targets.selected!), anchor_id: anchor.id, direction, explanation }),
-    onSuccess: (use) => {
-      void refreshPassageLinks(qc, code, use);
-      message.success(`Linked to ${use.target} (${use.direction_label})`);
-      setClaim(undefined);
-      setExplanation("");
-    },
-    onError: (e: Error) => {
-      qc.invalidateQueries({ queryKey: ["uses", code] });
-      message.error(e.message);
-    },
-  });
-  return (
-    <div className="form-rows">
-      <PropertyList labelWidth={76}>
-        <Prop label="Link to">
-          <LinkTargetSelect targets={targets} onChange={setClaim} size="small" />
-        </Prop>
-        <Prop label="Bears on it">
-          <Radio.Group
-            size="small"
-            aria-label="How the passage relates to the allegation or proposition"
-            value={direction}
-            onChange={(e) => setDirection(e.target.value)}
-            optionType="button"
-            options={DIRECTIONS.map((d) => ({ value: d.value, label: d.label }))}
-          />
-        </Prop>
-        <Prop label="Why">
-          <Input.TextArea
-            aria-label="Explanation"
-            autoSize={{ minRows: 1, maxRows: 5 }}
-            value={explanation}
-            onChange={(e) => setExplanation(e.target.value)}
-            placeholder="Why this passage matters (optional)"
-          />
-        </Prop>
-      </PropertyList>
-      <div className="row-end">
-        <Button size="small" type="primary" disabled={!targets.selected} loading={save.isPending} onClick={() => save.mutate()}>
-          Link passage
-        </Button>
-      </div>
-    </div>
-  );
-}
+import { RelatedPassageEvents } from "./RelatedPassageEvents";
 
 /** The opened passage (?anchor=): its quote, where it is, what it is linked to, and a form to link it. */
 export function PassageTab({
@@ -104,9 +23,20 @@ export function PassageTab({
   defaultClaim,
   from,
   readOnly = !!from,
+  page,
+  media,
+  onOpen,
+  onClose,
 }: {
   code: string;
   passage?: Anchor;
+  /** The open page of a paged source; other sources list every linked passage. */
+  page?: number;
+  /** A recording. */
+  media?: boolean;
+  onOpen: (use: EvidenceUse) => void;
+  /** Back to what the open page is linked to. */
+  onClose: () => void;
   uses: EvidenceUse[];
   defaultClaim?: string;
   /** Another case's copy: no form to link the passage there. */
@@ -116,36 +46,48 @@ export function PassageTab({
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const passageMenu = usePassageMenu(code, from);
-  if (!a) return (
-    <div className="empty-line">
-      Choose a linked passage under <b>Passages</b>.{!readOnly && " Or select text in the document to link or cite it."}
-    </div>
-  );
+  if (!a) return <OnThisPage code={code} uses={uses} page={page} media={media} readOnly={readOnly} onOpen={onOpen} menu={passageMenu} />;
   const links = uses.filter((u) => samePassage(a, u));
+  const claims = links.filter((use) => use.claim !== null);
+  const propositions = links.filter((use) => use.claim === null);
+  const groups = [
+    { title: "Related claims", uses: claims },
+    ...(propositions.length ? [{ title: "Related propositions", uses: propositions }] : []),
+  ];
   return (
     <>
-      <PanelSection title="Passage">
+      <PanelSection title="Passage" extra={<Button size="small" type="text" icon={<CloseOutlined />} aria-label="Close passage" title="Close passage" onClick={onClose} />}>
         <div className="form-rows">
-          <div className="quote" aria-label="Quoted passage (as stored)">
-            {a.quote || a.description}
+          <div className="quote" aria-label={a.words ? "Quoted passage" : "Quoted passage (as stored)"}>
+            {passageText(a)}
           </div>
-          <PropertyList labelWidth={76}>
+          <PropertyList>
             <Prop label="Where">
               <span className="mono">
                 {a.label} v{a.version} · {anchorWhere(a)}
               </span>
             </Prop>
             <Prop label="Text from">{a.origin_label}</Prop>
+            {!readOnly && (
+              <Prop label="Importance"><ImportanceControl code={code} label={a.label} anchorId={a.id} /></Prop>
+            )}
+            {a.transcript_change && (
+              <Prop label="Status">
+                <StatusChip tone="warn">Transcript has changed</StatusChip>
+                <div className="note">
+                  The words above are kept as they were saved.{" "}
+                  {a.transcript_change.now ? `The transcript now says: “${a.transcript_change.now}”` : "The transcript has no words here now."}
+                </div>
+              </Prop>
+            )}
             {a.alignment?.status === "unresolved" && (
               <Prop label="Status">
-                <span className="warn-line">
-                  <span className="dot m-warn" aria-hidden />
-                  Unresolved: {a.alignment.reason}
-                </span>
+                <StatusChip tone="warn">Text has changed</StatusChip>
+                <div className="note">Unresolved: {a.alignment.reason}</div>
               </Prop>
             )}
           </PropertyList>
-          <div className="row-end" style={{ justifyContent: "flex-start" }}>
+          <div>
             <Button
               size="small"
               icon={<CopyOutlined />}
@@ -161,12 +103,12 @@ export function PassageTab({
           </div>
         </div>
       </PanelSection>
-      <PanelSection title="Linked to" count={links.length}>
-        {links.length === 0 ? (
-          <span className="muted">No links for this passage yet.</span>
+      {groups.map((group) => <PanelSection key={group.title} title={group.title} count={group.uses.length}>
+        {group.uses.length === 0 ? (
+          <span className="muted">No claims link to this passage.</span>
         ) : (
-          <div style={{ margin: "0 -12px" }} onKeyDown={arrowNav}>
-            {links.map((u) => (
+          <div className="rd-rows" onKeyDown={arrowNav}>
+            {group.uses.map((u) => (
               <ContextMenu
                 key={u.id}
                 className="reader-linked-target"
@@ -175,7 +117,7 @@ export function PassageTab({
               >
                 <ListRow
                   title={
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <span className="rd-line">
                       <DirectionDot direction={u.direction} />
                       <span className="mono">{u.target}</span>
                       <span>{targetTitle(u)}</span>
@@ -189,10 +131,11 @@ export function PassageTab({
             ))}
           </div>
         )}
-      </PanelSection>
+      </PanelSection>)}
+      {!readOnly && <RelatedPassageEvents key={a.id} code={code} anchors={new Set([a.id, ...links.map((use) => use.anchor_id)])} />}
       {!readOnly && (
         <PanelSection title="Link to an allegation or proposition">
-          <LinkForm code={code} anchor={a} defaultClaim={defaultClaim} />
+          <LinkPassageForm code={code} anchor={a} defaultClaim={defaultClaim} />
         </PanelSection>
       )}
     </>
@@ -221,7 +164,7 @@ export function LinkedClaimsTab({
     for (const u of uses) m.set(u.target, [...(m.get(u.target) ?? []), u]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
   }, [uses]);
-  if (loading) return <Skeleton active style={{ padding: 12 }} />;
+  if (loading) return <div className="pad"><Skeleton active /></div>;
   if (!groups.length) return <div className="empty-line">No passages linked in this version.</div>;
   return (
     <>
@@ -231,12 +174,12 @@ export function LinkedClaimsTab({
           title={`${claim} · ${targetTitle(list[0])}`}
           count={list.length}
           extra={
-            <Link to={targetHref(code, list[0])} style={{ fontSize: 12 }}>
+            <Link to={targetHref(code, list[0])}>
               Open
             </Link>
           }
         >
-          <div style={{ margin: "0 -12px" }} onKeyDown={arrowNav}>
+          <div className="rd-rows" onKeyDown={arrowNav}>
             {list.map((u) => (
               <ContextMenu
                 key={u.id}
@@ -246,7 +189,7 @@ export function LinkedClaimsTab({
                 <ListRow
                   selected={anchorId === u.anchor_id}
                   title={
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <span className="rd-line">
                       <DirectionDot direction={u.direction} />
                       {u.direction_label}
                     </span>
@@ -260,123 +203,6 @@ export function LinkedClaimsTab({
           </div>
         </PanelSection>
       ))}
-    </>
-  );
-}
-
-/** Item, version, file, processing and paper (binder) location. */
-export function DetailsTab({
-  code,
-  detail,
-  readOnly,
-  version,
-  page,
-  paged,
-  onVersion,
-}: {
-  code: string;
-  detail: EvidenceDetail;
-  readOnly: boolean;
-  version?: VersionSummary;
-  page: number;
-  paged: boolean;
-  onVersion: (v: number) => void;
-}) {
-  const label = detail.label;
-  const v = version?.number;
-  const binder = useQuery({
-    queryKey: ["binderLocations", code, label, v, page],
-    queryFn: () => binderSummary(code, label, v!, page),
-    enabled: !!v,
-    retry: false,
-  });
-  const b = binder.data;
-  return (
-    <>
-      <div className="item-head">
-        <div className="item-head__title">
-          <span className="mono">{label}</span>
-          <span>{detail.title}</span>
-        </div>
-        <FlagBadges flags={detail.flags} />
-        {storedOnLine(version?.storage) && <div style={{ fontSize: 12, color: "var(--ink-muted)" }} role="status">{storedOnLine(version?.storage)}</div>}
-        {version && (
-          <RefLink to={evidenceUrl(code, label)}>Evidence record</RefLink>
-        )}
-      </div>
-      {!readOnly && !detail.area && <RelatedEvidence key={label} code={code} item={detail} />}
-      {version && (
-        <PanelSection title="Version">
-          <VersionFiles code={code} label={label} version={version} />
-          <PropertyList labelWidth={88}>
-            <Prop label="Version">
-              {detail.versions.length > 1 ? (
-                <Select
-                  size="small"
-                  aria-label="Version"
-                  value={version.number}
-                  onChange={onVersion}
-                  style={{ width: "100%" }}
-                  options={detail.versions.map((x) => ({ value: x.number, label: `v${x.number} · ${x.original_name}` }))}
-                />
-              ) : (
-                <span className="num">v{version.number}</span>
-              )}
-            </Prop>
-            <Prop label="Kind">{kindLabel(version.kind)}</Prop>
-            <Prop label="File">{version.original_name}</Prop>
-            <Prop label="Size">
-              <span className="num">{bytes(version.size)}</span>
-            </Prop>
-            <Prop label="Text">
-              <ProcessingStatus run={version.extraction} code={code} label={label} version={version.number} readOnly={readOnly} />
-            </Prop>
-            <Prop label="Added">
-              <span className="num">{shortDate(version.created_at)}</span>
-            </Prop>
-            <Prop label="SHA-256">
-              <Typography.Text className="mono" style={{ fontSize: 12, wordBreak: "break-all" }} copyable={{ text: version.sha256 }}>
-                {version.sha256}
-              </Typography.Text>
-            </Prop>
-          </PropertyList>
-        </PanelSection>
-      )}
-      <PanelSection title={paged ? `Paper · page ${page}` : "Paper"}>
-        {binder.isPending ? (
-          <span className="muted">Looking up binder placement…</span>
-        ) : !b ? (
-          <span className="muted">Binder placement is not available.</span>
-        ) : (
-          <PropertyList labelWidth={88}>
-            {b.alias && (
-              <Prop label={`Label in ${code}`}>
-                <span className="mono">{b.alias}</span>
-              </Prop>
-            )}
-            <Prop label="Binder">
-              {b.locations.length === 0 ? (
-                <span className="muted">No binder placement for this {paged ? "page" : "item"} in {code}</span>
-              ) : (
-                b.locations.map((l, i) => (
-                  <div key={i} className="mono">
-                    <RefLink to={binderLocationUrl(code, l)} title="Open this binder location">
-                      {[
-                        l.edition != null && `Ed. ${l.edition}`,
-                        l.volume != null && `vol. ${l.volume}`,
-                        l.tab != null && l.tab !== "" && `tab ${l.tab}`,
-                        l.leaf != null && `leaf ${l.leaf}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </RefLink>
-                  </div>
-                ))
-              )}
-            </Prop>
-          </PropertyList>
-        )}
-      </PanelSection>
     </>
   );
 }

@@ -9,10 +9,12 @@ at once without touching the proposition.
 from __future__ import annotations
 
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
 
 from caseorg_legal.arguments.sources import SourceScope
-from caseorg_core.cases.models import ClaimIssue, Position, Proceeding
+from caseorg_core.cases.models import ClaimIssue, PleadingParagraph, Position, Proceeding
+from caseorg_core.cases.roles import show_kept
+from caseorg_legal.register.visibility import visible_legacy_pleadings
 from caseorg_core.citations.models import Anchor
 
 from ..models import ElementProposition, FactualProposition, LegalElement, PropositionPosition, ReviewStatus
@@ -30,9 +32,27 @@ from .common import (
 EDITABLE = ("text", "original_text", "dispute_state", "review_status", "notes")
 
 
+def permitted_paragraphs(proceeding):
+    return visible_legacy_pleadings(proceeding, PleadingParagraph.objects.values("pk"))
+
+
+def visible_propositions(proceeding):
+    """Including historical propositions only while their pleading is still permitted."""
+    return FactualProposition.objects.filter(
+        Q(paragraph__isnull=True) | Q(paragraph__in=permitted_paragraphs(proceeding)), proceeding=proceeding,
+    )
+
+
+def visible_positions(prop):
+    return prop.positions.filter(
+        Q(paragraph__isnull=True) | Q(paragraph__in=permitted_paragraphs(prop.proceeding)),
+        party__proceeding_id=prop.proceeding_id,
+    )
+
+
 def proposition_or_404(proceeding: Proceeding, local_id: str) -> FactualProposition:
     prop = (
-        FactualProposition.objects.select_related("advanced_by__party", "paragraph__version", "event")
+        visible_propositions(proceeding).select_related("advanced_by__party", "paragraph__version", "event")
         .filter(proceeding=proceeding, local_id=local_id)
         .first()
     )
@@ -245,16 +265,14 @@ def proposition_summary(prop: FactualProposition) -> dict:
 
 
 def list_propositions(proceeding: Proceeding, query: str = "") -> list[dict]:
-    qs = FactualProposition.objects.filter(proceeding=proceeding).select_related(
+    qs = visible_propositions(proceeding).select_related(
         "advanced_by__party", "paragraph__version", "event"
     )
     tokens = query.lower().split()
-    out = []
-    for prop in qs:
-        hay = f"{prop.local_id} {prop.text} {prop.original_text}".lower()
-        if all(t in hay for t in tokens):
-            out.append(proposition_summary(prop))
-    return out
+    found = [prop for prop in qs
+             if all(t in f"{prop.local_id} {prop.text} {prop.original_text}".lower() for t in tokens)]
+    show_kept((found, "advanced_by"))
+    return [proposition_summary(prop) for prop in found]
 
 
 # ------------------------------------------------------------------ search
@@ -268,7 +286,7 @@ def search_provider(*, user, proceeding: Proceeding, query: str, normalized: str
     if not tokens:
         return []
     hits = []
-    for prop in FactualProposition.objects.filter(proceeding=proceeding).exclude(
+    for prop in visible_propositions(proceeding).exclude(
         review_status=ReviewStatus.REJECTED
     ):
         text = normalize_for_search(" ".join((prop.local_id, prop.text, prop.original_text, prop.notes)))

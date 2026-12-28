@@ -31,6 +31,7 @@ def source_url(url: str) -> str:
         return ""
     try:
         parts = urlsplit(url)
+        _ = parts.port
     except ValueError:
         return ""
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname or "@" in parts.netloc:
@@ -130,15 +131,27 @@ def quote(selection: str) -> tuple[str, bool]:
 
 def read_capture(url: str, title: str, selection: str) -> dict:
     """Everything the preview shows that can be read offline from the three captured strings."""
-    reference = None
+    reference = canlii_links.parse_reference(clean_text(title, MAX_TITLE))
+    style = style_of_cause(title)
     if canlii_links.is_canlii_url(url):
-        reference = canlii_links.parse_reference(url)
-    if reference is None or reference["kind"] == "unknown":
-        reference = canlii_links.parse_reference(clean_text(title, MAX_TITLE))
+        page = canlii_links.parse_reference(url)
+        address, heading = page["fields"], reference["fields"]
+        # A CanLII-numbered page may also have a neutral citation in its title.
+        # Compare like identifiers and any shared court/year before suggesting a case.
+        conflict = any(address[k] and heading[k] and address[k] != heading[k]
+                       for k in ("neutral_citation", "canlii_db", "year"))
+        if "canlii" in heading["canlii_case_id"] and "canlii" in address["canlii_case_id"]:
+            conflict |= heading["canlii_case_id"] != address["canlii_case_id"]
+        if conflict or page["kind"] == "unknown":
+            reference = canlii_links.parse_reference("")
+            reference["message"] = "Check the decision address and page title before choosing an authority."
+            style = ""
+        else:
+            reference = page
     text, truncated = quote(selection)
     return {
         "reference": reference,
-        "style_of_cause": style_of_cause(title),
+        "style_of_cause": style,
         "source_url": source_url(url),
         "paragraph": paragraph(selection),
         "quote": text,

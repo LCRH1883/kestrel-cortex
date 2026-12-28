@@ -1,4 +1,4 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { AutoComplete, Button, Input, InputNumber, Select } from "antd";
 import { useState } from "react";
 import type { RegisterParagraphRow } from "../types";
@@ -7,6 +7,7 @@ interface Props {
   paragraphs: RegisterParagraphRow[];
   busy: boolean;
   onAdd: (body: Record<string, unknown>) => Promise<boolean>;
+  onClose: () => void;
 }
 
 const LEVELS = [
@@ -16,7 +17,7 @@ const LEVELS = [
 ];
 
 /** Add a paragraph by hand, at a chosen place. Its label is automatic unless one is typed. */
-export function AddParagraphForm({ paragraphs, busy, onAdd }: Props) {
+export function AddParagraphForm({ paragraphs, busy, onAdd, onClose }: Props) {
   const parts = [...new Set(paragraphs.map((p) => p.part))];
   const last = paragraphs[paragraphs.length - 1];
   const [after, setAfter] = useState<number>(last?.id ?? 0);
@@ -76,7 +77,7 @@ export function AddParagraphForm({ paragraphs, busy, onAdd }: Props) {
           />
         </label>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 90px", gap: 6 }}>
+      <div className="reg-add-row">
         <Select size="small" value={level} onChange={setLevel} options={LEVELS} aria-label="Level" />
         <Input
           size="small"
@@ -92,7 +93,7 @@ export function AddParagraphForm({ paragraphs, busy, onAdd }: Props) {
           onChange={(v) => setPage(v == null ? null : Number(v))}
           placeholder="PDF page"
           aria-label="PDF page"
-          style={{ width: "100%" }}
+          className="reg-add-page"
         />
       </div>
       <Input.TextArea
@@ -102,10 +103,11 @@ export function AddParagraphForm({ paragraphs, busy, onAdd }: Props) {
         onChange={(e) => setText(e.target.value)}
         placeholder="Paragraph text (exact printed wording)"
       />
-      <div>
+      <div className="court-buttons">
         <Button size="small" type="primary" icon={<PlusOutlined />} loading={busy} disabled={!text.trim()} onClick={submit}>
           Add paragraph
         </Button>
+        <Button size="small" onClick={onClose}>Cancel</Button>
       </div>
     </div>
   );

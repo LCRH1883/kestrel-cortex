@@ -52,7 +52,7 @@ export function DocumentComparison({ code, left, right, choose, close }: {
   const matches = useQuery({
     queryKey: ["comparison-matches", code, left.label, left.version],
     queryFn: ({ signal }) => api<{
-      exact: Choice[]; similar: (Choice & { overlap: number })[]; exact_limited: boolean;
+      exact: Choice[]; similar: (Choice & { overlap: number; containment: number | null })[]; exact_limited: boolean;
       sampled_up_to: number; sampled_passages: number;
     }>(`${base}/matches?${new URLSearchParams({ label: left.label, version: String(left.version) })}`,
     { signal, cache: "no-store" }),
@@ -91,7 +91,8 @@ export function DocumentComparison({ code, left, right, choose, close }: {
           Compare exact copy: {labelFor(source)}
         </Button>)}
         {matches.data.similar.map((source) => <Button key={key(source)} size="small" onClick={() => choose(source)}>
-          Compare similar: {labelFor(source)} ({Math.round(source.overlap * 100)}%)
+          Compare similar: {labelFor(source)} ({Math.round(source.overlap * 100)}% overlap
+          {source.containment != null && `, ${Math.round(source.containment * 100)}% of selected word sequences`})
         </Button>)}
       </Space>
       {matches.data.exact_limited && <p className="muted">Showing up to 40 byte-identical versions.</p>}

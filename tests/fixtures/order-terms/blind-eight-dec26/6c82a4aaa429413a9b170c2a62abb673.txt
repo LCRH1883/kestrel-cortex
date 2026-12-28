@@ -1,0 +1,24 @@
+parties
+Bouldercrest Sound Inc. | Bouldercrest | plaintiff
+Hal Fenn | Fenn | defendant
+page
+No. S-914367
+Kamloops Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: BOULDERCREST SOUND INC., PLAINTIFF
+AND: HAL FENN, DEFENDANT
+ORDER OF THE COURT
+Upon the parties appearing by video on April 8, 2026,
+THIS COURT ORDERS THAT:
+1. The motion for security is allowed in part.
+2. Bouldercrest shall pay $2,400 into court as security for costs by April 29, 2026.
+3. The plaintiff is to give Fenn a copy of the payment receipt within two days of payment.
+page
+4. The defendant must file a revised estimate of trial time by May 14, 2026.
+5. The action may proceed in the meantime.
+BY THE COURT
+Registrar
+expect
+2 | 2026-04-29 | Bouldercrest Sound Inc.
+3 | - | Bouldercrest Sound Inc.
+4 | 2026-05-14 | Hal Fenn

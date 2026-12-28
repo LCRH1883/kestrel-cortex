@@ -1,0 +1,163 @@
+# Blind-labelled synthetic evaluation. Used once, now regression only.
+
+= en001 holdout cross
+T | The first train left before the ticket booth opened.
+P | report | Log Desk | 2025-08-01 | The first departure from Fern Halt was at 06:48.
+P | letter | Office Team | 2025-08-02 | We opened the Fern Halt booth at seven that morning.
+N:other | 2 | letter | Office Team | 2025-08-02 | We opened the Fern Halt booth at six that morning.
+
+= en002 holdout cross
+T | The ice delivery missed the cutoff by five minutes.
+P | report | Log Desk | 2025-08-01 | Ice orders for the picnic had to arrive by noon.
+P | letter | Office Team | 2025-08-02 | The picnic ice arrived at 12:05 p.m.
+N:other | 2 | letter | Office Team | 2025-08-02 | The picnic ice arrived at 11:55 a.m.
+
+= en003 holdout cross
+T | The lift was out of service for two full hours.
+P | report | Log Desk | 2025-08-01 | Lift E went offline at 9:18 on Tuesday morning.
+P | letter | Office Team | 2025-08-02 | E was back in service at 11:18 that same morning.
+N:other | 2 | letter | Office Team | 2025-08-02 | E was back in service at 10:18 that same morning.
+
+= en004 holdout cross
+T | The hall reopened a fortnight after the flood.
+P | report | Log Desk | 2025-08-01 | The flood hit Willow Hall on March 24.
+P | letter | Office Team | 2025-08-02 | Willow Hall welcomed visitors again on April 7.
+N:other | 2 | letter | Office Team | 2025-08-02 | Willow Hall welcomed visitors again on April 8.
+
+= en005 holdout cross
+T | The alarm went off during the second set.
+P | report | Log Desk | 2025-08-01 | The second set at Moss Club ran from 8 to 9 p.m.
+P | letter | Office Team | 2025-08-02 | That night the club alarm sounded at half past eight.
+N:other | 2 | letter | Office Team | 2025-08-02 | That night the club alarm sounded at half past nine.
+
+= en007 holdout cross
+T | Application H3 met the revised deadline but missed the original one.
+P | report | Log Desk | 2025-08-01 | Applications were originally due July 4 and the extension ran through July 9.
+P | letter | Office Team | 2025-08-02 | H3 reached us on July 8.
+N:other | 2 | letter | Office Team | 2025-08-02 | H3 reached us on July 3.
+
+= en008 holdout cross
+T | The overnight trip lasted less than six hours.
+P | report | Log Desk | 2025-08-01 | The overnight coach pulled away at 10:45 p.m.
+P | letter | Office Team | 2025-08-02 | We reached the terminus at 4:30 the next morning.
+N:other | 2 | letter | Office Team | 2025-08-02 | We reached the terminus at 4:50 the next morning.
+
+= en009 holdout cross
+T | The paint had a whole week to dry before the unveiling.
+P | report | Log Desk | 2025-08-01 | The last coat went on at noon on February 26 of 2025.
+P | letter | Office Team | 2025-08-02 | We unveiled the piece at noon on March 5 of that year.
+N:other | 2 | letter | Office Team | 2025-08-02 | We unveiled the piece at noon on March 4 of that year.
+
+= en010 holdout cross
+T | The choir finished exactly as the west gate closed.
+P | report | Log Desk | 2025-08-01 | The choir sang its last note at a quarter to five in the afternoon.
+P | letter | Office Team | 2025-08-02 | That day we shut the west gate at 16:45.
+N:other | 2 | letter | Office Team | 2025-08-02 | That day we shut the west gate at 17:15.
+
+= en012 holdout cross
+T | The author of the winning essay chaired the debate.
+P | report | Log Desk | 2025-08-01 | The winning essay was written by Bay Quill.
+P | letter | Office Team | 2025-08-02 | Bay Quill presided over the debate.
+N:other | 2 | letter | Office Team | 2025-08-02 | Bay Quill watched from the audience while Ash Reed presided.
+
+= en013 holdout cross
+T | Rue was responsible for locking the pantry.
+P | report | Log Desk | 2025-08-01 | Rue took over the evening kitchen shift.
+P | letter | Office Team | 2025-08-02 | Locking the pantry falls to whoever works evenings in the kitchen.
+N:other | 2 | letter | Office Team | 2025-08-02 | Only the morning cook is responsible for locking the pantry.
+
+= en014 holdout cross
+T | The librarian's substitute ran the book swap.
+P | report | Log Desk | 2025-08-01 | Mica filled in for the librarian on Friday.
+P | letter | Office Team | 2025-08-02 | Mica organized and ran Friday's book exchange.
+N:other | 2 | letter | Office Team | 2025-08-02 | Mica skipped Friday's book exchange and Fern ran it alone.
+
+= en016 holdout cross
+T | The person who selected the fabric also cut it.
+P | report | Log Desk | 2025-08-01 | Elm chose the curtain material without assistance.
+P | letter | Office Team | 2025-08-02 | Elm cut the cloth for the curtains.
+N:other | 2 | letter | Office Team | 2025-08-02 | Finch alone cut the cloth for the curtains.
+
+= en017 holdout cross
+T | Pax inspected the raft built by the junior crew.
+P | report | Log Desk | 2025-08-01 | The junior crew built only raft R4.
+P | letter | Office Team | 2025-08-02 | Pax checked R4 for leaks.
+N:other | 2 | letter | Office Team | 2025-08-02 | Pax checked R5 and never examined R4.
+
+= en018 holdout cross
+T | The treasurer delegated the count to Dove.
+P | report | Log Desk | 2025-08-01 | The club elected Lark as its sole treasurer.
+P | letter | Office Team | 2025-08-02 | Lark asked Dove to handle the count on Lark's behalf.
+N:other | 2 | letter | Office Team | 2025-08-02 | Lark kept the count and asked Dove only to observe.
+
+= en019 holdout cross
+T | The witness at the handover was the night porter.
+P | report | Log Desk | 2025-08-01 | The sole witness to the parcel handover was Brook.
+P | letter | Office Team | 2025-08-02 | Brook was on staff as our night porter.
+N:other | 2 | letter | Office Team | 2025-08-02 | Brook was a visitor and Clay was our night porter.
+
+= en020 holdout cross
+T | The translator attended the session led by Fenn.
+P | report | Log Desk | 2025-08-01 | Fenn led only the session on orchard maps.
+P | letter | Office Team | 2025-08-02 | Our translator sat in on the orchard map discussion.
+N:other | 2 | letter | Office Team | 2025-08-02 | Our translator missed the orchard map discussion.
+
+= en021 holdout cross
+T | The exhibit nearest the stairs was made of glass.
+P | report | Log Desk | 2025-08-01 | The work closest to the stairs was titled Quiet Tide.
+P | letter | Office Team | 2025-08-02 | Quiet Tide is made entirely of blown glass.
+N:other | 2 | letter | Office Team | 2025-08-02 | Quiet Tide is carved from a single piece of oak.
+
+= en022 holdout cross
+T | The green crate held twice as many jars as the red one.
+P | report | Log Desk | 2025-08-01 | We counted nine jars in the red crate.
+P | letter | Office Team | 2025-08-02 | The green crate contained a dozen and a half jars.
+N:other | 2 | letter | Office Team | 2025-08-02 | The green crate contained a dozen jars.
+
+= en023 holdout cross
+T | The rejected bid was the cheaper of the two.
+P | report | Log Desk | 2025-08-01 | Bid A came to 400 credits and bid B to 460.
+P | letter | Office Team | 2025-08-02 | We turned down A and accepted B.
+N:other | 2 | letter | Office Team | 2025-08-02 | We turned down B and accepted A.
+
+= en024 holdout cross
+T | The parcel marked with a star was going abroad.
+P | report | Log Desk | 2025-08-01 | The star sticker identified parcel K21.
+P | letter | Office Team | 2025-08-02 | K21 is bound for a different country.
+N:other | 2 | letter | Office Team | 2025-08-02 | K21 is bound for the next town within this country.
+
+= en025 holdout cross
+T | The winning team received enough badges for everyone.
+P | report | Log Desk | 2025-08-01 | The winning team had eleven members.
+P | letter | Office Team | 2025-08-02 | We gave the winners a dozen badges.
+N:other | 2 | letter | Office Team | 2025-08-02 | We gave the winners ten badges.
+
+= en026 holdout cross
+T | The room assigned to pottery has running water.
+P | report | Log Desk | 2025-08-01 | Pottery moved into Studio G for the summer.
+P | letter | Office Team | 2025-08-02 | Studio G has a working tap over the sink.
+N:other | 2 | letter | Office Team | 2025-08-02 | Studio G has no water supply.
+
+= en027 holdout cross
+T | The cart with a broken axle carried only books.
+P | report | Log Desk | 2025-08-01 | The only axle failure involved cart V2.
+P | letter | Office Team | 2025-08-02 | We loaded V2 exclusively with books.
+N:other | 2 | letter | Office Team | 2025-08-02 | We loaded V2 with books and lamps.
+
+= en028 holdout cross
+T | The ticket in the blue envelope includes lunch.
+P | report | Log Desk | 2025-08-01 | The blue envelope holds a single full-day pass.
+P | letter | Office Team | 2025-08-02 | Every full-day pass comes with a midday meal.
+N:other | 2 | letter | Office Team | 2025-08-02 | Meals cost extra on every full-day pass.
+
+= en029 holdout cross
+T | The shorter trail crosses a stream.
+P | report | Log Desk | 2025-08-01 | Of the two trails, Pine runs three miles and Birch runs five.
+P | letter | Office Team | 2025-08-02 | Pine takes you over a stream on a footbridge.
+N:other | 2 | letter | Office Team | 2025-08-02 | Pine follows a dry ridge without crossing any water.
+
+= en030 holdout cross
+T | The replacement lamp uses less power than the old one.
+P | report | Log Desk | 2025-08-01 | The original lamp drew 60 watts in operation.
+P | letter | Office Team | 2025-08-02 | Its replacement draws 45 watts when lit.
+N:other | 2 | letter | Office Team | 2025-08-02 | Its replacement draws 75 watts when lit.

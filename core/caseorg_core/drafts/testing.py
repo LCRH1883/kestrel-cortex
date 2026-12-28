@@ -42,10 +42,14 @@ def seed_evidence(user, ocr: bool = False) -> None:
             jobs.run_extraction(run.id)
 
 
-def block(label: str, page: int) -> SourceBlock:
+def block(label: str, page: int, proceeding: str = "C1") -> SourceBlock:
     return (
-        SourceBlock.objects.filter(run__version__evidence_item__label=label, page=page,
-                                   run__status=ExtractionRun.Status.READY)
+        SourceBlock.objects.filter(
+            run__version__evidence_item__proceeding__code=proceeding,
+            run__version__evidence_item__label=label,
+            page=page,
+            run__status=ExtractionRun.Status.READY,
+        )
         .order_by("-run__generation")
         .first()
     )
@@ -60,9 +64,12 @@ def revoke(label: str, code: str) -> None:
 def make_text_source(user, proceeding, label: str, pages: list[str], origin: str = "embedded") -> DocumentVersion:
     """A permitted item with one READY run built from text (no PDF), e.g. for Korean text."""
     digest = hashlib.sha256(f"{label}-{uuid.uuid4()}".encode()).hexdigest()
-    blob = Blob.objects.create(sha256=digest, size=1, media_type="application/pdf", relative_path=f"t/{digest}")
-    item = EvidenceItem.objects.create(label=label, title=f"{label} (synthetic test)", created_by=user,
-                                       is_synthetic=True)
+    blob = Blob.objects.create(
+        proceeding=proceeding, sha256=digest, size=1, media_type="application/pdf", relative_path=f"t/{digest}"
+    )
+    item = EvidenceItem.objects.create(
+        proceeding=proceeding, label=label, title=f"{label} (synthetic test)", created_by=user, is_synthetic=True
+    )
     version = DocumentVersion.objects.create(evidence_item=item, number=1, blob=blob, original_name=f"{label}.pdf",
                                              kind=DocumentVersion.Kind.PDF, created_by=user)
     acq = Acquisition.objects.create(evidence_item=item, blob=blob, original_filename=f"{label}.pdf",

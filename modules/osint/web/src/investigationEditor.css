@@ -1,0 +1,45 @@
+.editor-dialog:has(.new-investigation) { width: min(560px, calc(100% - 32px)); }
+.new-investigation legend { padding: 0; font-weight: 550; }
+.new-investigation .template-picker { margin-bottom: 16px; }
+.template-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 5px;
+}
+.template-options label {
+  flex-direction: row;
+  overflow-wrap: anywhere;
+  padding-inline: 5px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  min-height: 38px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--c-radius-ctl);
+  font-weight: 450;
+  cursor: pointer;
+}
+.template-options label:hover { background: var(--c-hover); }
+.template-options label:has(:checked) {
+  border-color: var(--c-accent);
+  background: var(--c-selected);
+  color: var(--c-link);
+  font-weight: 600;
+}
+.template-options input { width: 15px; height: 15px; margin: 0; }
+.new-investigation input:is([type="radio"], [type="checkbox"]) { accent-color: var(--c-accent); cursor: pointer; }
+.starter-tasks .check-line { font-weight: 520; }
+.starter-tasks .check-line:last-child { margin-bottom: 0; }
+.starter-tasks .muted { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; }
+@media (max-height: 740px) {
+  .editor-dialog:has(.new-investigation) { padding-block: 16px; }
+  .editor-dialog:has(.new-investigation) > header { margin-bottom: 12px; }
+  .new-investigation .form-actions { margin-top: 12px; }
+}
+@media (max-width: 510px) {
+  .editor-dialog:has(.new-investigation) { padding: 16px; }
+  .template-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .template-options label { justify-content: flex-start; padding-left: 12px; }
+}

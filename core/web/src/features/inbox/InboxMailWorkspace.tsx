@@ -1,32 +1,31 @@
-import { FileTextOutlined, MailOutlined, PaperClipOutlined, SendOutlined } from "@ant-design/icons";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
-import type { SidePanel } from "@caseorg/ui/shell/Workspace";
+import { FileTextOutlined, MailOutlined, PaperClipOutlined, SendOutlined } from "@caseorg/ui/icons";
+import { useLayoutEffect, useRef } from "react";
+import { RefLink } from "@caseorg/ui/links/RefLink";
+import { ItemHead } from "@caseorg/ui/shell/itemParts";
+import { Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import type { PanelTab, SidePanel } from "@caseorg/ui/shell/Workspace";
 import { formatDate, formatDateTime } from "@caseorg/ui/time/zoneTime";
 import { MoveToCase } from "../correspondence/MoveToCase";
 import { FlagBadges } from "../evidence/FlagBadges";
 import { kindLabel } from "../evidence/kinds";
+import { eitherCase, type SuggestedCases } from "./caseHintWords";
 import { InboxLetterPane } from "./InboxLetterPane";
 import { InboxReadingPane } from "./InboxReadingPane";
-import type { InboxReaderLayout } from "./inboxReaderLayout";
+import { approvedCodes, inProceeding, subjectOf } from "./rowLinks";
 import type { InboxRow } from "./types";
+import "./inboxForms.css";
 import "./inboxMailWorkspace.css";
 
-const shortMailDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+const shortMailDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function InboxMailWorkspace({ layout, list, open }: {
-  layout: InboxReaderLayout;
-  list: ReactNode;
-  open?: InboxRow;
-}) {
-  const readerRef = useRef<HTMLElement>(null);
+/** The open email or letter, for reading: in the details panel, or above the list. */
+export function MailReader({ open }: { open?: InboxRow }) {
+  const pane = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (readerRef.current) readerRef.current.scrollTop = 0;
+    if (pane.current) pane.current.scrollTop = 0;
   }, [open?.id]);
-
-  const messages = <section key="messages" className="inbox-mail-list" aria-label="Message list">{list}</section>;
-  const reader = (
-    <section key="reader" ref={readerRef} className="inbox-mail-reader" aria-label="Reading pane" tabIndex={0}>
+  return (
+    <section ref={pane} className="inbox-mail-reader" aria-label="Reading pane" tabIndex={0}>
       {open ? (
         open.kind === "email" ? <InboxReadingPane key={open.id} acquisitionId={open.id} /> : <InboxLetterPane key={open.id} row={open} />
       ) : (
@@ -37,18 +36,12 @@ export function InboxMailWorkspace({ layout, list, open }: {
       )}
     </section>
   );
-  return (
-    <div className="inbox-mail-centre">
-      <div className="inbox-mail-layout" data-reader-layout={layout}>
-        {layout === "above" ? [reader, messages] : [messages, reader]}
-      </div>
-    </div>
-  );
 }
 
-export function InboxMailRow({ row, selected }: { row: InboxRow; selected: boolean }) {
+/** A whole message in one cell, for a narrow list. */
+export function InboxMailRow({ row, selected, suggested }: { row: InboxRow; selected: boolean; suggested?: SuggestedCases | null }) {
   const sender = row.sender_name || row.sender_address || row.received_from || "Unknown sender";
-  const subject = row.title || row.original_filename || "(No subject)";
+  const subject = subjectOf(row);
   const date = row.sent_at || (row.kind !== "email" ? row.created_at : undefined);
   const day = formatDate(date);
   return (
@@ -59,52 +52,75 @@ export function InboxMailRow({ row, selected }: { row: InboxRow; selected: boole
       <span className="inbox-mail-row-text">
         <span className="inbox-mail-row-line">
           <strong className="cell-ellipsis" title={sender}>{row.direction === "outgoing" ? `Sent · ${sender}` : sender}</strong>
-          {day && <time className="num" dateTime={date} title={formatDateTime(date)}>{shortMailDate.format(new Date(day))}</time>}
+          {day && date && <time className="num" dateTime={date} title={formatDateTime(date)}>{shortMailDate.format(new Date(date))}</time>}
         </span>
         <span className="inbox-mail-row-line">
           <span className="cell-ellipsis" title={subject}>{subject}</span>
           {row.has_attachments && <PaperClipOutlined aria-label="Has attachments" />}
         </span>
+        {suggested && <span className="inbox-mail-row-line" title={suggested.why}>
+          <span className="cell-ellipsis">Suggested: {eitherCase(suggested.codes)}</span>
+        </span>}
       </span>
     </button>
   );
 }
 
-export function inboxMailSidebar({ open, bulk, selectedRows, outlookFolder, onDone }: {
+function MessageFacts({ row, outlookFolder }: { row: InboxRow; outlookFolder?: string }) {
+  const code = approvedCodes(row)[0]?.code;
+  return (
+    <div className="inbox-panel">
+      <ItemHead
+        label={code ? <RefLink className="id" to={inProceeding(code, row)} title={`Open ${row.label} in ${code}`}>{row.label}</RefLink>
+          : <span className="mono">{row.label}</span>}
+        meta={<>{kindLabel(row.kind)}{row.is_synthetic && " · synthetic"}</>}
+        title={subjectOf(row)}
+        status={!!row.flags.length && <FlagBadges flags={row.flags} />}
+      />
+      <div className="inbox-panel-part">
+        <PropertyList>
+          <Prop label="From">{row.sender_name || row.sender_address || row.received_from || null}
+            {row.sender_name && row.sender_address && <div className="muted">{row.sender_address}</div>}</Prop>
+          {row.sent_at && <Prop label="Sent">{formatDateTime(row.sent_at)}</Prop>}
+          {outlookFolder && <Prop label="Folder">{outlookFolder}</Prop>}
+          <Prop label="File name">{row.original_filename}</Prop>
+          <Prop label="Added">{formatDateTime(row.created_at)}</Prop>
+        </PropertyList>
+      </div>
+    </div>
+  );
+}
+
+export function inboxMailSidebar({ open, bulk, selectedRows, outlookFolder, reader, onDone }: {
   open?: InboxRow;
   bulk: boolean;
   selectedRows: InboxRow[];
   outlookFolder?: string;
+  /** The message is read in this panel, not above the list. */
+  reader: boolean;
+  /** Clears the ticked messages after filing them. */
   onDone: () => void;
 }): SidePanel {
-  return {
+  if (bulk || !open) return {
     label: "Message details",
-    title: "Message details",
-    content: bulk ? (
-      <PanelSection title="Move to case" count={selectedRows.length}>
-        <p className="note inbox-mail-selected">{selectedRows.map((row) => row.label).join(", ")}</p>
-        <MoveToCase rows={selectedRows} onDone={onDone} />
-      </PanelSection>
-    ) : open ? (
-      <>
-        <div className="inbox-mail-details item-head">
-          <div className="inbox-mail-details-sender">
-            <span className="inbox-mail-avatar" aria-hidden>{open.kind === "email" ? <MailOutlined /> : <FileTextOutlined />}</span>
-            <strong>{open.sender_name || open.sender_address || open.received_from || kindLabel(open.kind)}</strong>
-            {open.sender_address && open.sender_name && <div className="muted">{open.sender_address}</div>}
-          </div>
-          <PropertyList labelWidth={48}>
-            <Prop label="Label"><span className="mono">{open.label}</span></Prop>
-            <Prop label="Type">{kindLabel(open.kind)}{open.is_synthetic && <span className="muted"> · synthetic</span>}</Prop>
-            {open.sent_at && <Prop label="Sent">{formatDateTime(open.sent_at)}</Prop>}
-            {outlookFolder && <Prop label="Folder">{outlookFolder}</Prop>}
-          </PropertyList>
-          {!!open.flags.length && <FlagBadges flags={open.flags} />}
-        </div>
-        <PanelSection title="Move to case"><MoveToCase key={open.id} rows={[open]} /></PanelSection>
-      </>
-    ) : (
-      <div className="empty-line">Select a message to see its details or tick several to move them together.</div>
+    title: "Selected messages",
+    content: (
+      <div className="inbox-panel">
+        <ItemHead title={`${selectedRows.length} messages selected`} meta={selectedRows.map((row) => row.label).join(", ")} />
+        <section className="inbox-panel-part"><h3>Where do these belong?</h3><MoveToCase rows={selectedRows} onDone={onDone} /></section>
+      </div>
     ),
   };
+  const filing = <><h3>Where does this belong?</h3><MoveToCase key={open.id} rows={[open]} /></>;
+  const tabs: PanelTab[] = [
+    reader
+      ? { key: "message", label: "Message", children: (
+          <div className="inbox-mail-panel"><MailReader open={open} /><section className="inbox-mail-filing">{filing}</section></div>
+        ) }
+      : { key: "file", label: "File in a case", children: (
+          <div className="inbox-panel inbox-panel--plain"><section className="inbox-panel-part">{filing}</section></div>
+        ) },
+    { key: "details", label: "Details", children: <MessageFacts row={open} outlookFolder={outlookFolder} /> },
+  ];
+  return { label: "Message details", tabs };
 }

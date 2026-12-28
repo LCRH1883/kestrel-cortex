@@ -68,6 +68,10 @@ class WorkingDocument(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    noted_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="When what the note records took place, if the writer set it; otherwise the note is dated created_at",
+    )
     archived_at = models.DateTimeField(
         null=True, blank=True,
         help_text="Set when archived: hidden from the notes list, revisions kept; cleared on restore",

@@ -1,0 +1,236 @@
+/* The Court case lists (Court timeline, Documents, Applications, Document checks): full-width tables with a quiet second
+   line, and the small parts of their details panels. Tokens only. */
+
+.court-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.court-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.court-list .ant-table-wrapper .ant-table-small .ant-table-tbody > tr > td {
+  padding-block: 7px;
+  vertical-align: middle;
+}
+
+.court-list .ant-table-wrapper .ant-table-small .ant-table-thead > tr > th {
+  padding-block: 8px;
+  font-weight: 500;
+  color: var(--c-text-3);
+  background: var(--c-centre);
+  white-space: nowrap;
+}
+
+.court-list .ant-table-wrapper .ant-table-thead > tr > th::before {
+  display: none;
+}
+
+.court-list .ant-table-wrapper .ant-table.ant-table-small :is(.ant-table-thead, .ant-table-tbody) > tr > :first-child {
+  padding-left: 20px;
+}
+
+.court-list .ant-table-tbody > tr.ant-table-row {
+  cursor: pointer;
+}
+
+.court-list .ant-table-tbody > tr:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.court-list .ant-table-tbody > tr.is-selected > td {
+  background: var(--c-selected) !important;
+}
+
+.court-list .ant-table-tbody > tr.is-selected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.court-list .ant-table-tbody > tr.is-selected .cell2-main {
+  font-weight: 600;
+}
+
+/* Two lines in a cell: what it is, then a quiet line about it. */
+.cell2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  min-width: 0;
+  line-height: 20px;
+}
+
+.cell2-main {
+  color: var(--c-text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.cell2-plain {
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+
+.cell2-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+/* The dot stands before each part; the clip hides it at the start of a line, so none is left over when parts wrap. */
+.cell2-sub:has(> :nth-child(2)) {
+  margin-left: -18px;
+  clip-path: inset(-4px -4px -4px 14px);
+}
+
+.cell2-sub:has(> :nth-child(2)) > * {
+  position: relative;
+  margin-left: 18px;
+}
+
+.cell2-sub:has(> :nth-child(2)) > *::before {
+  content: "·";
+  position: absolute;
+  left: -11px;
+  color: var(--c-text-3);
+}
+
+.cell2-warn {
+  color: var(--c-warn);
+}
+
+.court-list-group {
+  margin: 0;
+  padding: 14px 20px 8px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.court-list-group span {
+  margin-left: 6px;
+  color: var(--c-text-3);
+  font-weight: 400;
+}
+
+.court-note {
+  margin: 0;
+  padding: 12px 20px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.court-hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  flex: none;
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 13px;
+}
+
+/* A row of controls over a list that has no filter bar of its own. */
+.court-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.court-pad {
+  padding: 16px 20px;
+}
+
+.bar-menu {
+  display: grid;
+  gap: 8px;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+}
+
+/* ---------------------------------------------------------------- details panels */
+
+.court-panel {
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+
+.court-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.court-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.court-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.court-lines > li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+
+.court-lines > li:last-child {
+  border-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- document checks */
+
+.check-cell {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.court-detail {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.check-decide {
+  display: grid;
+  gap: 14px;
+}
+
+.check-choices {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0;
+}
+
+.check-choices dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}

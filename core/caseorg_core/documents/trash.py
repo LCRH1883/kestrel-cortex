@@ -4,8 +4,9 @@
 - **Erase** (from the Trash only) removes the item, its versions, copies, extracted text, passages and everything
   made from them (``documents.purge``), then its file bytes when no other item shares them.
 
-Deleting is never refused: the owner decides what to delete (decided 2026-12-09). A frozen binder edition still
-can't lose its pages, so erasing an item one holds is refused by the database guard. Backups made before an erase
+Deleting is never refused: the owner decides what to delete (decided 2026-12-09). A frozen binder or production
+edition, or an approved privilege list, still can't lose its pages or rows, so erasing an item one holds is refused by
+the database guard. Backups made before an erase
 still hold the item.
 """
 
@@ -21,8 +22,9 @@ from django.utils import timezone
 from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.platform import files
 
-from . import kept_uses, purge
+from . import kept_uses, media_peaks, purge
 from .models import Blob, EvidenceItem, UseGrant
 
 log = logging.getLogger(__name__)
@@ -38,12 +40,17 @@ def blockers(item: EvidenceItem) -> list[dict]:
 
 
 def in_case(proceeding: Proceeding):
-    """Items in the Trash that were used in ``proceeding``."""
+    """Items in the Trash belonging to ``proceeding``."""
     return EvidenceItem.objects.filter(
         trashed_at__isnull=False,
-        id__in=UseGrant.objects.filter(proceeding=proceeding, status=UseGrant.Status.APPROVED)
-        .values("acquisition__evidence_item_id"),
-    )
+    ).filter(
+        Q(proceeding=proceeding)
+        | Q(
+            id__in=UseGrant.objects.filter(proceeding=proceeding, status=UseGrant.Status.APPROVED).values(
+                "acquisition__evidence_item_id"
+            )
+        )
+    ).distinct()
 
 
 @transaction.atomic
@@ -89,6 +96,17 @@ def preview(item: EvidenceItem) -> dict:
     return {"label": item.label, "counts": p.counts(), "files": len(blob_ids) - shared, "shared_files": shared}
 
 
+def _held_by(proceeding: Proceeding, item: EvidenceItem) -> str:
+    """The locked records of this case that hold ``item``. Another case's are never named, nor that there are any."""
+    try:
+        with transaction.atomic():
+            held = [k["detail"] for k in blockers(item) if k.get("locked") and k["proceeding"] == proceeding.code]
+    except Exception:  # noqa: BLE001 - the erase is refused either way; only the reason is missing
+        log.exception("Could not name what holds item %s", item.pk)
+        held = []
+    return " ".join(held) or "A record that can't change still needs it."
+
+
 def erase(proceeding: Proceeding, item: EvidenceItem, *, confirm: str, user) -> dict:
     """Erase a trashed item for good. ``confirm`` must be its label."""
     if item.trashed_at is None:
@@ -102,11 +120,12 @@ def erase(proceeding: Proceeding, item: EvidenceItem, *, confirm: str, user) -> 
             p, blob_ids = _plan(item)
         except purge.Blocked as exc:
             raise TrashError(str(exc)) from exc
+        case, hashes = item.proceeding or proceeding, list(Blob.objects.filter(id__in=blob_ids).values_list("sha256", flat=True))
         try:
             with transaction.atomic():
                 purge.run(p)
         except DatabaseError as exc:  # e.g. a frozen binder edition guards its pages
-            raise TrashError(f"{item.label} is part of a frozen binder edition, so it can't be erased for good. "
+            raise TrashError(f"{item.label} can't be erased for good. {_held_by(proceeding, item)} "
                              "It stays in the Trash, hidden everywhere.") from exc
         # Bytes no other row needs any more go too (another item may share identical bytes).
         gone: list[Blob] = []
@@ -118,6 +137,7 @@ def erase(proceeding: Proceeding, item: EvidenceItem, *, confirm: str, user) -> 
             purge.run(bp)
         paths = [_path(b) for b in gone]
         transaction.on_commit(lambda: _unlink_all(paths))
+        transaction.on_commit(lambda: media_peaks.remove(case, hashes))
         audit.record(user, actions.EVIDENCE_ERASED, target=("documents.evidenceitem", "", label),
                      proceeding=proceeding, detail={"files": len(gone)})
     return {"label": label, "counts": p.counts(), "files": len(gone)}
@@ -140,6 +160,6 @@ def _unlink_all(paths) -> None:
         except OSError:
             pass
         try:
-            path.unlink(missing_ok=True)
+            files.remove(path)
         except OSError:
             log.exception("Couldn't remove erased file %s", path)

@@ -1,12 +1,13 @@
-import { InboxOutlined } from "@ant-design/icons";
+import { InboxOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Checkbox, Form, Input, Modal, Segmented, Select, Typography, Upload } from "antd";
+import { Alert, Button, Checkbox, Form, Input, Modal, Radio, Select, Typography, Upload } from "antd";
 import type { UploadFile } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Proceeding } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { METHODS } from "../../inbox/types";
 import { MAX_UPLOAD_BYTES, errorText, fetchProfiles, formatBytes, importPath, importPurview, newRequestId, profilesKey, uploadChats } from "./api";
+import { FormatCheck } from "../../formatCheck/FormatCheck";
 import { FolderPicker } from "./FolderPicker";
 import { DATE_ORDER_LABELS, ImportResults } from "./ImportResults";
 import { mergePurviewPages } from "./purview";
@@ -197,6 +198,7 @@ function ChatImportDialog({ open, onClose, onImported, proceeding, droppedFiles 
       destroyOnHidden
       mask={{ closable: !busy }}
       footer={[
+        <FormatCheck key="check" size="middle" path="chats/check-format" accept=".txt,.zip,.html,.htm" what="a chat export (.txt, .zip or .html)" />,
         <Button key="close" onClick={onClose}>
           Close
         </Button>,
@@ -242,11 +244,11 @@ function ChatImportDialog({ open, onClose, onImported, proceeding, droppedFiles 
         }}
       >
         {folders && (
-          <Segmented<Source>
+          <Radio.Group
             aria-label="Import from"
             className="chat-imp-source"
             value={source}
-            onChange={(v) => setSource(v)}
+            onChange={(e) => setSource(e.target.value as Source)}
             options={[
               { value: "upload", label: "Upload files" },
               { value: "folder", label: "From import folder" },

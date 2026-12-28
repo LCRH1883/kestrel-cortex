@@ -1,12 +1,15 @@
-import {
-  CalendarOutlined, DeleteOutlined, DiffOutlined, FileTextOutlined, PlusOutlined, SafetyCertificateOutlined,
-} from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, FileSearchOutlined, FileTextOutlined, HistoryOutlined, PlusOutlined, SafetyCertificateOutlined } from "@caseorg/ui/icons";
+import { RecordLinks } from "@caseorg/core-web/features/links/RecordLinks";
 import { useQueryClient } from "@tanstack/react-query";
 import { App, Button } from "antd";
 import type { ReactNode } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { correspondenceUrl, documentsUrl, evidenceUrl } from "@caseorg/ui/links/urls";
-import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { ItemHead } from "@caseorg/ui/shell/itemParts";
+import { PanelSection, Prop, PropertyList, StatusChip } from "@caseorg/ui/shell/parts";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { deleteRegisterEvent } from "./api";
 import type { RegisterRowActions } from "./registerMenus";
 import type { ProceduralEventRow, RegisterFamilyDetail, RegisterVersion } from "./types";
@@ -18,21 +21,19 @@ interface Props {
   fileVer?: RegisterVersion;
   filers: ReactNode;
   thread: ReactNode;
+  /** The Reply section (ReplyDate.tsx). */
+  reply: ReactNode;
   actions: RegisterRowActions;
-  onAddDraft: () => void;
   onEditEvent: (event: ProceduralEventRow) => void;
-  onDelete: () => void;
 }
 
 export function DocumentDetails({
-  code, doc, currentVer, fileVer, filers, thread, actions, onAddDraft, onEditEvent, onDelete,
+  code, doc, currentVer, fileVer, filers, thread, reply, actions, onEditEvent,
 }: Props) {
   const queryClient = useQueryClient();
   const { modal } = App.useApp();
   const names = [doc.short_name && `${doc.short_name} (short name)`, ...(doc.other_names ?? [])].filter(Boolean);
   const pleading = currentVer && (doc.doc_type.is_pleading || doc.home_class === 1);
-  const evidence = currentVer?.evidence;
-  const label = evidence?.label;
 
   function deleteEvent(ev: ProceduralEventRow) {
     modal.confirm({
@@ -48,80 +49,55 @@ export function DocumentDetails({
     });
   }
 
+  const versionLine = currentVer
+    ? [`Version ${currentVer.version_number}`, doc.ended ? "last version" : currentVer.status_label.toLowerCase(),
+        currentVer.meaningful_date ? `${currentVer.date_kind_label.toLowerCase()} ${formatDate(currentVer.meaningful_date)}` : "undated"].join(" · ")
+    : "No version yet";
+
   return (
-    <div className="reg-inspector">
-      <header className="reg-summary">
-        <div className="reg-summary-title">
-          <h2>{doc.display_label}</h2>
-          <Button type="link" size="small" onClick={() => actions.rename(doc.id)}>Rename…</Button>
-        </div>
+    <div className="court-panel">
+      <ItemHead
+        meta={versionLine}
+        title={<>{doc.display_label} <RecordLinks code={code} source={`document:${doc.id}`} /></>}
+        status={doc.ended ? <StatusChip tone="warn">Not in force</StatusChip> : undefined}
+        actions={pleading ? (
+          <Button type="primary" icon={<FileTextOutlined aria-hidden />} onClick={() => actions.worksheet(doc.id)}>
+            Paragraphs and answers
+          </Button>
+        ) : undefined}
+      >
         {names.length > 0 && <div className="muted">Also called {names.join(" · ")}</div>}
-        <PropertyList labelWidth={112}>
-          <Prop label="Current version">
-            {currentVer ? (
-              <span>
-                v{currentVer.version_number} · {currentVer.status_label} (
-                {currentVer.meaningful_date
-                  ? `${currentVer.meaningful_date} · ${currentVer.date_kind_label}`
-                  : "Undated"}
-                )
-              </span>
-            ) : (
-              "—"
-            )}
-          </Prop>
+        {doc.ended && (
+          <div>
+            It {doc.ended.text}.{" "}
+            {doc.ended.replaced_by && <RefLink to={documentsUrl(code, doc.ended.replaced_by.id)}>Open the new document</RefLink>}
+          </div>
+        )}
+      </ItemHead>
+
+      {reply}
+
+      <PanelSection title="Filing details">
+        <PropertyList>
+          <Prop label="Type">{doc.doc_type.name}{doc.doc_type.form_number && ` · Form ${doc.doc_type.form_number}`}</Prop>
+          <Prop label="Class">{doc.home_class}. {doc.home_class_label}</Prop>
+          {doc.official_title && <Prop label="Official title">{doc.official_title}</Prop>}
+          <Prop label="Filed / sent by">{filers}</Prop>
+          <Prop label="Branch">{doc.branch_label}</Prop>
           {fileVer?.evidence?.label && (
             <Prop label="Source file">
               <RefLink to={evidenceUrl(code, fileVer.evidence.label)} title="Open evidence details">
                 <span className="mono">{fileVer.evidence.label}</span>
               </RefLink>
-              {fileVer.evidence.original_name && (
-                <span className="muted"> · {fileVer.evidence.original_name}</span>
-              )}
+              {fileVer.evidence.original_name && <span className="muted"> · {fileVer.evidence.original_name}</span>}
               {fileVer !== currentVer && (
                 <span className="muted"> (from v{fileVer.version_number}; current version is paper only)</span>
               )}
             </Prop>
           )}
-        </PropertyList>
-        {(pleading || label) && (
-          <div className="reg-actions-bar" role="group" aria-label="Current version actions">
-            {pleading && (
-              <Button icon={<FileTextOutlined aria-hidden />} onClick={() => actions.worksheet(doc.id)}>
-                Paragraphs &amp; claims
-              </Button>
-            )}
-            {label && (
-              <Button icon={<SafetyCertificateOutlined aria-hidden />} onClick={() => actions.markAsEvidence(label, evidence.version)}>
-                Mark as evidence
-              </Button>
-            )}
-          </div>
-        )}
-      </header>
-
-      <PanelSection title="Filing details">
-        <PropertyList labelWidth={112}>
-          <Prop label="Class">
-            {doc.home_class}. {doc.home_class_label}
-          </Prop>
-          <Prop label="Type">
-            {doc.doc_type.name}
-            {doc.doc_type.form_number && (
-              <span className="mono muted"> · Form {doc.doc_type.form_number}</span>
-            )}
-          </Prop>
-          {doc.official_title && (
-            <Prop label="Official title">{doc.official_title}</Prop>
-          )}
-          <Prop label="Filed / sent by">{filers}</Prop>
-          <Prop label="Branch">{doc.branch_label}</Prop>
           {currentVer?.source_correspondence && (
-            <Prop label="Correspondence">
-              <RefLink
-                to={correspondenceUrl(code, currentVer.source_correspondence.label)}
-                title="Open parent correspondence message"
-              >
+            <Prop label="Letter or email">
+              <RefLink to={correspondenceUrl(code, currentVer.source_correspondence.label)} title="Open parent correspondence message">
                 <span className="mono">{currentVer.source_correspondence.label}</span>
               </RefLink>{" "}
               <span className="muted">{currentVer.source_correspondence.title}</span>
@@ -129,15 +105,13 @@ export function DocumentDetails({
           )}
           {doc.related_family && (
             <Prop label="Related to">
-              <RefLink to={documentsUrl(code, doc.related_family.id)}>
-                {doc.related_family.display_label}
-              </RefLink>
+              <RefLink to={documentsUrl(code, doc.related_family.id)}>{doc.related_family.display_label}</RefLink>
             </Prop>
           )}
           {doc.related_children.length > 0 && (
             <Prop label="Related documents">
               {doc.related_children.map((c, i) => (
-                <span key={c.id}>
+                <span data-record-row key={c.id}>
                   {i > 0 && ", "}
                   <RefLink to={documentsUrl(code, c.id)}>{c.display_label}</RefLink>
                 </span>
@@ -148,72 +122,84 @@ export function DocumentDetails({
         </PropertyList>
       </PanelSection>
 
-      <PanelSection title="Versions, drafts and files" count={doc.versions.length}>
-        <div className="reg-actions-bar">
-          <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={() => actions.addAmended(doc.id)}>
-            Add amended version
-          </Button>
-          <Button icon={<PlusOutlined aria-hidden />} onClick={onAddDraft}>Add draft</Button>
-          {doc.versions.length >= 2 && (
-            <Button icon={<DiffOutlined aria-hidden />} onClick={() => actions.compare(doc.id)}>Compare versions</Button>
-          )}
-        </div>
+      <PanelSection title="Versions" count={doc.versions.length}>
         {thread}
-      </PanelSection>
-
-      <PanelSection title="Procedural events" count={doc.events.length}>
-        <div className="reg-actions-bar">
-          <Button icon={<CalendarOutlined aria-hidden />} onClick={() => actions.recordEvent(doc.id)}>
-            Record event / service
-          </Button>
+        <div className="court-buttons">
+          <Button size="small" onClick={() => actions.addAmended(doc.id)}>Add amended version</Button>
+          {doc.versions.length >= 2 && <Button size="small" onClick={() => actions.compare(doc.id)}>Compare versions</Button>}
         </div>
-        {doc.events.length === 0 && <p className="muted">No procedural events recorded yet.</p>}
-        {doc.events.map((ev) => {
-          const title = ev.title || ev.event_kind_label;
-          return (
-            <div key={ev.id} className="reg-event-row">
-              <div className="reg-version-head">
-                <strong>{title}</strong>
-                <span className="num muted">{ev.event_date ?? "Undated"}</span>
-              </div>
-              <div className="reg-badges">
-                <span className="reg-pill">{ev.event_kind_label}</span>
-                {ev.actor_label && <span className="muted">by {ev.actor_label}</span>}
-                {ev.source_correspondence && (
-                  <RefLink to={correspondenceUrl(code, ev.source_correspondence.label)}>
-                    Via <span className="mono">{ev.source_correspondence.label}</span>
-                  </RefLink>
-                )}
-              </div>
-              {ev.recipients.length > 0 && (
-                <ul className="reg-recip-list">
-                  {ev.recipients.map((rec) => (
-                    <li key={rec.id}>
-                      {rec.recipient_name || "Recipient"} — {rec.method_label}
-                      {rec.served_on ? ` on ${rec.served_on}` : ""}
-                      {rec.acknowledged ? " (acknowledged)" : ""}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {ev.notes && <div className="muted">{ev.notes}</div>}
-              <div className="reg-card-actions">
-                {ev.version_number != null && <span className="muted">For v{ev.version_number}</span>}
-                <Button size="small" type="link" aria-label={`Edit event: ${title}`} onClick={() => onEditEvent(ev)}>
-                  Edit…
-                </Button>
-                <Button size="small" type="link" danger aria-label={`Delete event: ${title}`} onClick={() => deleteEvent(ev)}>
-                  Delete
-                </Button>
-              </div>
-            </div>
-          );
-        })}
       </PanelSection>
 
-      <footer className="reg-delete">
-        <Button danger icon={<DeleteOutlined aria-hidden />} onClick={onDelete}>Delete document…</Button>
-      </footer>
+      <PanelSection title="Court events" count={doc.events.length} extra={
+        <Button size="small" type="text" icon={<PlusOutlined aria-hidden />} title="Record an event or service"
+          onClick={() => actions.recordEvent(doc.id)}>
+          Record event
+        </Button>
+      }>
+        {doc.events.length === 0 && <p className="muted">No court events recorded yet.</p>}
+        <ul className="court-lines">
+          {doc.events.map((ev) => (
+            <DocumentEvent key={ev.id} code={code} event={ev} onEdit={() => onEditEvent(ev)} onDelete={() => deleteEvent(ev)} />
+          ))}
+        </ul>
+      </PanelSection>
     </div>
   );
+}
+
+function DocumentEvent({ code, event: ev, onEdit, onDelete }: {
+  code: string; event: ProceduralEventRow; onEdit: () => void; onDelete: () => void;
+}) {
+  const title = ev.title || ev.event_kind_label;
+  return (
+    <li className="court-line">
+      <div className="cell2">
+        <span className="cell2-plain">{title}</span>
+        <span className="cell2-sub">
+          <span>{formatDate(ev.event_date, "Undated")}</span>
+          {ev.title && <span>{ev.event_kind_label}</span>}
+          {ev.actor_label && <span>by {ev.actor_label}</span>}
+          {ev.version_number != null && <span>v{ev.version_number}</span>}
+          {ev.source_correspondence && (
+            <span><RefLink to={correspondenceUrl(code, ev.source_correspondence.label)}>
+              <span className="mono">{ev.source_correspondence.label}</span>
+            </RefLink></span>
+          )}
+        </span>
+        {ev.recipients.map((rec) => (
+          <span key={rec.id} className="cell2-sub">
+            <span>To {rec.recipient_name || "Recipient"}</span>
+            <span>{rec.method_label}{rec.served_on ? `, ${formatDate(rec.served_on)}` : ""}</span>
+            {rec.acknowledged && <span>acknowledged</span>}
+          </span>
+        ))}
+        {ev.notes && <span className="cell2-sub">{ev.notes}</span>}
+      </div>
+      <MoreMenu label={`Actions for event: ${title}`} items={[
+        { key: "edit", label: "Edit…", icon: <EditOutlined />, onSelect: onEdit },
+        { key: "delete", label: "Delete…", icon: <DeleteOutlined />, danger: true, onSelect: onDelete },
+      ]} />
+    </li>
+  );
+}
+
+/** The ⋯ menu of the document's panel: what is done less often than reading it. */
+export function documentMenu(doc: RegisterFamilyDetail, currentVer: RegisterVersion | undefined, a: RegisterRowActions & {
+  addDraft: () => void; history: () => void; reader?: () => void; remove: () => void;
+}): ContextMenuItem[] {
+  const evidence = currentVer?.evidence;
+  const pleading = currentVer && (doc.doc_type.is_pleading || doc.home_class === 1);
+  const items: (ContextMenuItem | false | undefined)[] = [
+    a.reader && { key: "reader", label: "Full reader", icon: <FileSearchOutlined />, onSelect: a.reader },
+    pleading && doc.versions.length >= 2 && { key: "history", label: "Pleading history", icon: <HistoryOutlined />, onSelect: a.history },
+    { key: "rename", label: "Rename…", icon: <EditOutlined />, onSelect: () => a.rename(doc.id) },
+    { key: "draft", label: "Add draft…", icon: <PlusOutlined />, onSelect: a.addDraft },
+    !!evidence?.label && {
+      key: "evidence", label: "Mark as evidence", icon: <SafetyCertificateOutlined />,
+      onSelect: () => a.markAsEvidence(evidence.label!, evidence.version),
+    },
+    { type: "divider", key: "d-delete" },
+    { key: "delete", label: "Delete document…", icon: <DeleteOutlined />, danger: true, onSelect: a.remove },
+  ];
+  return items.filter((item): item is ContextMenuItem => !!item);
 }

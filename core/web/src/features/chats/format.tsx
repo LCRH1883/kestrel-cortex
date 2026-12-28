@@ -12,8 +12,9 @@ import {
   PhoneOutlined,
   TeamOutlined,
   WhatsAppOutlined,
-} from "@ant-design/icons";
+} from "@caseorg/ui/icons";
 import type { ReactNode } from "react";
+import { currentDateStyle, styleDate } from "@caseorg/ui/time/zoneTime";
 import type { ChatMessage, MessageKind, Platform, SourceStatus, TzStatus } from "./types";
 
 const PLATFORM_ICON: Record<Platform, ReactNode> = {
@@ -23,6 +24,9 @@ const PLATFORM_ICON: Record<Platform, ReactNode> = {
   kakao: <CommentOutlined />,
   other: <MessageOutlined />,
 };
+
+/** The platform's icon alone, where its name stands nearby. */
+export const PlatformIcon = ({ platform }: { platform: Platform }) => PLATFORM_ICON[platform] ?? PLATFORM_ICON.other;
 
 /** Platform as icon + word. */
 export function PlatformMark({ platform, label }: { platform: Platform; label: string }) {
@@ -64,7 +68,7 @@ export const TZ_LABEL: Record<TzStatus, string> = {
   ok: "Normal",
   ambiguous: "Clock went back (two possible times)",
   nonexistent: "Clock went forward (time did not exist)",
-  unparsed: "Timestamp could not be read",
+  unparsed: "No time that could be read",
 };
 
 export const DIRECTION_LABEL: Record<string, string> = {
@@ -102,11 +106,15 @@ function presence(p: boolean | null | undefined) {
   return "not checked";
 }
 
-/** Kind, attachments and "edited" as icon + word markers. Nothing for a plain text message. */
-export function KindMarkers({ m }: { m: Pick<ChatMessage, "kind" | "media" | "edited"> }) {
-  const kind = KIND[m.kind];
-  const media = m.media ?? [];
-  if (!kind && !media.length && !m.edited) return null;
+/** Kind, attachments and "edited" as icon + word markers. Nothing for a plain text message.
+ * `part` splits them: "state" (edited, deleted) beside the time, "content" under the text. */
+export function KindMarkers({ m, part }: { m: Pick<ChatMessage, "kind" | "media" | "edited">; part?: "state" | "content" }) {
+  const isState = m.kind === "deleted";
+  // A system line says so where the sender stands.
+  const kind = part && ((part === "state") !== isState || m.kind === "system") ? undefined : KIND[m.kind];
+  const media = part === "state" ? [] : m.media ?? [];
+  const edited = m.edited && part !== "content";
+  if (!kind && !media.length && !edited) return null;
   return (
     <span className="chat-markers">
       {kind && !(m.kind === "media" && media.length) && (
@@ -120,7 +128,7 @@ export function KindMarkers({ m }: { m: Pick<ChatMessage, "kind" | "media" | "ed
           <span className="muted"> · {presence(r.present)}</span>
         </span>
       ))}
-      {m.edited && (
+      {edited && (
         <span className="chat-marker">
           <EditOutlined aria-hidden /> Edited
         </span>
@@ -165,23 +173,34 @@ export function dayLabel(day: string) {
   return DAY_FMT.format(new Date(Date.UTC(y, mo - 1, d))).replace(",", "");
 }
 
-/** Full local time as written by the device, no zone conversion: "2026-03-03 14:03:05". */
+/** "3 Mar 2026, 14:03:05", the date in the chosen style. */
+const stamp = (day: string, time: string) => `${day}${currentDateStyle() === "D MMM YYYY" ? "," : ""} ${time}`;
+
+/** Full local time as written by the device, no zone conversion: "3 Mar 2026, 14:03:05". */
 export function localFull(iso: string | null) {
   const p = localParts(iso);
-  return p ? `${p.y}-${pad(p.mo)}-${pad(p.d)} ${p.h}:${p.mi}:${p.s}` : null;
+  return p ? stamp(styleDate(p.y, p.mo, p.d), `${p.h}:${p.mi}:${p.s}`) : null;
 }
 
-/** An instant in UTC: "2026-03-03 13:03:05 UTC". */
+/** The same to the minute: "3 Mar 2026, 14:03". */
+export function localMinute(iso: string | null) {
+  const p = localParts(iso);
+  return p ? stamp(styleDate(p.y, p.mo, p.d), `${p.h}:${p.mi}`) : null;
+}
+
+/** An instant in UTC: "3 Mar 2026, 13:03:05 UTC". */
 export function utc(iso: string | null | undefined) {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return `${d.toISOString().slice(0, 19).replace("T", " ")} UTC`;
+  return `${stamp(utcDate(iso), d.toISOString().slice(11, 19))} UTC`;
 }
 
-/** A date for coverage ranges: "2026-03-03" (UTC). */
+/** A date for coverage ranges: "3 Mar 2026" (UTC). */
 export function utcDate(iso: string | null | undefined) {
-  return iso ? (utc(iso)?.slice(0, 10) ?? "") : "";
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : styleDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
 
 export function coverage(start: string | null, end: string | null) {

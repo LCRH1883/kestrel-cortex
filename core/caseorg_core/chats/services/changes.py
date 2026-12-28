@@ -15,6 +15,9 @@ carrying them in this proceeding, and whether the same messages are in the new r
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Callable, Iterable
+
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.extraction.models import ExtractionRun
 
@@ -23,6 +26,12 @@ from . import anchors as chat_anchors
 
 FIELDS = ("byte_end", "sender", "sent_local", "sent_at", "kind", "direction", "body_text", "edited")
 MAX_ROWS = 300
+_use_providers: dict[str, Callable[..., Iterable[dict]]] = {}
+
+
+def register_use_provider(name: str, provider: Callable[..., Iterable[dict]]) -> None:
+    """Register a lookup of scoped uses of anchors in a source's reading."""
+    _use_providers[name] = provider
 
 
 def _rows(run: ExtractionRun) -> dict[int, dict]:
@@ -61,7 +70,15 @@ def compare(*, proceeding: Proceeding, source: ChatSource, old: ExtractionRun, n
                          "old": _brief(va), "new": _brief(vb)})
 
     work = []
-    for item in chat_anchors.annotations(proceeding=proceeding, source=source, run=old, include=include):
+    uses: dict[int, list[dict]] = defaultdict(list)
+    for provider in _use_providers.values():
+        latest = {use["id"]: use for use in provider(proceeding=proceeding, version=source.version, run=old)}
+        for use in latest.values():
+            uses[use["anchor_id"]].append(use)
+    included_anchors = set(include or ()) | uses.keys()
+    for item in chat_anchors.annotations(
+        proceeding=proceeding, source=source, run=old, include=sorted(included_anchors),
+    ):
         seqs = range(item["from_seq"], item["to_seq"] + 1)
         statuses = {status_at.get(s, "gone") for s in seqs}
         unchanged = statuses == {"same"}
@@ -69,6 +86,7 @@ def compare(*, proceeding: Proceeding, source: ChatSource, old: ExtractionRun, n
             "anchor_id": item["anchor_id"], "from_seq": item["from_seq"], "to_seq": item["to_seq"],
             "quote": item["quote"][:300], "notes": len(item["comments"]), "tags": len(item["tags"]),
             "events": len(item["events"]), "unchanged": unchanged,
+            "statuses": sorted(statuses), "uses": uses.get(item["anchor_id"], []),
             "new_from_seq": new_seq_at.get(item["from_seq"]) if unchanged else None,
             "new_to_seq": new_seq_at.get(item["to_seq"]) if unchanged else None,
         })

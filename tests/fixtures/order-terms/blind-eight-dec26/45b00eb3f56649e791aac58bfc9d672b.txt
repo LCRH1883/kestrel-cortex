@@ -1,0 +1,23 @@
+parties
+Wildmere Ceramics Ltd. | Wildmere | plaintiff
+Ren Dale | Dale | defendant
+page
+No. S-915184
+New Westminster Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: WILDMERE CERAMICS LTD., PLAINTIFF
+AND: REN DALE, DEFENDANT
+ORDER
+Having read the material filed on July 14, 2025 and heard submissions from both parties,
+THIS COURT ORDERS THAT:
+1. The documents in the blue folder are admissible on this application.
+2. Dale shall furnish a complete copy of the kiln service invoice of April 15, 2024 by August 7, 2025.
+3. By noon on August 14, 2025, the plaintiff must give Dale a written estimate of the repair cost.
+page
+4. The defendant is directed to preserve the damaged control panel until further order.
+BY THE COURT
+Registrar
+expect
+2 | 2025-08-07 | Ren Dale
+3 | 2025-08-14 | Wildmere Ceramics Ltd.
+4 | - | Ren Dale

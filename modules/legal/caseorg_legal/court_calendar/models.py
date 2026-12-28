@@ -49,6 +49,28 @@ class CourtDate(models.Model):
         max_length=40, blank=True, default="",
         help_text="The letter, email or attachment this date was taken from (e.g. MSG-0333)",
     )
+    # A reply date is a deadline that names the document to reply to (see reply.py). One row for each party.
+    reply_to = models.ForeignKey(
+        "register.DocumentFamily", null=True, blank=True, on_delete=models.SET_NULL, related_name="reply_dates",
+        help_text="The court document to reply to",
+    )
+    reply_party = models.ForeignKey(
+        "cases.ProceedingParty", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Who must reply",
+    )
+    # Where the date comes from. Never sent to an outside calendar.
+    basis = models.CharField(
+        max_length=12, blank=True, default="", db_default="",
+        help_text="court, document, agreed or worked_out (due.py); empty: nobody has said",
+    )
+    basis_note = models.CharField(
+        max_length=300, blank=True, default="", db_default="", help_text="The order, page, letter or rule"
+    )
+    counted_from = models.DateField(null=True, blank=True, help_text="The day a worked-out date was counted from")
+    counted_event = models.ForeignKey(
+        "register.ProceduralEvent", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="The recorded step that day comes from, e.g. service",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -1,0 +1,21 @@
+parties
+Neve Rookstead | Rookstead | claimant
+Evan Thistlebay | Thistlebay | defendant
+Alis Braydonne | Braydonne | defendant
+page
+1. D I R E C T I O N S   made on the paper application concerning the missing crates.
+2. The claimant  must  produce  the  original  bill  of  lading
+   to the court by 6 November 2026.
+3. Each defendant shall file a separate statement of truth by 20 November 2026.
+4. A single covering letter will suffice.
+page
+5. No later than 27 November 2026, Alis Braydonne must identify the driver in writing to the claimant.
+6. Evan Thistlebay shall not dispose of the surviving packaging pending inspection.
+7. If the missing crates are recovered, the claimant must notify the court at once.
+8. The requested order for sale of the contents is refused.
+expect
+2 | 2026-11-06 | Neve Rookstead
+3 | 2026-11-20 | -
+5 | 2026-11-27 | Alis Braydonne
+6 | - | Evan Thistlebay
+7 | - | Neve Rookstead

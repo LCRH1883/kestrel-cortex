@@ -45,83 +45,60 @@
   }
 }
 
-/* Table: one column per raw indicator. Scrolls horizontally only; .an-body owns the single vertical scrollbar
-   so there are never nested vertical scrollbars. */
+/* Table: one column per indicator. With more columns than fit it scrolls sideways under the fixed event column. */
 .ke-main {
-  display: flex;
-  flex-direction: column;
-}
-.ke-main > * {
-  flex: none;
-}
-.ke-main > .ke-table {
-  flex: none;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-.ke-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--c-centre);
-}
-.ke-table thead th:first-child {
-  z-index: 3;
+  container-type: inline-size;
 }
 .ke-table {
-  margin: 8px 16px;
   overflow-x: auto;
-  /* Wider than the centre at most window sizes: a visible scrollbar and an edge shadow say there is more. */
-  background:
-    linear-gradient(to right, transparent, var(--c-centre) 24px) right / 32px 100% no-repeat local,
-    linear-gradient(to left, color-mix(in srgb, var(--c-text) 14%, transparent), transparent) right / 14px 100% no-repeat scroll;
-}
-.ke-table::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-.ke-table::-webkit-scrollbar-thumb {
-  background: var(--c-line-strong);
-  border: 2px solid var(--c-centre);
-  border-radius: 6px;
-}
-.ke-table::-webkit-scrollbar-thumb:hover {
-  background: var(--c-text-3);
-}
-.ke-table::-webkit-scrollbar-track {
-  background: var(--c-line-soft);
-}
-@supports not selector(::-webkit-scrollbar) {
-  .ke-table {
-    scrollbar-width: thin;
-    scrollbar-color: var(--c-line-strong) var(--c-line-soft);
-  }
+  overflow-y: hidden;
 }
 .ke-table table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 20px;
 }
 .ke-table caption {
-  text-align: left;
-  font-size: 12px;
-  color: var(--c-text-2);
-  padding: 4px 0 6px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .ke-table th {
+  height: 36px;
+  padding: 0 12px;
   text-align: left;
-  vertical-align: bottom;
-  font-weight: 600;
-  font-size: 12px;
+  font-weight: 500;
+  font-size: 13px;
   color: var(--c-text-2);
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--c-line-strong);
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-centre);
   white-space: nowrap;
 }
 .ke-table th.num,
 .ke-table td.num {
   text-align: right;
+}
+.ke-table th:first-child,
+.ke-table td:first-child {
+  padding-left: 20px;
+}
+.ke-table th:last-child,
+.ke-table td:last-child {
+  padding-right: 16px;
+}
+/* The usual columns step aside, last first, when the list is narrow. */
+@container (max-width: 640px) {
+  .ke-usual [data-col="sources"] {
+    display: none;
+  }
+}
+@container (max-width: 540px) {
+  .ke-usual [data-col="degree"] {
+    display: none;
+  }
 }
 .ke-sortbtn {
   all: unset;
@@ -144,8 +121,9 @@
   text-underline-offset: 3px;
 }
 .ke-table td {
-  vertical-align: top;
-  padding: 5px 8px;
+  vertical-align: middle;
+  padding: 8px 12px;
+  font-variant-numeric: tabular-nums;
   border-bottom: 1px solid var(--c-line-soft);
 }
 .ke-table tbody tr {
@@ -169,25 +147,32 @@
 }
 .ke-table th:first-child,
 .ke-table td.ke-ev {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--c-centre);
-  box-shadow: inset -1px 0 0 var(--c-line-soft);
-}
-.ke-ev {
-  min-width: 200px;
-  width: 260px;
-  max-width: 260px;
-}
-.ke-table td.nowrap {
-  white-space: nowrap;
+  width: 100%;
+  min-width: 220px;
+  max-width: 0;
 }
 .ke-ev-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: 14px;
+  font-weight: 500;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ke-ev-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.ke-disputed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ke-disputed .anticon {
+  color: var(--c-warn);
+}
+.ke-table td > div:not([class]) {
+  white-space: nowrap;
 }
 .ke-sub {
   font-size: 12px;
@@ -199,10 +184,9 @@
 
 /* "What these indicators mean". */
 .ke-meaning {
-  margin: 8px 16px 16px;
+  padding: 0 0 12px;
   font-size: 13px;
   color: var(--c-text-2);
-  max-width: 880px;
 }
 .ke-meaning h2 {
   font-size: 12px;
@@ -233,7 +217,7 @@
 .ke-form {
   display: grid;
   gap: 6px;
-  padding: 4px 12px 10px;
+  padding: 4px 0 10px;
 }
 .ke-form label {
   font-size: 12px;
@@ -248,82 +232,28 @@
   color: var(--c-error);
 }
 .ke-inc-reviews {
-  padding: 2px 12px 8px;
+  padding: 2px 0 8px;
   display: grid;
   gap: 4px;
   font-size: 13px;
 }
 
-/* Overview: one plain list of sections. */
-.ov-list {
-  padding: 4px 16px 24px;
-  max-width: 960px;
-}
-.ov-section {
-  border-bottom: 1px solid var(--c-line-soft);
-  padding: 10px 0 12px;
-}
-.ov-section h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-}
-.ov-section h2 .ov-count {
-  font-weight: 400;
-  font-size: 13px;
-  color: var(--c-text-2);
-}
-.ov-section h2 .ov-sep {
-  font-weight: 400;
-  color: var(--c-text-3);
-}
-.ov-section h2 .ov-all {
-  font-size: 13px;
-  font-weight: 400;
-}
-.ov-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.ov-rows li {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  padding: 3px 0;
-  min-width: 0;
-}
-.ov-rows li .ref-link {
-  flex: none;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ov-rows .ov-detail {
-  min-width: 0;
-  font-size: 13px;
-  color: var(--c-text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ov-note {
-  margin: 0;
-  font-size: 13px;
-  color: var(--c-text-2);
-}
-.ke-limits {
-  margin: 4px 0;
-  padding-left: 18px;
-}
 .ke-ind .ke-sub {
   display: block;
 }
 .ke-ind > .ke-ind-meaning {
   margin-top: 2px;
+}
+.ke-how {
+  padding: 12px 16px 0;
+}
+.ke-incident {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.ke-join-note {
+  padding-left: 24px;
+}
+.tl-how .ke-meaning {
+  padding: 0;
 }

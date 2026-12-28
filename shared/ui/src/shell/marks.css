@@ -1,0 +1,101 @@
+/* Marks: a shape for every state, so nothing is told by colour alone. */
+
+:root {
+  /* Mark shapes (12×12 masks); the element's background colour paints them. */
+  --m-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M3.4 6.2l1.8 1.8 3.5-3.7' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='6' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-warn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M6 4.4v2.8M6 9.1v.1' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M6 .4c.4 0 .7.2.9.5l4.9 9c.4.7-.1 1.5-.9 1.5H1.1c-.8 0-1.3-.8-.9-1.5l4.9-9c.2-.3.5-.5.9-.5Z' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-err: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M4.2 4.2l3.6 3.6M7.8 4.2 4.2 7.8' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M3.5 0h5L12 3.5v5L8.5 12h-5L0 8.5v-5Z' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1.5' y='5.2' width='9' height='6.8' rx='1.4'/%3E%3Cpath d='M3.6 5.6V3.9a2.4 2.4 0 0 1 4.8 0v1.7' fill='none' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E");
+  --m-running: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.7' fill='none' stroke='black' stroke-opacity='.3' stroke-width='2'/%3E%3Cpath d='M6 1.3A4.7 4.7 0 0 1 10.7 6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --m-dashed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4.9' fill='none' stroke='black' stroke-width='1.6' stroke-dasharray='2.1 1.75'/%3E%3C/svg%3E");
+  --m-ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E");
+  --m-half: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M6 1a5 5 0 0 0 0 10Z'/%3E%3C/svg%3E");
+  --m-slash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M2.5 9.5 9.5 2.5' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E");
+  --m-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M6 3.2v5.6M3.2 6h5.6' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Crect width='12' height='12' rx='3' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='12' height='12' fill='white'/%3E%3Cpath d='M3.2 6h5.6' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Crect width='12' height='12' rx='3' mask='url(%23m)'/%3E%3C/svg%3E");
+  --m-diamond: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 .6 11.4 6 6 11.4.6 6Z'/%3E%3C/svg%3E");
+  --m-square: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1.2' y='1.2' width='9.6' height='9.6' rx='2'/%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------- marks
+   .dot alone is an 8px circle for user tag colours (always next to the tag text).
+   Every meaningful mark below also has its own shape, so it reads in greyscale. */
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-text-3);
+  flex: none;
+}
+
+.dot:is(
+    .ok, .u5-dot-ok, .m-ok,
+    .warn, .u5-dot-warn, .d-warn, .m-warn,
+    .error, .m-err,
+    .privileged, .m-privileged,
+    .m-running,
+    .m-pending, .d-no_knowledge, .u5-dot-later,
+    .d-not_answered, .d-context, .d-original, .u5-dot-context, .m-ring,
+    .d-partly, .d-limiting,
+    .d-denies, .d-adverse, .d-competing,
+    .d-supports, .d-supporting, .d-corroborating,
+    .d-contradicts, .d-distinguishing,
+    .d-alleges, .d-later_account, .d-admits, .u5-dot-core
+  ) {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  box-shadow: none;
+  vertical-align: -1px;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.5'/%3E%3C/svg%3E");
+}
+
+/* Status: tick circle, triangle, octagon, spinning ring, dashed ring. */
+.dot:is(.ok, .u5-dot-ok, .m-ok) { --mark: var(--m-ok); background: var(--c-ok); }
+.dot:is(.warn, .u5-dot-warn, .d-warn, .m-warn) { --mark: var(--m-warn); background: var(--c-warn); }
+.dot:is(.error, .m-err) { --mark: var(--m-err); background: var(--c-error); }
+.dot:is(.m-running) { --mark: var(--m-running); background: var(--c-accent); }
+.dot:is(.m-pending) { --mark: var(--m-dashed); background: var(--c-text-3); }
+
+/* Privileged, "not for court": a lock. */
+.dot:is(.privileged, .m-privileged) { --mark: var(--m-lock); background: var(--c-privileged); }
+
+/* Evidence direction: + supports, − contradicts, ring = context. */
+.dot:is(.d-supports, .d-supporting, .d-corroborating) { --mark: var(--m-plus); background: var(--c-supports); }
+.dot:is(.d-contradicts, .d-distinguishing) { --mark: var(--m-minus); background: var(--c-contradicts); }
+.dot:is(.d-context, .d-original, .u5-dot-context, .m-ring) { --mark: var(--m-ring); background: var(--c-text-3); }
+
+/* Stance: filled = admits, slashed = denies, half = in part, dashed = not known, empty = no answer, diamond = alleges. */
+.dot:is(.d-admits) { background: var(--c-ok); }
+.dot:is(.d-denies, .d-adverse, .d-competing) { --mark: var(--m-slash); background: var(--c-error); }
+.dot:is(.d-partly, .d-limiting) { --mark: var(--m-half); background: var(--c-warn); }
+.dot:is(.d-no_knowledge, .u5-dot-later) { --mark: var(--m-dashed); background: var(--c-text-3); }
+.dot:is(.d-not_answered) { --mark: var(--m-ring); background: var(--c-text-3); }
+.dot:is(.d-alleges, .d-later_account) { --mark: var(--m-diamond); background: var(--c-text-2); }
+
+/* Chronology. */
+.dot:is(.u5-dot-core) { background: var(--c-text); }
+
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+    background: CanvasText !important;
+  }
+}
+
+/* Task priority: triangle = urgent, diamond = high, filled = normal, ring = low. */
+.task-prio-dot:is(.prio-urgent, .prio-high, .prio-normal, .prio-low) {
+  width: 11px;
+  height: 11px;
+  border-radius: 0;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5'/%3E%3C/svg%3E");
+}
+.task-prio-dot.prio-urgent { --mark: var(--m-warn); }
+.task-prio-dot.prio-high { --mark: var(--m-diamond); }
+.task-prio-dot.prio-low { --mark: var(--m-ring); }

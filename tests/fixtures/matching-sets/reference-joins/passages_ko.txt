@@ -1,0 +1,37 @@
+# Synthetic development controls for bilingual records. Each claim requires both passages.
+
+= ref07 dev cross
+T | 구급차 수리가 끝났다.
+P | report | 백용진 | 2025-06-04 | 구급차에 붙인 차량 번호는 VN-940이다.
+P | report | Ian Cole | 2025-06-06 | Repairs to VN-940 are complete.
+N:wrong | 2 | report | Ian Cole | 2025-06-06 | Repairs to VN-904 are complete.
+
+= ref08 dev cross
+T | 박람회 부스 임대료가 환불됐다.
+P | report | 김세희 | 2025-06-02 | 박람회 부스 임대료 결제 번호는 FD-532이다.
+P | letter | Anne Rowe | 2025-06-08 | Payment FD-532 was refunded in full.
+N:reversed | 2 | letter | Anne Rowe | 2025-06-08 | A refund of payment FD-532 was refused.
+
+= ref09 dev cross
+T | 식당 소방 점검에서 불합격했다.
+P | letter | 이지한 | 2025-07-12 | 식당 소방 점검의 접수번호는 CP-193이다.
+P | report | Jen Holt | 2025-07-14 | CP-193 failed its inspection.
+N:prefix | 2 | report | Jen Holt | 2025-07-14 | CP-1935 failed its inspection.
+
+= ref10 dev cross
+T | 여름 캠프가 취소됐다.
+P | report | 채가을 | 2025-03-20 | 여름 캠프의 등록 명칭은 “Willow Grove”이다.
+P | letter | May Howe | 2025-03-24 | The Willow Grove event has been cancelled.
+N:plan | 2 | letter | May Howe | 2025-03-24 | Cancellation of Willow Grove is under consideration.
+
+= ref11 dev cross
+T | 전시용 조각상이 파손됐다.
+P | report | 최나무 | 2025-03-01 | 전시용 조각상의 관리번호는 AT-482다.
+P | report | Jill King | 2025-03-04 | AT-482 was broken in transit.
+N:longer | 2 | report | Jill King | 2025-03-04 | AT-482-1 was broken in transit.
+
+= ref12 dev cross
+T | 자전거를 주인에게 돌려줬다.
+P | report | 이연수 | 2025-04-24 | 분실물 자전거는 BK-309로 등록했다.
+P | report | Max Bell | 2025-04-26 | BK-309 was returned to its owner.
+N:notyet | 2 | report | Max Bell | 2025-04-26 | BK-309 is still in storage.

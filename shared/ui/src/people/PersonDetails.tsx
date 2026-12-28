@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Checkbox, Col, Form, Input, Modal, Popconfirm, Row, Select, Skeleton } from "antd";
 import { useEffect, useState } from "react";
@@ -258,7 +258,7 @@ function EditModal({
 
   return (
     <Modal open={!!editing} title={title} okText="Save" onOk={() => form.submit()} onCancel={onClose} confirmLoading={save.isPending} destroyOnHidden>
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 12 }} />}
       <Form form={form} name="person-edit" layout="vertical" size="small" onFinish={(v) => save.mutate(v)}>
         {editing?.type === "contact" && (
           <>

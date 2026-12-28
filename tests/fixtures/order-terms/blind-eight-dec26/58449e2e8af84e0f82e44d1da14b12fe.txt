@@ -1,0 +1,23 @@
+parties
+Aya Cliff | Cliff | plaintiff
+Wickerbend Events Inc. | Wickerbend | defendant
+page
+No. S-401029
+Vancouver Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: AYA CLIFF, PLAINTIFF
+AND: WICKERBEND EVENTS INC., DEFENDANT
+ORDER OF THE COURT
+The parties having attended the case planning conference on March 24, 2026,
+THIS COURT ORDERS THAT:
+1. Cliff shall file her list of proposed witnesses by April 10, 2026.
+2. No later than April 17, 2026, the defendant must deliver an estimate of the time needed for each witness.
+3. The length of trial is provisionally fixed at six days.
+page
+4. The plaintiff shall lodge a draft trial schedule by 2:30 p.m. on April 24, 2026.
+BY THE COURT
+Registrar
+expect
+1 | 2026-04-10 | Aya Cliff
+2 | 2026-04-17 | Wickerbend Events Inc.
+4 | 2026-04-24 | Aya Cliff

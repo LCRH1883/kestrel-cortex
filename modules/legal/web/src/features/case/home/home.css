@@ -1,0 +1,156 @@
+/* Overview → Home: what to do next, the steps and what needs attention, as plain rows (no cards). */
+.home {
+  max-width: 800px;
+  padding: 20px 28px 40px;
+}
+.home-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  color: var(--c-text-2);
+}
+.home-next {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--c-accent-soft);
+}
+.home-next > .anticon {
+  color: var(--c-link);
+  font-size: 18px;
+}
+.home-next > div {
+  flex: 1;
+  min-width: 0;
+}
+.home-next :is(h2, p) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.home-next h2 {
+  font-weight: 600;
+}
+.home-next p {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.home-bar {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 6px;
+}
+.home-bar > span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-active);
+}
+.home-bar > .is-done {
+  background: var(--c-accent);
+}
+.home-bar > :is(.is-progress, .is-waiting) {
+  background: linear-gradient(to right, var(--c-accent) 50%, var(--c-active) 50%);
+}
+.home-steps,
+.home-resume {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 4px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.home-mark {
+  display: inline-grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--c-text-3);
+}
+.home-step-done .home-mark {
+  color: var(--c-ok);
+}
+.home-step-waiting .home-mark,
+.home-tone-warn .home-mark {
+  color: var(--c-warn);
+}
+.home-tone-error .home-mark {
+  color: var(--c-error);
+}
+.home-mark .home-ai {
+  color: var(--c-ai);
+}
+.home-step-progress .home-mark {
+  color: var(--c-accent);
+}
+.home-row-title {
+  font-weight: 500;
+}
+.home-step-done .home-row-title {
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+.home-row-state {
+  font-size: 13px;
+  text-align: end;
+  color: var(--c-text-2);
+}
+.home-row-state:last-child {
+  grid-column: 3 / -1;
+}
+.home-quiet {
+  margin: 0;
+}
+#pleadings {
+  scroll-margin-top: 12px;
+}
+.home-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.home-more {
+  margin: 10px 0 0;
+}
+
+/* Continue reading: part-read files with the last page, progress and a Resume button. */
+.home-resume-row {
+  display: grid;
+  grid-template-columns: 20px auto minmax(80px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 4px;
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.home-resume-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .home {
+    padding-inline: 16px;
+  }
+  .home-row {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+  }
+  .home-row-state {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: start;
+  }
+}

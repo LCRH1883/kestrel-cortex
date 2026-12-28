@@ -1,0 +1,33 @@
+# The standalone web server, PostgreSQL driver, job worker and static asset server.
+# Authenticated, password-protected backup streams. Apache-2.0 / BSD.
+cryptography==51.0.1
+Django==5.2.20
+djangorestframework==3.18.3
+django-q2==1.11.1
+psycopg[binary]==3.3.9
+gunicorn==27.0.1
+whitenoise==6.12.0
+# Local page text extraction and Unicode reports with embedded source excerpts.
+pypdfium2==5.15.2
+fpdf2==2.9.0
+# Validate imported PNG screenshots locally. Already present through fpdf2.
+Pillow==13.0.0
+# Same pinned version as Cortex Case.
+pillow-heif==1.9.0  # BSD-3-Clause (bundles LGPL libheif/libde265, GPL-2.0+ x265): read iPhone HEIC photos
+# Strip executable markup and remote resource references from offline page replay.
+nh3==0.3.8
+# Parse local WARC and HTTP record framing for WACZ replay.
+warcio==1.8.2
+# Read Word, Excel and email originals locally. Same pinned versions as Cortex Case.
+lxml==6.2.1  # BSD: parse Word text and email HTML
+python-docx==1.2.0  # MIT: open .docx packages
+openpyxl==3.1.5  # MIT: read stored .xlsx cells
+defusedxml==0.7.1  # PSF: refuse unsafe XML declarations in workbooks
+extract-msg==0.58.3  # GPL-3.0 (AGPL-3.0 compatible): read Outlook .msg files
+# Local recording transcripts. Use the same engine and decoder versions as Cortex Case.
+faster-whisper==1.2.1  # MIT: local speech recognition and timed words
+ctranslate2==4.9.2  # MIT: CPU inference
+av==18.1.1  # BSD-3-Clause, bundles LGPL FFmpeg: audio tracks from recordings
+onnxruntime==1.32.0  # MIT: detect speech and skip silence
+tokenizers==0.23.3  # Apache-2.0: Whisper vocabulary
+huggingface-hub==2.6.0  # Apache-2.0: required by faster-whisper, kept offline at inference

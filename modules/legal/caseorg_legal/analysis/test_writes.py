@@ -11,6 +11,7 @@ from caseorg_legal.arguments.services import visible_uses
 from caseorg_core.cases.models import Party, ProceedingParty
 from caseorg_core.chronology.models import Event, EventLink, EventRelation, RelationSource
 from caseorg_core.chronology.seed import ev0043_anchor
+from caseorg_core.documents.models import UseGrant
 
 from .models import GraphLayoutPosition, GraphView, Incident
 from .services import graph_views
@@ -35,8 +36,10 @@ def outsider(world) -> Party:
 
 
 def c1_anchor_shared_with_c2(world):
-    """A passage permitted in both C1 and C2 (EV-0042)."""
+    """A passage of an item (EV-0042) that C1 owns and C2 may use too, as before evidence was per case."""
     use = next(u for u in visible_uses(world["C1"]) if u.anchor.version.evidence_item.label == "EV-0042")
+    for acq in use.anchor.version.evidence_item.acquisitions.all():
+        UseGrant.objects.get_or_create(acquisition=acq, proceeding=world["C2"], status=UseGrant.Status.APPROVED)
     return use.anchor
 
 
@@ -359,8 +362,12 @@ def test_view_config_validation(world):
     assert ok == {"roots": ["claim:1", "pin:3"], "compare": ["C2"], "mode": "strict", "depth": 3,
                   "families": ["causal", "timeline"], "review": "reviewed", "include_rejected": True}
     assert graph_views.clean_config(c1, None)["depth"] == 1
+    display = {"party": "party:1", "side": "ours", "group": "incident"}
+    assert graph_views.clean_config(c1, {"display": display})["display"] == display
     bad = [
         {"nodes": []},
+        {"display": {"nodes": []}},
+        {"display": {"party": 1}},
         {"roots": "event:1"},
         {"roots": ["event:x"]},
         {"roots": ["case:1"]},

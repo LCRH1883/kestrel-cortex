@@ -189,10 +189,18 @@ def test_another_proceeding_cannot_see_the_imported_items(client, export):
         assert client.get(f"/api/proceedings/C2/chats/{label}/messages").status_code == 404
         assert client.get(f"/api/proceedings/C1/chats/{label}").status_code == 200
     assert client.get(f"/api/proceedings/C2/evidence/{body['kept'][0]['label']}").status_code == 404
-    # Importing the same export for the other proceeding makes its own items and never names these ones' chats.
+    # Importing the same export for the other proceeding makes its own independent items and never names C1's chats.
+    from caseorg_core.documents.models import EvidenceItem
+
+    c1_ids = set(EvidenceItem.objects.filter(proceeding__code="C1", label__in=labels).values_list("id", flat=True))
     other = run_import(client, proceeding="C2")
     assert [c["status"] for c in other["chats"]] == ["imported", "imported"]
-    assert not set(labels) & {c["label"] for c in other["chats"]}
+    c2_ids = set(
+        EvidenceItem.objects.filter(
+            proceeding__code="C2", label__in=[c["label"] for c in other["chats"]]
+        ).values_list("id", flat=True)
+    )
+    assert c1_ids and c2_ids and not (c1_ids & c2_ids)
     assert all(c["duplicate_of"] == [] and c["duplicate_elsewhere"] for c in other["chats"])
 
 
@@ -230,3 +238,50 @@ def test_report_rows_match_files_by_path_then_unique_name(tmp_path):
     assert manifest.row_for("Items.1.001.X_files/Exchange/c@example.test/Only name.html").facts[
         "conversation_name"] == "Three"
     assert manifest.gaps() == [] and manifest.files[0]["rows"] == 3
+
+
+def test_unique_name_must_not_override_a_conflicting_mailbox_path(tmp_path):
+    reports = write_report(tmp_path, headers=["Subject", "Export native path", "Filename"], rows=[
+        ["A", "Exchange/a@example.test/Chat.html", "Chat.html"],
+        ["B", "Exchange/b@example.test/Other.html", ""],
+    ])
+    manifest = pm.read_manifest(pm.manifest_files(reports), imports.open_regular)
+    assert manifest.row_for("Exchange/a@example.test/Other.html") is None
+    assert manifest.row_for("Exchange/a@example.test/Chat.html").number == 2
+    assert manifest.row_for("Exchange/b@example.test/Chat.html") is None
+
+
+def test_multiline_cells_count_as_one_spreadsheet_row_and_utf16_is_read(tmp_path):
+    text = 'Subject,File Name,Item Status\r\n"첫 번째\r\n대화",Chat.html,Success\r\n다음,Next.html,Success\r\n'
+    for encoding in ("utf-8-sig", "utf-16"):
+        path = tmp_path / "Items_0_layout.csv"
+        path.write_bytes(text.encode(encoding))
+        report = pm.read_manifest([path], imports.open_regular)
+        assert report.row_for("Chat.html").number == 2
+        assert report.row_for("Next.html").number == 3
+        assert report.rows[0].facts["conversation_name"] == "첫 번째\r\n대화"
+
+
+@pytest.mark.parametrize("data", [
+    b'Subject,File name\n"A,Chat.html\nB,Another.html\n',
+    b"File Name,filename\na.html,b.html\n",
+    b"File Name,Item Status\nOne.html,Success,Failed\n",
+    b"File Name,Item Status\nOne.html,\x00Success\n",
+])
+def test_no_silent_manifest_overwrites_or_partial_imports(data, tmp_path):
+    path = tmp_path / "Items_0_test.csv"
+    path.write_bytes(data)
+    with pytest.raises(pm.ManifestError):
+        pm.read_manifest([path], imports.open_regular)
+
+
+def test_filename_only_row_cannot_identify_two_mailboxes_on_separate_import_pages(client, export):
+    other = export / ITEMS / "Exchange" / "another@example.test" / "TeamsMessagesData"
+    other.mkdir(parents=True)
+    name = "Chat with Alex Doe.html"
+    (other / name).write_bytes(S.TEAMS_TRANSCRIPT.replace("Alex Doe", "Lake").encode())
+    write_report(export, headers=["File name", "Custodian", "ThreadId"], rows=[[name, "Ambiguous", "123"]])
+    chats = [chat for offset in range(4) for chat in run_import(client, offset=offset, limit=1)["chats"]
+             if chat["name"] == name]
+    assert {c["custodian"] for c in chats} == {MAILBOX, "another@example.test"}
+    assert all(not c["in_report"] and not c["thread_id"] for c in chats)

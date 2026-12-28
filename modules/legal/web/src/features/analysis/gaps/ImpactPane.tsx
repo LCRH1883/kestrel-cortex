@@ -29,7 +29,7 @@ export function ImpactPane({ code, target }: { code: string; target: ImpactTarge
       </div>
     );
   }
-  if (impact.isPending) return <Skeleton active style={{ padding: 12 }} />;
+  if (impact.isPending) return <Skeleton active className="gp-wait" />;
   if (impact.isError) return <Alert type="error" showIcon banner title={errorText(impact.error, "review impact")} />;
   const d = impact.data;
   return (
@@ -48,7 +48,7 @@ export function ImpactPane({ code, target }: { code: string; target: ImpactTarge
         ) : (
           <ul className="gp-steps">
             {d.steps.map((s) => (
-              <li key={`${s.local_id}-${s.depth}`} style={{ paddingLeft: 12 + (s.depth - 1) * 16 }}>
+              <li key={`${s.local_id}-${s.depth}`} data-depth={Math.min(s.depth, 4)}>
                 <div>
                   <Link to={s.href} className="id">
                     {s.local_id}
@@ -65,7 +65,7 @@ export function ImpactPane({ code, target }: { code: string; target: ImpactTarge
                 {s.flags.length > 0 && (
                   <ul className="gp-flags" aria-label={`Review prompts for ${s.local_id}`}>
                     {s.flags.map((f, i) => (
-                      <li key={i}>Review prompt: {f.text}</li>
+                      <li key={i}><span className="dot m-warn" aria-hidden /> Review prompt: {f.text}</li>
                     ))}
                   </ul>
                 )}

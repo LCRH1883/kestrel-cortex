@@ -11,7 +11,7 @@ Gap keys are stable and identify one gap (a Task records at most one per key, ``
                                       with no visible supporting evidence use
 ``premise:<id>:contested_premise``    InferencePremise targeted by a shown, not rejected, contrary-premise or
                                       credibility challenge
-``element:<id>:unsupported_element``  element (not rejected) with no proposition linked as supports/necessary
+``element:<id>:unsupported_element``  element (not rejected) with no non-rejected supports/necessary proposition link
 ``element:<id>:missing_authority``    element (not rejected) with no element-level authority pinpoint here
 ``pin:<id>:unverified_authority``     AuthorityPinpoint (id of the pinpoint, not of the use) used in this proceeding
                                       whose ``verified_on`` is empty
@@ -36,6 +36,7 @@ from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.tasks.models import Task
 
 from ..models import ElementProposition, InferenceChallenge, LegalElement, PremiseGroup, ReviewStatus
+from .common import text_place
 from .reasoning_flags import KIND_LABEL, challenger_name, load, premise_label
 
 MAX_GAPS = 500
@@ -63,6 +64,8 @@ def _clip(text: str, limit: int = 80) -> str:
 def _pages(anchor) -> str:
     if not anchor.page_start:
         return ""
+    if place := text_place(anchor):
+        return place
     if anchor.page_end and anchor.page_end != anchor.page_start:
         return f"pp. {anchor.page_start}–{anchor.page_end}"
     return f"p. {anchor.page_start}"
@@ -229,7 +232,7 @@ def _element_gaps(c: _Ctx) -> list[dict]:
         ElementProposition.objects.filter(
             claim__proceeding=c.p, proposition__proceeding=c.p, element__isnull=False,
             role__in=(ElementProposition.Role.SUPPORTS, ElementProposition.Role.NECESSARY),
-        ).values_list("element_id", flat=True)
+        ).exclude(review_status=ReviewStatus.REJECTED).values_list("element_id", flat=True)
     )
     governed = set(
         PinpointUse.objects.filter(proceeding=c.p, element__isnull=False, argument__isnull=True, inference__isnull=True)
@@ -350,7 +353,7 @@ def _origin_gaps(c: _Ctx) -> list[dict]:
             "provenance", f"origin:{cand['key']}:provenance",
             f"{labels} may share one origin ({cand.get('message') or cand.get('reason')}). Review whether they are "
             "one source or independent; until then each is counted separately.",
-            {"kind": "origin", "id": first["id"], "local_id": cand.get("group") or cand["key"], "label": labels,
+            {"kind": "origin", "id": first["id"], "local_id": cand.get("group"), "label": labels,
              "href": f"/c/{c.code}/read/{quote(first['label'], safe='')}"},
             claims, title=f"Review the possible common origin of {labels}", sort=(cand["key"],),
         ))

@@ -1,0 +1,10 @@
+= de01 dev
+T | Mira Moss received transfer FT-720.
+S | email | Mira Moss | 2026-01-07 | I have received transfer FT-720.
+C | chat | Mira Moss | 2026-01-07 | I haven't received transfer FT-720.
+U:other | email | Mira Moss | 2026-01-07 | I have received transfer FT-721.
+= de02 dev
+T | Luke Reed replaced the broken alarm.
+S | chat | Luke Reed | 2026-02-05 | I took out the broken alarm and put in a new one.
+C | email | Luke Reed | 2026-02-05 | I left the broken alarm in place and never replaced it.
+U:plan | email | Luke Reed | 2026-02-05 | I'll replace the alarm when the parts arrive.

@@ -158,7 +158,8 @@ def test_case_search_checks_versions_in_bulk_without_combining_grants(db, monkey
 
 
 def test_only_newest_ready_run_is_searched(user, client):
-    run = ExtractionRun.objects.get(version__evidence_item__label="EV-0042")
+    run = ExtractionRun.objects.get(version__evidence_item__label="EV-0042",
+                                    version__evidence_item__proceeding__code="C1")
     newer = ExtractionRun.objects.create(version=run.version, generation=2, profile="test",
                                          status=ExtractionRun.Status.READY, page_count=1)
     newer.blocks.create(order=1, page=1, origin="embedded", text="Rewritten text only.",
@@ -239,7 +240,7 @@ def test_docx_section_hit_uses_page_hint(user, client):
     from caseorg_core.extraction.models import ExtractionRun, SourceBlock
     from caseorg_core.extraction.pdf import normalize_for_search
 
-    v = DocumentVersion.objects.get(evidence_item__label="EV-0042", number=1)
+    v = DocumentVersion.objects.get(evidence_item__proceeding__code="C1", evidence_item__label="EV-0042", number=1)
     run = ExtractionRun.objects.filter(version=v, status=ExtractionRun.Status.READY).order_by("-generation").first()
     b = SourceBlock.objects.create(
         run=run, order=99, page=None, page_hint=4, block_key="p99", block_type="paragraph",
@@ -252,3 +253,22 @@ def test_docx_section_hit_uses_page_hint(user, client):
     assert hit["page"] == 4
     assert hit["locator"]["page"] == 4
     assert hit["url"].endswith("?v=1&page=4")
+
+
+def test_literal_ocr_wrap_retains_verbatim_quote_and_scope(user, client):
+    from caseorg_core.citations.testing import make_source
+
+    case = Proceeding.objects.get(code="C1")
+    phrase = "new na-\n\ntion with writ‐\nten notes"
+    _, version, _ = make_source(user, case, "EV-0947", [("See " + phrase + ".", "ocr"),
+                                       ("new na- tion with written notes", "ocr"),
+                                       ("new na-\ntion with written notes", "embedded")])
+    for block in version.extraction_runs.get().blocks.all():
+        block.search_text = service.normalize_for_search(block.text)
+        block.save(update_fields=["search_text"])
+    q = "new nation with written notes"
+    result = find(client, "C1", q, mode="literal")
+    assert passages(result) == [("EV-0947", 1)]
+    assert next(r for r in result["results"] if r["kind"] == "evidence_passage")["quote"] == phrase
+    assert not passages(find(client, "C2", q, mode="literal"))
+    assert not service._wrapped_spans("USD 12-\n34", service.literal_pattern("1234"))

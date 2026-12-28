@@ -53,7 +53,9 @@ class BackupSchedule(models.Model):
 
     @classmethod
     def load(cls) -> "BackupSchedule":
-        obj, _ = cls.objects.get_or_create(pk=1)
+        obj, _ = cls.objects.get_or_create(pk=1, defaults={"retention_count": 1})
+        # Cap older saved settings without rewriting the schedule on a read.
+        obj.retention_count = max(1, min(2, obj.retention_count))
         return obj
 
 
@@ -64,6 +66,7 @@ class BackupRecord(models.Model):
         MANUAL = "manual", "Manual"
         SCHEDULED = "scheduled", "Scheduled"
         BEFORE_ERASE = "before_erase", "Before erasing a case"
+        BEFORE_RESTORE = "before_restore", "Before restoring a backup"  # never pruned automatically
 
     class Status(models.TextChoices):
         OK = "ok", "Completed"
@@ -93,3 +96,35 @@ class BackupRecord(models.Model):
 
     def __str__(self) -> str:
         return f"backup-{self.stamp} ({self.status})"
+
+
+class ListPreference(models.Model):
+    """Local display choices for one user's screen and list."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    key = models.CharField(max_length=500)
+    value = models.TextField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "key"], name="unique_user_list_preference")]
+
+
+class DisplaySettings(models.Model):
+    """How this installation shows dates (Settings → Date format). One row; stored values never change format."""
+
+    class DateFormat(models.TextChoices):
+        ISO = "YYYY-MM-DD", "YYYY-MM-DD"
+        DAY_FIRST = "DD/MM/YYYY", "DD/MM/YYYY"
+        MONTH_FIRST = "MM/DD/YYYY", "MM/DD/YYYY"
+        LONG = "D MMM YYYY", "D MMM YYYY"
+
+    date_format = models.CharField(max_length=12, choices=DateFormat.choices, default=DateFormat.LONG)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def current(cls) -> "DisplaySettings":
+        return cls.objects.order_by("id").first() or cls(date_format=cls.DateFormat.LONG)
+
+
+from .protection_models import SignInTimes, TwoStepRecoveryCode, TwoStepSignIn  # noqa: E402,F401
+from .restore_models import BackupRestore  # noqa: E402,F401

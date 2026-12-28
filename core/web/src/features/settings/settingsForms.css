@@ -1,0 +1,390 @@
+/* Settings: forms, Appearance, and the filters of the activity log. The rest is in settings.css. */
+
+/* ---------------------------------------------------------------- forms */
+
+.settings-form {
+  max-width: 420px;
+}
+
+.settings-form--wide {
+  max-width: none;
+}
+
+.settings-form .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.set-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+.set-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.set-field {
+  flex: 0 1 180px;
+  min-width: 120px;
+}
+
+.set-field--wide {
+  flex: 1 1 280px;
+}
+
+.set-field :is(.ant-select, .ant-input-number) {
+  width: 100%;
+}
+
+.settings-field-label {
+  display: block;
+  margin: 0 0 4px;
+  font-weight: 500;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* A form opened inside a section, on a tinted ground. */
+.settings-backup-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.set-inset {
+  max-width: none;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--c-radius-panel);
+  background: var(--c-paper);
+}
+
+.set-inset > * {
+  max-width: 560px;
+}
+
+.set-inset .ant-select,
+
+.settings-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-control-row > .ant-select {
+  width: 320px;
+  max-width: 60%;
+}
+
+.set-case-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.set-case-pick .ant-select {
+  min-width: 280px;
+}
+
+.set-code {
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.share-code {
+  display: block;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.set-command {
+  margin-top: 12px;
+}
+
+.set-command-line,
+.set-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.set-command-line code,
+.set-inline code {
+  overflow-wrap: anywhere;
+}
+
+.set-codes {
+  margin: 0;
+  padding: 0;
+  columns: 2;
+  list-style: none;
+  font-family: var(--font-mono, monospace);
+}
+
+.set-page .ant-alert {
+  margin-top: 12px;
+}
+
+.set-gap {
+  margin-top: 12px;
+}
+
+/* ---------------------------------------------------------------- appearance */
+
+.set-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.set-radios--column {
+  flex-direction: column;
+}
+
+.set-example {
+  margin-left: 6px;
+  color: var(--c-text-2);
+}
+
+.set-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-top: 8px;
+}
+
+.set-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-theme svg {
+  cursor: pointer;
+}
+
+.set-theme:has(:checked) .ant-radio-wrapper {
+  font-weight: 600;
+}
+
+/* A small drawing of the app in each theme (its colours come from the palette). */
+.set-theme-picture {
+  display: block;
+  width: 150px;
+  height: 72px;
+  border-radius: var(--c-radius-ctl);
+  outline: 1px solid var(--c-line);
+}
+
+.set-theme:has(:checked) .set-theme-picture {
+  outline: 2px solid var(--c-accent);
+}
+
+/* ---------------------------------------------------------------- filters of the activity log */
+
+.set-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 16px 0 12px;
+}
+
+.set-filters > div {
+  flex: 1 1 110px;
+}
+
+.set-filters > .set-filters-wide {
+  flex-basis: 170px;
+}
+
+.set-filters .ant-select {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .settings-scroll { padding: 16px 16px 32px; }
+  .set-row { flex-wrap: wrap; }
+  .set-row-control { max-width: 100%; }
+  .set-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+.set-prefix {
+  width: 110px;
+}
+
+.set-tabs {
+  margin: 12px 0 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.set-mark-line > svg {
+  flex: none;
+}
+
+.set-mark-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.set-mark-bad { color: var(--c-error); }
+.set-mark-warn { color: var(--c-warn); }
+
+.set-nowrap {
+  white-space: nowrap;
+}
+
+.set-where {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.set-plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-first {
+  margin: 0 0 12px;
+}
+
+.set-languages {
+  width: 100%;
+  max-width: 560px;
+}
+
+.set-key {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+}
+
+.set-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.set-used .ant-progress {
+  width: 160px;
+  margin: 0;
+}
+
+.set-agent-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.set-agent-more:empty {
+  display: none;
+}
+
+.settings-proc-list > li.set-conflict {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.set-conflict .settings-backup-main {
+  flex: none;
+}
+
+.set-compare {
+  margin-top: 10px;
+}
+
+.set-device-name {
+  max-width: 260px;
+}
+
+.set-models > li.settings-backup-row {
+  align-items: flex-start;
+}
+
+.set-model-icon {
+  padding-top: 2px;
+  color: var(--c-text-2);
+}
+
+/* Diagnostics: the state at the left, "Copy report" at the right, and the report's text. */
+.set-report-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.set-report {
+  max-height: 50vh;
+  margin: 12px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre;
+}
+
+/* A choice, then what it means (Pause sync). */
+.set-radios + .set-how {
+  margin-top: 16px;
+}
+
+/* Merging a record: one line for each detail, the server's version beside the desktop's. */
+.set-merge {
+  margin-top: 10px;
+}
+
+.set-merge .set-merge-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+/* antd sets a radio group's own text to size 0. */
+.set-merge-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.set-merge-value {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.set-merge > .set-inline {
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+
+@media (max-width: 1100px) {
+  .set-merge .set-merge-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -16,6 +16,7 @@ import posixpath
 from django.db import transaction
 
 from caseorg_core.documents import scope
+from caseorg_core.documents.detect import MEDIA as MEDIA_EXTENSIONS
 from caseorg_core.documents.intake import ImportMeta, import_file
 from caseorg_core.documents.models import DocumentVersion, FamilyLink
 from caseorg_core.review import policy
@@ -25,6 +26,14 @@ from . import marks, media_files, media_links, visible
 
 # Types the intake recognises by itself; anything else is stored as it was found in the export.
 DETECTED = {"image/png", "image/jpeg", "image/tiff", "image/webp", "image/gif", "image/bmp", "application/pdf"}
+# Sound and video the intake plays: only with an extension it knows (a WhatsApp voice note is .opus, kept as found).
+DETECTED_MEDIA = {"audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "video/mp4", "video/quicktime"}
+
+
+def _detected(media: ChatMediaFile) -> bool:
+    if media.media_type in DETECTED:
+        return True
+    return media.media_type in DETECTED_MEDIA and posixpath.splitext(media.name)[1].lower() in MEDIA_EXTENSIONS
 FLAGS_MAX = 300  # added files whose own flags are read for one listing; the rest show theirs on their own page
 
 
@@ -49,7 +58,7 @@ def add(*, proceeding, source: ChatSource, media: ChatMediaFile, user) -> bool:
               .filter(evidence_item_id=version.evidence_item_id, blob_id=version.blob_id).order_by("id").first())
     if parent is None:
         raise AddError("This chat is not available in this case.")
-    known = {} if media.kind == ChatMediaFile.Kind.OTHER or media.media_type in DETECTED else {
+    known = {} if media.kind == ChatMediaFile.Kind.OTHER or _detected(media) else {
         "kind": DocumentVersion.Kind.OTHER, "media_type": media.media_type}
     try:
         stream = media_files.open_media(media)

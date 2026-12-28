@@ -3,6 +3,7 @@
 from django.db.models import Prefetch, Q
 from django.utils.text import Truncator
 
+from caseorg_core.cases import roles
 from caseorg_core.cases.models import PartyGroup, ProceedingParty
 from caseorg_core.cases.parties import group_members, replace_selection
 
@@ -63,7 +64,19 @@ def selection(family):
             parties.append(link.party)
         else:
             groups.append(link.group)
-    return parties, groups
+    # Two roles of one person since merged are named once, when ``show_kept`` has put the kept one in place of both.
+    return list({party.pk: party for party in parties}.values()), groups
+
+
+def show_kept(families):
+    """``cases.roles.show_kept`` for the filers and steps of loaded documents about to be shown."""
+    roles.show_kept((families, "party"), ([link for f in families for link in f.filer_links.all()], "party"),
+                    ([event for f in families for event in f.events.all()], "actor"))
+
+
+def name_of(role):
+    """The name to write down for one party: the kept person's, when the records of two were merged."""
+    return roles.shown(role).party.display_name
 
 
 def labels(parties, groups):
@@ -71,7 +84,7 @@ def labels(parties, groups):
 
 
 def actor_label(parties, groups):
-    return Truncator(", ".join(labels(parties, groups))).chars(160)
+    return Truncator(", ".join(labels(roles.standing(parties), groups))).chars(160)
 
 
 def serialize(parties, groups):
@@ -90,7 +103,8 @@ def prefetch():
 
 def filter_ids(proceeding, party_ids, group_ids):
     """A collective filter covers current group members and any filer groups containing them."""
-    parties = {pk for pk in party_ids if pk is not None}
+    kept = {pk: role.pk for pk, role in roles.kept_roles(ProceedingParty.objects.filter(proceeding=proceeding)).items()}
+    parties = {kept.get(pk, pk) for pk in party_ids if pk is not None}
     groups = {pk for pk in group_ids if pk is not None}
     memberships = {
         group.id: {party.id for party in group_members(group)}
@@ -99,6 +113,7 @@ def filter_ids(proceeding, party_ids, group_ids):
     for group_id in groups:
         parties.update(memberships.get(group_id, ()))
     groups.update(group_id for group_id, members in memberships.items() if parties.intersection(members))
+    parties.update(double for double, own in kept.items() if own in parties)  # what was recorded for either
     return parties, groups
 
 

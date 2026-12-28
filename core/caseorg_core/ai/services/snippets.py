@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
@@ -10,6 +11,7 @@ from django.utils import timezone
 
 from caseorg_core.cases.models import ClaimIssue, Proceeding
 from caseorg_core.citations.models import Anchor
+from caseorg_core.documents import scope as doc_scope
 from caseorg_core.extraction.pdf import normalize_for_search
 from caseorg_core.review import policy
 
@@ -106,7 +108,7 @@ def propose_snippet(
         decision = ai_scope.decide_version(
             user, anchor.version, proceeding, destination=destination, privilege_override=privilege_override
         )
-        if not decision.allowed or policy.anchor_blocked(anchor, destination):
+        if not decision.allowed or ai_scope.anchor_withheld(anchor, proceeding, destination):
             reason = decision.reason_code if not decision.allowed else policy.MESSAGE_MARKED
             raise SnippetError(
                 f"Source anchor {anchor.id} is not permitted for destination {destination!r} ({reason}).",
@@ -148,6 +150,7 @@ def propose_snippet(
     return snippet, True
 
 
+@transaction.atomic
 def review_snippet(
     user,
     proceeding: Proceeding,
@@ -158,13 +161,15 @@ def review_snippet(
     topic_tags: list[str] | None = None,
     note: str = "",
     expected_revision: int | None = None,
+    checks: Iterable[str] = (),
 ) -> Snippet:
     """Approve, reject, mark stale, or edit explanation/tags with optimistic concurrency.
 
     ``verbatim_text`` and ``quote_sha256`` are NEVER modified.
+    ``checks``: codes of what the person was told to look at first (``suggestion_checks``), kept in the review record.
     """
     snippet = (
-        Snippet.objects.filter(id=snippet_id, proceeding=proceeding)
+        Snippet.objects.select_for_update(of=("self",)).filter(id=snippet_id, proceeding=proceeding)
         .select_related("claim", "source_version__evidence_item", "created_by", "reviewed_by")
         .prefetch_related("snippet_anchors__anchor__version__evidence_item", "reviews__reviewer")
         .first()
@@ -184,36 +189,36 @@ def review_snippet(
         raise SnippetError(f"Invalid snippet status: {new_status!r}.", 400)
 
     previous_status = snippet.status
-    with transaction.atomic():
-        snippet.status = new_status
-        if explanation is not None:
-            snippet.explanation = explanation.strip()
-        if topic_tags is not None:
-            snippet.topic_tags = _clean_tags(topic_tags)
-        snippet.reviewed_by = user
-        snippet.reviewed_at = timezone.now()
-        snippet.revision = snippet.revision + 1
-        # Explicitly exclude verbatim_text and quote_sha256 from update_fields.
-        snippet.save(
-            update_fields=[
-                "status",
-                "explanation",
-                "topic_tags",
-                "reviewed_by",
-                "reviewed_at",
-                "revision",
-                "updated_at",
-            ]
-        )
-        SnippetReview.objects.create(
-            snippet=snippet,
-            reviewer=user,
-            previous_status=previous_status,
-            new_status=new_status,
-            note=(note or "").strip(),
-        )
+    snippet.status = new_status
+    if explanation is not None:
+        snippet.explanation = explanation.strip()
+    if topic_tags is not None:
+        snippet.topic_tags = _clean_tags(topic_tags)
+    snippet.reviewed_by = user
+    snippet.reviewed_at = timezone.now()
+    snippet.revision = snippet.revision + 1
+    # Explicitly exclude verbatim_text and quote_sha256 from update_fields.
+    snippet.save(
+        update_fields=[
+            "status",
+            "explanation",
+            "topic_tags",
+            "reviewed_by",
+            "reviewed_at",
+            "revision",
+            "updated_at",
+        ]
+    )
+    SnippetReview.objects.create(
+        snippet=snippet,
+        reviewer=user,
+        previous_status=previous_status,
+        new_status=new_status,
+        note="\n".join(filter(None, [(note or "").strip(), f"Checks shown: {', '.join(checks)}" if checks else ""])),
+    )
 
     embedding_service.upsert_snippet_embedding(snippet)
+    snippet._prefetched_objects_cache.pop("reviews", None)
     return snippet
 
 
@@ -269,6 +274,27 @@ def serialize_snippet(snippet: Snippet, *, include_reviews: bool = True) -> dict
     return data
 
 
+def _visible_ui_snippets(user, proceeding, qs):
+    rows = list(qs)
+    links = {s.pk: list(s.snippet_anchors.all()) for s in rows}
+    ids = {link.anchor.version_id for group in links.values() for link in group}
+    versions = doc_scope.all_visible_versions(proceeding).filter(pk__in=ids)
+    allowed = set(policy.readable_versions(user, proceeding, versions, policy.UI).values_list("pk", flat=True))
+    for snippet in rows:
+        group = links[snippet.pk]
+        if not group or any(link.order != i or link.anchor.version_id not in allowed for i, link in enumerate(group)):
+            continue
+        if ai_scope.authoritative_quote([link.anchor for link in group]) == snippet.verbatim_text:
+            yield snippet
+
+
+def candidate_count(user, proceeding):
+    qs = Snippet.objects.filter(proceeding=proceeding, status=Snippet.Status.CANDIDATE).only(
+        "pk", "verbatim_text"
+    ).prefetch_related("snippet_anchors__anchor")
+    return sum(1 for _ in _visible_ui_snippets(user, proceeding, qs))
+
+
 def list_snippets(
     user,
     proceeding: Proceeding,
@@ -276,17 +302,25 @@ def list_snippets(
     status: str | None = None,
     destination: str = policy.UI,
     claim_local_id: str | None = None,
+    run_id: str | None = None,
+    snippet_ids=None,
 ) -> list[dict[str, Any]]:
     qs = (
         Snippet.objects.filter(proceeding=proceeding)
         .select_related("proceeding", "claim", "source_version__evidence_item", "created_by", "reviewed_by")
         .prefetch_related("snippet_anchors__anchor__version__evidence_item", "reviews__reviewer")
     )
+    if run_id:
+        qs = qs.filter(run_id=run_id)
+    if snippet_ids is not None:
+        qs = qs.filter(pk__in=snippet_ids)
     if status:
         qs = qs.filter(status=status)
     if claim_local_id:
         qs = qs.filter(claim__local_id=claim_local_id)
 
+    if destination == policy.UI:
+        return [serialize_snippet(s) for s in _visible_ui_snippets(user, proceeding, qs)]
     out: list[dict[str, Any]] = []
     for snippet in qs:
         if not ai_scope.is_snippet_allowed(user, snippet, proceeding, destination=destination):

@@ -50,7 +50,7 @@ class Task(models.Model):
 
         UNSUPPORTED_PREMISE = "unsupported_premise", "Required premise has no supporting source"
         CONTESTED_PREMISE = "contested_premise", "Premise is challenged"
-        UNSUPPORTED_ELEMENT = "unsupported_element", "Element has no recorded proposition"
+        UNSUPPORTED_ELEMENT = "unsupported_element", "Element has no supporting proposition"
         MISSING_AUTHORITY = "missing_authority", "No authority recorded"
         UNVERIFIED_AUTHORITY = "unverified_authority", "Authority pinpoint not checked"
         UNKNOWN_DATE = "unknown_date", "Date unknown"

@@ -100,7 +100,7 @@ await check("1", `Open allegation ${CODE} ${CLAIM}`, async () => {
   const brief = await api(`proceedings/${CODE}/claims/${CLAIM}/brief`);
   expect(brief.status === 200, `brief HTTP ${brief.status}`);
   // Workbench: the allegation is selected in the left list and its title heads the centre.
-  await page.locator(`nav[aria-label="Allegations"] [aria-current="true"]`, { hasText: CLAIM }).waitFor({ timeout: 20000 });
+  await page.locator(`nav[aria-label="Claims"] [aria-current="true"]`, { hasText: CLAIM }).waitFor({ timeout: 20000 });
   await page.getByRole("heading", { level: 1, name: brief.body.title }).waitFor({ timeout: 20000 });
   await page.screenshot({ path: `${out}/acc-1-claim.png` });
   state.usesBefore = brief.body.evidence_uses.length;
@@ -165,15 +165,16 @@ await check("5", "Extract the passage to a note and edit it (autosave)", async (
     await boxes.nth(1).check();
     await page.getByRole("button", { name: /Use lines 1–2/ }).click();
   }
+  // The note opens in its own window beside the document.
+  const opened = page.waitForResponse((r) => /\/notes\/\d+$/.test(new URL(r.url()).pathname), { timeout: 20000 });
   await extract.click();
-  await page.waitForURL(/\/drafts\/\d+/, { timeout: 20000 });
-  state.draftId = Number(page.url().match(/drafts\/(\d+)/)[1]);
-  const editor = page.locator(".cm-content").first();
+  state.draftId = Number(new URL((await opened).url()).pathname.match(/notes\/(\d+)$/)[1]);
+  const editor = page.getByRole("dialog", { name: "Note" }).locator(".ProseMirror");
   await editor.waitFor({ timeout: 20000 });
   await editor.click();
   await page.keyboard.press("ControlOrMeta+End");
-  await page.keyboard.type(`\n\nFollow-up ${TOKEN}: confirm who sent the approval request.\n`);
-  await page.waitForSelector("text=/Saved \\(rev [2-9]/", { timeout: 20000 });
+  await page.keyboard.type(`\nFollow-up ${TOKEN}: confirm who sent the approval request.`);
+  await page.locator('.note-window [role="status"][title^="Saved (rev"]:not([title^="Saved (rev 1,"])').waitFor({ timeout: 20000 });
   await page.screenshot({ path: `${out}/acc-5-note.png` });
   const d = (await api(`proceedings/${CODE}/drafts/${state.draftId}`)).body;
   state.draftTitle = d.title;
@@ -181,11 +182,12 @@ await check("5", "Extract the passage to a note and edit it (autosave)", async (
   const file = await api(`proceedings/${CODE}/drafts/${state.draftId}/revisions/${state.draftRev}/file`);
   const text = (await file.raw.body()).toString("utf8");
   expect(text.includes(TOKEN), "saved revision does not contain the edit");
-  return `draft ${state.draftId} "${d.title}", rev ${state.draftRev} saved with the edit`;
+  await page.getByRole("button", { name: "Close the note" }).click();
+  return `note ${state.draftId} "${d.title}", rev ${state.draftRev} saved with the edit`;
 });
 
-await check("6", "Search finds the note (header search box)", async () => {
-  const box = page.getByRole("textbox", { name: /^Quick search / });
+await check("6", "Search finds the note (⌘K box)", async () => {
+  const box = page.getByRole("combobox", { name: /go to a screen/ });
   await box.fill(TOKEN);
   await box.press("Enter");
   await page.waitForURL(new RegExp(`/c/${CODE}/search\\?q=${TOKEN}`));
@@ -202,7 +204,7 @@ await check("7", "Search finds the passage (quoted phrase)", async () => {
   const words = state.preview.split(/\s+/).filter((w) => /\w/.test(w)).slice(0, 5).join(" ");
   const q = `"${words}"`;
   await page.goto(`${base}/c/${CODE}/search?q=${encodeURIComponent(q)}`);
-  await page.waitForSelector("text=Passages in sources", { timeout: 20000 });
+  await page.getByRole("region", { name: "Evidence", exact: true }).waitFor({ timeout: 20000 });
   await page.screenshot({ path: `${out}/acc-7-search-passage.png` });
   const r = (await api(`proceedings/${CODE}/search?q=${encodeURIComponent(q)}`)).body;
   const hit = r.results.find((x) => x.kind === "evidence_passage" && x.label === SOURCE && x.page === PAGE);
@@ -257,8 +259,8 @@ if (restart) {
       "linked passage missing or changed after restart");
     await page.goto(`${base}/c/${CODE}/read/${SOURCE}?v=1&page=${PAGE}&anchor=${restored.anchor_id}`);
     await page.locator(`[data-page-number="${PAGE}"] .textLayer span`).first().waitFor();
-    await page.goto(`${base}/c/${CODE}/drafts/${state.draftId}`);
-    await page.waitForSelector(`.cm-content:has-text("${TOKEN}")`, { timeout: 20000 });
+    await page.goto(`${base}/c/${CODE}/notes/${state.draftId}`);
+    await page.waitForSelector(`.ProseMirror:has-text("${TOKEN}")`, { timeout: 20000 });
     await page.screenshot({ path: `${out}/acc-10-note-after-restart.png` });
     const search = (await api(`proceedings/${CODE}/search?q=${TOKEN}`)).body;
     expect(search.results.some((x) => x.kind === "draft"), "note not found by search after restart");

@@ -1,0 +1,18 @@
+parties
+Lena Fischer | Fischer | plaintiff
+Orchard Valley Estates Ltd. | Orchard Valley | defendant
+page
+ORDER MADE AFTER APPLICATION
+THIS COURT ORDERS that:
+1. Bright Glass Works Inc., a stranger to this action, shall produce its invoices to the plaintiff by April 30, 2026.
+2. The defendant Meridian Roofing Ltd. shall produce its safety manual by April 30, 2026.
+3. The plaintiff and the defendant shall exchange expert reports by August 14, 2026.
+4. Dr. Helen Marsh shall attend at the plaintiff's home on May 12, 2026 to inspect the roof.
+5. Counsel shall confer about a date for trial.
+6. Leave is granted to the plaintiff to add Meridian Roofing Ltd. as a defendant.
+expect
+1 | 2026-04-30 | -
+2 | 2026-04-30 | -
+3 | 2026-08-14 | -
+4 | 2026-05-12 | -
+5 | - | -

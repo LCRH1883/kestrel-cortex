@@ -1,9 +1,10 @@
 """Test helpers: build a permitted source with stored text, without running extraction."""
 
-import hashlib
+import io
 import uuid
 
-from caseorg_core.documents.models import Acquisition, Blob, CaseEvidence, DocumentVersion, EvidenceItem, UseGrant
+from caseorg_core.documents import vault
+from caseorg_core.documents.models import Acquisition, CaseEvidence, DocumentVersion, EvidenceItem, UseGrant
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 
 
@@ -24,12 +25,12 @@ def words_for(text: str) -> list[list[float]]:
 
 def make_source(user, proceeding, label: str, pages: list[tuple[str, str]], blob_seed: str | None = None):
     """An item visible in `proceeding` with one READY run; pages = [(text, origin)]."""
-    digest = hashlib.sha256((blob_seed or label).encode()).hexdigest()
-    blob, _ = Blob.objects.get_or_create(
-        sha256=digest, defaults={"size": 1, "media_type": "application/pdf", "relative_path": f"t/{digest}"}
-    )
+    raw = (blob_seed or label).encode()
+    blob, _ = vault.commit(vault.receive(io.BytesIO(raw)), "application/pdf", proceeding=proceeding)
     item, _ = EvidenceItem.objects.get_or_create(
-        label=label, defaults={"title": f"{label} (test)", "created_by": user, "is_synthetic": True}
+        proceeding=proceeding,
+        label=label,
+        defaults={"title": f"{label} (test)", "created_by": user, "is_synthetic": True},
     )
     version = item.versions.filter(blob=blob).first() or DocumentVersion.objects.create(
         evidence_item=item, number=item.versions.count() + 1, blob=blob,

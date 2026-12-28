@@ -2,7 +2,6 @@
 
 import hashlib
 import io
-import re
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -10,11 +9,13 @@ from django.db.models import Max
 
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.citations.models import Anchor
-from caseorg_core.citations.services import spreadsheet_label
+from caseorg_core.citations.media import no_words, words_note
+from caseorg_core.citations.services import passage_place
 from caseorg_core.documents import scope, vault
 from caseorg_core.documents.models import Blob, DocumentVersion
 from caseorg_core.extraction.models import ExtractionRun, SourceBlock
 from caseorg_core.extraction.pdf import normalize_for_search
+from caseorg_core.transcripts import places
 
 from . import wordfile
 from .models import DocumentSourceLink, RevisionRendition, WorkingDocument, WorkingRevision
@@ -24,6 +25,7 @@ MARKDOWN_MEDIA_TYPE = "text/markdown; charset=utf-8"
 
 STATUS_LINKED = "source-linked"
 STATUS_EDITED = "source-linked, edited"
+STATUS_NOT_USED = "source-linked, not used"  # the passage is not in the text now; its link and limits stay
 STATUS_UNAVAILABLE = "source unavailable"
 
 
@@ -50,44 +52,37 @@ class VisibilityCache:
 
 
 def newest_ready_run(version: DocumentVersion) -> ExtractionRun | None:
-    return version.extraction_runs.filter(status=ExtractionRun.Status.READY).order_by("-generation").first()
+    return ExtractionRun.readings().filter(version=version, status=ExtractionRun.Status.READY).order_by("-generation").first()
 
 
 # ------------------------------------------------------------------ bytes
 
 
-def store_bytes(data: bytes, media_type: str) -> Blob:
-    """Write the exact bytes to the vault (content-addressed, write-once)."""
-    temp = vault.receive(io.BytesIO(data))
-    blob, _ = vault.commit(temp, media_type)
+def store_bytes(data: bytes, media_type: str, *, proceeding: Proceeding | None = None) -> Blob:
+    """Write the exact bytes to the case's vault (content-addressed, write-once)."""
+    temp = vault.receive(io.BytesIO(data), proceeding=proceeding)
+    blob, _ = vault.commit(temp, media_type, proceeding=proceeding)
     return blob
 
 
-def store_markdown(content: str) -> Blob:
-    return store_bytes(content.encode("utf-8"), MARKDOWN_MEDIA_TYPE)
+def store_markdown(content: str, *, proceeding: Proceeding | None = None) -> Blob:
+    return store_bytes(content.encode("utf-8"), MARKDOWN_MEDIA_TYPE, proceeding=proceeding)
 
 
-def store_for(document_format: str, content: str = "", data: bytes | None = None) -> Blob:
+def store_for(
+    document_format: str, content: str = "", data: bytes | None = None, *, proceeding: Proceeding | None = None
+) -> Blob:
     if document_format == WorkingDocument.Format.DOCX:
-        return store_bytes(data or b"", wordfile.MEDIA_TYPE)
-    return store_markdown(content)
+        return store_bytes(data or b"", wordfile.MEDIA_TYPE, proceeding=proceeding)
+    return store_markdown(content, proceeding=proceeding)
 
 
 # ------------------------------------------------------------------ link status
 
 
-_QUOTE_PREFIX = re.compile(r"^\s*(?:>\s?)+")
-
-
-def flatten(text: str) -> str:
-    """Compare text ignoring blockquote markers, line breaks and runs of spaces."""
-    lines = (_QUOTE_PREFIX.sub("", line) for line in text.splitlines())
-    return " ".join(" ".join(lines).split())
-
-
-def quote_is_verbatim(quote: str, text: str) -> bool:
-    q = flatten(quote)
-    return not q or q in flatten(text)
+def link_status(use) -> str:
+    """What the Sources panel says about a linked passage (``passages.Use``)."""
+    return {"changed": STATUS_EDITED, "unused": STATUS_NOT_USED}.get(use.state, STATUS_LINKED)
 
 
 def page_label(start: int | None, end: int | None) -> str:
@@ -107,21 +102,21 @@ def reader_url(code: str, label: str, version: int, page: int | None, anchor_id:
     return url
 
 
-def link_payload(link: DocumentSourceLink, text: str, code: str, visible: VisibilityCache) -> dict:
+def link_payload(link: DocumentSourceLink, use, code: str, visible: VisibilityCache, newer: int | None = None) -> dict:
     version = link.version
     if not visible.version_visible(version):
         # Revoked or never permitted here: reveal nothing about the source.
         return {"id": link.id, "position": link.position, "status": STATUS_UNAVAILABLE, "available": False}
     item = version.evidence_item
-    location = page_label(link.page_start, link.page_end)
-    if version.kind in (DocumentVersion.Kind.CSV, DocumentVersion.Kind.XLSX) and link.anchor_id:
-        if link.anchor.version_id == version.id:
-            location = spreadsheet_label(link.anchor)
+    anchor = link.anchor if link.anchor_id and link.anchor.version_id == version.id else None
+    location = (passage_place(version, anchor, link.page_start, link.page_end)
+                or page_label(link.page_start, link.page_end))
     return {
         "id": link.id,
         "position": link.position,
         "available": True,
-        "status": STATUS_LINKED if quote_is_verbatim(link.original_quote, text) else STATUS_EDITED,
+        "status": link_status(use),
+        "newer_version": newer,
         "label": item.label,
         "title": item.title,
         "version": version.number,
@@ -137,16 +132,18 @@ def link_payload(link: DocumentSourceLink, text: str, code: str, visible: Visibi
 
 
 def source_state(revision: WorkingRevision) -> dict:
-    """Verbatim vs edited state of a revision's quotations (no source names; safe for search hits)."""
-    quotes = list(revision.links.values_list("original_quote", flat=True))
-    if not quotes:
-        return {"source_state": "", "link_count": 0, "edited_count": 0}
-    edited = sum(1 for q in quotes if not quote_is_verbatim(q, revision.text))
-    return {
-        "source_state": STATUS_EDITED if edited else STATUS_LINKED,
-        "link_count": len(quotes),
-        "edited_count": edited,
-    }
+    """Whether a revision's quotations still say what their sources say (no source names; safe for search hits).
+    Passages that are not in the text now count neither way: ``source_state`` is empty when none is."""
+    from . import passages  # noqa: PLC0415 - it needs nothing here; kept out of the import circle
+
+    links = list(revision.links.select_related("version__evidence_item"))
+    states = [use.state for use in passages.link_uses(revision, links).values()]
+    edited = states.count(passages.CHANGED)
+    if len(states) == states.count(passages.UNUSED):
+        state = ""
+    else:
+        state = STATUS_EDITED if edited else STATUS_LINKED
+    return {"source_state": state, "link_count": len(links), "edited_count": edited}
 
 
 # ------------------------------------------------------------------ building from sources
@@ -174,7 +171,9 @@ class Built:
     labels: list[str] = field(default_factory=list)
 
 
-def _origin_note(origin: str) -> str:
+def _origin_note(origin: str, anchor: Anchor | None = None) -> str:
+    if anchor is not None and anchor.kind == Anchor.Kind.MEDIA:
+        return words_note(anchor)
     return {"ocr": "OCR text", "mixed": "Embedded + OCR text", "transcription": "Manual transcription"}.get(origin, "")
 
 
@@ -188,11 +187,15 @@ def sections_for_anchors(proceeding: Proceeding, anchor_ids: list[int], visible:
         anchor = anchors.get(anchor_id)
         if anchor is None or not visible.version_visible(anchor.version):
             raise SourceNotFound(f"Anchor {anchor_id} is not available in this proceeding")
-        out.append(Section(
-            version=anchor.version, quote=anchor.quote, page_start=anchor.page_start,
+        out.append(anchor)
+    words = places.words_of(out)  # a transcript's lines, without the line numbers printed in the file
+    return [
+        Section(
+            version=anchor.version, quote=words.get(anchor.id) or anchor.quote, page_start=anchor.page_start,
             page_end=anchor.page_end or anchor.page_start, origin=anchor.origin, anchor=anchor, run=anchor.run,
-        ))
-    return out
+        )
+        for anchor in out
+    ]
 
 
 def sections_for_pages(proceeding: Proceeding, spec: dict, visible: VisibilityCache) -> list[Section]:
@@ -227,24 +230,27 @@ def sections_for_pages(proceeding: Proceeding, spec: dict, visible: VisibilityCa
     ]
 
 
-def build_markdown(title: str, sections: list[Section], include_headings: bool = True) -> Built:
-    lines: list[str] = [f"# {title}", ""]
+def build_markdown(sections: list[Section], include_headings: bool = True) -> Built:
+    """The text of a note made from sources. The note's title is kept, and shown, apart from its text."""
+    lines: list[str] = []
     built = Built(content="")
     for position, s in enumerate(sections, start=1):
         item = s.version.evidence_item
-        pages = page_label(s.page_start, s.page_end) or spreadsheet_label(s.anchor)
+        pages = passage_place(s.version, s.anchor, s.page_start, s.page_end) or page_label(s.page_start, s.page_end)
         heading = ""
         if include_headings:
-            parts = [item.label, item.title, pages, _origin_note(s.origin)]
+            parts = [item.label, item.title, pages, _origin_note(s.origin, s.anchor)]
             heading = " · ".join(p for p in parts if p)
             lines += [f"## {heading}", ""]
         first = len(lines) + 1
-        quote_lines = [ln for ln in s.quote.splitlines() if ln.strip()] or ["(no text on this page)"]
+        quote_lines = [ln for ln in s.quote.splitlines() if ln.strip()] or [no_words(s.anchor)]
         lines += [f"> {ln}" for ln in quote_lines]
         last = len(lines)
         citation = f"— {item.label} v{s.version.number}" + (f", {pages}" if pages else "")
         if s.origin == "ocr":
             citation += " (OCR text)"
+        elif s.anchor is not None and s.anchor.kind == Anchor.Kind.MEDIA and s.quote:
+            citation += f" ({words_note(s.anchor)})"
         lines += ["", citation, ""]
         built.links.append({
             "position": position,
@@ -270,7 +276,7 @@ def default_title(sections: list[Section]) -> str:
             labels.append(s.version.evidence_item.label)
     if len(sections) == 1:
         s = sections[0]
-        location = page_label(s.page_start, s.page_end) or spreadsheet_label(s.anchor)
+        location = passage_place(s.version, s.anchor, s.page_start, s.page_end) or page_label(s.page_start, s.page_end)
         if location:
             return f"Note from {labels[0]} {location}"[:300]
     return "Note from " + ", ".join(labels[:4]) + (" and others" if len(labels) > 4 else "")
@@ -305,7 +311,7 @@ def create_document(
     kind: str = WorkingDocument.Kind.NOTE,
 ) -> WorkingDocument:
     """A new private document with revision 1. For DOCX, `data` is the bytes and `content` their text."""
-    blob = store_for(document_format, content, data)
+    blob = store_for(document_format, content, data, proceeding=proceeding)
     doc = WorkingDocument.objects.create(
         proceeding=proceeding, title=title, origin=origin, created_by=user,
         kind=kind, format=document_format,
@@ -333,27 +339,32 @@ class SaveResult:
 
 def save_content(
     *, document_id: int, user, content: str, parent_number: int, idempotency_key: str, title: str | None = None,
+    new_links: list[dict] | None = None,
 ) -> SaveResult:
     """Persist a new Markdown revision. A stale parent is saved as a non-head branch and reported as a conflict."""
-    blob = store_markdown(content)  # outside the lock; content-addressed and idempotent
+    proc = WorkingDocument.objects.select_related("proceeding").get(pk=document_id).proceeding
+    blob = store_markdown(content, proceeding=proc)  # outside the lock; content-addressed and idempotent
     return _save_revision(document_id=document_id, user=user, blob=blob, text=content,
-                          parent_number=parent_number, idempotency_key=idempotency_key, title=title)
+                          parent_number=parent_number, idempotency_key=idempotency_key, title=title, new_links=new_links)
 
 
 def save_docx(
     *, document_id: int, user, data: bytes, parent_number: int, idempotency_key: str, title: str | None = None,
+    new_links: list[dict] | None = None,
 ) -> SaveResult:
     """Persist exported DOCX bytes as a new revision. Call wordfile.validate first."""
     text = wordfile.extract_text(data)
-    blob = store_bytes(data, wordfile.MEDIA_TYPE)
+    proc = WorkingDocument.objects.select_related("proceeding").get(pk=document_id).proceeding
+    blob = store_bytes(data, wordfile.MEDIA_TYPE, proceeding=proc)
     return _save_revision(document_id=document_id, user=user, blob=blob, text=text,
-                          parent_number=parent_number, idempotency_key=idempotency_key, title=title)
+                          parent_number=parent_number, idempotency_key=idempotency_key, title=title, new_links=new_links)
 
 
 def _save_revision(
     *, document_id: int, user, blob: Blob, text: str, parent_number: int, idempotency_key: str,
-    title: str | None,
+    title: str | None, new_links: list[dict] | None = None,
 ) -> SaveResult:
+    """``new_links``: sources this save cites for the first time, kept after those already linked."""
     with transaction.atomic():
         doc = WorkingDocument.objects.select_for_update().get(pk=document_id)
         existing = doc.revisions.filter(idempotency_key=idempotency_key).first()
@@ -376,6 +387,9 @@ def _save_revision(
             created_by=user,
         )
         _copy_links(parent if is_conflict else doc.head, rev)
+        last = rev.links.aggregate(m=Max("position"))["m"] or 0
+        for position, spec in enumerate(new_links or [], start=last + 1):
+            DocumentSourceLink.objects.create(revision=rev, position=position, **spec)
         if is_conflict:
             doc.save(update_fields=["updated_at"])
             return SaveResult(rev, True, False, doc.head)
@@ -471,7 +485,7 @@ def freeze_pdf(*, revision: WorkingRevision, user) -> tuple[RevisionRendition, b
     pages = wordfile.pdf_page_count(pdf)
     if pages < 1:
         raise wordfile.ConversionFailed("The frozen PDF has no pages")
-    blob = store_bytes(pdf, "application/pdf")
+    blob = store_bytes(pdf, "application/pdf", proceeding=revision.document.proceeding)
     with transaction.atomic():
         existing = revision.renditions.filter(kind=RevisionRendition.Kind.PDF).first()
         if existing is not None:

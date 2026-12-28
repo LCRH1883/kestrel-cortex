@@ -1,10 +1,14 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { keepOpenRow } from "@caseorg/core-web/features/keepOpenRow";
+import { useListTools } from "@caseorg/ui/lists/useListTools";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { Alert, Button, Input, Select } from "antd";
 import { useState, type ReactNode } from "react";
+import type { SidePanel } from "@caseorg/ui/shell/Workspace";
 import { ListRow, PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { TextAction } from "../../claims/ui";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
+import { CompareCases } from "../AnalysisLayout";
 import { useIncidentMenu } from "./incidentMenus";
 import { incidentApi, writeError, type IncidentDetail, type IncidentSummary } from "./api";
 
@@ -18,12 +22,15 @@ interface Props {
   onCreated: (inc: IncidentDetail) => void;
 }
 
-/** Left panel: the proceeding's incidents (children under their parent) and the "New incident" form. */
-export function IncidentList({ code, incidents, loading, error, selected, onSelect, onCreated }: Props) {
+/** Left panel: the case's incidents (parts under their parent), the "New incident" form and the compared cases. */
+export function useIncidentPanel({ code, incidents, loading, error, selected, onSelect, onCreated }: Props): SidePanel {
   const [adding, setAdding] = useState(false);
   const { bind, menu } = useContextMenuAt();
   const rowMenu = useIncidentMenu(code, onSelect);
-  const all = incidents ?? [];
+  const tools = useListTools(incidents ?? [], {
+    Number: i => i.local_id, Name: i => i.label, Summary: i => i.summary,
+  }, "incidents");
+  const all = keepOpenRow(incidents ?? [], tools.rows, i => i.local_id === selected);
   const ids = new Set(all.map((i) => i.local_id));
   const childrenOf = (localId: string | null) =>
     all.filter((i) => (localId === null ? !i.parent || !ids.has(i.parent.local_id) : i.parent?.local_id === localId));
@@ -36,22 +43,22 @@ export function IncidentList({ code, incidents, loading, error, selected, onSele
         <ListRow
           key={inc.local_id}
           className="inc-list-row"
-          style={{ paddingLeft: 12 + depth * 16 }}
+          data-depth={Math.min(depth, 3)}
           selected={inc.local_id === selected}
           onClick={() => onSelect(inc.local_id)}
           {...bind(() => rowMenu(inc))}
           title={
             <>
-              {depth > 0 && <span className="muted" aria-hidden>↳ </span>}
-              <span className="id">{inc.local_id}</span> {inc.label}
+              <span className="inc-list-top">
+                <span className="id">{depth > 0 && <span aria-hidden>↳ </span>}{inc.local_id}</span>
+                <span>{inc.member_count} {inc.member_count === 1 ? "event" : "events"}</span>
+              </span>
+              <span className="inc-list-name">{inc.label}</span>
             </>
           }
           secondary={
-            <span className="cl-meta">
-              {inc.member_count} {inc.member_count === 1 ? "event" : "events"}
-              {inc.span?.date_label ? ` · ${inc.span.date_label}` : ""}
-              {depth > 0 && inc.parent ? ` · part of ${inc.parent.local_id}` : ""}
-            </span>
+            [inc.span?.date_label && dateText(inc.span.date_label), depth > 0 && inc.parent && `part of ${inc.parent.local_id}`]
+              .filter(Boolean).join(" · ") || "No dated core event"
           }
         />,
         ...rows(inc.local_id, depth + 1, next),
@@ -59,22 +66,23 @@ export function IncidentList({ code, incidents, loading, error, selected, onSele
     });
   }
 
-  return (
-    <div className="inc-left">
-      {menu}
-      <PanelSection
-        title="Incidents"
-        count={all.length}
-        extra={
-          <TextAction icon={<PlusOutlined aria-hidden />} onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
-            New incident
-          </TextAction>
-        }
-      >
+  return {
+    label: "Incidents",
+    title: "All incidents",
+    extra: <>
+      <Button type="text" size="small" icon={<PlusOutlined aria-hidden />} onClick={() => setAdding((a) => !a)} aria-expanded={adding}
+        aria-label="New incident">
+        New
+      </Button>
+      {tools.controls}
+    </>,
+    content: (
+      <div className="inc-left">
+        {menu}
         {adding && (
           <NewIncidentForm
             code={code}
-            incidents={all}
+            incidents={incidents ?? []}
             onCancel={() => setAdding(false)}
             onCreated={(inc) => {
               setAdding(false);
@@ -86,15 +94,24 @@ export function IncidentList({ code, incidents, loading, error, selected, onSele
         {loading && <p className="an-pad an-note">Loading…</p>}
         {!loading && all.length === 0 && (
           <p className="an-pad an-note">
-            No incidents yet. An incident groups events for review; it is not an assumed wrong.
+            {tools.active ? "No matching incidents." : "No incidents yet. An incident groups events for review."}
           </p>
+        )}
+        {all !== tools.rows && (
+          <div role="status" className="an-pad">
+            Open incident shown outside filters.
+            <Button size="small" type="link" onClick={tools.clearFilters}>Clear filters</Button>
+          </div>
         )}
         <div className="inc-list">
           {rows(null, 0, new Set())}
         </div>
-      </PanelSection>
-    </div>
-  );
+        <PanelSection title="Compare with cases" defaultOpen={false}>
+          <CompareCases />
+        </PanelSection>
+      </div>
+    ),
+  };
 }
 
 function NewIncidentForm({
@@ -126,11 +143,10 @@ function NewIncidentForm({
     >
       <PropertyList labelWidth={72}>
         <Prop label="Name">
-          <Input size="small" aria-label="Incident name" value={label} maxLength={300} onChange={(e) => setLabel(e.target.value)} autoFocus />
+          <Input aria-label="Incident name" value={label} maxLength={300} onChange={(e) => setLabel(e.target.value)} autoFocus />
         </Prop>
         <Prop label="Summary">
           <Input.TextArea
-            size="small"
             aria-label="Neutral summary"
             placeholder="What the events are, in neutral words"
             autoSize={{ minRows: 2, maxRows: 6 }}
@@ -140,11 +156,9 @@ function NewIncidentForm({
         </Prop>
         <Prop label="Part of">
           <Select
-            size="small"
             allowClear
             aria-label="Parent incident"
             placeholder="None"
-            style={{ width: "100%" }}
             value={parent}
             onChange={(v?: string) => setParent(v)}
             options={incidents.map((i) => ({ value: i.local_id, label: `${i.local_id} · ${i.label}` }))}
@@ -154,10 +168,10 @@ function NewIncidentForm({
       <p className="an-note">An incident is a grouping of events for review, not an assumed criminal or civil wrong.</p>
       {create.isError && <Alert type="error" showIcon title={writeError(create.error)} />}
       <div className="inc-form-buttons">
-        <Button size="small" onClick={onCancel}>
+        <Button onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="small" type="primary" htmlType="submit" loading={create.isPending} disabled={!label.trim()}>
+        <Button type="primary" htmlType="submit" loading={create.isPending} disabled={!label.trim()}>
           Create incident
         </Button>
       </div>

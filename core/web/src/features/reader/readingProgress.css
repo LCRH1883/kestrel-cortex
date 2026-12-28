@@ -1,0 +1,32 @@
+/* Reader: Outline (the person's own bookmarks and the PDF's outline) and the tick on a page already seen. */
+.rb {
+  padding: 4px 0;
+}
+.rb section + section {
+  margin-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+.rb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+.rb-edit {
+  display: flex;
+  gap: 4px;
+  padding: 2px 10px 4px;
+}
+.rb-edit .ant-input {
+  flex: 1;
+  min-width: 0;
+}
+.page-seen {
+  font-size: 12px;
+  color: var(--c-ok);
+}

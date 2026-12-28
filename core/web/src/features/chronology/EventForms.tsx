@@ -1,25 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Checkbox, Form, Input, InputNumber, Modal, Segmented, Select } from "antd";
+import { App as AntApp, Button, Checkbox, Form, Input, InputNumber, Modal, Radio, Select } from "antd";
 import { useState, type ReactNode } from "react";
 import { api, type ClaimRow } from "@caseorg/api-client/api";
 import { PartySelect } from "@caseorg/ui/parties/PartySelect";
+import { shortWhere, shownWords } from "@caseorg/viewers/pdf/cite";
 import type { EvidenceUse } from "@caseorg/viewers/pdf/types";
 import "./chronology.css";
 import {
   addAccount,
   CLAIM_ROLES,
   createEvent,
+  DATE_QUALIFIERS,
   PRECISIONS,
   RELATIONS,
   toIsoDate,
   type ChronEvent,
   type ClaimRole,
+  type DateQualifier,
   type PartyChoice,
   type Precision,
 } from "./types";
 
 /** Date input that matches the chosen precision, so a month-precise date never gains a day. */
-function DateField({ precision, value, onChange, label }: {
+export function DateField({ precision, value, onChange, label }: {
   precision: Precision;
   value: string;
   onChange: (v: string) => void;
@@ -55,6 +58,8 @@ export interface DateDetail {
   time: string;
   timezone: string;
   date_text: string;
+  /** On, about, before or after the date; only for a single date. */
+  date_qualifier?: DateQualifier;
 }
 
 export const EMPTY_DETAIL: DateDetail = { range_meaning: "lasted", time: "", timezone: "", date_text: "" };
@@ -75,6 +80,7 @@ export function detailPayload(d: DateDetail, precision: Precision, hasEnd: boole
     time,
     timezone: time ? d.timezone : "",
     date_text: d.date_text.trim(),
+    date_qualifier: hasEnd || precision === "unknown" ? "on" : d.date_qualifier ?? "on",
   };
 }
 
@@ -88,12 +94,22 @@ function DateDetailFields({ precision, hasEnd, value, onChange, idPrefix }: {
   const set = (patch: Partial<DateDetail>) => onChange({ ...value, ...patch });
   return (
     <>
+      {!hasEnd && precision !== "unknown" && (
+        <Form.Item label="The date is" extra="Say so when the source gives an approximate or bounding date.">
+          <Radio.Group
+            aria-label="The date is"
+            value={value.date_qualifier ?? "on"}
+            onChange={(e) => set({ date_qualifier: e.target.value as DateQualifier })}
+            options={DATE_QUALIFIERS}
+          />
+        </Form.Item>
+      )}
       {hasEnd && precision !== "unknown" && (
         <Form.Item label="The range means" extra="An interval is not the same as not knowing the exact date.">
-          <Segmented
+          <Radio.Group
             aria-label="The range means"
             value={value.range_meaning}
-            onChange={(v) => set({ range_meaning: v as DateDetail["range_meaning"] })}
+            onChange={(e) => set({ range_meaning: e.target.value as DateDetail["range_meaning"] })}
             options={[
               { value: "lasted", label: "It lasted from start to end" },
               { value: "between", label: "Some time between" },
@@ -156,6 +172,7 @@ export interface EventSource {
 /** Starting values, e.g. the date and time of the messages an event is made from. */
 export interface EventInitial {
   description?: string;
+  precision?: Precision;
   date?: string;
   detail?: Partial<DateDetail>;
 }
@@ -178,12 +195,13 @@ export function NewEventForm({ code, claims, claim, onDone, onCancel, initial, s
   const { message } = AntApp.useApp();
   const [description, setDescription] = useState(initial?.description ?? "");
   const [kind, setKind] = useState<"core" | "context">("core");
-  const [precision, setPrecision] = useState<Precision>("day");
+  const [precision, setPrecision] = useState<Precision>(initial?.precision ?? "day");
   const [start, setStart] = useState(initial?.date ?? "");
   const [end, setEnd] = useState("");
   const [detail, setDetail] = useState<DateDetail>({ ...EMPTY_DETAIL, ...initial?.detail });
   const [claimId, setClaimId] = useState<string | undefined>(claim);
   const [role, setRole] = useState<ClaimRole>("core");
+  const [notes, setNotes] = useState("");
 
   const save = useMutation({
     mutationFn: async () =>
@@ -198,6 +216,7 @@ export function NewEventForm({ code, claims, claim, onDone, onCancel, initial, s
         date_end: end ? toIsoDate(end, precision) : null,
         ...detailPayload(detail, precision, !!end),
         ...(claimId ? { claim: claimId, claim_role: role } : {}),
+        ...(notes.trim() ? { notes } : {}),
       }),
     onSuccess: (event) => {
       invalidateChronology(qc, code);
@@ -206,6 +225,7 @@ export function NewEventForm({ code, claims, claim, onDone, onCancel, initial, s
       setStart("");
       setEnd("");
       setDetail(EMPTY_DETAIL);
+      setNotes("");
       onDone?.(event);
     },
     onError: (e: Error) => message.error(e.message),
@@ -219,10 +239,10 @@ export function NewEventForm({ code, claims, claim, onDone, onCancel, initial, s
         <Input.TextArea id="event-description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Form.Item>
       <Form.Item label="Kind">
-        <Segmented
+        <Radio.Group
           aria-label="Kind"
           value={kind}
-          onChange={(v) => setKind(v as "core" | "context")}
+          onChange={(e) => setKind(e.target.value as "core" | "context")}
           options={[
             { value: "core", label: "Core event" },
             { value: "context", label: "Context" },
@@ -246,6 +266,9 @@ export function NewEventForm({ code, claims, claim, onDone, onCancel, initial, s
         </Form.Item>
       )}
       <DateDetailFields precision={precision} hasEnd={!!end} value={detail} onChange={setDetail} idPrefix="event" />
+      <Form.Item label="Notes (optional)" htmlFor="event-notes">
+        <Input.TextArea id="event-notes" rows={2} value={notes} maxLength={20000} onChange={(e) => setNotes(e.target.value)} />
+      </Form.Item>
       <Form.Item label="Link to allegation (optional)">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Select
@@ -416,7 +439,7 @@ export function AddAccountForm({ code, event, parties, onDone, onCancel }: AddAc
           onChange={setUseId}
           options={(uses.data ?? []).map((u) => ({
             value: u.id,
-            label: `${u.label}${u.page_start ? ` p. ${u.page_start}` : ""} · ${u.target} ${u.direction_label}: ${(u.quote || "").slice(0, 60)}`,
+            label: `${u.label} ${shortWhere(u)} · ${u.target} ${u.direction_label}: ${shownWords(u, 60)}`,
           }))}
         />
       </Form.Item>

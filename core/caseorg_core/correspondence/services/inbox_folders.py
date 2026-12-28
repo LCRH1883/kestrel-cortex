@@ -10,6 +10,7 @@ from caseorg_core.documents.models import Acquisition, UseGrant
 from ..connectors import ConnectorError, graph, list_account_folders
 from ..connectors.sync import _state_folder, selected_folders
 from ..models import MailAccount, MailArchivedMessage
+from . import ledger
 
 
 def _ledger(user):
@@ -18,8 +19,8 @@ def _ledger(user):
     ).exclude(evidence_label="")
 
 
-def folder_labels(user, account_id, folder):
-    return _ledger(user).filter(account_id=account_id, folder=folder).values("evidence_label")
+def folder_items(user, account_id, folder):
+    return ledger.item_ids(_ledger(user).filter(account_id=account_id, folder=folder))
 
 
 def inbox_folders(user, *, proceeding="", unassigned=False):
@@ -30,8 +31,8 @@ def inbox_folders(user, *, proceeding="", unassigned=False):
         copies = copies.exclude(grants__status=UseGrant.Status.APPROVED)
     counts = defaultdict(dict)
     for row in (
-        _ledger(user).filter(evidence_label__in=copies.values("evidence_item__label")).order_by()
-        .values("account_id", "folder").annotate(total=Count("evidence_label", distinct=True))
+        ledger.held_in(_ledger(user), copies).order_by()
+        .values("account_id", "folder").annotate(total=Count("message_sha", distinct=True))
     ):
         counts[row["account_id"]][row["folder"]] = row["total"]
 

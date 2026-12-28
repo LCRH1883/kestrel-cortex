@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Alert, Button, Modal, Space, Typography } from "antd";
+import { Alert, Button, Modal, Typography } from "antd";
 import { api } from "@caseorg/api-client/api";
 
 export interface SignInCode {
@@ -52,12 +52,12 @@ export function GraphSignIn({ accountId, code, onClose, onConnected }: {
 
   return (
     <Modal open title="Sign in to Outlook" footer={null} onCancel={onClose}>
-      <Space orientation="vertical">
+      <div className="mail-stack">
         <Typography.Text>Open Microsoft and enter this code. Cortex Case will continue when you approve access.</Typography.Text>
         <Typography.Text copyable code>{code.user_code}</Typography.Text>
         <Button type="primary" href={code.verification_uri} target="_blank" rel="noopener noreferrer">Open Microsoft</Button>
         {error && <Alert type="error" title={error} />}
-      </Space>
+      </div>
     </Modal>
   );
 }

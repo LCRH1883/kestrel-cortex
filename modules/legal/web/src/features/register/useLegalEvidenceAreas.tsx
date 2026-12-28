@@ -13,5 +13,12 @@ export function useLegalEvidenceAreas(code: string): EvidenceArea[] {
       label: "File as court document",
       moveTo: (r) => navigate(`/c/${code}/documents?register_evidence=${encodeURIComponent(r.label)}`),
     },
+    {
+      // Court case → Productions, with "Add documents" open and the item chosen.
+      key: "production",
+      label: "Add to production",
+      moveTo: (r) => navigate(`/c/${code}/productions?add=${encodeURIComponent(r.label)}`),
+      accepts: (r) => !r.area,
+    },
   ];
 }

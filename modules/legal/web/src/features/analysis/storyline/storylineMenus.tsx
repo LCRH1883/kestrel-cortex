@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, FileSearchOutlined, FileTextOutlined, FieldTimeOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, FileSearchOutlined, FileTextOutlined, FieldTimeOutlined } from "@caseorg/ui/icons";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { chronologyEventUrl, claimUrl } from "@caseorg/ui/links/urls";
 import { copyItem, copyLinkItem, newTabItem, tidy, type MenuKit } from "../../claims/menuKit";

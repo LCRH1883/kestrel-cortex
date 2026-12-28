@@ -17,6 +17,7 @@ Nothing here edits a message, the chat's original or the imported file.
 from __future__ import annotations
 
 import hashlib
+import io
 import uuid
 from collections import Counter, defaultdict
 
@@ -81,8 +82,13 @@ def _read(upload) -> tuple[bytes, str]:
     raw = upload.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise TranslationError("That file is too large to be a chat transcript.", 413)
-    upload.seek(0)
     return raw, hashlib.sha256(raw).hexdigest()
+
+
+def _check_new(proceeding, source, sha256: str) -> None:
+    if ChatTranslation.objects.filter(layer__source=source, layer__proceeding=proceeding, input_sha256=sha256,
+                                      provider__startswith=IMPORT_PREFIX).exists():
+        raise TranslationError("This file is already a translation of this chat.", 409)
 
 
 def import_transcript(*, user, proceeding, source: ChatSource, run_id, upload, filename: str,
@@ -101,9 +107,7 @@ def import_transcript(*, user, proceeding, source: ChatSource, run_id, upload, f
         raise TranslationError("That file is not a Teams transcript (a Purview _trans.html file is expected).")
     if sha256 == source.version.blob.sha256:
         raise TranslationError("That is this chat's own file, not a translation of it.")
-    if ChatTranslation.objects.filter(layer__source=source, layer__proceeding=proceeding, input_sha256=sha256,
-                                      provider__startswith=IMPORT_PREFIX).exists():
-        raise TranslationError("This file is already a translation of this chat.", 409)
+    _check_new(proceeding, source, sha256)
     parsed = engine.parse(raw, profiles.get("teams-purview")).messages
     matched, unmatched = pair(run_id, parsed)
     if not matched:
@@ -111,6 +115,16 @@ def import_transcript(*, user, proceeding, source: ChatSource, run_id, upload, f
                                "Nothing was stored.")
     request_id = "tr-" + hashlib.sha256(f"{proceeding.code}\0{source.id}\0{sha256}".encode()).hexdigest()[:48]
     with transaction.atomic():
+        # Matching can take time. Serialize the write for this chat and check again
+        # after any competing import has completed. An intake replay alone would
+        # still allow two layers pointing at the same file.
+        if not ChatSource.objects.select_for_update().filter(pk=source.pk, version_id=source.version_id).exists():
+            raise TranslationError("This chat is no longer available.", 404)
+        scope.require_version(proceeding, source.version)
+        _check_new(proceeding, source, sha256)
+        # Validate the language before the write-once vault receives any bytes.
+        layer = translations.create_layer(user=user, proceeding=proceeding, source=source,
+                                          target_language=target_language, method=TranslationLayer.Method.MANUAL)
         # Reuse an unambiguous Purview acquisition visible in this case.
         items = scope.visible_acquisitions(proceeding).filter(
             request_id__startswith="pv-", blob__sha256=sha256).values("evidence_item_id")
@@ -121,7 +135,7 @@ def import_transcript(*, user, proceeding, source: ChatSource, run_id, upload, f
             version, already_stored = existing[0], True
         else:
             try:
-                stored = import_file(user=user, stream=upload, filename=filename, proceeding=proceeding,
+                stored = import_file(user=user, stream=io.BytesIO(raw), filename=filename, proceeding=proceeding,
                                      request_id=request_id, meta=ImportMeta(),
                                      fallback_kind=DocumentVersion.Kind.OTHER, max_bytes=MAX_BYTES)
             except UploadTooLarge as exc:
@@ -131,8 +145,6 @@ def import_transcript(*, user, proceeding, source: ChatSource, run_id, upload, f
             raise TranslationError("The translation file is unavailable in this case.", 404)
         if version.blob.sha256 != sha256:
             raise TranslationError("The file changed while it was being stored. Nothing was imported.", 409)
-        layer = translations.create_layer(user=user, proceeding=proceeding, source=source,
-                                          target_language=target_language, method=TranslationLayer.Method.MANUAL)
         now = timezone.now()
         layer.imported_version = version
         layer.origin = {"name": filename, "evidence": f"{version.evidence_item.label} v{version.number}",

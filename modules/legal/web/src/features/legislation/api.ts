@@ -38,6 +38,7 @@ export interface InstrumentProvenance {
   jurisdiction?: Jurisdiction;
   source?: InstrumentSource;
   source_ref?: string;
+  source_sha?: string;
   currency_date?: string | null;
   fetched_at?: string | null;
   licence_note?: string;
@@ -50,6 +51,7 @@ export interface LegislationStatus {
   progress: number;
   message: string;
   commit_sha: string | null;
+  incomplete?: boolean;
   imported_at: string | null;
   include_regulations: boolean;
   counts: { acts?: number; regulations?: number; sections?: number } | null;
@@ -79,6 +81,7 @@ export interface TocEntry {
   heading: string;
   path: string;
   repealed: boolean;
+  missing_from_source?: boolean;
 }
 
 export interface InstrumentDetail extends InstrumentProvenance {
@@ -102,6 +105,7 @@ export interface SectionDetail {
   path: string;
   text: string;
   repealed: boolean;
+  missing_from_source?: boolean;
   prev_id: number | null;
   next_id: number | null;
 }
@@ -113,6 +117,8 @@ export interface SearchHit {
   jurisdiction?: Jurisdiction;
   label: string;
   heading: string;
+  missing_from_source?: boolean;
+  repealed?: boolean;
   snippet: { text: string; hit: boolean }[];
 }
 
@@ -163,7 +169,7 @@ export const getStatus = () => api<LegislationStatus>("legislation/status");
 export const startImport = (include_regulations: boolean) =>
   api<LegislationStatus>("legislation/import", post({ include_regulations }));
 export const checkUpdate = () =>
-  api<{ latest_sha: string; current_sha: string | null; update_available: boolean }>("legislation/check-update", post({}));
+  api<{ latest_sha: string; current_sha: string | null; update_available: boolean; incomplete?: boolean }>("legislation/check-update", post({}));
 
 export const listInstruments = (q: string, kind: string, page: number, jurisdiction?: Jurisdiction) =>
   api<Paged<InstrumentRow>>(`legislation/instruments${qs({ q, kind, jurisdiction, page: page > 1 ? page : null })}`);
@@ -254,9 +260,32 @@ export interface UploadForm {
   file: File;
 }
 
-export const uploadSavedPage = (f: UploadForm) => {
+export interface SavedPageReview {
+  preview_key: string;
+  existing_id: number | null;
+  previous_title: string;
+  section_count: number;
+  structured: boolean;
+  stats: { created: number; updated: number; deleted: number; kept: number };
+  protected_updates: number;
+  changed_labels: string[];
+  missing_labels: string[];
+  samples: { label: string; heading: string; excerpt: string }[];
+}
+
+const uploadBody = (f: UploadForm) => {
   const body = new FormData();
   for (const [k, v] of Object.entries(f)) body.append(k, v as string | Blob);
+  return body;
+};
+
+// A separate preview route cannot accidentally save the page on an older server.
+export const previewSavedPage = (f: UploadForm) =>
+  api<SavedPageReview>("legislation/provinces/upload/preview", { method: "POST", body: uploadBody(f) });
+
+export const uploadSavedPage = (f: UploadForm, previewKey: string) => {
+  const body = uploadBody(f);
+  body.append("preview_key", previewKey);
   return api<ImportedInstrument>("legislation/provinces/upload", { method: "POST", body });
 };
 

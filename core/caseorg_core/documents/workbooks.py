@@ -11,7 +11,7 @@ from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 from openpyxl.utils.cell import coordinate_to_tuple, range_boundaries
 
-from .detect import UnsupportedFile
+from .errors import UnsupportedFile
 
 MAX_ROWS = 20_000
 MAX_COLUMNS = 256

@@ -1,0 +1,349 @@
+/* A list of case items (ItemTable.tsx). Which columns show: fitColumns.ts. */
+.it-wrap {
+  min-width: 0;
+}
+
+.it-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.it {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.it thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 36px;
+  padding: 0 8px;
+  background: var(--c-centre);
+  box-shadow: inset 0 -1px 0 var(--c-line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-2);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it :is(th, td):first-child {
+  padding-inline-start: 20px;
+}
+
+.it td {
+  height: var(--s-row);
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--c-line-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.it-row {
+  cursor: pointer;
+}
+
+.it-row:hover > td {
+  background: var(--c-hover);
+}
+
+.it-row.is-selected > td {
+  background: var(--c-selected);
+}
+
+/* Selected: a filled row, a bar at its start and a bolder name, never the fill alone. */
+.it-row.is-selected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.it-row.is-selected .it-open {
+  font-weight: 600;
+}
+
+.it-name > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.it-name-text {
+  display: grid;
+  min-width: 0;
+}
+
+.it-open {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  justify-self: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.it-open:focus-visible {
+  outline: none;
+}
+
+.it-row:has(.it-open:focus-visible) {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+/* A record's number inside a link to it. */
+.ref-link .id {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+  color: inherit;
+}
+
+.it-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.it .it-before {
+  width: 40px;
+  padding-inline-end: 0;
+}
+
+.it .it-more {
+  width: 48px;
+  padding-inline: 4px 12px;
+  text-align: end;
+}
+
+.it-group > th {
+  height: 32px;
+  padding: 0 8px;
+  background: var(--c-ground);
+  border-bottom: 1px solid var(--c-line-soft);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.it .it-none > td {
+  color: var(--c-text-2);
+  white-space: normal;
+}
+
+.it .it-first > td {
+  padding-block: 0;
+  color: var(--c-text-2);
+}
+
+.it-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--c-active);
+  color: var(--c-text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.it-mark--square {
+  border-radius: 7px;
+}
+
+.it-mark .anticon,
+.it-mark svg {
+  font-size: 16px;
+}
+
+.it-chips {
+  display: inline-flex;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+
+/* A details panel with nothing chosen yet. */
+.panel-hint {
+  margin: 0;
+  padding: 16px var(--inspector-gutter, 16px);
+  color: var(--c-text-2);
+}
+
+.who {
+  display: grid;
+  gap: 10px;
+  padding: 14px var(--inspector-gutter, 16px) 10px;
+}
+
+.who-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.who-line > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.who p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.who .it-mark {
+  width: 32px;
+  height: 32px;
+}
+
+.who-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel-pad {
+  padding: 12px var(--inspector-gutter, 16px) 16px;
+}
+
+.panel-lines {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px var(--inspector-gutter, 16px) 16px;
+  list-style: none;
+}
+
+.panel-lines li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.panel-lines-lead {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.panel-lines-under {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.panel-tab-count {
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+/* What someone is, or a thing's kind: an icon and the word. */
+.role-chip {
+  background: var(--c-hover);
+  color: var(--c-text-2);
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.role-chip--ours {
+  background: var(--c-accent-soft);
+  color: var(--c-link);
+}
+
+.role-chip--opposing {
+  background: var(--c-centre);
+  border-color: var(--c-line-strong);
+  color: var(--c-text);
+}
+
+/* ---------------------------------------------------------------- details edited in place (editProps.tsx) */
+.edit-wide {
+  width: 100%;
+}
+
+.edit-date {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--s-ctl);
+  padding: 0 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 6px;
+  background: var(--c-centre);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.edit-date:focus {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -1px;
+}
+
+.edit-box {
+  display: grid;
+  gap: 8px;
+}
+
+.edit-box > div:last-child {
+  display: flex;
+  gap: 8px;
+}
+
+/* A heading over one of several tables on a page. */
+.sect-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 20px 20px 8px;
+}
+
+.sect-head h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.sect-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.sect-head + .it-wrap .it thead th {
+  position: static;
+  box-shadow: inset 0 1px 0 var(--c-line-soft), inset 0 -1px 0 var(--c-line);
+}

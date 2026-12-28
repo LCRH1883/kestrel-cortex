@@ -1,54 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Input, Popover, Select, Switch, Tag, Tooltip } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { api } from "@caseorg/api-client/api";
+import { FALLBACK_EFFORTS, FALLBACK_MODELS, loadSavedModelChoice } from "./modelChoices";
+import { ModelPicker } from "./ModelPicker";
 import type { AgentRegistryEntry, AiProfile, ManagedAgentId, ReasoningEffort } from "./types";
-import "./ai.css";
 
-const CUSTOM_MODEL_SENTINEL = "__custom__";
-
-const EFFORT_LABELS: Record<ReasoningEffort, string> = {
-  "": "Default",
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "XHigh",
-  max: "Max",
-};
-
-const FALLBACK_MODELS: Record<string, string[]> = {
-  codex: ["gpt-5.3-codex", "gpt-5.4", "gpt-5.2-codex", "gpt-5.1-codex-mini", "o3", "o4-mini"],
-  claude: ["claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5", "opus", "sonnet", "haiku"],
-  gemini: ["gemini-2.5-pro", "gemini-2.5-flash"],
-  openai: ["gpt-5.4", "gpt-5.3-codex", "gpt-4.1", "gpt-4.1-mini", "o3", "o4-mini"],
-  anthropic: ["claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5"],
-};
-
-const FALLBACK_EFFORTS: Record<string, ReasoningEffort[]> = {
-  codex: ["low", "medium", "high", "xhigh"],
-  claude: ["low", "medium", "high", "max"],
-  openai: ["low", "medium", "high"],
-  anthropic: ["low", "medium", "high", "max"],
-  openai_compatible: ["low", "medium", "high"],
-  local_ollama: ["low", "medium", "high"],
-};
-
-const FALLBACK_FAST: Record<string, { supported: boolean; models: string[]; label: string }> = {
-  codex: { supported: true, models: [], label: "Codex fast service tier" },
-  claude: { supported: true, models: ["claude-opus-4-6", "opus"], label: "Claude fast mode (Opus)" },
-  openai: { supported: true, models: [], label: "Priority / fast service tier" },
-};
-
-const PROVIDER_ACCENT: Record<string, string> = {
-  codex: "#10b981",
-  claude: "#d97706",
-  gemini: "#3b82f6",
-  openai: "#0ea5e9",
-  anthropic: "#ea580c",
-  local_ollama: "#8b5cf6",
-  openai_compatible: "#6366f1",
-  hermes_local: "#14b8a6",
-};
+export { loadSavedModelChoice, reasoningEffortLabel } from "./modelChoices";
 
 export interface ProfilePickerValue {
   profileId: number | null;
@@ -84,546 +41,87 @@ export interface AgentModelSelectorProps {
 
 export type AiModelSelectorProps = ProfileModelSelectorProps | AgentModelSelectorProps;
 
-function storageKey(scope: string): string {
-  return `cortex.ai.picker.${scope}`;
+/** Which AI service or agent does a job, with which model: one button that opens a small form. */
+export function AiModelSelector(props: AiModelSelectorProps) {
+  return props.mode === "agent" ? <AgentSelector {...props} /> : <ProfileSelector {...props} />;
 }
 
-export function loadSavedModelChoice(
-  scope: string,
-): { modelId: string; reasoningEffort: ReasoningEffort; fastMode: boolean } | null {
-  try {
-    const raw = window.localStorage.getItem(storageKey(scope));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      modelId?: string;
-      reasoningEffort?: ReasoningEffort;
-      fastMode?: boolean;
-    };
-    return {
-      modelId: typeof parsed.modelId === "string" ? parsed.modelId : "",
-      reasoningEffort: (parsed.reasoningEffort ?? "") as ReasoningEffort,
-      fastMode: Boolean(parsed.fastMode),
-    };
-  } catch {
-    return null;
-  }
-}
+const agentState = (a: AgentRegistryEntry) =>
+  !a.available ? "Not installed" : a.auth?.signed_in || a.has_api_key || a.api_key_present ? "Connected" : "Sign in first";
 
-function saveModelChoice(
-  scope: string,
-  modelId: string,
-  reasoningEffort: ReasoningEffort,
-  fastMode: boolean,
-): void {
-  try {
-    window.localStorage.setItem(storageKey(scope), JSON.stringify({ modelId, reasoningEffort, fastMode }));
-  } catch {
-    // Ignore storage errors (private mode / SSR / tests)
-  }
-}
-
-export function reasoningEffortLabel(effort: ReasoningEffort | string | undefined): string {
-  if (!effort) return "";
-  return EFFORT_LABELS[effort as ReasoningEffort] ?? effort;
-}
-
-function fastModeAvailable(
-  kindOrAgent: string,
-  modelId: string,
-  meta?: { supports_fast?: boolean; fast_models?: string[]; fast_label?: string },
-): { supported: boolean; label: string } {
-  const fallback = FALLBACK_FAST[kindOrAgent];
-  const supported = meta?.supports_fast ?? fallback?.supported ?? false;
-  if (!supported) return { supported: false, label: "" };
-  const allowedModels = meta?.fast_models !== undefined ? meta.fast_models : (fallback?.models ?? []);
-  const label = meta?.fast_label || fallback?.label || "Faster response tier";
-  if (allowedModels.length === 0) return { supported: true, label };
-  const clean = modelId.trim().toLowerCase();
-  if (!clean) return { supported: false, label };
-  const matches = allowedModels.some((m) => clean === m.toLowerCase() || clean.includes(m.toLowerCase()));
-  return { supported: matches, label };
-}
-
-function AiSparkleIcon({ color }: { color: string }) {
+function AgentSelector({ agents, value, onChange, disabled, size = "middle" }: AgentModelSelectorProps) {
+  const agent = agents.find((a) => a.id === value.agentId) ?? agents[0];
+  const efforts = agent?.reasoning_efforts?.length ? agent.reasoning_efforts : (FALLBACK_EFFORTS[agent?.id ?? ""] ?? []);
   return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
-    </svg>
+    <ModelPicker
+      scope={`agent:${value.agentId}`}
+      kind={agent?.id ?? ""}
+      name={agent?.display_name ?? value.agentId}
+      services={agents.map((a) => ({ value: a.id, label: a.display_name, state: agentState(a) }))}
+      service={value.agentId}
+      onService={(id) => {
+        const saved = loadSavedModelChoice(`agent:${id}`);
+        onChange({
+          agentId: id as ManagedAgentId,
+          modelId: saved?.modelId ?? "",
+          reasoningEffort: saved?.reasoningEffort ?? "",
+          fastMode: saved?.fastMode ?? false,
+        });
+      }}
+      models={agent?.models?.length ? agent.models : (FALLBACK_MODELS[agent?.id ?? ""] ?? [])}
+      efforts={efforts}
+      supportsReasoning={agent?.supports_reasoning ?? efforts.length > 0}
+      fast={agent}
+      value={{ modelId: value.modelId, reasoningEffort: value.reasoningEffort, fastMode: !!value.fastMode }}
+      onChange={(next) => onChange({ agentId: value.agentId, ...next })}
+      state={agent ? agentState(agent) : "Not installed"}
+      disabled={disabled}
+      size={size}
+    />
   );
 }
 
-/**
- * Compact clickable AI icon button that opens a simple stacked dropdown menu for:
- * Provider, Model (scoped to provider + custom option), Reasoning, and Fast mode (when supported).
- */
-export function AiModelSelector(props: AiModelSelectorProps) {
-  const [open, setOpen] = useState(false);
-  const [customMode, setCustomMode] = useState(false);
-
-  const profilesQuery = useQuery({
+function ProfileSelector({ profiles, value, onChange, disabled, size = "middle" }: ProfileModelSelectorProps) {
+  const query = useQuery({
     queryKey: ["ai", "profiles"],
     queryFn: () => api<AiProfile[]>("ai/profiles"),
-    enabled: props.mode === "profile" && props.profiles === undefined,
+    enabled: profiles === undefined,
   });
-
-  const enabledProfiles = useMemo(() => {
-    if (props.mode !== "profile") return [];
-    const list = props.profiles ?? profilesQuery.data ?? [];
-    return list.filter((p) => p.enabled);
-  }, [props.mode, props.mode === "profile" ? props.profiles : null, profilesQuery.data]);
-
-  const activeProviderKey =
-    props.mode === "agent"
-      ? props.value.agentId
-      : String(props.value.profileId ?? enabledProfiles[0]?.id ?? "");
-
-  // Reset custom-model toggle whenever the provider switches
-  useEffect(() => {
-    setCustomMode(false);
-  }, [activeProviderKey]);
-
-  if (props.mode === "agent") {
-    const { agents, value, onChange, disabled, size = "middle" } = props;
-    const selected = agents.find((a) => a.id === value.agentId) ?? agents[0];
-    const presetModels = selected?.models?.length
-      ? selected.models
-      : (FALLBACK_MODELS[selected?.id ?? ""] ?? []);
-    const efforts: ReasoningEffort[] = selected?.reasoning_efforts?.length
-      ? selected.reasoning_efforts
-      : (FALLBACK_EFFORTS[selected?.id ?? ""] ?? []);
-    const supportsReasoning = selected?.supports_reasoning ?? efforts.length > 0;
-    const fastMeta = fastModeAvailable(selected?.id ?? "", value.modelId, selected);
-    const fastActive = fastMeta.supported && Boolean(value.fastMode);
-    const isCustomValue = Boolean(value.modelId.trim()) && !presetModels.includes(value.modelId.trim());
-    const showCustomInput = customMode || isCustomValue;
-
-    const handleAgentChange = (agentId: ManagedAgentId) => {
-      const saved = loadSavedModelChoice(`agent:${agentId}`);
-      setCustomMode(false);
-      onChange({
-        agentId,
-        modelId: saved?.modelId ?? "",
-        reasoningEffort: saved?.reasoningEffort ?? "",
-        fastMode: saved?.fastMode ?? false,
-      });
-    };
-
-    const handleModelSelect = (nextVal: string) => {
-      if (nextVal === CUSTOM_MODEL_SENTINEL) {
-        setCustomMode(true);
-        return;
-      }
-      setCustomMode(false);
-      const nextFastAllowed = fastModeAvailable(selected?.id ?? "", nextVal, selected).supported;
-      const nextFast = nextFastAllowed ? Boolean(value.fastMode) : false;
-      saveModelChoice(`agent:${value.agentId}`, nextVal, value.reasoningEffort, nextFast);
-      onChange({ ...value, modelId: nextVal, fastMode: nextFast });
-    };
-
-    const handleCustomModelInput = (nextVal: string) => {
-      const nextFastAllowed = fastModeAvailable(selected?.id ?? "", nextVal, selected).supported;
-      const nextFast = nextFastAllowed ? Boolean(value.fastMode) : false;
-      saveModelChoice(`agent:${value.agentId}`, nextVal, value.reasoningEffort, nextFast);
-      onChange({ ...value, modelId: nextVal, fastMode: nextFast });
-    };
-
-    const handleEffortChange = (effort: ReasoningEffort) => {
-      saveModelChoice(`agent:${value.agentId}`, value.modelId, effort, fastActive);
-      onChange({ ...value, reasoningEffort: effort, fastMode: fastActive });
-    };
-
-    const handleFastChange = (checked: boolean) => {
-      saveModelChoice(`agent:${value.agentId}`, value.modelId, value.reasoningEffort, checked);
-      onChange({ ...value, fastMode: checked });
-    };
-
-    const handleReset = () => {
-      setCustomMode(false);
-      saveModelChoice(`agent:${value.agentId}`, "", "", false);
-      onChange({ agentId: value.agentId, modelId: "", reasoningEffort: "", fastMode: false });
-    };
-
-    const ready = Boolean(
-      selected?.available && (selected?.auth?.signed_in || selected?.has_api_key || selected?.api_key_present),
-    );
-    const accentColor = PROVIDER_ACCENT[selected?.id ?? ""] ?? "currentColor";
-    const tooltipParts = [
-      selected?.display_name ?? value.agentId,
-      value.modelId.trim() || "Default model",
-      supportsReasoning && value.reasoningEffort ? reasoningEffortLabel(value.reasoningEffort) : "",
-      fastActive ? "Fast" : "",
-    ].filter(Boolean);
-
-    const modelSelectValue = showCustomInput ? CUSTOM_MODEL_SENTINEL : value.modelId.trim();
-
-    const content = (
-      <div className="ai-picker-popover">
-        <div className="ai-picker-head">
-          <span className="ai-picker-title">AI Settings</span>
-          <span className="ai-picker-kind">CLI</span>
-        </div>
-
-        <div className="ai-picker-field">
-          <label className="ai-picker-label">Provider</label>
-          <Select
-            size="small"
-            style={{ width: "100%" }}
-            value={value.agentId}
-            onChange={(v) => handleAgentChange(v as ManagedAgentId)}
-            options={agents.map((a) => {
-              const isReady = a.available && (a.auth?.signed_in || a.has_api_key || a.api_key_present);
-              return {
-                value: a.id,
-                label: (
-                  <span className="ai-picker-option">
-                    <span>{a.display_name}</span>
-                    <Tag color={isReady ? "green" : a.available ? "gold" : "default"} style={{ marginInlineEnd: 0 }}>
-                      {isReady ? "Connected" : a.available ? "Sign in" : "Not installed"}
-                    </Tag>
-                  </span>
-                ),
-              };
-            })}
-          />
-        </div>
-
-        <div className="ai-picker-field">
-          <label className="ai-picker-label">Model</label>
-          <Select
-            size="small"
-            style={{ width: "100%" }}
-            value={modelSelectValue}
-            onChange={handleModelSelect}
-            options={[
-              { value: "", label: "Default model" },
-              ...presetModels.map((m) => ({ value: m, label: m })),
-              { value: CUSTOM_MODEL_SENTINEL, label: "Custom model…" },
-            ]}
-          />
-          {showCustomInput && (
-            <Input
-              size="small"
-              value={value.modelId}
-              onChange={(e) => handleCustomModelInput(e.target.value)}
-              placeholder="Enter model ID"
-              allowClear
-            />
-          )}
-        </div>
-
-        {supportsReasoning && (
-          <div className="ai-picker-field">
-            <label className="ai-picker-label">Reasoning</label>
-            <Select
-              size="small"
-              style={{ width: "100%" }}
-              value={value.reasoningEffort}
-              onChange={(v) => handleEffortChange(v as ReasoningEffort)}
-              options={[
-                { value: "", label: "Default" },
-                ...efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] ?? e })),
-              ]}
-            />
-          </div>
-        )}
-
-        {fastMeta.supported && (
-          <div className="ai-picker-fast">
-            <div className="ai-picker-fast-meta">
-              <span className="ai-picker-fast-title">Fast mode</span>
-              <span className="ai-picker-fast-sub">{fastMeta.label}</span>
-            </div>
-            <Switch size="small" checked={fastActive} onChange={handleFastChange} />
-          </div>
-        )}
-
-        <div className="ai-picker-footer">
-          <span>{ready ? "Connected" : selected?.available ? "Sign in required" : "Not installed"}</span>
-          <button type="button" className="ai-picker-reset" onClick={handleReset}>
-            Use default
-          </button>
-        </div>
-      </div>
-    );
-
-    return (
-      <Popover
-        content={content}
-        trigger="click"
-        open={open}
-        onOpenChange={setOpen}
-        placement="bottomLeft"
-        destroyOnHidden={false}
-      >
-        <Tooltip title={tooltipParts.join(" · ")}>
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label={`AI settings: ${tooltipParts.join(", ")}`}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            className={`ai-icon-trigger ai-icon-trigger-${size}`}
-            data-testid="ai-model-selector"
-          >
-            <AiSparkleIcon color={accentColor} />
-            <span
-              className={`ai-icon-dot ${fastActive ? "ai-icon-dot-fast" : ready ? "ai-icon-dot-ok" : "ai-icon-dot-off"}`}
-              aria-hidden="true"
-            />
-          </button>
-        </Tooltip>
-      </Popover>
-    );
-  }
-
-  // Profile mode
-  const { value, onChange, disabled, size = "middle" } = props;
-  const selected =
-    enabledProfiles.find((p) => p.id === value.profileId) ??
-    enabledProfiles.find((p) => p.is_default) ??
-    enabledProfiles[0] ??
-    null;
-
-  const baseModels = selected?.models?.length ? selected.models : (FALLBACK_MODELS[selected?.kind ?? ""] ?? []);
-  const presetModels = useMemo(() => {
-    const out: string[] = [];
-    if (selected?.model_id) out.push(selected.model_id);
-    for (const m of baseModels) {
-      if (!out.includes(m)) out.push(m);
-    }
-    return out;
-  }, [selected?.model_id, baseModels]);
-
-  const efforts: ReasoningEffort[] = selected?.reasoning_efforts?.length
-    ? selected.reasoning_efforts
-    : (FALLBACK_EFFORTS[selected?.kind ?? ""] ?? []);
-  const supportsReasoning = selected?.supports_reasoning ?? efforts.length > 0;
-
-  const effectiveModel = value.modelId.trim() || selected?.model_id || "";
-  const effectiveEffort = value.reasoningEffort || selected?.reasoning_effort || "";
-  const fastMeta = fastModeAvailable(selected?.kind ?? "", effectiveModel, selected ?? undefined);
-  const fastActive = fastMeta.supported && Boolean(value.fastMode);
-  const isCustomValue = Boolean(value.modelId.trim()) && !presetModels.includes(value.modelId.trim());
-  const showCustomInput = customMode || isCustomValue;
-
-  const handleProfileChange = (profileId: number) => {
-    const nextProfile = enabledProfiles.find((p) => p.id === profileId);
-    const saved = loadSavedModelChoice(`profile:${profileId}`);
-    setCustomMode(false);
-    onChange({
-      profileId,
-      modelId: saved?.modelId ?? "",
-      reasoningEffort: saved?.reasoningEffort ?? (nextProfile?.reasoning_effort ?? ""),
-      fastMode: saved?.fastMode ?? false,
-    });
-  };
-
-  const handleModelSelect = (nextVal: string) => {
-    if (nextVal === CUSTOM_MODEL_SENTINEL) {
-      setCustomMode(true);
-      return;
-    }
-    setCustomMode(false);
-    const nextEffModel = nextVal || selected?.model_id || "";
-    const nextFastAllowed = fastModeAvailable(selected?.kind ?? "", nextEffModel, selected ?? undefined).supported;
-    const nextFast = nextFastAllowed ? Boolean(value.fastMode) : false;
-    if (selected) saveModelChoice(`profile:${selected.id}`, nextVal, value.reasoningEffort, nextFast);
-    onChange({ ...value, profileId: selected?.id ?? value.profileId, modelId: nextVal, fastMode: nextFast });
-  };
-
-  const handleCustomModelInput = (nextVal: string) => {
-    const nextEffModel = nextVal.trim() || selected?.model_id || "";
-    const nextFastAllowed = fastModeAvailable(selected?.kind ?? "", nextEffModel, selected ?? undefined).supported;
-    const nextFast = nextFastAllowed ? Boolean(value.fastMode) : false;
-    if (selected) saveModelChoice(`profile:${selected.id}`, nextVal, value.reasoningEffort, nextFast);
-    onChange({ ...value, profileId: selected?.id ?? value.profileId, modelId: nextVal, fastMode: nextFast });
-  };
-
-  const handleEffortChange = (effort: ReasoningEffort) => {
-    if (selected) saveModelChoice(`profile:${selected.id}`, value.modelId, effort, fastActive);
-    onChange({
-      ...value,
-      profileId: selected?.id ?? value.profileId,
-      reasoningEffort: effort,
-      fastMode: fastActive,
-    });
-  };
-
-  const handleFastChange = (checked: boolean) => {
-    if (selected) saveModelChoice(`profile:${selected.id}`, value.modelId, value.reasoningEffort, checked);
-    onChange({ ...value, profileId: selected?.id ?? value.profileId, fastMode: checked });
-  };
-
-  const handleReset = () => {
-    setCustomMode(false);
-    if (selected) saveModelChoice(`profile:${selected.id}`, "", "", false);
-    onChange({
-      profileId: selected?.id ?? value.profileId,
-      modelId: "",
-      reasoningEffort: "",
-      fastMode: false,
-    });
-  };
-
-  const accentColor = selected ? (PROVIDER_ACCENT[selected.kind] ?? "currentColor") : "#8c8c8c";
-  const tooltipParts = selected
-    ? [
-        selected.name,
-        effectiveModel || "Default model",
-        supportsReasoning && effectiveEffort ? reasoningEffortLabel(effectiveEffort) : "",
-        fastActive ? "Fast" : "",
-      ].filter(Boolean)
-    : ["No AI connected"];
-
-  const modelSelectValue = showCustomInput ? CUSTOM_MODEL_SENTINEL : value.modelId.trim();
-
-  const content = (
-    <div className="ai-picker-popover">
-      <div className="ai-picker-head">
-        <span className="ai-picker-title">AI Settings</span>
-        <span className="ai-picker-kind">
-          {selected ? (selected.destination === "local_ai" ? "Local" : "Hosted") : "None"}
-        </span>
-      </div>
-
-      <div className="ai-picker-field">
-        <label className="ai-picker-label">Provider</label>
-        <Select
-          size="small"
-          style={{ width: "100%" }}
-          value={selected?.id}
-          placeholder="No enabled AI profiles"
-          disabled={enabledProfiles.length === 0}
-          onChange={(v) => handleProfileChange(Number(v))}
-          options={enabledProfiles.map((p) => ({
-            value: p.id,
-            label: (
-              <span className="ai-picker-option">
-                <span>{p.name}</span>
-                <Tag color={p.destination === "local_ai" ? "green" : "gold"} style={{ marginInlineEnd: 0 }}>
-                  {p.destination === "local_ai" ? "Local" : "Hosted"}
-                </Tag>
-              </span>
-            ),
-          }))}
-        />
-      </div>
-
-      <div className="ai-picker-field">
-        <label className="ai-picker-label">Model</label>
-        <Select
-          size="small"
-          style={{ width: "100%" }}
-          disabled={!selected}
-          value={modelSelectValue}
-          onChange={handleModelSelect}
-          options={[
-            {
-              value: "",
-              label: selected?.model_id ? `Default (${selected.model_id})` : "Default model",
-            },
-            ...presetModels.map((m) => ({ value: m, label: m })),
-            { value: CUSTOM_MODEL_SENTINEL, label: "Custom model…" },
-          ]}
-        />
-        {showCustomInput && (
-          <Input
-            size="small"
-            disabled={!selected}
-            value={value.modelId}
-            onChange={(e) => handleCustomModelInput(e.target.value)}
-            placeholder="Enter model ID"
-            allowClear
-          />
-        )}
-      </div>
-
-      {supportsReasoning && (
-        <div className="ai-picker-field">
-          <label className="ai-picker-label">Reasoning</label>
-          <Select
-            size="small"
-            style={{ width: "100%" }}
-            disabled={!selected}
-            value={value.reasoningEffort}
-            onChange={(v) => handleEffortChange(v as ReasoningEffort)}
-            options={[
-              {
-                value: "",
-                label: selected?.reasoning_effort
-                  ? `Default (${reasoningEffortLabel(selected.reasoning_effort)})`
-                  : "Default",
-              },
-              ...efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] ?? e })),
-            ]}
-          />
-        </div>
-      )}
-
-      {fastMeta.supported && (
-        <div className="ai-picker-fast">
-          <div className="ai-picker-fast-meta">
-            <span className="ai-picker-fast-title">Fast mode</span>
-            <span className="ai-picker-fast-sub">{fastMeta.label}</span>
-          </div>
-          <Switch size="small" disabled={!selected} checked={fastActive} onChange={handleFastChange} />
-        </div>
-      )}
-
-      <div className="ai-picker-footer">
-        <span>
-          {selected
-            ? selected.destination === "local_ai"
-              ? "Local AI"
-              : selected.has_api_key
-                ? "API key configured"
-                : "API key missing"
-            : "No AI configured"}
-        </span>
-        <button type="button" className="ai-picker-reset" onClick={handleReset} disabled={!selected}>
-          Use default
-        </button>
-      </div>
-    </div>
-  );
-
+  const enabled = useMemo(() => (profiles ?? query.data ?? []).filter((p) => p.enabled), [profiles, query.data]);
+  const chosen = enabled.find((p) => p.id === value.profileId) ?? enabled.find((p) => p.is_default) ?? enabled[0] ?? null;
+  const kind = chosen?.kind ?? "";
+  const known = chosen?.models?.length ? chosen.models : (FALLBACK_MODELS[kind] ?? []);
+  const efforts = chosen?.reasoning_efforts?.length ? chosen.reasoning_efforts : (FALLBACK_EFFORTS[kind] ?? []);
+  const where = (p: AiProfile) => (p.destination === "local_ai" ? "On this computer" : "Online");
   return (
-    <Popover
-      content={content}
-      trigger="click"
-      open={open}
-      onOpenChange={setOpen}
-      placement="bottomLeft"
-      destroyOnHidden={false}
-    >
-      <Tooltip title={tooltipParts.join(" · ")}>
-        <button
-          type="button"
-          disabled={disabled || enabledProfiles.length === 0}
-          aria-label={`AI settings: ${tooltipParts.join(", ")}`}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className={`ai-icon-trigger ai-icon-trigger-${size}`}
-          data-testid="ai-model-selector"
-        >
-          <AiSparkleIcon color={accentColor} />
-          <span
-            className={`ai-icon-dot ${fastActive ? "ai-icon-dot-fast" : selected ? "ai-icon-dot-ok" : "ai-icon-dot-off"}`}
-            aria-hidden="true"
-          />
-        </button>
-      </Tooltip>
-    </Popover>
+    <ModelPicker
+      scope={chosen ? `profile:${chosen.id}` : ""}
+      kind={kind}
+      name={chosen?.name ?? ""}
+      services={enabled.map((p) => ({ value: p.id, label: p.name, state: where(p) }))}
+      service={chosen?.id}
+      onService={(id) => {
+        const saved = loadSavedModelChoice(`profile:${id}`);
+        onChange({
+          profileId: Number(id),
+          modelId: saved?.modelId ?? "",
+          reasoningEffort: saved?.reasoningEffort ?? enabled.find((p) => p.id === id)?.reasoning_effort ?? "",
+          fastMode: saved?.fastMode ?? false,
+        });
+      }}
+      models={[...new Set([chosen?.model_id, ...known].filter((m): m is string => !!m))]}
+      defaultModel={chosen?.model_id}
+      efforts={efforts}
+      defaultEffort={chosen?.reasoning_effort}
+      supportsReasoning={chosen?.supports_reasoning ?? efforts.length > 0}
+      fast={chosen ?? undefined}
+      value={{ modelId: value.modelId, reasoningEffort: value.reasoningEffort, fastMode: !!value.fastMode }}
+      onChange={(next) => onChange({ profileId: chosen?.id ?? value.profileId, ...next })}
+      state={!chosen ? "No AI service is set up"
+        : chosen.destination === "local_ai" ? "On this computer" : chosen.has_api_key ? "Key saved" : "Key missing"}
+      empty={!chosen}
+      disabled={disabled}
+      size={size}
+    />
   );
 }

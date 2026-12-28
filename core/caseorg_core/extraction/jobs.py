@@ -13,7 +13,7 @@
 """
 
 import logging
-import shutil
+import os
 import tempfile
 import time
 from datetime import timedelta
@@ -21,21 +21,22 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, Max, OuterRef
+from django.db.models import Exists, Max, OuterRef, Q
 from django.utils import timezone
 from django_q.tasks import async_task
 
 from caseorg_core.documents import vault
 from caseorg_core.documents.models import Acquisition, DocumentVersion, FamilyLink, UseGrant
 from caseorg_core.documents.volumes import VolumeOffline
-from caseorg_core.platform import tools
+from caseorg_core.platform import files, tools
 
-from . import docx, html, image, markdown, pdf, sheets, workbook_review
-from .models import ExtractionRun, Rendition, SourceBlock, WorkbookReview
+from . import docx, html, image, markdown, pdf, sheets, vendor_formats, workbook_review
+from .models import MAIL_DISPATCH, ExtractionRun, Rendition, SourceBlock, WorkbookReview
 
 log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
+RECONCILE_BATCH = 100
 STALE_RUNNING = timedelta(seconds=settings.Q_CLUSTER["timeout"] + 120)
 STRANDED_PENDING = timedelta(minutes=5)
 STALE_TEMP = timedelta(hours=24)
@@ -43,23 +44,49 @@ STALE_TEMP = timedelta(hours=24)
 Kind = DocumentVersion.Kind
 HANDLERS = {Kind.PDF: pdf, Kind.DOCX: docx, Kind.HTML: html, Kind.MARKDOWN: markdown, Kind.IMAGE: image,
             Kind.CSV: sheets, Kind.XLSX: sheets}
+OTHER_HANDLERS = {
+    vendor_formats.ODS_MEDIA: vendor_formats,
+    vendor_formats.ODT_MEDIA: vendor_formats,
+    vendor_formats.RTF_MEDIA: vendor_formats,
+}
 SUPPORTED = set(HANDLERS)
-MAIL = {Kind.EMAIL: "email-dispatch", Kind.MAILBOX: "mailbox-dispatch"}
+MAIL = MAIL_DISPATCH
 CHAT = {Kind.CHAT: "chat-dispatch"}
 # The dedicated mail import calls ingest right after storing the file, with the
 # user's mail options; give it a head start so the generic path only fills gaps.
 MAIL_DELAY = timedelta(seconds=30)
 
 
+MEDIA = {Kind.AUDIO, Kind.VIDEO}  # played in the reader; text comes from a transcript (documents.media_transcribe)
+MEDIA_NOTE = "Recordings are played, not read as text. Make a transcript under the player."
+
 # Kinds where a user can ask for OCR (PDFs get every page OCR'd; images are always OCR'd).
 OCR_KINDS = {Kind.PDF, Kind.IMAGE}
 
 
+def _handler_for(version: DocumentVersion):
+    if version.kind in HANDLERS:
+        return HANDLERS[version.kind]
+    if version.kind == Kind.OTHER:
+        return OTHER_HANDLERS.get(version.blob.media_type)
+    return None
+
+
+def _profile_for(version: DocumentVersion, handler) -> str:
+    if handler is vendor_formats:
+        return vendor_formats.pipeline_for(version.blob.media_type)
+    if handler is not None:
+        return handler.PIPELINE
+    return MAIL.get(version.kind) or CHAT.get(version.kind, f"{version.kind}-unsupported")
+
+
 def queue_extraction(version: DocumentVersion, force_ocr: bool = False, *, csv_options=None,
-                     review_workbook=False) -> ExtractionRun:
+                     review_workbook=False, stored_only=False) -> ExtractionRun:
     """Create the next generation for a version. Call inside a transaction.
     `force_ocr` records the user's request on the run (details["force_ocr"])."""
-    supported = version.kind in SUPPORTED or version.kind in MAIL or version.kind in CHAT
+    # Retain a disabled spreadsheet attachment and its real media type without dispatching a handler.
+    handler = None if stored_only else _handler_for(version)
+    supported = handler is not None or version.kind in MAIL or version.kind in CHAT
     with transaction.atomic():
         # Lock the version so two requests (e.g. two settings changes) can't both take max+1.
         list(DocumentVersion.objects.select_for_update().filter(pk=version.pk).values_list("pk", flat=True))
@@ -67,10 +94,11 @@ def queue_extraction(version: DocumentVersion, force_ocr: bool = False, *, csv_o
         run = ExtractionRun.objects.create(
             version=version,
             generation=last + 1,
-            profile=(HANDLERS[version.kind].PIPELINE if version.kind in HANDLERS
-                     else MAIL.get(version.kind) or CHAT.get(version.kind, f"{version.kind}-unsupported")),
+            profile=_profile_for(version, handler),
             status=ExtractionRun.Status.PENDING if supported else ExtractionRun.Status.UNSUPPORTED,
-            error="" if supported else "This file type is stored but cannot be read or searched in the app yet",
+            error="" if supported else "Spreadsheet imports were disabled when this attachment was stored."
+            if stored_only else MEDIA_NOTE if version.kind in MEDIA else
+            "This file type is stored but cannot be read or searched in the app yet",
             languages="" if version.kind in MAIL or version.kind in CHAT else "eng+kor",
             details=({"csv_options": sheets.csv_options(csv_options)} if version.kind == Kind.CSV else
                      {"workbook_review": True} if review_workbook and version.kind == Kind.XLSX else
@@ -133,7 +161,9 @@ def run_extraction(run_id: int) -> str:
         work = Path(tempfile.mkdtemp(prefix=f"run-{run.id}-", dir=vault.tmp_dir()))
         # Refresh cached tool lookups in the long-lived worker so tools installed while running are picked up.
         tools.refresh()
-        handler = HANDLERS[run.version.kind]
+        handler = _handler_for(run.version)
+        if handler is None:
+            raise pdf.StepFailed("unsupported", "This file type cannot be read or searched in the app yet")
         include = workbook_review.authorised_groups(run) if handler is sheets else []
         source = run.version.blob.path
         if not source.is_file():
@@ -142,9 +172,11 @@ def run_extraction(run_id: int) -> str:
         if handler is sheets:
             result = handler.extract(*args, kind=run.version.kind, csv_options=(run.details or {}).get("csv_options"),
                                      include_hidden=include)
+        elif handler is vendor_formats:
+            result = handler.extract(*args, media_type=run.version.blob.media_type)
         elif handler is pdf:
             options = {"force_ocr": True} if (run.details or {}).get("force_ocr") else {}
-            if getattr(settings, "CASEORG_PDF_OCR_PACK", ""):
+            if getattr(settings, "CASEORG_PDF_OCR_PACK", "") or os.getenv("CASEORG_PAGE_OCR"):
                 from . import pdf_review
 
                 if pdf_review.can_keep_original(run.version):
@@ -155,12 +187,15 @@ def run_extraction(run_id: int) -> str:
         if result.rendition_path:  # PDF OCR reading copy
             result.derived.insert(0, pdf.DerivedFile(
                 kind=Rendition.Kind.OCR_PDF, path=result.rendition_path, media_type="application/pdf",
-                options={"mode": "redo", "languages": run.languages, "pages": result.ocr_pages}, display=True,
+                options={"mode": result.details.get("ocr_mode", "redo"),
+                         "languages": result.details.get("ocr_language_retry", run.languages),
+                         "pages": result.ocr_pages}, display=True,
             ))
+        proc = run.version.evidence_item.proceeding
         committed = []
         for derived in result.derived:
-            temp = vault.receive_path(derived.path)
-            blob, _ = vault.commit(temp, derived.media_type)
+            temp = vault.receive_path(derived.path, proceeding=proc)
+            blob, _ = vault.commit(temp, derived.media_type, proceeding=proc)
             committed.append((derived, blob))
         if not _publish(run, result, committed):
             return "skipped"
@@ -179,7 +214,7 @@ def run_extraction(run_id: int) -> str:
         return "failed" if recorded else "skipped"
     finally:
         if work is not None:
-            shutil.rmtree(work, ignore_errors=True)
+            files.remove_tree(work)
 
 
 def _current_attempt(run):
@@ -190,6 +225,8 @@ def _current_attempt(run):
 
 def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> bool:
     with transaction.atomic():
+        # Citation review and PDF reading changes serialize against publishing a new reading.
+        DocumentVersion.objects.select_for_update(no_key=True).get(pk=run.version_id)
         run = _current_attempt(run).select_for_update().first()
         if run is None:
             return False
@@ -264,7 +301,10 @@ def _publish(run: ExtractionRun, result: pdf.Extracted, committed: list) -> bool
         warning = result.details.get("warning") if isinstance(result.details, dict) else None
         # A successful selection can intentionally exclude every populated cell.
         # Publish it as current so search and the reader cannot fall back to hidden text.
-        filtered_workbook = run.version.kind == Kind.XLSX and any(
+        filtered_workbook = (
+            run.version.kind == Kind.XLSX
+            or (run.version.kind == Kind.OTHER and run.version.blob.media_type == vendor_formats.ODS_MEDIA)
+        ) and any(
             run.details.get(key) for key in ("hidden_rows", "hidden_columns", "hidden_sheets")
         )
         if result.pages and empty:
@@ -388,13 +428,14 @@ def reconcile() -> dict:
 
     for run in ExtractionRun.objects.filter(
         status=ExtractionRun.Status.PENDING, queued_at__lt=now - STRANDED_PENDING
-    ):
+    ).order_by("queued_at", "pk")[:RECONCILE_BATCH]:
         _enqueue(run.id)  # duplicate enqueues are harmless: the handler claims once
         counts["requeued"] += 1
 
     for run in ExtractionRun.objects.filter(
-        status=ExtractionRun.Status.RUNNING, started_at__lt=now - STALE_RUNNING
-    ):
+        Q(started_at__lt=now - STALE_RUNNING) | Q(started_at__isnull=True),
+        status=ExtractionRun.Status.RUNNING,
+    ).order_by("started_at", "pk")[:RECONCILE_BATCH]:
         if run.attempts < MAX_ATTEMPTS:
             if _current_attempt(run).update(status=ExtractionRun.Status.PENDING):
                 _enqueue(run.id)
@@ -408,7 +449,7 @@ def reconcile() -> dict:
             continue
         try:
             if entry.stat().st_mtime < cutoff:
-                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+                files.remove_tree(entry) if entry.is_dir() else files.remove(entry)
                 counts["temp_removed"] += 1
         except OSError:
             pass

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { api, ApiError } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { evidenceUrl } from "@caseorg/ui/links/urls";
+import { evidenceEmailUrl, evidenceUrl } from "@caseorg/ui/links/urls";
 
 const enc = encodeURIComponent;
 
@@ -25,9 +25,9 @@ export function useCorrActions(code: string, onDeleted?: (label: string) => void
 
   function markEmailAsEvidence(label: string, includeAttachments = false) {
     modal.confirm({
-      title: includeAttachments ? `Convert ${label} and its visible attachments to evidence?` : `Convert ${label} to evidence?`,
+      title: includeAttachments ? `Make evidence copies of ${label} and its visible attachments?` : `Make an evidence copy of ${label}?`,
       content: "Evidence gets its own copy with an EV number. The original stays in Correspondence.",
-      okText: "Make evidence copy",
+      okText: includeAttachments ? "Make evidence copies" : "Make evidence copy",
       onOk: async () => {
         try {
           const res = await api<{ evidence_label: string; attachments: { evidence_label: string }[] }>(
@@ -36,7 +36,7 @@ export function useCorrActions(code: string, onDeleted?: (label: string) => void
           );
           refresh();
           message.success(
-            <>Added <RefLink to={evidenceUrl(code, res.evidence_label)}>{res.evidence_label}</RefLink>
+            <>Added <RefLink to={evidenceEmailUrl(code, res.evidence_label)}>{res.evidence_label}</RefLink>
               {res.attachments.length > 0 ? ` and ${res.attachments.length} attachment(s)` : ""} to Evidence.</>,
           );
         } catch (err) {
@@ -49,7 +49,7 @@ export function useCorrActions(code: string, onDeleted?: (label: string) => void
   /** A file of the email (an attachment): copy it into Evidence. */
   function markFileAsEvidence(label: string, version?: number) {
     modal.confirm({
-      title: `Convert ${label} to evidence?`,
+      title: `Make an evidence copy of ${label}?`,
       content: "Evidence gets its own copy with an EV number. The original stays in Correspondence.",
       okText: "Make evidence copy",
       onOk: async () => {

@@ -1,0 +1,55 @@
+# Synthetic mixed-date documents
+= mx1 docx register
+@ 2026-09-30
+| Received | Action taken | Closed |
+| 8 July 2026 | We replaced the cracked pane. | 10 July 2026 |
+| 20 July 2026 | We cleared the drain. | 23 July 2026 |
+
+= mx2 pdf diary
+@ 2026-07-31
+July 2026
+Tuesday 7 July
+Met the adjuster outside the shop.
+He took photos of the till.
+Thursday 9 July
+I sent him the receipts.
+> 2026-07-07 | Met the adjuster
+> 2026-07-07 | took photos
+> 2026-07-09 | sent him the receipts
+
+= mx3 docx minutes
+@ 2026-02-08
+Meeting held on 3 February 2026
+The committee rejected the revised plan.
+The secretary resigned.
+Next meeting: 10 March 2026
+Agenda: elect a secretary.
+> 2026-02-03 | rejected the revised plan
+> 2026-02-03 | secretary resigned
+
+= mx4 pdf receipt
+@ 2026-05-29
+DUPLICATE RECEIPT
+Printed: 29 May 2026
+Payment date: 16 April 2026
+Amount paid: $170.50
+Warranty expires 16 April 2027.
+> 2026-04-16 | 170.50
+
+= mx5 docx log
+@ 2026-04-10
+| Date | Notes |
+| 2026-03-28 | The client called twice. |
+| 2026-03-29 | Visit planned for next week. |
+| 2026-04-02 | I delivered the repaired bike. |
+> 2026-03-28 | called twice
+> 2026-04-02 | delivered the repaired bike
+
+= mx6 pdf letter
+@ 2026-01-21
+21 January 2026
+Dear Lee,
+On 8 January 2026 I returned
+the access card to reception.
+Please refund the deposit by 31 January 2026.
+> 2026-01-08 | access card

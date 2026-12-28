@@ -15,6 +15,8 @@ ON_RECORD = {"filed", "served", "entered", "pronounced"}
 def is_on_record(dfv: DocumentFamilyVersion) -> bool:
     if dfv.meaningful_date is not None and dfv.date_kind in ON_RECORD:
         return True
+    if "events" in getattr(dfv, "_prefetched_objects_cache", {}):  # the Documents list has read them all at once
+        return any(e.event_kind in ON_RECORD for e in dfv.events.all())
     return ProceduralEvent.objects.filter(family_version=dfv, event_kind__in=ON_RECORD).exists()
 
 

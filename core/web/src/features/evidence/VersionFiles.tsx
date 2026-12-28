@@ -1,4 +1,4 @@
-import { DownloadOutlined } from "@ant-design/icons";
+import { DownloadOutlined } from "@caseorg/ui/icons";
 import { Button } from "antd";
 import { fileUrl, type VersionSummary } from "@caseorg/api-client/api";
 import { readingCopyName } from "./kinds";
@@ -9,7 +9,7 @@ export function VersionFiles({ code, label, version }: { code: string; label: st
   return (
     <div className="item-actions" role="group" aria-label="Version files">
       <Button href={original} target="_blank" rel="noreferrer">Original</Button>
-      <Button icon={<DownloadOutlined />} aria-label="Download original" href={`${original}&download=1`}>
+      <Button icon={<DownloadOutlined />} aria-label="Download original" href={`${original}&download=1`} download>
         Download
       </Button>
       {version.extraction?.has_reading_copy && (

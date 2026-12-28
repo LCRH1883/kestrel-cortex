@@ -14,7 +14,7 @@ and only with public text (a search, a citation, a law's id). Nothing from case 
 | authorities | `modules/legal/caseorg_legal/authorities/` | Saved case law, pinpoints, per-case notes. Offline CanLII parsing (`canlii_links.py`) and capture parsing (`capture.py`). No network code. |
 | research | `modules/legal/caseorg_legal/research/` | The A2AJ client (`a2aj.py`), search/read/save (`services.py`), treatment check (`treatment.py`), AI tools (`ai_tools.py`), exfiltration guard (`guard.py`), AI proposals (`proposals.py`). |
 | legislation | `modules/legal/caseorg_legal/legislation/` | Federal and provincial Acts and Regulations, offline search, section notes and pins. Federal download (`fetch.py`, `importer.py`); provincial import (`provincial.py`, `provincial_parsers.py`). `GET /api/legislation/status` returns `counts` with `federal_acts`, `federal_regulations`, `provincial_instruments` and `by_jurisdiction` (ca, on, bc, ab), so the UI can tell "no federal import yet" from "provincial laws only". |
-| lawcite | `modules/legal/caseorg_legal/lawcite/` | Citation formatting, citation picker, table of authorities for drafts (`formatter.py`, `links.py`, `services.py`), all offline. The AI research memo (`memo.py`, `memo_api.py`), which contacts only the chosen AI provider. |
+| lawcite | `modules/legal/caseorg_legal/lawcite/` | Citation formatting, citation picker, table of authorities for drafts (`formatter.py`, `links.py`, `services.py`), all offline. Links are read out of a draft by `core/caseorg_core/drafts/text_links.py`. `law_check.py` answers the draft citation check for cases and legislation; it registers with `core/caseorg_core/drafts/citation_readers.py`, so `core` never imports it. The AI research memo (`memo.py`, `memo_api.py`), which contacts only the chosen AI provider. |
 | UI | `modules/legal/web/src/features/authorities/`, `core/web/src/features/capture/`, `modules/legal/web/src/features/legislation/`, `core/web/src/features/drafts/cite/`, `core/web/src/features/drafts/toa/` | Arguments & law, Find case law, AI suggestions, capture screen, Legislation, Cite picker and Authorities panel. |
 
 ## 2. Data model
@@ -103,7 +103,7 @@ There is no screen for the request log yet; `research/admin.py` is inert until t
 ## 7. AI tools and the exfiltration guard
 
 AI assistants use the same scoped tools as the MCP server
-([../operations/mcp-setup.md](../operations/mcp-setup.md)). Definitions are in `core/caseorg_core/ai/services/tools.py`.
+([../operations/mcp-setup.md](../operations/mcp-setup.md)). Definitions are in `core/caseorg_core/ai/services/tool_definitions.py`.
 
 | Tool | Network | Notes |
 |---|---|---|

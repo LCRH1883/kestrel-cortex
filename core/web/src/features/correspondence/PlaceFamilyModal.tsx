@@ -110,9 +110,9 @@ export function PlaceFamilyModal({ code, label, version, attachmentCount, open, 
           title="No draft binder editions exist in this proceeding. Create a binder or a new edition on the Binders screen first."
         />
       ) : (
-        <Form layout="vertical" size="small">
+        <Form layout="vertical">
           {place.isError && (
-            <Alert type="error" showIcon style={{ marginBottom: 12 }} title={place.error.message} />
+            <Alert type="error" showIcon className="place-alert" title={place.error.message} />
           )}
           <Form.Item label="Draft binder edition" required>
             <Select
@@ -126,18 +126,18 @@ export function PlaceFamilyModal({ code, label, version, attachmentCount, open, 
               placeholder="Choose a draft edition"
             />
           </Form.Item>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+          <div className="place-grid">
             <Form.Item label="Volume">
-              <InputNumber min={1} value={volume} onChange={(v) => setVolume(v ?? 1)} style={{ width: "100%" }} />
+              <InputNumber min={1} value={volume} onChange={(v) => setVolume(v ?? 1)} />
             </Form.Item>
             <Form.Item label="Tab">
               <Input value={tab} onChange={(e) => setTab(e.target.value)} placeholder="e.g. 7 or A" />
             </Form.Item>
             <Form.Item label="First leaf">
-              <InputNumber min={1} value={leafStart} onChange={(v) => setLeafStart(v ?? 1)} style={{ width: "100%" }} />
+              <InputNumber min={1} value={leafStart} onChange={(v) => setLeafStart(v ?? 1)} />
             </Form.Item>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
+          <div className="place-grid place-grid--note">
             <Form.Item label="First printed label">
               <Input value={printedLabel} onChange={(e) => setPrintedLabel(e.target.value)} placeholder="Optional" />
             </Form.Item>
@@ -146,14 +146,14 @@ export function PlaceFamilyModal({ code, label, version, attachmentCount, open, 
             </Form.Item>
           </div>
           {attachmentCount > 0 && (
-            <Form.Item style={{ marginBottom: 6 }}>
+            <Form.Item>
               <Checkbox checked={includeAttachments} onChange={(e) => setIncludeAttachments(e.target.checked)}>
                 Also place {attachmentCount} visible attachment{attachmentCount === 1 ? "" : "s"} consecutively (those with PDF pages)
               </Checkbox>
             </Form.Item>
           )}
           {includeAttachments && selectedEdition?.audience === "shareable" && (
-            <Form.Item style={{ marginBottom: 0 }}>
+            <Form.Item>
               <Checkbox checked={skipPrivileged} onChange={(e) => setSkipPrivileged(e.target.checked)}>
                 Skip privileged attachments instead of stopping (court binder)
               </Checkbox>

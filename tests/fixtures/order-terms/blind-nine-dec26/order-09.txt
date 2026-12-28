@@ -1,0 +1,13 @@
+parties
+Cleo Weldenby | Weldenby | plaintiff
+Jarin Croftmere | Croftmere | defendant
+page
+1. Upon the plaintiff abandoning the allegation of deliberate damage, the court gives these directions for inspection.
+2. On 15 May 2027 the plaintiff must make the repaired bicycle available at the agreed workshop.
+3. The defendant shall bring the detached front wheel to the workshop on 15 May 2027.
+4. The mechanic may take measurements in the absence of either party.
+5. Jarin Croftmere is to deliver his objections to the mechanic's findings within two weeks of receiving them.
+expect
+2 | 2027-05-15 | Cleo Weldenby
+3 | 2027-05-15 | Jarin Croftmere
+5 | - | Jarin Croftmere

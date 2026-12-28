@@ -28,8 +28,12 @@ import docx
 from docx.oxml.ns import qn
 from lxml import etree
 
-from caseorg_core.citations.services import spreadsheet_label
-from caseorg_core.platform import tools
+from caseorg_core.citations.media import no_words, words_note
+from caseorg_core.citations.services import passage_place
+from caseorg_core.documents import outside_links
+from caseorg_core.platform import processes, tools
+
+from . import word_accept, word_contents, word_from_note, word_text
 
 MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 MAX_DOCX_BYTES = 50 * 1024 * 1024
@@ -56,9 +60,9 @@ def validate(data: bytes) -> None:
         raise InvalidDocx(f"The Word file is larger than {MAX_DOCX_BYTES // (1024 * 1024)} MB")
     from caseorg_core.documents import detect  # noqa: PLC0415
 
-    with tempfile.NamedTemporaryFile(suffix=".docx") as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".docx", delete_on_close=False) as tmp:
         tmp.write(data)
-        tmp.flush()
+        tmp.close()  # Windows cannot open it a second time while it is open here
         try:
             detect._check_docx(Path(tmp.name))  # noqa: SLF001 - shared container check, deliberately reused
         except detect.UnsupportedFile as exc:
@@ -69,69 +73,30 @@ def validate(data: bytes) -> None:
         raise InvalidDocx("Word could not read this document") from exc
 
 
-def _visible_text(el) -> str:
-    """Text of a paragraph as Word shows it with changes applied (no deleted/moved-from text)."""
-    out: list[str] = []
-    for node in el.iter():
-        tag = node.tag
-        if not isinstance(tag, str):
-            continue
-        if tag == qn("w:t"):
-            if any(a.tag in (qn("w:del"), qn("w:moveFrom")) for a in node.iterancestors()):
-                continue
-            out.append(node.text or "")
-        elif tag == qn("w:tab"):
-            out.append("\t")
-        elif tag in (qn("w:br"), qn("w:cr")):
-            out.append("\n")
-    return "".join(out)
-
-
 def extract_text(data: bytes) -> str:
-    """Body paragraphs and tables in document order, one paragraph per line."""
-    document = docx.Document(io.BytesIO(data))
-    lines: list[str] = []
-    body = document.element.body
-    for child in body.iterchildren():
-        if child.tag == qn("w:p"):
-            lines.append(_visible_text(child))
-        elif child.tag == qn("w:tbl"):
-            for row in child.iter(qn("w:tr")):
-                cells = [
-                    " ".join(_visible_text(p) for p in tc.iter(qn("w:p"))).strip()
-                    for tc in row.iterchildren(qn("w:tc"))
-                ]
-                lines.append(" | ".join(cells))
-        elif child.tag == qn("w:sdt"):
-            for p in child.iter(qn("w:p")):
-                lines.append(_visible_text(p))
-    text = "\n".join(lines)
+    """Body paragraphs and tables in document order, one paragraph per line, then the footnotes and endnotes."""
+    text = "\n".join(word_text.document_lines(docx.Document(io.BytesIO(data))))
     return re.sub(r"\n{3,}", "\n\n", text).strip("\n") + "\n" if text.strip() else ""
 
 
 def structure(data: bytes) -> dict:
     """A small summary of what is in the package (for the UI and the fidelity tests)."""
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        names = set(z.namelist())
-        xml = z.read("word/document.xml")
-    root = etree.fromstring(xml)
+        root = etree.fromstring(z.read("word/document.xml"))
     ns = {"w": W_NS}
+    found = word_contents.contents(data)
     return {
         "tracked_insertions": len(root.findall(".//w:ins", ns)),
         "tracked_deletions": len(root.findall(".//w:del", ns)),
-        "comments": "word/comments.xml" in names and _count_comments(data),
+        "tracked_moves": len(root.findall(".//w:moveTo", ns)),
+        "tracked_formatting": found["format_changes"].total(),
+        "comments": found["comments"].total(),
         "tables": len(root.findall(".//w:tbl", ns)),
         "sections": len(root.findall(".//w:sectPr", ns)),
+        "not_shown": word_contents.not_shown_in_browser(found),
+        "may_change": word_contents.may_change_in_browser(found),
+        "linked_pictures": outside_links.linked_pictures(data),
     }
-
-
-def _count_comments(data: bytes) -> int:
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        try:
-            root = etree.fromstring(z.read("word/comments.xml"))
-        except KeyError:
-            return 0
-    return len(root.findall(f"{{{W_NS}}}comment"))
 
 
 # ------------------------------------------------------------------ build
@@ -144,7 +109,9 @@ class DocxBuilt:
     links: list[dict] = field(default_factory=list)
 
 
-def _origin_note(origin: str) -> str:
+def _origin_note(origin: str, anchor=None) -> str:
+    if anchor is not None and anchor.kind == "media":
+        return words_note(anchor)
     return {"ocr": "OCR text", "mixed": "Embedded + OCR text", "transcription": "Manual transcription"}.get(origin, "")
 
 
@@ -186,14 +153,14 @@ def build_from_sections(title: str, sections, include_headings: bool = True) -> 
     links: list[dict] = []
     for position, s in enumerate(sections, start=1):
         item = s.version.evidence_item
-        pages = _page_label(s.page_start, s.page_end) or spreadsheet_label(s.anchor)
-        origin_note = _origin_note(s.origin)
+        pages = passage_place(s.version, s.anchor, s.page_start, s.page_end) or _page_label(s.page_start, s.page_end)
+        origin_note = _origin_note(s.origin, s.anchor)
         heading = ""
         if include_headings:
             heading = " · ".join(p for p in (item.label, item.title, pages, origin_note) if p)
             document.add_heading(heading, level=2)
         first = len(document.paragraphs) + 1
-        lines = [ln for ln in s.quote.splitlines() if ln.strip()] or ["(no text on this page)"]
+        lines = [ln for ln in s.quote.splitlines() if ln.strip()] or [no_words(s.anchor)]
         for ln in lines:
             document.add_paragraph(ln, style="Quote")
         last = len(document.paragraphs)
@@ -219,64 +186,9 @@ def build_from_sections(title: str, sections, include_headings: bool = True) -> 
     return DocxBuilt(data=data, text=extract_text(data), links=links)
 
 
-_MD_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
-_MD_QUOTE = re.compile(r"^\s{0,3}>\s?(.*)$")
-_MD_BULLET = re.compile(r"^\s{0,3}[-*+]\s+(.*)$")
-_MD_NUMBER = re.compile(r"^\s{0,3}\d+[.)]\s+(.*)$")
-_MD_INLINE = re.compile(r"(\*\*|__)(.+?)\1|(\*|_)(.+?)\3|`([^`]+)`")
-
-
-def _add_inline(paragraph, text: str) -> None:
-    pos = 0
-    for m in _MD_INLINE.finditer(text):
-        if m.start() > pos:
-            paragraph.add_run(text[pos:m.start()])
-        if m.group(2) is not None:
-            paragraph.add_run(m.group(2)).bold = True
-        elif m.group(4) is not None:
-            paragraph.add_run(m.group(4)).italic = True
-        else:
-            paragraph.add_run(m.group(5)).font.name = "Courier New"
-        pos = m.end()
-    if pos < len(text):
-        paragraph.add_run(text[pos:])
-
-
 def from_markdown(title: str, markdown: str) -> DocxBuilt:
-    """A Word version of a Markdown note: headings, quotes, lists and paragraphs (no images or HTML)."""
-    document = docx.Document()
-    document.core_properties.title = title[:250]
-    document.core_properties.author = ""
-    lines = markdown.splitlines()
-    para: list[str] = []
-
-    def flush():
-        if para:
-            _add_inline(document.add_paragraph(), " ".join(x.strip() for x in para))
-            para.clear()
-
-    for i, line in enumerate(lines):
-        if not line.strip():
-            flush()
-            continue
-        if m := _MD_HEADING.match(line):
-            flush()
-            level = len(m.group(1))
-            document.add_heading(m.group(2).strip(), level=0 if (level == 1 and i == 0) else min(level, 9))
-        elif m := _MD_QUOTE.match(line):
-            flush()
-            if m.group(1).strip():
-                _add_inline(document.add_paragraph(style="Quote"), m.group(1).strip())
-        elif m := _MD_BULLET.match(line):
-            flush()
-            _add_inline(document.add_paragraph(style="List Bullet"), m.group(1).strip())
-        elif m := _MD_NUMBER.match(line):
-            flush()
-            _add_inline(document.add_paragraph(style="List Number"), m.group(1).strip())
-        else:
-            para.append(line)
-    flush()
-    data = _to_bytes(document)
+    """A Word version of a Markdown note: headings, quotes, lists, tables and paragraphs (no images or HTML)."""
+    data = _to_bytes(word_from_note.build(title, markdown))
     return DocxBuilt(data=data, text=extract_text(data))
 
 
@@ -290,8 +202,8 @@ _COMMENT_MARKS = ("w:commentRangeStart", "w:commentRangeEnd", "w:commentReferenc
 
 
 def _accept(root, remove_comments: bool) -> None:
-    # Deleted and moved-away content disappears. (A deleted paragraph mark only loses its
-    # marker; the paragraphs are not merged, which keeps the text and its order.)
+    # Deleted and moved-away content disappears, with the paragraphs, rows and cells that were deleted whole.
+    word_accept.remove_deleted_blocks(root)
     for tag in ("w:del", "w:moveFrom"):
         for el in list(root.iter(qn(tag))):
             parent = el.getparent()
@@ -359,12 +271,13 @@ def libreoffice_version() -> str:
 
 
 def freeze_pdf(data: bytes, timeout: int = FREEZE_TIMEOUT_S) -> bytes:
-    """Render exact DOCX bytes to PDF with LibreOffice headless (isolated profile, no network)."""
+    """Render exact DOCX bytes to PDF with LibreOffice headless (isolated profile, nothing loaded from elsewhere)."""
     work = Path(tempfile.mkdtemp(prefix="freeze-"))
     try:
         src = work / "revision.docx"
-        src.write_bytes(data)
+        src.write_bytes(outside_links.without(data))
         profile = work / "profile"
+        outside_links.block_in(profile)
         try:
             soffice = tools.require("soffice")
         except tools.ToolMissing as exc:
@@ -378,8 +291,9 @@ def freeze_pdf(data: bytes, timeout: int = FREEZE_TIMEOUT_S) -> bytes:
         ]
         locale = "en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8"
         try:
-            proc = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False, cwd=work,
-                                  env={"HOME": str(work), "PATH": tools.search_path("soffice"), "LANG": locale})
+            proc = processes.run(cmd, capture_output=True, timeout=timeout, check=False, cwd=work,
+                                  env={"HOME": str(work), "PATH": tools.search_path("soffice"), "LANG": locale}
+                                  | processes.system_env(work))
         except subprocess.TimeoutExpired as exc:
             raise ConversionFailed(f"LibreOffice did not finish within {timeout} s") from exc
         except OSError as exc:

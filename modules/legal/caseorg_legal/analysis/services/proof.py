@@ -24,8 +24,12 @@ and claim, cited sources, authority pinpoints and (unless ``challenges=0``)
 challenges with their challengers. Every edge is kept, loops included; loops
 are listed in ``cycles`` for the layout to fall back on.
 
-Nothing here is a finding. A step is someone's reasoning; a flag is a prompt
-to review; no edge count is a measure of strength.
+Relief resting on what the map shows, and court rulings linked to it, are added
+by ``court``. A ruling node is the only thing here the court decided, and it is
+shown only with its order or reasons, exact pinpoint and scope.
+
+Nothing else here is a finding. A step is someone's reasoning; a flag is a
+prompt to review; no edge count is a measure of strength.
 """
 
 from __future__ import annotations
@@ -39,8 +43,11 @@ from django.db.models import Q
 from caseorg_legal.arguments.models import Argument, EvidenceUse
 from caseorg_legal.authorities.models import PinpointUse
 from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.cases.roles import show_kept
+from caseorg_core.transcripts import places
 
 from ..models import ElementProposition, FactualProposition, InferenceChallenge, LegalElement, PremiseGroup
+from . import court
 from . import reasoning_flags as rf
 from .common import AnalysisError
 
@@ -71,6 +78,9 @@ EDGE_LABELS = {
     "UNDERCUTS": "Challenges the reasoning",
     "CHALLENGES_PREMISE": "Challenges the premise",
     "GOVERNED_BY": "Governed by",
+    "RELIEF_CLAIM": "Relief sought on this claim",
+    "RELIEF_BASIS": "Basis for",
+    "RULING_ON": "Court ruling linked to",
 }
 
 
@@ -335,11 +345,16 @@ def build(
             for rs in c.sources.all():
                 cite(rs, cn)
 
-    # Elements sit under their claim.
-    for nid, (kind, obj) in list(m.nodes.items()):
-        if kind == "element":
-            m.edge(f"partof:{obj.id}", nid, m.node("claim", obj.claim), "PART_OF", ("legal_element", obj.id),
-                   review_status=obj.review_status)
+    # Elements sit under their claim. Relief hangs off both, and can bring in more of the claim's elements.
+    def place_elements() -> None:
+        for nid, (kind, obj) in list(m.nodes.items()):
+            if kind == "element":
+                m.edge(f"partof:{obj.id}", nid, m.node("claim", obj.claim), "PART_OF", ("legal_element", obj.id),
+                       review_status=obj.review_status)
+
+    place_elements()
+    court.add_relief(m, proceeding, scope_claim)
+    place_elements()
 
     # Evidence uses of propositions on the map, and targets of uses already on it.
     on_map_props = {obj.id for kind, obj in m.nodes.values() if kind == "prop"}
@@ -388,6 +403,8 @@ def build(
         pn = m.node("pin", pu)
         m.edge(f"gov:{pu.id}", pn, tgt, "GOVERNED_BY", ("pinpoint_use", pu.id),
                label=f"Governed by ({pu.get_role_display().lower()})", role=pu.role)
+
+    court.add_rulings(m, proceeding)
 
     # ---- caps (everything registered is visible, so truncated never counts hidden rows)
     truncated = False
@@ -441,6 +458,7 @@ def _payloads(proceeding, r: rf.Reasoning, m: _Map, node_ids: list[str], code: s
     claims = {c.id: c for c in ClaimIssue.objects.filter(id__in=by_kind.get("claim", ()))}
     args = {a.id: a for a in Argument.objects.filter(id__in=by_kind.get("argument", ()))
             .select_related("claim", "party__party")}
+    show_kept((props.values(), "advanced_by"), (args.values(), "party"))
     claim_q = {"claim": scope_claim.local_id} if scope_claim is not None else {}
 
     out = []
@@ -530,7 +548,7 @@ def _payloads(proceeding, r: rf.Reasoning, m: _Map, node_ids: list[str], code: s
             a = obj
             n.update(
                 label=_clip(f"{a.version.evidence_item.label} v{a.version.number} {rf._pages(a)}".strip()),
-                sublabel=_clip(a.quote or a.description, 80) or None, href=_reader_href(code, a), source=_source(a),
+                sublabel=_clip(places.shown(a), 80) or None, href=_reader_href(code, a), source=_source(a),
                 record={"type": "anchor", "id": a.id, "local_id": None},
                 detail={"quote": _clip(a.quote or a.description, 280)},
             )
@@ -543,5 +561,7 @@ def _payloads(proceeding, r: rf.Reasoning, m: _Map, node_ids: list[str], code: s
                 detail={"citation": pin.authority.citation, "pinpoint": pin.label,
                         "proposition": _clip(pin.proposition, 280), "role": obj.role},
             )
+        elif kind in ("relief", "ruling"):
+            n.update(court.node_payload(kind, obj, proceeding))
         out.append(n)
     return out

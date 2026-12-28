@@ -1,44 +1,45 @@
-import { RecordLinks } from "@caseorg/core-web/features/links/RecordLinks";
-import {
-  BranchesOutlined,
-  ClockCircleOutlined,
-  FileSearchOutlined,
-  MailOutlined,
-  PlusOutlined,
-  SearchOutlined,
-} from "@ant-design/icons";
+import { useListSetting } from "@caseorg/ui/lists/useListSetting";
+import { useListTools } from "@caseorg/ui/lists/useListTools";
+import { FilterBar } from "@caseorg/ui/lists/FilterBar";
+import { ViewTabs } from "@caseorg/ui/lists/ViewTabs";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Input, Select, Skeleton, Table } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Alert, App, Button, Skeleton } from "antd";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Proceeding } from "@caseorg/api-client/api";
 import { groupsApi, readPartyFilters, writePartyFilters } from "@caseorg/ui/parties/api";
-import { PartySelectionSelect } from "@caseorg/ui/parties/PartySelections";
+import { EMPTY_PARTY_SELECTION, PartySelectionSelect } from "@caseorg/ui/parties/PartySelections";
 import {
-  courtTimelineUrl,
   documentsUrl,
   readerUrl,
 } from "@caseorg/ui/links/urls";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { ListRow, PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
+import { PageHeader, PageTabs } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { Workspace, type SidePanel } from "@caseorg/ui/shell/Workspace";
-import { SourceViewer } from "@caseorg/viewers/source/SourceViewer";
 import { useFileDropTarget } from "@caseorg/core-web/features/evidence/fileDropTarget";
 import { AddDocumentDrawer } from "./AddDocumentDrawer";
 import { AddVersionModal } from "./AddVersionModal";
 import { AmendmentCompareModal } from "./AmendmentCompareModal";
 import { getRegisterFamily, listRegister } from "./api";
-import { DocumentDetails } from "./DocumentDetails";
+import { DateFilter, HistoricalRegister } from "./HistoricalRegister";
+import { PleadingHistoryPage } from "./PleadingHistoryPage";
+import { pleadingHistoryUrl, readHistoryWhere } from "./historyText";
+import { BarMenu } from "./BarMenu";
+import { partyWords, rowKeys, useWidth } from "./courtList";
+import { DocumentDetails, documentMenu } from "./DocumentDetails";
+import { DocumentSource } from "./DocumentSource";
+import { DocumentTable } from "./DocumentTable";
 import { DocumentFilers, documentFilerNames } from "./DocumentFilers";
-import { PleadingWorksheetModal } from "./PleadingWorksheetModal";
+import { PleadingParagraphsPage } from "./PleadingParagraphsPage";
 import { RecordEventModal } from "./RecordEventModal";
 import { useMenuKit } from "../claims/menuKit";
 import { registerRowMenu, type RegisterRowActions } from "./registerMenus";
-import { ReviewQueuePanel } from "./ReviewQueuePanel";
 import type { ProceduralEventRow, RegisterFamilyDetail, RegisterItem, RegisterVersion } from "./types";
 import { EditVersionModal } from "./EditVersionModal";
 import { RenameDocumentModal } from "./RenameDocumentModal";
+import { replyDay, ReplySection, useReplyDates } from "./ReplyDate";
 import { DocumentThread, type ThreadLine } from "./DocumentThread";
 import { AttachFileModal, type AttachTarget } from "./AttachFileModal";
 import { MakeVersionModal } from "./MakeVersionModal";
@@ -57,22 +58,35 @@ const SHORTCUTS = [
 ] as const;
 
 export function DocumentRegisterPage() {
-  const { code } = useParams();
-  return <CaseRegister key={code} />;
+  const { code = "", familyId } = useParams();
+  const [params, setParams] = useSearchParams();
+  const date = params.get("asOf") ?? "";
+  const setAsOf = (value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (value) next.set("asOf", value);
+    else next.delete("asOf");
+    return next;
+  });
+  if (familyId && params.get("history")) {
+    return <PleadingHistoryPage key={familyId} code={code} familyId={Number(familyId)} where={readHistoryWhere(params)} />;
+  }
+  if (familyId && params.get("paragraphs")) {
+    return <PleadingParagraphsPage key={`${code}-${familyId}`} code={code} familyId={Number(familyId)} />;
+  }
+  if (date) return <HistoricalRegister code={code} date={date} familyId={familyId ? Number(familyId) : null} onDate={setAsOf} />;
+  return <CaseRegister key={code} onDate={setAsOf} />;
 }
 
-function CaseRegister() {
+function CaseRegister({ onDate }: { onDate: (date: string) => void }) {
   const { code = "", familyId: familyIdParam } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [activeView, setActiveView] = useState<"register" | "review-queue">("register");
-  const [shortcut, setShortcut] = useState<string>("all");
-  const [homeClass, setHomeClass] = useState<number | null>(null);
+  const [shortcut, setShortcut] = useListSetting<string>("DocumentRegisterPage:shortcut", "all");
+  const [homeClass, setHomeClass] = useListSetting<number | null>("DocumentRegisterPage:homeClass", null);
   const partyFilter = readPartyFilters(searchParams);
-  const [search, setSearch] = useState("");
-  const [asOf, setAsOf] = useState("");
+  const [search, setSearch] = useListSetting("DocumentRegisterPage:search", "");
   const [attach, setAttach] = useState<AttachTarget | null>(null);
   const [makingDraft, setMakingDraft] = useState<RegisterDraft | null>(null);
   const [movingVersion, setMovingVersion] = useState<RegisterVersion | null>(null);
@@ -89,7 +103,6 @@ function CaseRegister() {
   const [addOpen, setAddOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
-  const [pleadingOpen, setPleadingOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   // A file dropped on this screen: it goes into Add version while that is open, else opens Add document.
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
@@ -97,14 +110,17 @@ function CaseRegister() {
 
   const prefillEvidence = searchParams.get("register_evidence");
   const prefillCorrespondence = searchParams.get("from_correspondence");
-  // ?add=1 opens "Add document" straight away (the Case page's "Add a pleading").
+  // ?add=1 opens "Add document" straight away (the Case page's "Add a pleading", or the Add window, which
+  // passes the file it was given as state.addFile).
   const openAdd = searchParams.get("add") === "1";
+  const addFile: File | undefined = useLocation().state?.addFile;
 
   useEffect(() => {
     if (prefillEvidence || openAdd) {
+      if (addFile) setDroppedFile(addFile);
       setAddOpen(true);
     }
-  }, [prefillEvidence, openAdd]);
+  }, [prefillEvidence, openAdd, addFile]);
 
   const clearPrefillParams = () => {
     if (["register_evidence", "from_correspondence", "add", "place"].some((k) => searchParams.has(k))) {
@@ -133,7 +149,7 @@ function CaseRegister() {
   });
 
   const registerQuery = useQuery({
-    queryKey: ["register", code, shortcut, homeClass, partyFilter, search, asOf],
+    queryKey: ["register", code, shortcut, homeClass, partyFilter, search],
     queryFn: () =>
       listRegister(code, {
         shortcut,
@@ -141,15 +157,25 @@ function CaseRegister() {
         parties: partyFilter,
         q: search,
         showHistory: true,
-        asOf: asOf || null,
       }),
     enabled: !!code,
   });
 
-  const openReviewCount = registerQuery.data?.open_review_count ?? 0;
-  const effectiveAsOf = asOf || registerQuery.data?.as_of || "";
-
-  const items = registerQuery.data?.items ?? [];
+  const replies = useReplyDates(code);
+  const tools = useListTools(registerQuery.data?.items ?? [], {
+    Date: r => r.meaningful_date,
+    Document: r => r.display_label,
+    Number: r => r.current_version?.evidence?.label,
+    Type: r => r.doc_type.name,
+    Form: r => r.doc_type.form_number,
+    "Filed / sent by": r => documentFilerNames(r).join(", "),
+    "Reply and answers": r => {
+      const next = replies.byDocument.get(r.id)?.[0];
+      return next && replyDay(next);
+    },
+    Status: r => r.ended?.label ?? r.current_version?.status_label,
+  }, "documents");
+  const items = tools.rows;
   const selectedId = familyIdParam ? Number(familyIdParam) : items[0]?.id ?? null;
 
   const detailQuery = useQuery({
@@ -162,8 +188,24 @@ function CaseRegister() {
     setSourcePage(1);
   }, [selectedId]);
 
-  const datedItems = useMemo(() => items.filter((i) => i.meaningful_date), [items]);
-  const undatedItems = useMemo(() => items.filter((i) => !i.meaningful_date), [items]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [watch, width] = useWidth();
+  const selectedIndex = items.findIndex(item => item.id === selectedId);
+  useEffect(() => {
+    if (familyIdParam && selectedIndex >= 0) {
+      listRef.current?.querySelector("tr.is-selected")?.scrollIntoView({ block: "nearest" });
+    }
+  }, [familyIdParam, selectedIndex]);
+
+  const hasFilters = shortcut !== "all" || homeClass !== null || search.trim() ||
+    partyFilter.party_ids.length || partyFilter.group_ids.length || items.length !== registerQuery.data?.items.length;
+  function clearFilters() {
+    setShortcut("all");
+    setHomeClass(null);
+    setSearch("");
+    tools.clearFilters();
+    setSearchParams(current => writePartyFilters(current, { party_ids: [], group_ids: [] }));
+  }
 
   const selectFamily = (id: number) => {
     // Selecting the same row again should reopen the inspector after hiding it.
@@ -212,7 +254,11 @@ function CaseRegister() {
     rename: (id) => withDoc(id, onDetails(() => setRenameOpen(true))),
     compare: (id) => withDoc(id, onDetails(() => setCompareOpen(true))),
     recordEvent: (id) => withDoc(id, onDetails(() => setEventOpen(true))),
-    worksheet: (id) => withDoc(id, onDetails(() => setPleadingOpen(true))),
+    worksheet: (id) => {
+      const next = new URLSearchParams(searchParams);
+      next.set("paragraphs", "1");
+      navigate({ pathname: documentsUrl(code, id), search: next.toString() });
+    },
     markAsEvidence: (label, version) => void docActions.markAsEvidence(label, version),
     moveInto: (id) =>
       withDoc(id, (d) => {
@@ -221,11 +267,13 @@ function CaseRegister() {
       }),
     deleteDocument: (r) => docActions.deleteDocument(r),
   };
-  const onRow = (r: RegisterItem) => ({
-    onClick: () => selectFamily(r.id),
-    style: { cursor: "pointer" },
-    ...rowMenu.bind(() => registerRowMenu(kit, code, navigate, r, rowActions)),
-  });
+  const onRow = (r: RegisterItem) => {
+    const menu = rowMenu.bind(() => registerRowMenu(kit, code, navigate, r, rowActions));
+    return {
+      ...menu, ...rowKeys(() => selectFamily(r.id), menu.onKeyDown),
+      onClick: () => selectFamily(r.id), "aria-selected": r.id === selectedId,
+    };
+  };
 
   // The lines of a document's thread (its versions, drafts and files), for the document with this id.
   const threadActionsFor = (doc: { id: number; display_label: string }): ThreadActions => ({
@@ -268,83 +316,6 @@ function CaseRegister() {
   const openThreadLine = (doc: { id: number; display_label: string }) => (line: ThreadLine) =>
     threadActionsFor(doc).view(line);
 
-  const columns: ColumnsType<RegisterItem> = [
-    {
-      title: "Date",
-      key: "date",
-      width: 112,
-      render: (_, r) =>
-        r.meaningful_date ? (
-          <div className="reg-date-cell">
-            <span className="num">{r.meaningful_date}</span>
-            <span className="reg-date-kind">{r.date_kind_label}</span>
-          </div>
-        ) : (
-          <span className="muted">Undated</span>
-      ),
-    },
-    {
-      title: "Document",
-      key: "document",
-      render: (_, r) => (
-        <div className="reg-title-cell">
-          <span className="reg-title-main">{r.display_label}</span>
-          {(r.short_name || (r.other_names ?? []).length > 0) && (
-            <span className="muted" style={{ fontSize: 12 }}>
-              Also: {[r.short_name, ...(r.other_names ?? [])].filter(Boolean).join(" · ")}
-            </span>
-          )}
-          <div className="reg-badges">
-            {r.doc_type.form_number && <span className="reg-pill">Form {r.doc_type.form_number}</span>}
-            {r.earlier_version_count > 0 && (
-              <span className="reg-pill">
-                <BranchesOutlined /> {r.earlier_version_count} earlier version{r.earlier_version_count === 1 ? "" : "s"}
-              </span>
-            )}
-            {r.served_recipient_count > 0 && (
-              <span className="reg-pill reg-pill-accent">Served ({r.served_recipient_count})</span>
-            )}
-            {r.has_correspondence && (
-              <span className="reg-pill">
-                <MailOutlined /> Correspondence
-              </span>
-            )}
-            {r.is_paper_only && <span className="reg-pill reg-pill-warn">Paper only</span>}
-            {r.current_version?.evidence?.label && (
-              <span className="mono muted">{r.current_version.evidence.label}</span>
-            )}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: "Type",
-      key: "type",
-      width: 180,
-      render: (_, r) => (
-        <div className="reg-title-cell" title={`Class ${r.home_class}: ${r.home_class_label}`}>
-          <span>{r.doc_type.name}</span>
-          <span className="reg-date-kind">Class {r.home_class}</span>
-        </div>
-      ),
-    },
-    {
-      title: "Filed / sent by",
-      key: "party",
-      width: 140,
-      render: (_, r) => documentFilerNames(r).join(", ") || <span className="muted">—</span>,
-    },
-    {
-      title: "Status",
-      key: "status",
-      width: 96,
-      // As of a past date the shown version was the one in force then; its present-day
-      // status (e.g. Superseded) would misdescribe it.
-      render: (_, r) =>
-        asOf && r.current_version ? <span>In force</span> : <span>{r.current_version?.status_label ?? "—"}</span>,
-    },
-  ];
-
   const activeDetail: RegisterFamilyDetail | undefined = detailQuery.isSuccess ? detailQuery.data : undefined;
   // Another document shows its own default version.
   useEffect(() => setViewVersionId(null), [selectedId]);
@@ -371,266 +342,26 @@ function CaseRegister() {
   const fileVer = chosenVer ?? defaultFileVer;
   const readerFile = (rightTab === "source" ? fileVer : defaultFileVer)?.evidence;
 
-  const leftPanel: SidePanel = {
-    title: "Case documents",
-    extra: (
-      <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
-        Add
-      </Button>
-    ),
-    content: (
-      <>
-        <PanelSection title="Views">
-          {SHORTCUTS.map((s) => (
-            <ListRow
-              key={s.key}
-              selected={activeView === "register" && shortcut === s.key && homeClass === null}
-              onClick={() => {
-                setActiveView("register");
-                setShortcut(s.key);
-                setHomeClass(null);
-              }}
-              title={s.label}
-              trailing={<span className="num">{registerQuery.data?.shortcuts[s.key] ?? 0}</span>}
-            />
-          ))}
-          <ListRow
-            selected={activeView === "review-queue"}
-            onClick={() => setActiveView("review-queue")}
-            title="Review queue"
-            trailing={
-              openReviewCount > 0 ? (
-                <span className="reg-nav-badge num">{openReviewCount}</span>
-              ) : (
-                <span className="num muted">0</span>
-              )
-            }
-          />
-          <ListRow
-            onClick={() => navigate(courtTimelineUrl(code))}
-            title={
-              <>
-                <ClockCircleOutlined style={{ marginRight: 6 }} />
-                Court process timeline
-              </>
-            }
-          />
-        </PanelSection>
-
-        <PanelSection title="BC Supreme Court classes" count={8}>
-          {(registerQuery.data?.classes ?? []).map((c) => (
-            <ListRow
-              key={c.id}
-              selected={activeView === "register" && homeClass === c.id}
-              onClick={() => {
-                setActiveView("register");
-                setHomeClass(homeClass === c.id ? null : c.id);
-                setShortcut("all");
-              }}
-              title={
-                <span title={`${c.id}. ${c.label}`}>
-                  <span className="muted num" style={{ marginRight: 6 }}>
-                    {c.id}.
-                  </span>
-                  {c.label}
-                </span>
-              }
-              trailing={<span className="num">{c.count}</span>}
-            />
-          ))}
-        </PanelSection>
-
-        <PanelSection title="Filters">
-          <div style={{ display: "grid", gap: 8 }}>
-            <PartySelectionSelect
-              size="small"
-              includeRemoved
-              label="Filter by parties or groups"
-              placeholder="Filter by parties or groups"
-              parties={parties}
-              groups={groupsQuery.data ?? []}
-              value={partyFilter}
-              onChange={(value) => setSearchParams((current) => writePartyFilters(current, value))}
-            />
-          </div>
-        </PanelSection>
-
-      </>
-    ),
-  };
-
-  const centrePanel =
-    activeView === "review-queue" ? (
-      <ReviewQueuePanel
-        code={code}
-        onOpenFamily={(fid) => {
-          setActiveView("register");
-          selectFamily(fid);
-        }}
-      />
-    ) : (
-      <div className="reg-centre">
-        <Toolbar>
-          {activeDetail && <RecordLinks code={code} source={`document:${activeDetail.id}`} />}
-          <strong style={{ whiteSpace: "nowrap" }}>Document register</strong>
-          <span className="muted num" style={{ whiteSpace: "nowrap" }}>
-            {registerQuery.data
-              ? `${registerQuery.data.dated_count} dated · ${registerQuery.data.undated_count} undated`
-              : ""}
-          </span>
-          <span className="toolbar-spacer" />
-          <label className="reg-asof-wrap">
-            <span>As of</span>
-            <input
-              type="date"
-              className="reg-asof-input"
-              aria-label="As of date"
-              value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
-            />
-            {asOf && (
-              <Button size="small" onClick={() => setAsOf("")}>
-                Current
-              </Button>
-            )}
-          </label>
-          <Input
-            size="small"
-            allowClear
-            prefix={<SearchOutlined />}
-            placeholder="Search title, form, CD-number…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ maxWidth: 210 }}
-          />
-        </Toolbar>
-
-        {effectiveAsOf && (
-          <div className="reg-asof-banner">
-            <span>
-              Viewing register as of <strong className="num">{effectiveAsOf}</strong>
-            </span>
-            <Button size="small" type="link" style={{ padding: 0, height: "auto" }} onClick={() => setAsOf("")}>
-              Return to current
-            </Button>
-          </div>
-        )}
-
-        <div className="reg-scroll">
-        {registerQuery.isPending ? (
-          <Skeleton active style={{ padding: 16 }} />
-        ) : registerQuery.isError ? (
-          <Alert style={{ margin: 16 }} type="error" showIcon title={registerQuery.error.message} />
-        ) : items.length === 0 ? (
-          <div style={{ padding: 24 }}>
-            <p style={{ marginTop: 0 }}>No documents match the current filter.</p>
-            <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
-              Add first document
-            </Button>
-          </div>
-        ) : (
-          <div className="reg-table-wrap">
-            {datedItems.length > 0 && (
-              <Table
-                size="small"
-                pagination={false}
-                rowKey="id"
-                columns={columns}
-                dataSource={datedItems}
-                scroll={{ x: 700 }}
-                tableLayout="fixed"
-                rowClassName={(r) => (r.id === selectedId ? "reg-row-selected" : "")}
-                onRow={onRow}
-                expandable={{
-                  expandedRowRender: (r: RegisterItem) => (
-                    <DocumentThread
-                      versions={r.history}
-                      drafts={r.drafts}
-                      files={r.version_files}
-                      hideCurrent
-                      onOpen={openThreadLine(r)}
-                      bindMenu={bindThreadMenu(r)}
-                    />
-                  ),
-                  rowExpandable: (r: RegisterItem) =>
-                    r.history.length > 1 || (r.drafts ?? []).length > 0 || (r.version_files ?? []).length > 0,
-                }}
-              />
-            )}
-
-            {undatedItems.length > 0 && (
-              <div style={{ marginTop: datedItems.length > 0 ? 12 : 0 }}>
-                <div className="reg-group-head">
-                  Undated ({undatedItems.length}) <span className="muted">· filing or document date not yet recorded</span>
-                </div>
-                <Table
-                  size="small"
-                  pagination={false}
-                  showHeader={datedItems.length === 0}
-                  rowKey="id"
-                  columns={columns}
-                  dataSource={undatedItems}
-                  scroll={{ x: 700 }}
-                tableLayout="fixed"
-                  rowClassName={(r) => (r.id === selectedId ? "reg-row-selected" : "")}
-                  onRow={onRow}
-                expandable={{
-                  expandedRowRender: (r: RegisterItem) => (
-                    <DocumentThread
-                      versions={r.history}
-                      drafts={r.drafts}
-                      files={r.version_files}
-                      hideCurrent
-                      onOpen={openThreadLine(r)}
-                      bindMenu={bindThreadMenu(r)}
-                    />
-                  ),
-                  rowExpandable: (r: RegisterItem) =>
-                    r.history.length > 1 || (r.drafts ?? []).length > 0 || (r.version_files ?? []).length > 0,
-                }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-    );
-
   const rightPanel: SidePanel = !selectedId
-    ? {
-        title: "Document details",
-        content: <div className="reg-detail-pad muted">Select a document from the register to inspect it.</div>,
-      }
+    ? { title: "Document details", content: <p className="court-note">Choose a document to see its details.</p> }
     : detailQuery.isPending
-      ? {
-          title: "Document details",
-          content: <Skeleton active style={{ padding: 12 }} />,
-        }
+      ? { title: "Document details", content: <Skeleton active className="court-pad" /> }
       : detailQuery.isError
-        ? {
-            title: "Document details",
-            content: <Alert style={{ margin: 12 }} type="error" showIcon title={detailQuery.error.message} />,
-          }
+        ? { title: "Document details", content: <Alert className="court-pad" type="error" showIcon title={detailQuery.error.message} /> }
         : activeDetail
           ? {
               label: activeDetail.display_label,
               activeTab: rightTab,
               onTabChange: setRightTab,
-              extra: readerFile?.label ? (
-                <Button
-                  size="small"
-                  className="reg-reader"
-                  aria-label="Full reader"
-                  title="Full reader"
-                  icon={<FileSearchOutlined />}
-                  onClick={() =>
-                    navigate(readerUrl(code, readerFile.label!, readerFile.version, rightTab === "source" ? sourcePage : 1))
-                  }
-                >
-                  <span className="reg-reader-label">Full reader</span>
-                </Button>
-              ) : null,
+              menu: documentMenu(activeDetail, currentVer, {
+                ...rowActions,
+                addDraft: () => setAttach({ kind: "draft", besideVersionId: currentVer?.id ?? null }),
+                history: () => navigate(pleadingHistoryUrl(code, activeDetail.id)),
+                reader: readerFile?.label
+                  ? () => navigate(readerUrl(code, readerFile.label!, readerFile.version, rightTab === "source" ? sourcePage : 1))
+                  : undefined,
+                remove: () => docActions.deleteDocument(activeDetail),
+              }),
               tabs: [
                 {
                   key: "details",
@@ -648,6 +379,7 @@ function CaseRegister() {
                       }
                       thread={
                         <DocumentThread
+                          ended={Boolean(activeDetail.ended)}
                           versions={activeDetail.versions}
                           drafts={activeDetail.drafts}
                           files={activeDetail.version_files}
@@ -656,84 +388,107 @@ function CaseRegister() {
                           onMenu={(line, button) => rowMenu.openAtButton(button, threadLineMenu(kit, line, threadActionsFor(activeDetail)))}
                         />
                       }
-                      onAddDraft={() => setAttach({ kind: "draft", besideVersionId: currentVer?.id ?? null })}
+                      reply={<ReplySection key={activeDetail.id} code={code} doc={activeDetail} parties={parties} replies={replies} />}
                       onEditEvent={(event) => {
                         setEditEvent(event);
                         setEventOpen(true);
                       }}
-                      onDelete={() => docActions.deleteDocument(activeDetail)}
                     />
                   ),
                 },
                 {
                   key: "source",
                   label: "Source",
-                  children:
-                    fileVer?.evidence?.label && fileVer.evidence.version ? (
-                      <div className="reg-source">
-                        {filedVersions.length > 1 && (
-                          <div className="src-note" role="group" aria-label="Version to view">
-                            <span>Viewing</span>
-                            <Select
-                              size="small"
-                              aria-label="Version to view"
-                              style={{ flex: "1 1 260px", minWidth: 0 }}
-                              value={fileVer.id}
-                              onChange={(id) => {
-                                setViewVersionId(id);
-                                setSourcePage(1);
-                              }}
-                              options={filedVersions.map((v) => ({
-                                value: v.id,
-                                label: `v${v.version_number} · ${v.role_label}${v.is_current ? " (current)" : ""}${
-                                  v.meaningful_date ? ` · ${v.meaningful_date}` : ""
-                                }`,
-                              }))}
-                            />
-                          </div>
-                        )}
-                        {fileVer !== currentVer && !chosenVer && (
-                          <div className="src-note" role="note">
-                            <span>
-                              Showing v{fileVer.version_number} ({fileVer.role_label}
-                              {fileVer.meaningful_date ? `, ${fileVer.meaningful_date}` : ""}). The current version
-                              {currentVer ? ` v${currentVer.version_number}` : ""} is paper only.
-                            </span>
-                          </div>
-                        )}
-                        <div style={{ flex: 1, minHeight: 0 }}>
-                          <SourceViewer
-                            key={fileVer.id}
-                            code={code}
-                            label={fileVer.evidence.label}
-                            version={fileVer.evidence.version}
-                            kind={fileVer.evidence.kind ?? "pdf"}
-                            page={sourcePage}
-                            onPageChange={setSourcePage}
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="reg-detail-pad muted">
-                        <span>No version of this document has a viewable digital file. Use <b>Add amended version</b>, or open
-                          a version’s menu and choose <b>Add a file</b> to attach a copy.</span>
-                      </div>
-                    ),
+                  children: (
+                    <DocumentSource code={code} fileVer={fileVer} currentVer={currentVer} versions={filedVersions}
+                      chosen={!!chosenVer} page={sourcePage} onPage={setSourcePage}
+                      onVersion={(id) => {
+                        setViewVersionId(id);
+                        setSourcePage(1);
+                      }} />
+                  ),
                 },
               ],
             }
           : { title: "Document details", content: null };
 
+  const setParties = (value: typeof partyFilter) => setSearchParams((current) => writePartyFilters(current, value));
+  const total = registerQuery.data?.shortcuts.all ?? 0;
+  const undated = items.filter((r) => !r.meaningful_date).length;
+
   return (
     <>
       <Workspace
-        id="register"
-        left={leftPanel}
+        id="court-documents"
         right={rightPanel}
         reveal={{ right: revealCount }}
-        limits={{ left: { def: 248, min: 200, max: 360 }, right: { def: 430, min: 300, max: 720 } }}
+        limits={{ right: { def: 348, min: 300, max: 720 } }}
       >
-        {centrePanel}
+        <PageHeader title="Documents"
+          sub={registerQuery.data ? `${total} court ${total === 1 ? "document" : "documents"}${undated ? ` · ${undated} without a date` : ""}` : undefined}
+          actions={<Button icon={<PlusOutlined aria-hidden />} onClick={() => setAddOpen(true)}>Add document</Button>} />
+        <PageTabs>
+          <ViewTabs label="Court documents" controls="court-documents" active={homeClass === null ? shortcut : ""}
+            onSelect={(key) => {
+              setShortcut(key);
+              setHomeClass(null);
+            }}
+            tabs={SHORTCUTS.map((s) => ({ key: s.key, label: s.label, count: registerQuery.data?.shortcuts[s.key] }))} />
+        </PageTabs>
+        <div className="court-page">
+          <FilterBar label="Document filters"
+            search={{ value: search, onChange: setSearch, label: "Search court documents", placeholder: "Title, form or CD number" }}
+            fields={[{
+              key: "class", label: "Class", section: "BC Supreme Court classes", multiple: false,
+              options: (registerQuery.data?.classes ?? []).map((c) => ({ value: String(c.id), label: `${c.id}. ${c.label}`, count: c.count })),
+            }]}
+            value={{ class: homeClass === null ? [] : [String(homeClass)] }}
+            onChange={(next) => {
+              setHomeClass(Number(next.class?.[0]) || null);
+              setShortcut("all");
+            }}
+            pills={partyFilter.party_ids.length + partyFilter.group_ids.length ? [{
+              key: "party", text: `Party: ${partyWords(partyFilter, parties, groupsQuery.data ?? [])}`,
+              onRemove: () => setParties(EMPTY_PARTY_SELECTION),
+            }] : []}
+            onClearAll={clearFilters}
+            trailing={<>
+              <BarMenu label="Party">
+                <PartySelectionSelect includeRemoved label="Filter by parties or groups" placeholder="Parties or groups"
+                  parties={parties} groups={groupsQuery.data ?? []} value={partyFilter} onChange={setParties} />
+              </BarMenu>
+              <BarMenu label="As of" name="Show the documents as of a date"><DateFilter date="" onDate={onDate} /></BarMenu>
+              {tools.controls}
+            </>} />
+          {activeDetail && registerQuery.isSuccess && selectedIndex < 0 && !!hasFilters && (
+            <div className="court-hidden" role="status">
+              <span>{activeDetail.display_label} is hidden by the current filters.</span>
+              <Button type="link" size="small" onClick={clearFilters}>Clear filters</Button>
+            </div>
+          )}
+          <div className="court-list" id="court-documents" ref={listRef} data-court-list role="region" aria-label="Court documents">
+            <div ref={watch}>
+              {registerQuery.isPending ? <Skeleton active className="court-pad" /> : registerQuery.isError ? (
+                <Alert className="court-pad" type="error" showIcon title={registerQuery.error.message} />
+              ) : items.length === 0 ? (
+                hasFilters ? (
+                  <EmptyState title="No documents match these filters" actions={<Button onClick={clearFilters}>Clear filters</Button>} />
+                ) : (
+                  <EmptyState title="No court documents yet"
+                    actions={<Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={() => setAddOpen(true)}>Add first document</Button>}>
+                    Pleadings, applications, orders and other court papers are kept here with their versions.
+                  </EmptyState>
+                )
+              ) : (
+                <DocumentTable code={code} replies={replies} items={items} width={width} selectedId={selectedId} heading={tools.heading} onRow={onRow}
+                  thread={(r) => (
+                    <DocumentThread versions={r.history} drafts={r.drafts} files={r.version_files} hideCurrent
+                      onOpen={openThreadLine(r)} bindMenu={bindThreadMenu(r)} />
+                  )} />
+              )}
+            </div>
+          </div>
+        </div>
       </Workspace>
       {rowMenu.menu}
       {replace.element}
@@ -818,16 +573,6 @@ function CaseRegister() {
               if (updated) queryClient.setQueryData(["register-detail", code, updated.id], updated);
             }}
           />
-          {currentVer && (
-            <PleadingWorksheetModal
-              code={code}
-              family={activeDetail}
-              version={currentVer}
-              parties={parties}
-              open={pleadingOpen}
-              onClose={() => setPleadingOpen(false)}
-            />
-          )}
           {activeDetail.versions.length >= 2 && (
             <AmendmentCompareModal
               code={code}

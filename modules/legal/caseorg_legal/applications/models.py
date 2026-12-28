@@ -264,7 +264,14 @@ class CourtDetermination(models.Model):
         REASONS = "reasons", "Reasons for judgment"
         ENTERED_ORDER = "entered_order", "Entered order"
 
-    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="determinations")
+    # An order made without an application (a case plan order, say) names its case itself; any other has one through it.
+    application = models.ForeignKey(
+        Application, null=True, blank=True, on_delete=models.CASCADE, related_name="determinations"
+    )
+    proceeding = models.ForeignKey(
+        Proceeding, null=True, blank=True, on_delete=models.CASCADE, related_name="direct_orders",
+        help_text="The case, only for an order made without an application",
+    )
     hearing = models.ForeignKey(
         HearingOccurrence,
         null=True,
@@ -293,6 +300,17 @@ class CourtDetermination(models.Model):
 
     class Meta:
         ordering = ["pronounced_on", "created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(application__isnull=False, proceeding__isnull=True)
+                | models.Q(application__isnull=True, proceeding__isnull=False),
+                name="determination_application_or_case",
+            )
+        ]
+
+    @property
+    def case(self) -> Proceeding:
+        return self.application.proceeding if self.application_id else self.proceeding
 
 
 class OrderTerm(models.Model):
@@ -312,6 +330,8 @@ class OrderTerm(models.Model):
         STAYED = "stayed", "Stayed"
         SATISFIED = "satisfied", "Satisfied"
         APPEALED = "appealed", "Appealed"
+        REPLACED = "replaced", "Replaced"
+        SET_ASIDE = "set_aside", "Set aside"
 
     determination = models.ForeignKey(CourtDetermination, on_delete=models.CASCADE, related_name="terms")
     request = models.ForeignKey(
@@ -349,6 +369,37 @@ class OrderTerm(models.Model):
         related_name="+",
     )
     notes = models.TextField(blank=True)
+    # Where the court said it (see pinpoints.py). A term without all of this stays usable here, but it never shows
+    # on a proof map as something the court decided.
+    source_version = models.ForeignKey(
+        "register.DocumentFamilyVersion",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="order_terms",
+        help_text="The order or reasons it is written in",
+    )
+    source_page = models.PositiveIntegerField(null=True, blank=True)
+    source_paragraph = models.CharField(max_length=30, blank=True, default="", db_default="")
+    scope = models.TextField(
+        blank=True, default="", db_default="", help_text="What the ruling covers and who it binds, e.g. interim only"
+    )
+    # What a person adds so the term can be followed (see terms.py, requirements.py).
+    summary = models.CharField(
+        max_length=240, blank=True, default="", db_default="", help_text="A short sentence for lists; blank shows the exact words"
+    )
+    due_basis = models.CharField(
+        max_length=12, blank=True, default="", db_default="", help_text="Where the date comes from (court_calendar/due.py)"
+    )
+    due_basis_note = models.CharField(
+        max_length=300, blank=True, default="", db_default="", help_text="How a worked-out date was worked out"
+    )
+    due_counted_from = models.DateField(null=True, blank=True, help_text="The day a worked-out date was counted from")
+    done_on = models.DateField(null=True, blank=True, help_text="The day it was done, as a person recorded it")
+    changed_by = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="changes",
+        help_text="The term of a later order that took this one's place",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

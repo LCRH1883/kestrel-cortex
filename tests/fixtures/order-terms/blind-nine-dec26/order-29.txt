@@ -1,0 +1,14 @@
+parties
+Ewan Ternholt | Ternholt | claimant
+Yara Broomfield | Broomfield | defendant
+page
+1. The court makes a final order in relation to the display stand left at the fairground.
+2. By noon on 9 June 2027 Yara Broomfield shall return the stand to the claimant's yard.
+3. The defendant may use the service entrance.
+4. Upon return the claimant must give the defendant a signed note of the condition of the stand.
+5. The defendant's application for compensation for storage is dismissed.
+6. The claimant shall pay the agreed transport contribution of £85 no later than 16 June 2027.
+expect
+2 | 2027-06-09 | Yara Broomfield
+4 | - | Ewan Ternholt
+6 | 2027-06-16 | Ewan Ternholt

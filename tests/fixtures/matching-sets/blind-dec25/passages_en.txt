@@ -1,0 +1,131 @@
+# Blind-labelled synthetic evaluation. Used once, now regression only.
+
+= zzpe01 holdout adjacent
+T | The brass sundial was packed in wool.
+P | email | Vera Kin | 2025-03-10 | I took the brass sundial down from its plinth.
+P | email | Vera Kin | 2025-03-10 | I packed it in wool for transport.
+N:material | 2 | email | Vera Kin | 2025-03-10 | I packed it in cotton for transport.
+
+= zzpe02 holdout thread
+T | The night baker spotted the split seam on the flour chute.
+P | chat | Ari Yew | 2025-03-11 | Who noticed the split seam on the flour chute?
+D | chat | Ari Yew | 2025-03-11 | The oven timer needs winding.
+P | chat | Jo Marden | 2025-03-12 | The night baker saw it during cleanup.
+N:witness | 2 | chat | Jo Marden | 2025-03-12 | The night baker heard about it during cleanup.
+
+= zzpe03 holdout cross
+T | The rejected rug weighed nine kilograms.
+P | letter | Jo Marden | 2025-03-12 | We turned down the rug tagged J18.
+P | report | Tia Dune | 2025-03-13 | J18 weighed nine kilograms on our floor scale.
+N:reference | 2 | report | Tia Dune | 2025-03-13 | J81 weighed nine kilograms on our floor scale.
+
+= zzpe04 holdout adjacent
+T | The reed flute sold for twice its reserve.
+P | report | Tia Dune | 2025-03-13 | The reed flute carried a reserve of thirty crowns.
+P | report | Tia Dune | 2025-03-13 | The hammer fell at sixty crowns for that instrument.
+N:status | 2 | report | Tia Dune | 2025-03-13 | Bidding opened at sixty crowns for that instrument but it went unsold.
+
+= zzpe05 holdout thread
+T | The bell rope broke during the second rehearsal.
+P | chat | Lev Kite | 2025-03-14 | When did the bell rope snap?
+D | chat | Lev Kite | 2025-03-14 | The balcony seats are dusty.
+P | chat | Kit Fenn | 2025-03-15 | Halfway through the second rehearsal.
+N:timing | 2 | chat | Kit Fenn | 2025-03-15 | Between the first and second rehearsals.
+
+= zzpe06 holdout cross
+T | The blue canoe was launched without its spare paddle.
+P | letter | Kit Fenn | 2025-03-15 | The blue canoe has hull mark C41.
+P | report | Bo Sill | 2025-03-16 | C41 left the slip with its spare paddle still on shore.
+N:stage | 2 | report | Bo Sill | 2025-03-16 | C41 returned to the slip without its spare paddle.
+
+= zzpe07 holdout adjacent
+T | The last visitor to the observatory left by taxi.
+P | minutes | Bo Sill | 2025-03-16 | Only one visitor remained in the observatory after dusk.
+P | minutes | Bo Sill | 2025-03-16 | That visitor left in a taxi.
+N:completion | 2 | minutes | Bo Sill | 2025-03-16 | That visitor called a taxi.
+
+= zzpe08 holdout thread
+T | The calf in the orchard belonged to the miller.
+P | chat | Vera Kin | 2025-03-17 | Whose calf did you find in the orchard?
+D | chat | Vera Kin | 2025-03-17 | The fence latch works again.
+P | chat | Ari Yew | 2025-03-18 | It carried ear tag E52.
+P | chat | Jo Marden | 2025-03-19 | Our register lists the miller as owner of calf E52.
+N:identity | 2 | chat | Ari Yew | 2025-03-18 | It carried ear tag E25.
+
+= zzpe09 holdout cross
+T | The west kiln cooled for six hours before opening.
+P | letter | Ari Yew | 2025-03-18 | The west kiln began cooling at dawn, 06:00 on March 8, under batch Q66.
+P | report | Jo Marden | 2025-03-19 | The first opening for Q66 was at noon on March 8.
+N:duration | 2 | report | Jo Marden | 2025-03-19 | The first opening for Q66 was at noon on March 9.
+
+= zzpe10 holdout adjacent
+T | All four copies of the ferry map were signed in pencil.
+P | affidavit | Jo Marden | 2025-03-19 | We made exactly four copies of the ferry map.
+P | affidavit | Jo Marden | 2025-03-19 | Every copy bore a pencil signature.
+N:scope | 2 | affidavit | Jo Marden | 2025-03-19 | Three copies bore pencil signatures.
+
+= zzpe11 holdout thread
+T | The potluck soup was thickened with rice at the cook's request.
+P | chat | Tia Dune | 2025-03-20 | Why did you stir rice into the potluck soup?
+D | chat | Tia Dune | 2025-03-20 | There are bowls under the counter.
+P | chat | Lev Kite | 2025-03-21 | The cook asked me to use it as a thickener, and it worked.
+N:instruction | 2 | chat | Lev Kite | 2025-03-21 | The cook asked me to serve it on the side, but I used it as a thickener.
+
+= zzpe12 holdout cross
+T | The cedar bench was moved because of nesting birds.
+P | letter | Lev Kite | 2025-03-21 | Our cedar bench is inventoried as Z93.
+P | report | Kit Fenn | 2025-03-22 | Staff relocated Z93 to avoid disturbing nesting birds.
+N:cause | 2 | report | Kit Fenn | 2025-03-22 | Staff relocated Z93 to clear a drain before any birds nested.
+
+= zzpe13 holdout adjacent
+T | A student returned the missing compass to the ranger.
+P | email | Kit Fenn | 2025-03-22 | I was the ranger on duty at the north hut.
+P | email | Kit Fenn | 2025-03-22 | A student handed me the missing compass there.
+N:direction | 2 | email | Kit Fenn | 2025-03-22 | I handed a student the missing compass there.
+
+= zzpe14 holdout thread
+T | The first prize at the lantern fair went to a pair of twins.
+P | chat | Bo Sill | 2025-03-10 | Who won first prize at the lantern fair?
+D | chat | Bo Sill | 2025-03-10 | The tents have dried.
+P | chat | Vera Kin | 2025-03-11 | The two entrants wearing green shared it.
+P | chat | Ari Yew | 2025-03-12 | The only entrants wearing green were twins.
+N:rank | 2 | chat | Vera Kin | 2025-03-11 | The two entrants wearing green shared second prize.
+
+= zzpe15 holdout cross
+T | The elm desk repair was covered in full by store credit.
+P | letter | Vera Kin | 2025-03-11 | Our elm desk repair invoice is D16.
+P | report | Ari Yew | 2025-03-12 | Store credit settled the entire balance on D16.
+N:amount | 2 | report | Ari Yew | 2025-03-12 | Store credit settled half the balance on D16.
+
+= zzpe16 holdout adjacent
+T | The wool coat left in the cafe had a torn lining before collection.
+P | report | Ari Yew | 2025-03-12 | A wool coat lay unclaimed in the cafe until noon.
+P | report | Ari Yew | 2025-03-12 | I photographed its torn lining at eleven that morning.
+N:time | 2 | report | Ari Yew | 2025-03-12 | I first saw its torn lining at two that afternoon.
+
+= zzpe17 holdout thread
+T | The actors crossed the marsh on foot after the cart stalled.
+P | chat | Jo Marden | 2025-03-13 | How did the actors cross the marsh after the cart stalled?
+D | chat | Jo Marden | 2025-03-13 | The costumes stayed dry.
+P | chat | Tia Dune | 2025-03-14 | They walked the whole way.
+N:method | 2 | chat | Tia Dune | 2025-03-14 | They rode in the relief wagon.
+
+= zzpe18 holdout cross
+T | The red kite was recovered from a chimney by a roofer.
+P | letter | Tia Dune | 2025-03-14 | My lost red kite bears the stamp U73.
+P | report | Lev Kite | 2025-03-15 | A roofer retrieved U73 from a chimney.
+N:action | 2 | report | Lev Kite | 2025-03-15 | A roofer saw U73 in a chimney.
+
+= zzpe19 holdout adjacent
+T | The museum's only amber bead came from a private donation.
+P | minutes | Lev Kite | 2025-03-15 | The museum holds just one amber bead.
+P | minutes | Lev Kite | 2025-03-15 | A private donor gave us that bead.
+N:origin | 2 | minutes | Lev Kite | 2025-03-15 | A private donor offered to buy that bead.
+
+= zzpe20 holdout thread
+T | The Saturday chess final ended in a draw after five hours.
+P | chat | Kit Fenn | 2025-03-16 | How did Saturday's chess final turn out?
+D | chat | Kit Fenn | 2025-03-16 | The score sheets are in a folder.
+P | chat | Bo Sill | 2025-03-17 | It was a draw.
+P | chat | Vera Kin | 2025-03-18 | That match lasted five hours.
+N:outcome | 2 | chat | Bo Sill | 2025-03-17 | It was a win for Black.

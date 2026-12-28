@@ -1,6 +1,6 @@
 [package]
 name = "cortex-case"
-version = "0.9.26"
+version = "0.18.0"
 description = "Cortex Case desktop shell (Tauri 2)"
 authors = ["Kestrel Cortex contributors"]
 license = "AGPL-3.0-or-later"
@@ -24,13 +24,61 @@ dirs = "6"
 getrandom = "0.3"
 # Share the updater's HTTP client to restrict redirects and optional private CAs.
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
+# "Share on my network": an encrypted connection between two computers whose certificates know each other. All of these
+# were already in the build through the updater's HTTP client. MIT, Apache-2.0 or ISC.
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+socket2 = "0.6"
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
+tokio = { version = "1", default-features = false, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 ureq = { version = "3", default-features = false }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# AI provider keys in the login keychain, and which program asks for them. Both were already in the build through other
+# crates; both are MIT OR Apache-2.0.
+libc = "0.2"
+security-framework = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# This computer's addresses on the network. Already in the build; MIT OR Apache-2.0.
+libc = "0.2"
+# Close the app's database and server when Linux asks the app to end (sign-out, shutdown). Already in the build through
+# tokio; MIT OR Apache-2.0.
+signal-hook-registry = "1.4"
+# AI provider keys in the keyring. MIT OR Apache-2.0; talks to it over zbus, which the app already uses.
+secret-service = { version = "5.2", features = ["rt-async-io-crypto-rust"] }
+
+# The file picker for updates. The same GTK binding the app's window already uses; MIT.
+gtk = "0.19"
+
+[target.'cfg(windows)'.dependencies]
+# AI provider keys in Credential Manager, and which program asks. Already in the build through tauri; MIT OR Apache-2.0.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    # This computer's addresses on the network.
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Security_Credentials",
+    # Free space, and the file picker for updates.
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+    # Not going to sleep while sharing.
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    # Opening a document in the program Windows uses for it.
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [dev-dependencies]
+# A window-less app for the update tests.
+tauri = { version = "2", features = ["test"] }
 tempfile = "3"

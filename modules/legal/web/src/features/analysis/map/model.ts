@@ -28,14 +28,14 @@ export const KIND_LABEL: Record<NodeKind, string> = {
 /** Cytoscape node shape per kind: kind is never shown by colour alone. */
 export const KIND_SHAPE: Record<NodeKind, string> = {
   incident: "round-rectangle",
-  event: "ellipse",
+  event: "round-rectangle",
   anchor: "tag",
   use: "rhomboid",
   claim: "hexagon",
   element: "barrel",
   prop: "rectangle",
   party: "octagon",
-  pin: "star",
+  pin: "cut-rectangle",
 };
 
 export function reviewLabel(r: ReviewStatus | null | undefined): string {
@@ -78,6 +78,7 @@ const MEANING: Record<string, string> = {
   ALTERNATIVE_EXPLANATION: "is put forward as an alternative explanation of",
   MEMBER_OF: "is recorded as a member of",
   GOVERNED_BY: "is governed by",
+  SAME_SOURCE: "was reviewed as the same source as",
 };
 
 export function meaning(kind: string): string {

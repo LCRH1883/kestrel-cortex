@@ -1,0 +1,680 @@
+# Made-up English documents with dates in the layout. Everything is invented.
+
+= me01 docx hive-card
+@ 2025-06-20
+Hive card no. 7, Tansy Bank apiary
+Queen marked blue, colony moved in from Orrin Farm
+| Opened | Weather | Frames of brood | What I saw / did |
+| Sat 12 Apr 2025 | 14C, still | 4 | Queen seen, two frames of stores left |
+| Sun 27 Apr 2025 | 17C, breezy | 6 | Added a super above the excluder |
+| Sat 10 May 2025 | rain | | |
+| Sun 18 May 2025 | 19C | 8 | Knocked down three queen cells on frame five. One may have been missed. |
+Varroa strips to go in after the August harvest, about 16 August 2025
+> 2025-04-12 | Queen seen, two frames of stores left
+> 2025-04-27 | Added a super above the excluder
+> 2025-05-18 | Knocked down three queen cells on frame five
+
+= me02 pdf lift-logbook
+@ 2025-03-14
+CORRIE HOUSE - PASSENGER LIFT No. 2
+Engineer's attendance sheet
+| Job ref | Attended | On site | Off site | Fault found | Engineer |
+| LX/4471 | 08-Jan-2025 | 09:40 | 11:15 | Door edge sensor dirty, cleaned and tested | P. Vantongeren |
+| LX/4502 | 30-Jan-2025 | 14:05 | 14:50 | Car stopped between 3 and 4, passenger released unhurt | P. Vantongeren |
+| LX/4559 | 11-Mar-2025 | 07:55 | 12:30 | Main contactor replaced | D. Osei-Lund |
+Next thorough examination due 08-Jul-2025
+> 2025-01-08 | Door edge sensor dirty, cleaned and tested
+> 2025-01-30 | Car stopped between 3 and 4, passenger released unhurt
+> 2025-03-11 | Main contactor replaced
+
+= me03 docx allotment-minutes
+@ 2024-11-09
+Fennick Lane Allotment Holders
+Things we got done this year, for the newsletter
+New water butt put in by the top gate (6 April 2024)
+Skip hired and filled twice over (18 May 2024)
+Plot 14 fence blown down and put back up by volunteers (2 September 2024)
+Seed swap in the scout hut, 31 people came (26 October 2024)
+Hedge to be cut back by the council (January 2025)
+Thanks to everybody who brought cake.
+> 2024-04-06 | New water butt put in by the top gate
+> 2024-05-18 | Skip hired and filled twice over
+> 2024-09-02 | Plot 14 fence blown down and put back up by volunteers
+> 2024-10-26 | Seed swap in the scout hut, 31 people came
+
+= me04 pdf pool-rota
+@ 2025-05-28
+Marlowe Dene Lido
+Lifeguard cover, first fortnight of June 2025
+| Shift date | Early | Late | Pool plant |
+| Mon 2 June 2025 | Abi | Corwin | Jools |
+| Tue 3 June 2025 | Abi | Femi | Jools |
+| Wed 4 June 2025 | Corwin | Femi | closed for school gala |
+| Thu 5 June 2025 | Jools | Abi | Corwin |
+Swaps must be agreed with Petra by Friday 30 May 2025.
+
+= me05 docx vet-notes
+@ 2025-02-21
+Hollin Bridge Veterinary Surgery
+Patient: Biscuit, terrier cross, neutered male. Born 14/09/2019
+Owner: Ms I. Quarrell
+17/01/2025 AM: Presented limping on near fore. Grass seed removed from pad under sedation.
+20/01/2025 PM: Owner rang, dog licking the dressing. Buster collar supplied.
+31/01/2025: DNA recheck.
+19/02/2025: Booster given, wt 9.2 kg.
+Booster next due 19/02/2026
+> 2025-01-17 | Grass seed removed from pad under sedation
+> 2025-01-20 | Owner rang, dog licking the dressing
+> 2025-01-31 | DNA recheck
+> 2025-02-19 | Booster given, wt 9.2 kg
+
+= me06 pdf police-property-form
+@ 2025-08-06
+FOUND PROPERTY RECORD
+Form FP3 (rev. 01/2022)
+Record number: 25-0817
+Handed in on: Tuesday 5 August 2025
+Handed in by: G. Tamsin, bus driver
+Article: Brown leather satchel containing a violin bow and sheet music
+Found at: Upper deck, route 40, Sallow Street terminus
+Keep until: 5 November 2025
+Collected on:
+Signature of claimant:
+> 2025-08-05 | Brown leather satchel containing a violin bow and sheet music
+
+= me07 docx warranty-card
+@ 2025-04-11
+Thornvik Kitchen Appliances
+Warranty registration
+Product: Induction hob TV-640
+Serial: 88-20417-K
+Cover starts: 11 April 2025
+Parts cover ends: 10 April 2030
+Labour cover ends: 10 April 2027
+Terms version 6, 1 October 2024. Keep this card with your proof of purchase.
+
+= me08 pdf boat-log
+@ 2025-07-15
+Yacht PENNYROYAL. Deck log, July 2025
+Friday 11th
+0615 Slipped mooring at Garrow Creek
+0940 Reefed main, wind SW 5
+1320 Port shroud parted off Skail Point
+1705 Alongside at Inverquoy, harbour dues paid
+Saturday 12th
+Weatherbound.
+1030 Rigger came aboard and fitted new shroud
+Sunday 13th
+Intend to sail on the morning ebb if the forecast holds.
+> 2025-07-11 | Slipped mooring at Garrow Creek
+> 2025-07-11 | Reefed main, wind SW 5
+> 2025-07-11 | Port shroud parted off Skail Point
+> 2025-07-11 | Alongside at Inverquoy, harbour dues paid
+> 2025-07-12 | Weatherbound.
+> 2025-07-12 | Rigger came aboard and fitted new shroud
+
+= me09 docx tenancy-key-register
+@ 2025-10-03
+Key book: Wexcombe Studios
+| Unit | Holder | Out | Back | Remarks |
+| 3B | Lena Achterberg | 1 Sep 2025 | 4 Sep 2025 | Spare set for the decorator |
+| 5A | Tobias Renn | 9 Sep 2025 | 9 Sep 2025 | Meter cupboard key only |
+| 7 | Osk Pottery | 22 Sep 2025 | | Fob and front door |
+A lost key costs 35.00 to replace.
+> 2025-09-01 | Spare set for the decorator
+> 2025-09-04 | Spare set for the decorator
+> 2025-09-09 | Meter cupboard key only
+> 2025-09-22 | Fob and front door
+
+= me10 pdf plumber-invoice
+@ 2025-03-31
+R. Dunmorrow Plumbing & Heating
+Invoice 1186
+Tax point: 31 March 2025
+To: Mrs E. Falconbridge, 4 Teasel Rise
+Work carried out: 26 March 2025
+Description: Traced leak behind shower tray, renewed trap and resealed
+Labour 140.00, materials 38.50, total 178.50
+Terms: settle by 30 April 2025
+> 2025-03-26 | Traced leak behind shower tray, renewed trap and resealed
+
+= me11 docx quarry-shift
+@ 2025-09-19
+Blackmoss Quarry
+Shift supervisor's handover sheet
+| When | Shift | Handover remarks |
+| Wed 17 Sept 2025 | Days | Crusher 2 tripped on overload at 10:20, belt cleared, back running by noon |
+| | Nights | Pump in lower sump failed. Spare fitted, water level steady |
+| Thu 18 Sept 2025 | Days | Blast on bench 4 went off as planned, no flyrock |
+| | Nights | |
+| Fri 19 Sept 2025 | Days | Visitors from the parish council shown round the viewing platform |
+| Mon 22 Sept 2025 | Days | Screen deck change planned, allow four hours |
+> 2025-09-17 | Crusher 2 tripped on overload at 10:20, belt cleared, back running by noon
+> 2025-09-17 | Pump in lower sump failed
+> 2025-09-18 | Blast on bench 4 went off as planned, no flyrock
+> 2025-09-19 | Visitors from the parish council shown round the viewing platform
+
+= me12 pdf letter-landlord
+@ 2025-01-22
+Pargeter & Voss Lettings
+22 January 2025
+Dear Mr Adeyinka-Holt,
+Thank you for your letter about the damp in the back bedroom. We take reports of this kind seriously and are sorry for the worry it has caused you and your daughter.
+A surveyor will need to see the outside wall before anybody can say what the cause is. We hope to offer you an appointment in the week of 3 February 2025.
+Until then please keep the room aired and the heating on low.
+Yours sincerely,
+Maud Pargeter
+
+= me13 docx choir-attendance
+@ 2025-03-27
+Lowmoor Community Choir - who came, spring term 2025
+| Rehearsal | Present | Apologies | Register note |
+| 6 March | 28 | 5 | Learned the alto line of the Shaker piece |
+| 13 March | 24 | 9 | Heating off, finished half an hour early |
+| 20 March | 31 | 2 | New accompanist Hal played for the first time |
+| 27 March | | | cancelled, hall double booked |
+| 3 April | | | dress run |
+Concert: Saturday 12 April 2025, 7.30 pm
+> 2025-03-06 | Learned the alto line of the Shaker piece
+> 2025-03-13 | Heating off, finished half an hour early
+> 2025-03-20 | New accompanist Hal played for the first time
+
+= me14 pdf courier-tracking
+@ 2025-11-07
+Swiftlark Parcels
+Consignment SL 330 918 274
+| Date | Time | Depot | Scan |
+| 11/04/2025 | 6:12 PM | Dunmarrow, OH | Label created and parcel accepted at counter |
+| 11/05/2025 | 2:47 AM | Kettle Bend hub | Departed sorting hub |
+| 11/06/2025 | 10:31 AM | Arden | Delivery attempted, business closed |
+| 11/07/2025 | 9:58 AM | Arden | Left with receptionist, signed J. MOYLE |
+Customer enquiries close 11/21/2025
+> 2025-11-04 | Label created and parcel accepted at counter
+> 2025-11-05 | Departed sorting hub
+> 2025-11-06 | Delivery attempted, business closed
+> 2025-11-07 | Left with receptionist, signed J. MOYLE
+
+= me15 docx piano-tuner-card
+@ 2025-02-04
+Inside the lid: tuning card
+Upright, Brandl & Sohn, no. 51907
+Nov 2023 - tuned to 440, two hammers refelted, K.S.
+June 2024 - tuned, sticking D eased, K.S.
+4 Feb 2025 - pitch raised, bass string replaced, M. Ortolan
+Tune again autumn 2025
+> 2023-11 | tuned to 440, two hammers refelted
+> 2024-06 | tuned, sticking D eased
+> 2025-02-04 | pitch raised, bass string replaced
+
+= me16 pdf price-list
+@ 2025-01-06
+Copperbeck Kennels and Cattery
+Tariff
+| Season | From | Until | Dog per night | Cat per night |
+| Low | 6 January 2025 | 28 March 2025 | 21.00 | 13.50 |
+| Spring break | 29 March 2025 | 21 April 2025 | 26.00 | 16.00 |
+| High | 28 June 2025 | 7 September 2025 | 29.50 | 17.50 |
+| Festive | 20 December 2025 | 4 January 2026 | 34.00 | 20.00 |
+Proof of vaccination is required on arrival. Prices reviewed each January.
+
+= me17 docx incident-form-warehouse
+@ 2025-05-15
+Tolliver Cold Stores Ltd
+ACCIDENT / NEAR MISS SLIP
+Date of report: 15 May 2025
+Name of person hurt: Kasimir Dell
+Date of birth: 3 July 1991
+When it occurred: 14 May 2025, about 4.40 pm
+Where: Loading bay 6
+Short account: Pallet slid off the tail lift and struck his left ankle
+Treatment: Ice pack, taken home by a colleague
+Action to be completed by: 30 May 2025
+> 2025-05-14 | Pallet slid off the tail lift and struck his left ankle
+
+= me18 pdf phone-list
+@ 2025-06-12
+Messages taken for Dr Abernethy-Koh while on leave
+| No. | Caller | Rang | Message | Rung back |
+| 1 | Pharmacy, Dell Road | Mon 9 June 2025 11:05 | Query about dose on a repeat script | 10 June 2025 |
+| 2 | Mr Lindqvist | Tue 10 June 2025 15:30 | Wants his scan result sent to his son | |
+| 3 | unknown | Wed 11 June 2025 08:50 | Hung up before giving a name | n/a |
+Dr A-K back in the building Monday 16 June 2025.
+> 2025-06-09 | Query about dose on a repeat script
+> 2025-06-10 | Query about dose on a repeat script
+> 2025-06-10 | Wants his scan result sent to his son
+> 2025-06-11 | Hung up before giving a name
+
+= me19 docx baby-notebook
+@ 2025-08-20
+Notes for the health visitor
+Sunday 17 August 2025
+Fed five times, slept badly after midnight.
+Rash came up on her tummy around teatime.
+Monday 18 August 2025
+Rash gone by breakfast.
+Rang the helpline and was told to keep an eye on her temperature.
+Tuesday 19 August 2025
+Ask about: vitamin drops, cradle cap, when to start solids?
+Clinic is Thursday 21 August 2025 at 10.
+> 2025-08-17 | Fed five times, slept badly after midnight
+> 2025-08-17 | Rash came up on her tummy around teatime
+> 2025-08-18 | Rash gone by breakfast
+> 2025-08-18 | Rang the helpline and was told to keep an eye on her temperature
+
+= me20 pdf bridge-inspection
+@ 2024-10-17
+Structure 118, Weir Lane footbridge
+Element by element record
+| Element | Condition | Seen on | Finding |
+| Deck boards | Fair | 2024-10-15 | Four boards rotten at north end, marked with yellow paint |
+| Handrail | Good | 2024-10-15 | Loose bolt tightened |
+| Abutment | Not accessible | | River too high |
+| Bearings | Poor | 2024-10-17 | Rust scale measured at 6 mm |
+Repairs programmed for 2025-03-10 to 2025-03-21
+Issue status: final
+> 2024-10-15 | Four boards rotten at north end, marked with yellow paint
+> 2024-10-15 | Loose bolt tightened
+> 2024-10-17 | Rust scale measured at 6 mm
+
+= me21 docx whatsapp-style-notes
+@ 2025-12-03
+Neighbour noise. My own record, flat 9
+[28.11.2025, 23:50] bass music through wall, went on till after 1
+[29.11.2025, 02:10] shouting on landing, bottle broken
+[30.11.2025] quiet all day
+[01.12.2025, 22:30] knocked and asked them to turn it down, he shut the door on me
+[03.12.2025] housing officer meant to ring today??
+> 2025-11-28 | bass music through wall, went on till after 1
+> 2025-11-29 | shouting on landing, bottle broken
+> 2025-11-30 | quiet all day
+> 2025-12-01 | knocked and asked them to turn it down, he shut the door on me
+
+= me22 pdf blank-form
+@ 2025-02-01
+Harbourside Tool Library
+LOAN AGREEMENT (blank, please photocopy)
+Borrower name:
+Item borrowed:
+Date out: ____ / ____ / 2025
+Date due back: ____ / ____ / 2025
+Condition on return:
+| Date returned | Checked by | Damage noted |
+| | | |
+| | | |
+Form LA2, February 2025 edition
+
+= me23 docx grant-ledger
+@ 2025-09-30
+Friends of Umberleigh Mill
+Cash book, page 12
+| Paid on | Ref | To whom | For | Out |
+| 04/09/2025 | 0231 | Skene Timber | oak lintel | 412.00 |
+| 16/09/2025 | 0232 | N. Prowse | lime mortar and sand | 96.40 |
+| 25/09/2025 | 0233 | Borough Council | skip permit | 55.00 |
+| | | | Page total | 563.40 |
+Balance carried forward 30/09/2025
+> 2025-09-04 | oak lintel
+> 2025-09-16 | lime mortar and sand
+> 2025-09-25 | skip permit
+
+= me24 pdf school-behaviour-log
+@ 2025-03-21
+Pupil support chronology: R.T., Year 8
+(newest first)
+Thu 20/3/25 Mum in for meeting with Mr Halloran; report card agreed. (SH)
+Tue 18/3/25 Walked out of science, found by bike shed. (JB)
+Fri 14/3/25 Detention served. (JB)
+Mon 10/3/25 Phone taken off him in assembly, returned at 3.15. (LW)
+Review point: Fri 4/4/25
+> 2025-03-20 | Mum in for meeting with Mr Halloran; report card agreed
+> 2025-03-18 | Walked out of science, found by bike shed
+> 2025-03-14 | Detention served
+> 2025-03-10 | Phone taken off him in assembly, returned at 3.15
+
+= me25 docx boiler-certificate
+@ 2025-10-08
+Annual Gas Safety Record
+Property: 27 Pinfold Court, Asterby
+Landlord: Jessamy Trust
+Appliance: Combination boiler, Halden 28i
+Flue test: Pass
+Defects: None
+Checked and left safe on: 8 October 2025
+Fitter: O. Blennerhassett, card valid to 31 March 2026
+Next check before: 8 October 2026
+> 2025-10-08 | Checked and left safe on
+
+= me26 pdf complaints-tracker
+@ 2025-07-31
+Verity Coaches: passenger complaints
+| Case | Raised | Nature of complaint | Current position | Closed |
+| C-90 | 2 Jul 2025 | Coach left Ambry services without two passengers | Taxi fare refunded | 11 Jul 2025 |
+| C-91 | 8 Jul 2025 | Driver using hand-held phone | With depot manager | |
+| C-92 | 24 Jul 2025 | Broken seat belt, row 9 | Belt replaced | 25 Jul 2025 |
+Target to close: 20 working days
+Report run 31 Jul 2025
+> 2025-07-02 | Coach left Ambry services without two passengers
+> 2025-07-11 | Taxi fare refunded
+> 2025-07-08 | Driver using hand-held phone
+> 2025-07-24 | Broken seat belt, row 9
+> 2025-07-25 | Belt replaced
+
+= me27 docx membership-card
+@ 2025-04-01
+Sandpiper Climbing Wall
+Member: Ines Calloway
+Membership no.: 60422
+Joined tier: Off-peak
+Valid from: 1 April 2025
+Valid to: 31 March 2026
+Renew online from 1 March 2026 to keep the same rate. This card is not transferable.
+
+= me28 pdf site-diary
+@ 2025-02-14
+SITE DIARY   Contract 2207, Priory Yard flats   Week ending 14 February 2025
+Mon 10 Feb
+Weather: frost till 10. Labour: 9
+Concrete pour to stair core B put back, too cold.
+Tue 11 Feb
+Weather: overcast. Labour: 14
+Stair core B poured, 22 cubes taken.
+Wed 12 Feb
+Weather: dry. Labour: 13
+Scaffold inspector failed the east lift. Men stood down from 11.
+Thu 13 Feb
+Weather: dry. Labour: 14
+East lift passed on second look.
+Next week: steel delivery Tue 18 Feb
+> 2025-02-10 | Concrete pour to stair core B put back, too cold
+> 2025-02-11 | Stair core B poured, 22 cubes taken
+> 2025-02-12 | Scaffold inspector failed the east lift
+> 2025-02-13 | East lift passed on second look
+
+= me29 docx museum-object-history
+@ 2025-05-02
+Quillan Folk Museum
+Object file 1988.14, long-case clock
+Movements and treatment
+| What was done | By | Date |
+| Taken off display and boxed | Collections team | 13 January 2025 |
+| Sent to conservator, Mrs R. Ostrander | Van, two handlers | 20 January 2025 |
+| Pendulum rod straightened; case waxed; dial left as found because the paint is flaking | R. Ostrander | March 2025 |
+| Returned to store, shelf 9C | Collections team | 29 April 2025 |
+| Back on display in the Long Room | | tbc |
+> 2025-01-13 | Taken off display and boxed
+> 2025-01-20 | Sent to conservator, Mrs R. Ostrander
+> 2025-03 | Pendulum rod straightened; case waxed
+> 2025-04-29 | Returned to store, shelf 9C
+
+= me30 pdf bus-timetable
+@ 2025-08-18
+Merrow Valley Community Bus
+Term-time timetable from Monday 1 September 2025
+| Stop | Mon to Fri | Sat | Notes |
+| Merrow Green | 07:50 | 09:10 | |
+| Hatch Cross | 08:02 | 09:22 | request stop |
+| Stainton Hospital | 08:25 | 09:45 | arrives main entrance |
+No service: Monday 27 October 2025 to Friday 31 October 2025.
+Concession passes are accepted after 09:00.
+
+= me31 docx probation-supervision
+@ 2025-06-30
+Apprentice supervision record
+Apprentice: Wren Tolmie. Trade: stonemasonry. Mentor: Ada Fairweather
+SESSION 1
+Held: 7 May 2025
+Points covered: Went through tool safety and signed off chisels
+SESSION 2
+Held: 4 June 2025
+Points covered: Looked at late starts, Wren explained the bus problem
+SESSION 3
+Held: not held, mentor ill (was booked for 25 June 2025)
+Points covered:
+SESSION 4
+Booked: 9 July 2025
+> 2025-05-07 | Went through tool safety and signed off chisels
+> 2025-06-04 | Looked at late starts, Wren explained the bus problem
+
+= me32 pdf bank-style-statement
+@ 2025-04-30
+Oxbow Credit Union
+Share account 004417, statement for April 2025
+| Date | Details | Money out | Money in | Balance |
+| 1 Apr | Balance brought forward | | | 640.12 |
+| 3 Apr | Standing order paid to Larkhill Nursery | 210.00 | | 430.12 |
+| 15 Apr | Wages received from Bramwell Joinery | | 1,384.90 | 1,815.02 |
+| 22 Apr | Direct debit returned unpaid, Tarn Water | | | 1,815.02 |
+| 30 Apr | Balance carried forward | | | 1,815.02 |
+> 2025-04-03 | Standing order paid to Larkhill Nursery
+> 2025-04-15 | Wages received from Bramwell Joinery
+> 2025-04-22 | Direct debit returned unpaid, Tarn Water
+
+= me33 docx parish-chronicle
+@ 2024-12-30
+St Wendreth's tower captain's book, 2024
+14 Jan. Rang for morning service, five bells only.
+9 Mar. Clapper of the tenor cracked during practice.
+7 to 11 May. Bellhanger on site, tenor clapper reforged and rehung.
+Whitsun. Visitors from Penhallow.
+21 Sept. Quarter peal scored in 44 minutes.
+Dec 31. Ring the old year out, 11.45 pm sharp, all welcome.
+> 2024-01-14 | Rang for morning service, five bells only
+> 2024-03-09 | Clapper of the tenor cracked during practice
+> 2024-05-07..2024-05-11 | Bellhanger on site, tenor clapper reforged and rehung
+> 2024-09-21 | Quarter peal scored in 44 minutes
+
+= me34 pdf office-policy
+@ 2025-01-15
+Calder Finch Architects
+Working From Home Policy
+Document owner: Practice manager
+| Version | Effective | Review by |
+| 3.0 | 1 February 2025 | 31 January 2026 |
+Staff may work from home on up to two days in any week with the agreement of their team leader.
+Requests for a longer period must be made in writing at least 14 days before the first day.
+Equipment supplied remains the property of the practice.
+
+= me35 docx delivery-notes
+@ 2025-07-04
+Hobb's End Farm Shop goods inwards
+| GRN | Supplier | Ordered | Arrived | Goods | Short / damaged |
+| 771 | Culverhay Dairy | 30/06/2025 | 01/07/2025 | 40 tubs soft cheese | 2 tubs split |
+| 772 | Eskdale Jams | 24/06/2025 | 02/07/2025 | 6 cases marmalade | none |
+| 773 | Garth & Son | 03/07/2025 | | 25 kg flour | |
+Expected 08/07/2025: flour from Garth
+> 2025-06-30 | 40 tubs soft cheese
+> 2025-07-01 | 40 tubs soft cheese
+> 2025-06-24 | 6 cases marmalade
+> 2025-07-02 | 6 cases marmalade
+> 2025-07-03 | 25 kg flour
+
+= me36 pdf security-occurrence-book
+@ 2025-10-13
+OCCURRENCE BOOK, Tarrant Retail Park
+Night of Sat 11 / Sun 12 October 2025
+Entries for 11 October 2025
+Serial 201 - 21:15 - Barrier arm hit by white van, driver gave details
+Serial 202 - 23:40 - Youths moved on from trolley shelter
+Entries for 12 October 2025
+Serial 203 - 01:25 - Fire panel fault unit 8, keyholder called, no reply
+Serial 204 - 05:50 - Handed over to day officer
+Reminder: radio batteries due for change 1 November 2025
+> 2025-10-11 | Barrier arm hit by white van, driver gave details
+> 2025-10-11 | Youths moved on from trolley shelter
+> 2025-10-12 | Fire panel fault unit 8, keyholder called, no reply
+> 2025-10-12 | Handed over to day officer
+
+= me37 docx training-matrix
+@ 2025-05-20
+Larchfield Home Care: training record for S. Mbeki-Rowe
+| Course | Provider | Passed on | Expires |
+| Moving and handling | Benchmark Skills | 12 Feb 2025 | 11 Feb 2026 |
+| Medication awareness | in house | 3 Mar 2025 | 2 Mar 2027 |
+| First aid at work | Red Lantern Training | booked 17 Jun 2025 | |
+| Food hygiene | online | not started | |
+> 2025-02-12 | Moving and handling
+> 2025-03-03 | Medication awareness
+
+= me38 pdf ambiguous-dates
+@ 2025-06-10
+Garage bits and bobs
+| Dt | Car | Job |
+| 03/04/2025 | Estate | Oil and filter changed |
+| 05/06/2025 | Estate | Wiper blades fitted |
+| 02/05/2025 | Van | New battery put in |
+Always write down the mileage!
+
+= me39 docx foster-daily-record
+@ 2025-03-10
+Daily record - child's initials: P.J.
+Carer: Rhoda Ellingham
+DAY: Saturday 8 March 2025
+MORNING: Ate a good breakfast and helped feed the hens
+AFTERNOON: Contact visit with grandad at the family centre, came back tearful
+EVENING: Settled by nine
+DAY: Sunday 9 March 2025
+MORNING: Refused to get dressed until eleven
+AFTERNOON: Trip to the swimming baths called off
+EVENING:
+> 2025-03-08 | Ate a good breakfast and helped feed the hens
+> 2025-03-08 | Contact visit with grandad at the family centre, came back tearful
+> 2025-03-08 | Settled by nine
+> 2025-03-09 | Refused to get dressed until eleven
+
+= me40 pdf rent-receipt
+@ 2025-08-01
+RECEIPT No. 058
+Received from: Bohdan Yarrick
+The sum of: Four hundred and eighty pounds
+Being: August rent for the room at 11 Cooper's Yard
+Cash received on: Friday 1 August 2025
+Next rent falls due: 1 September 2025
+Signed: Philippa Gorse
+> 2025-08-01 | August rent for the room at 11 Cooper's Yard
+
+= me41 docx conference-programme
+@ 2025-09-01
+Northern Dry Stone Walling Gathering
+Programme
+| Day | Hour | Session | Place |
+| Fri 10 October 2025 | 18:00 | Welcome supper | Barn |
+| Sat 11 October 2025 | 09:30 | Walling a curve, with Dod Ruthven | Low Field |
+| | 14:00 | Repairing a gap | Low Field |
+| Sun 12 October 2025 | 10:00 | Competition judging and prizes | Top Field |
+Booking closes 26 September 2025. Bring gloves and stout boots.
+
+= me42 pdf planning-history
+@ 2025-04-25
+Land rear of 60 Kiln Street: planning history
+| Reference | Proposal | Status | Status date |
+| 23/0771/F | Two dwellings with parking | Refused by committee | 14 December 2023 |
+| 24/0308/F | One dwelling, amended access | Withdrawn by applicant | 2 August 2024 |
+| 25/0042/F | One dwelling, reduced height | Granted with conditions | 17 April 2025 |
+| 25/0190/D | Discharge of drainage condition | Pending | target 20 June 2025 |
+> 2023-12-14 | Refused by committee
+> 2024-08-02 | Withdrawn by applicant
+> 2025-04-17 | Granted with conditions
+
+= me43 docx recall-notice
+@ 2025-11-12
+PRODUCT RECALL
+Dunlin Foods, 12 November 2025
+Item: Smoked paprika houmous, 200 g
+| Batch | Use by |
+| H3307 | 19 November 2025 |
+| H3308 | 20 November 2025 |
+| H3311 | 23 November 2025 |
+Please do not eat this product. Take it back to the shop for a full refund, no receipt needed.
+
+= me44 pdf solicitor-attendance
+@ 2025-05-09
+Ravensdale Pike LLP - time recorded on matter RP/2291
+| Date | Fee earner | Units | Narrative |
+| 28.04.2025 | HMP | 6 | Attending client by telephone re boundary fence and going through photographs |
+| 30.04.2025 | HMP | 2 | Letter out to neighbour's agents |
+| 02.05.2025 | TLO | 14 | Site visit; measured from the old gatepost to the culvert, took 11 photographs |
+| 08.05.2025 | HMP | 0 | (no charge) |
+One unit is six minutes. Costs estimate to be updated by 30.05.2025
+> 2025-04-28 | Attending client by telephone re boundary fence and going through photographs
+> 2025-04-30 | Letter out to neighbour's agents
+> 2025-05-02 | Site visit; measured from the old gatepost to the culvert, took 11 photographs
+
+= me45 docx action-list
+@ 2025-06-06
+Tidewrack Festival committee: action list as at 6 June 2025
+| Action | Who | Date | State |
+| Book the marquee | Noor | 19 May 2025 | Done, deposit sent |
+| Get three quotes for toilets | Struan | 27 May 2025 | Done, Loomis cheapest |
+| Ring the harbour master | Noor | 13 June 2025 | To do |
+| Print posters | Edie | 20 June 2025 | Waiting for artwork |
+| Move the raffle to Sunday | all | 2 June 2025 | Dropped |
+> 2025-05-19 | Done, deposit sent
+> 2025-05-27 | Done, Loomis cheapest
+
+= me46 pdf ward-observations
+@ 2025-01-20
+Alderholt Cottage Hospital - nursing notes
+Pt: Mr C. Wetherley  DOB 02.11.1946  Adm. bed 4
+19.01.25
+06.30  Slept in chair, declined bed.
+11.10  Dressing L shin changed, wound clean.
+14.45  Physio attended. Walked to door with frame.
+22.00  Pain 6/10, analgesia given.
+20.01.25
+07.15  Found on floor beside bed, no injury seen.
+Plan: falls assessment 21.01.25, home visit w/c 27.01.25
+> 2025-01-19 | Slept in chair, declined bed
+> 2025-01-19 | Dressing L shin changed, wound clean
+> 2025-01-19 | Walked to door with frame
+> 2025-01-19 | Pain 6/10, analgesia given
+> 2025-01-20 | Found on floor beside bed, no injury seen
+
+= me47 docx family-letter
+@ 2025-07-27
+Sunday 27 July 2025
+Dear Aunt Clemmie,
+The garden is a jungle and the cat has taken over your chair. Rowan is taller than me now and will not stop talking about engines.
+We are hoping to come up to you on 16 August 2025 if the car behaves. Would the Saturday suit, or is it your bowls day?
+Do send the recipe for the plum thing.
+With love from all of us,
+Jocasta
+
+= me48 pdf well-water-tests
+@ 2025-09-05
+Private supply, Uplaw Steading
+Samples and results
+| Lab no. | Sample drawn | Result out | Result |
+| W-1140 | 05/20/2025 | 05/23/2025 | Coliforms present, boil water |
+| W-1187 | 06/17/2025 | 06/20/2025 | Clear after UV lamp change |
+| W-1260 | 09/03/2025 | | Kitchen tap sample, analysis awaited |
+Sampling interval: 12 weeks
+> 2025-05-20 | Coliforms present, boil water
+> 2025-05-23 | Coliforms present, boil water
+> 2025-06-17 | Clear after UV lamp change
+> 2025-06-20 | Clear after UV lamp change
+> 2025-09-03 | Kitchen tap sample
+
+= me49 docx street-collection-schedule
+@ 2025-12-01
+Borough of Eastlode
+Changes to bin days over the holidays
+| Usual day | New day | Which bin |
+| Thursday 25 December 2025 | Saturday 27 December 2025 | Refuse |
+| Friday 26 December 2025 | Monday 29 December 2025 | Recycling |
+| Thursday 1 January 2026 | Saturday 3 January 2026 | Garden waste |
+Put bins out by 6.30 am. Trees can be left at the depot until 17 January 2026.
+
+= me50 pdf insurance-claim-summary
+@ 2025-03-19
+Hartsease Mutual
+Claim summary HM-77-20415
+Policyholder: Desmond Achebe-Lyle
+Period of insurance: 1 August 2024 to 31 July 2025
+Date of loss: 23 February 2025
+Cause: Storm lifted ridge tiles, water through landing ceiling
+First notified: 24 February 2025
+Loss adjuster visited: 5 March 2025
+Settlement offer open until: 16 April 2025
+> 2025-02-23 | Storm lifted ridge tiles, water through landing ceiling
+> 2025-02-24 | First notified
+> 2025-03-05 | Loss adjuster visited

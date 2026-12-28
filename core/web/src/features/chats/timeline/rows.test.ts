@@ -242,3 +242,37 @@ it("rejects pages from different readings, translations, clocks or column orders
     assert.ok(!sameReadings([a, b], [a, { ...b, ...change }]));
   }
 });
+
+describe("case scope folds", () => {
+  const fold = (key: string, start: string | null, end: string | null, open = false) =>
+    ({ key, status: "excluded" as const, name: "Holiday", start, end, counts: [2, 1], open });
+  const twoDays = () => {
+    seqs = {};
+    return sorted([msg(0, "2026-03-03T09:00:00Z"), msg(1, "2026-03-05T09:00:00Z")]);
+  };
+
+  it("puts one row for a stretch between messages, instead of a pause divider", () => {
+    const ms = twoDays();
+    const rows = buildRows(ms, cols(2, ms), { ...UTC, folds: [fold("a", "2026-03-04T00:00:00Z", "2026-03-05T00:00:00Z")] });
+    assert.deepEqual(kinds(rows), ["day", "msgs", "scope", "day", "msgs"]);
+    const row = rows[2] as Extract<Row, { kind: "scope" }>;
+    assert.equal(row.label, "Excluded · Holiday · 4 Mar 2026 00:00 – 5 Mar 2026 00:00 · 3 messages out of scope");
+  });
+
+  it("waits for the page that reaches a stretch at either edge", () => {
+    const ms = twoDays();
+    const before = fold("b", null, "2026-03-03T00:00:00Z");
+    const after = fold("c", "2026-03-06T00:00:00Z", null);
+    const opts = { ...UTC, folds: [before, after] };
+    assert.deepEqual(kinds(buildRows(ms, cols(2, ms), { ...opts, hasBefore: true, hasAfter: true })).filter(k => k === "scope"), []);
+    const all = buildRows(ms, cols(2, ms), opts);
+    assert.equal(all[0].kind, "scope");
+    assert.equal(all[all.length - 1].kind, "scope");
+    assert.equal((all[0] as Extract<Row, { kind: "scope" }>).label.split(" · ")[2], "before 3 Mar 2026 00:00");
+  });
+
+  it("shows the stretches when every message is out of scope", () => {
+    const rows = buildRows([], [], { ...UTC, folds: [fold("d", null, null)] });
+    assert.deepEqual(kinds(rows), ["scope"]);
+  });
+});

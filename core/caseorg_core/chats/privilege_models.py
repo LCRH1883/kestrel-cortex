@@ -33,6 +33,8 @@ class ChatPrivilegeMark(models.Model):
     byte_start = models.PositiveBigIntegerField(help_text="Offset of the run's first byte in the chat file")
     byte_end = models.PositiveBigIntegerField(help_text="Offset after its last byte (half-open)")
     reason = models.TextField(blank=True)
+    name = models.CharField(max_length=200, blank=True, default="", db_default="",
+                            help_text="Blank: named by its messages; shown in the chat timeline list")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                    related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -53,11 +55,14 @@ class ChatPrivilegeMarkLog(models.Model):
 
     class Action(models.TextChoices):
         SET = "set", "Marked not for court"
+        RENAMED = "renamed", "Renamed"
         REMOVED = "removed", "Mark removed"
 
     mark = models.ForeignKey(ChatPrivilegeMark, on_delete=models.PROTECT, related_name="log")
     action = models.CharField(max_length=8, choices=Action.choices)
     reason = models.TextField(blank=True)
+    name = models.CharField(max_length=200, blank=True, default="", db_default="",
+                            help_text="The mark's name after this entry")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                    related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

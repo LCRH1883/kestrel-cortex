@@ -33,7 +33,15 @@ def _endpoint(profile: AiProfile):
         not profile.enabled or not profile.supports_embeddings
         or profile.destination != AiProfile.Destination.LOCAL_AI
         or profile.kind not in AiProfile.LOCAL_ONLY_KINDS | {AiProfile.Kind.OPENAI_COMPATIBLE}
-        or not model or model == HASH_MODEL_ID or re.search(r"[-:]cloud(?:$|[:.-])", model)
+        or model == HASH_MODEL_ID
+    ):
+        return None
+    return loopback_endpoint(base, model)
+
+
+def loopback_endpoint(base, model):
+    if (
+        not model.strip() or re.search(r"[-:]cloud(?:$|[:.-])", model.strip().casefold())
         or not base or not base.isascii() or not base.isprintable() or " " in base
     ):
         return None

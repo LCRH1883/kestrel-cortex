@@ -1,0 +1,245 @@
+/* Chronology › Compare and the date graph (CF8). */
+
+.cmp-graph {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 10px 20px 4px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.cmp-graph-head {
+  flex: none;
+  width: 128px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.cmp-bars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow-x: auto;
+  user-select: none;
+  touch-action: pan-x;
+}
+
+.cmp-bar {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  min-width: 72px;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--c-text-2);
+}
+
+.cmp-bar:hover {
+  background: var(--c-hover);
+}
+
+.cmp-bar:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.cmp-col {
+  display: block;
+  min-height: 1px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--c-accent) 45%, var(--c-centre));
+}
+
+.cmp-bar.on .cmp-col {
+  background: var(--c-accent);
+}
+
+.cmp-month {
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cmp-month b {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.cmp-bar.on .cmp-month {
+  color: var(--c-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- Compare: one column per lane, its filters in the heading */
+.cmp-body {
+  container-type: inline-size;
+}
+
+.cmp-table {
+  width: 100%;
+  min-width: calc(140px + var(--lanes, 2) * 220px);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.cmp-table th,
+.cmp-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--c-line);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.cmp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-paper);
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.cmp-table .cmp-date {
+  width: 140px;
+  box-sizing: border-box;
+  padding-left: 20px;
+}
+
+.cmp-table td.cmp-date {
+  font-weight: 600;
+}
+
+.cmp-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmp-lane-head b {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.cmp-ct {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--c-hover);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.cmp-table .filter-bar {
+  min-height: 0;
+  padding: 4px 0 0;
+  border: 0;
+  background: none;
+}
+
+.cmp-same {
+  margin-top: 4px;
+}
+
+.cmp-pad {
+  margin: 0;
+  padding: 12px 20px;
+}
+
+/* ---- What one person said */
+.cmp-event-link {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.cmp-table--said .cmp-date {
+  width: 190px;
+}
+
+.cmp-table--said td {
+  vertical-align: top;
+}
+
+.cmp-said,
+.cmp-said-one {
+  display: grid;
+  gap: 4px;
+}
+
+.cmp-said-one + .cmp-said-one {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line-soft);
+}
+
+.cmp-said-text--short {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cmp-said-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.cmp-said-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.cmp-said-marks:empty {
+  display: none;
+}
+
+.cmp-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cmp-lane-none {
+  padding-top: 4px;
+}
+
+.cmp-only-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cmp-marks-failed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

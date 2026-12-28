@@ -12,6 +12,9 @@ export type CourtDateKind =
 
 export type CourtDateStatus = "tentative" | "scheduled" | "adjourned" | "completed" | "cancelled";
 
+/** Where a date comes from (court_calendar/due.py); "" when nobody has said. */
+export type ReplyBasis = "" | "court" | "document" | "agreed" | "worked_out";
+
 export interface CourtDateItem {
   id: number;
   proceeding_code: string;
@@ -22,6 +25,8 @@ export interface CourtDateItem {
   status_label: string;
   start_at: string;
   end_at: string | null;
+  start_occurrence?: string;
+  end_occurrence?: string;
   all_day: boolean;
   timezone: string;
   location: string;
@@ -30,6 +35,43 @@ export interface CourtDateItem {
   court_notes: string;
   /** The letter, email or attachment the date was taken from (Send to → Calendar date). */
   source_label?: string;
+  /** A reply date: the court document to reply to. Null too when this case may not see the document. */
+  reply_to: { id: number; label: string } | null;
+  reply_party: { id: number; name: string; side: string } | null;
+  basis: ReplyBasis;
+  /** The order, page, letter or rule. */
+  basis_note: string;
+  /** What a worked-out date was counted from: the day, and the recorded step it comes from. */
+  counted_from: string | null;
+  counted_event: { id: number; label: string } | null;
+  /** That step now has another day. The date itself is never changed. */
+  counted_changed: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+/** The next thing ahead in court: a court date, a hearing set on an application, or a term of an order. */
+export interface CourtAheadItem {
+  source: "court_date" | "hearing" | "order_term";
+  id: number;
+  title: string;
+  kind_label: string;
+  start_at: string;
+  all_day: boolean;
+  timezone: string;
+  status: string;
+  status_label: string;
+  location: string;
+  /** The application the hearing or order belongs to. */
+  application_id: number | null;
+  /** Where the date comes from: a ReplyBasis, or "none"; "" when nobody has said. */
+  basis: string;
+  reply_to: { id: number; label: string } | null;
+}
+
+export interface CourtAhead {
+  next_court: CourtAheadItem | null;
+  next_deadline: CourtAheadItem | null;
 }
 
 export interface CalendarAccountItem {
@@ -178,6 +220,9 @@ export const syncAllCalendarAccount = (id: number, dryRun = false) =>
 
 export const listCourtDates = (code: string) =>
   api<{ court_dates: CourtDateItem[] }>(`proceedings/${encodeURIComponent(code)}/court-dates`);
+
+export const getCourtAhead = (code: string) =>
+  api<CourtAhead>(`proceedings/${encodeURIComponent(code)}/court-ahead`);
 
 export const createCourtDate = (code: string, body: Record<string, unknown>) =>
   api<CourtDateItem>(`proceedings/${encodeURIComponent(code)}/court-dates`, {

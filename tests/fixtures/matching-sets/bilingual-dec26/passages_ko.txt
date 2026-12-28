@@ -1,0 +1,73 @@
+# Synthetic blind bilingual evaluation. Used once, now for regression only.
+
+= q13 holdout cross
+T | 산악 구조대가 주문한 방수 장갑은 모두 세 켤레가 반품됐다.
+P | report | synthetic author | 2026-05-01 | 산악 구조대가 주문한 방수 장갑 열두 켤레는 주문 번호 WG-204로 한꺼번에 배송됐다. 구조대는 네 켤레에 대해 반품을 신청했다.
+P | letter | synthetic author | 2026-05-03 | We have closed the return for WG-204. Only three pairs actually came back, as the customer decided to keep the fourth.
+N:other | 2 | letter | synthetic author | 2026-05-03 | We have closed the return for WG-204. All four pairs came back, although only three pairs qualified for a refund.
+
+= q14 holdout cross
+T | 북쪽 온실에서는 해가 진 뒤에도 환풍기가 돌아갔다.
+P | report | synthetic author | 2026-05-02 | The north greenhouse has a single ventilation fan. Its controller writes every start and stop to the log under VF-672.
+P | letter | synthetic author | 2026-05-03 | 어제 일몰은 오후 7시 20분이었습니다. VF-672 기록을 보니 오후 6시에 가동을 시작해 오후 8시까지 계속 돌아갔습니다.
+N:other | 2 | letter | synthetic author | 2026-05-03 | 어제 일몰은 오후 7시 20분이었습니다. VF-672는 오후 8시까지 가동할 예정이었지만 오후 7시에 멈췄고 밤새 다시 가동되지 않았습니다.
+
+= q15 holdout cross
+T | 도예 교실의 마지막 수업 장소가 지하 작업실에서 옥상 정원으로 바뀌었다.
+P | report | synthetic author | 2026-05-04 | 지하 작업실에서 열기로 한 도예 교실의 마지막 수업에 예약 번호 CL-887을 부여했다. 같은 날 열리는 유리 공예 수업은 CL-878이다.
+P | letter | synthetic author | 2026-05-05 | We approved the venue change for CL-887 and moved that booking to the rooftop garden. CL-878 will stay in its original room.
+N:other | 2 | letter | synthetic author | 2026-05-05 | We approved the venue change for CL-878 and moved that booking to the rooftop garden. CL-887 will stay in its original room.
+
+= q16 holdout cross
+T | 시계탑 보수 공사에 쓴 석재는 채석장에서 새로 사 온 것이 아니다.
+P | report | synthetic author | 2026-05-06 | All the stone used in the clock tower repairs came from the lot marked “Grey Finch”. No stone from the reserve lot was used.
+P | letter | synthetic author | 2026-05-07 | “Grey Finch”는 옛 계단을 철거할 때 거둬 둔 돌입니다. 채석장에서 새로 사 온 돌은 전부 예비 물량으로 분류했습니다.
+N:other | 2 | letter | synthetic author | 2026-05-07 | “Grey Finch”는 이번에 채석장에서 새로 사 온 돌입니다. 옛 계단을 철거할 때 거둬 둔 돌은 전부 예비 물량으로 분류했습니다.
+
+= q17 holdout cross
+T | 해안 탐사팀이 채취한 모래 표본은 냉장 상태로 운송됐다.
+P | report | synthetic author | 2026-05-08 | The coastal survey team packed all its sand samples together. At pickup the carrier replaced the original tracking code SC-951 with SC-915 and reassigned SC-951 to a box of empty jars.
+P | letter | synthetic author | 2026-05-09 | 인수 후 새로 배정된 번호를 기준으로 운송 내역을 알려 드립니다. SC-915는 배송 내내 냉장 상태를 유지했고 SC-951은 실온으로 운송했습니다.
+N:other | 2 | letter | synthetic author | 2026-05-09 | 인수 후 새로 배정된 번호를 기준으로 운송 내역을 알려 드립니다. SC-951은 배송 내내 냉장 상태를 유지했고 SC-915는 실온으로 운송했습니다.
+
+= q18 holdout cross
+T | 인형극단은 여름 순회공연에 쓸 무대막을 빌리기로 했다.
+P | report | synthetic author | 2026-05-09 | 인형극단은 여름 순회공연용 무대막 조달 안건을 “별무리”라는 이름으로 회의에 부쳤다. 선택지는 구매와 대여 두 가지였다.
+P | letter | synthetic author | 2026-05-10 | On the item listed as “별무리”, the committee voted unanimously to rent. The proposal to buy was withdrawn before the vote.
+N:other | 2 | letter | synthetic author | 2026-05-10 | On the item listed as “별무리”, the committee voted unanimously to buy. The proposal to rent was withdrawn before the vote.
+
+= q19 holdout cross
+T | 마을 합창단이 공연장 사용료로 돌려받은 금액은 12만 원이다.
+P | report | synthetic author | 2026-05-11 | The village choir's claim for a refund of its venue fee was filed as RF-364. It requested the entire fee of 150,000 won.
+P | letter | synthetic author | 2026-05-12 | RF-364 건은 취소 수수료 3만 원을 뺀 나머지 12만 원을 입금했고, 신청인에게서 입금 확인도 받았습니다.
+N:other | 2 | letter | synthetic author | 2026-05-12 | RF-364 건은 취소 수수료 12만 원을 뺀 나머지 3만 원을 입금했고, 신청인에게서 입금 확인도 받았습니다.
+
+= q20 holdout cross
+T | 서쪽 부두의 야간 조명 교체 작업은 비 때문에 연기됐다.
+P | report | synthetic author | 2026-05-12 | 서쪽 부두의 야간 조명 교체 작업은 작업표에 DL-480으로 올라 있다. 같은 날 예정된 동쪽 부두 작업은 DL-408이다.
+P | letter | synthetic author | 2026-05-13 | Heavy rain forced us to postpone DL-480. We also moved DL-408 to a later date because the replacement parts had yet to arrive.
+N:other | 2 | letter | synthetic author | 2026-05-13 | Heavy rain forced us to postpone DL-408. We moved DL-480 to a later date solely because the replacement parts had yet to arrive.
+
+= q21 holdout cross
+T | 천문대가 초등학생에게 배포한 별자리 지도에는 점자 설명이 들어 있다.
+P | report | synthetic author | 2026-05-14 | 천문대가 초등학생에게 나눠 준 별자리 지도는 모두 판본 번호 ST-116을 달고 있다. 앞서 검토한 시안은 ST-161이다.
+P | letter | synthetic author | 2026-05-15 | We added Braille captions to ST-116 before printing. Only the earlier ST-161 lacked them.
+N:other | 2 | letter | synthetic author | 2026-05-15 | We proposed adding Braille captions to ST-116 before printing. The proposal was declined, so ST-116 went to print without them, just like ST-161.
+
+= q22 holdout cross
+T | 호숫가 캠핑장의 공동 취사장은 5월 17일에 다시 문을 열었다.
+P | report | synthetic author | 2026-05-15 | The lakeside campground lists its communal kitchen as facility CK-591 and its adjoining dining shelter as CK-519. Both closed for floor repairs.
+P | letter | synthetic author | 2026-05-18 | 바닥 공사를 마친 뒤 CK-591은 5월 17일에 다시 문을 열었습니다. CK-519는 하루 늦은 5월 18일부터 이용객을 받았습니다.
+N:other | 2 | letter | synthetic author | 2026-05-18 | 바닥 공사를 마친 뒤 CK-519는 5월 17일에 다시 문을 열었습니다. CK-591은 하루 늦은 5월 18일부터 이용객을 받았습니다.
+
+= q23 holdout cross
+T | 제본소는 시집 초판의 표지에 무광 코팅을 하지 않았다.
+P | report | synthetic author | 2026-05-19 | The bindery logged the cover work for the first printing of the poetry collection under job BC-247. Its original instructions called for a matte finish.
+P | letter | synthetic author | 2026-05-20 | BC-247 작업을 마쳤습니다. 마지막에 요청하신 대로 표지에 무광 코팅을 하지 않고 종이의 질감을 그대로 살렸습니다.
+N:other | 2 | letter | synthetic author | 2026-05-20 | BC-247 작업을 마쳤습니다. 표지에 무광 코팅을 하지 말라는 요청은 작업이 끝난 뒤에 도착해 표지 전량에 이미 무광 코팅을 한 상태입니다.
+
+= q24 holdout cross
+T | 산림 전시관 입구에 설치된 나무 의자는 지역 목공 조합이 기증했다.
+P | report | synthetic author | 2026-05-21 | 산림 전시관 입구에 설치한 나무 의자의 비품 대장 등록명은 “솔바람”이다. 매표소 옆에 있는 같은 모양의 의자는 “솔그늘”로 등록했다.
+P | letter | synthetic author | 2026-05-22 | The local woodworking cooperative donated the piece registered as “솔바람”. We paid the cooperative full price for “솔그늘”.
+N:other | 2 | letter | synthetic author | 2026-05-22 | The local woodworking cooperative donated the piece registered as “솔그늘”. We paid the cooperative full price for “솔바람”.

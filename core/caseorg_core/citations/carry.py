@@ -4,14 +4,15 @@ A replaced file is a new ``DocumentVersion`` whose ``parent`` is the version it 
 is ready, every passage on an earlier version that something still uses (a note, a tag, an evidence link…) is looked up in the new
 text:
 
-- **found**: a new Anchor pins the same text in the new version, and the records that used the old passage are moved
-  onto it. The old Anchor itself never changes, so the earlier version still opens and shows what was cited.
-- **not found** (or a picture area, which has no text to match): nothing moves; the passage stays on the earlier
-  version and is flagged, so a person can check it.
+- **found once** (and it stood once in the earlier text): a new Anchor pins the same words in the new version, and the
+  records that used the old passage are moved onto it, in each case that may use the new file. The old Anchor itself
+  never changes, so the earlier version still opens and shows what was cited.
+- **anything else** (the words changed, stand in several places, or it is a picture area): nothing moves; the passage
+  stays on the earlier version and is listed for a person to check (``citations.ocr_review``).
 
-Each outcome is one ``AnchorCarry`` row; running again for the same version does nothing new. Matching is exact text,
-falling back to the same text with runs of spaces and line breaks treated alike; ``prefix``/``suffix`` and the page
-break ties. Nothing is ever matched approximately.
+Each outcome is one ``AnchorCarry`` row; running again for the same version does nothing new. ``anchor_match`` decides
+what counts as the same words; nothing is ever matched approximately. Passages are taken in batches, and a long list
+goes on in the background (``citations.recheck``).
 
 Other apps register the records they keep on passages (from AppConfig.ready())::
 
@@ -29,13 +30,14 @@ from dataclasses import dataclass
 from django.db import transaction
 
 from caseorg_core.documents import scope
-from caseorg_core.documents.models import DocumentVersion
-from caseorg_core.extraction.models import ExtractionRun, SourceBlock
+from caseorg_core.documents.models import DocumentVersion, EvidenceFlag
 
+from .anchor_match import Reading, compare, occurrences  # noqa: F401 - occurrences is part of this module's API
 from .models import Anchor, AnchorCarry, AnchorTag, SourceComment
-from .services import AnchorError, Segment, create_text_anchor, current_run
+from .services import AnchorError, create_text_anchor, current_run
 
 log = logging.getLogger(__name__)
+BATCH = 200
 
 
 @dataclass(frozen=True)
@@ -56,108 +58,6 @@ def unregister(name: str) -> None:
     _REGISTRY.pop(name, None)
 
 
-# ------------------------------------------------------------------ text matching
-
-
-def _squash(text: str) -> tuple[str, list[int]]:
-    """``text`` with each run of whitespace as one space, and where each kept character came from."""
-    out, where, gap = [], [], False
-    for i, ch in enumerate(text):
-        if ch.isspace():
-            if not gap:
-                out.append(" ")
-                where.append(i)
-            gap = True
-        else:
-            out.append(ch)
-            where.append(i)
-            gap = False
-    return "".join(out), where
-
-
-def occurrences(text: str, needle: str) -> list[tuple[int, int]]:
-    """Code-point ranges of ``needle`` in ``text``: exact matches, else whitespace-insensitive ones."""
-    if not needle:
-        return []
-    found, i = [], text.find(needle)
-    while i != -1:
-        found.append((i, i + len(needle)))
-        i = text.find(needle, i + 1)
-    if found:
-        return found
-    squashed, where = _squash(text)
-    want = _squash(needle.strip())[0]
-    if not want.strip():
-        return []
-    i = squashed.find(want)
-    while i != -1:
-        found.append((where[i], where[i + len(want) - 1] + 1))
-        i = squashed.find(want, i + 1)
-    return found
-
-
-def _ends_with(text: str, tail: str) -> bool:
-    a, b = _squash(text)[0].rstrip(), _squash(tail)[0].rstrip()
-    return bool(b) and a.endswith(b[-24:])
-
-
-def _starts_with(text: str, head: str) -> bool:
-    a, b = _squash(text)[0].lstrip(), _squash(head)[0].lstrip()
-    return bool(b) and a.startswith(b[:24])
-
-
-def _old_parts(anchor: Anchor) -> list[tuple[dict, str]] | None:
-    """Each segment of ``anchor`` with the exact text it covers, or None when that text cannot be read back."""
-    segs = anchor.segments or []
-    blocks = SourceBlock.objects.in_bulk([s.get("block_id") for s in segs if s.get("block_id")])
-    parts = []
-    for seg in segs:
-        block = blocks.get(seg.get("block_id"))
-        start, end = seg.get("start"), seg.get("end")
-        if block is None or not isinstance(start, int) or not isinstance(end, int):
-            return None
-        parts.append((seg, block.text[start:end]))
-    if not parts:
-        return None
-    if "\n".join(t for _, t in parts) != anchor.quote:
-        return None
-    return parts
-
-
-def find(anchor: Anchor, blocks: list[SourceBlock]) -> list[Segment] | None:
-    """Where ``anchor``'s text is in ``blocks`` (one run, in reading order), as segments; None if it is not there."""
-    parts = _old_parts(anchor)
-    if parts is None:
-        return None
-    by_section = any(seg.get("block_key") and seg.get("page") is None for seg, _ in parts)
-    pool = [b for b in blocks if (b.page is None) == by_section]
-    chosen: list[Segment] = []
-    after = -1  # block order the next segment must come after
-    last_page = None
-    for n, (seg, text) in enumerate(parts):
-        best, best_score = None, None
-        for block in pool:
-            if block.order <= after or (not by_section and last_page is not None and block.page <= last_page):
-                continue
-            for start, end in occurrences(block.text, text):
-                score = 0
-                if n == 0 and anchor.prefix and _ends_with(block.text[:start], anchor.prefix):
-                    score += 4
-                if n == len(parts) - 1 and anchor.suffix and _starts_with(block.text[end:], anchor.suffix):
-                    score += 4
-                if not by_section and seg.get("page") is not None:
-                    score -= min(abs(block.page - seg["page"]), 3)
-                if best_score is None or score > best_score:
-                    best, best_score = (block, start, end), score
-        if best is None:
-            return None
-        block, start, end = best
-        chosen.append(Segment(page=None, start=start, end=end, block=block.block_key) if by_section
-                      else Segment(page=block.page, start=start, end=end))
-        after, last_page = block.order, block.page
-    return chosen
-
-
 # ------------------------------------------------------------------ carrying
 
 
@@ -171,67 +71,104 @@ def _used(anchor_ids: set[int]) -> set[int]:
     return used
 
 
+def _used_only_by_review(version: DocumentVersion, anchor_ids: set[int]) -> set[int]:
+    """Passages used by records no mover takes along (timeline accounts…): they stay, and a person is asked."""
+    from . import review_usage
+
+    used: set[int] = set()
+    for proceeding in review_usage.cases_seeing(version):
+        used |= set(review_usage.mutable_by_anchor(proceeding, anchor_ids))
+    return used
+
+
 def forward(version: DocumentVersion, user=None) -> dict:
-    """Carry the parent version's passages onto ``version``. Returns {"moved": n, "flagged": n}.
-    Does nothing until ``version`` has finished text, or when it has no parent."""
-    if not version.parent_id:
-        return {"moved": 0, "flagged": 0}
-    run = current_run(version)
+    """Carry the parent version's passages onto ``version``. Returns {"moved": n, "flagged": n} for the first batch;
+    the rest are queued. Does nothing until ``version`` has finished text, or when it has no parent."""
+    counts, last = forward_batch(version, user)
+    if last is not None:
+        from . import recheck
+
+        recheck.enqueue(version.pk, current_run(version).pk, last, recheck.REPLACED)
+    return counts
+
+
+def forward_batch(version: DocumentVersion, user=None, *, after: int = 0) -> tuple[dict, int | None]:
+    """One batch of ``forward``: its counts, and the last passage looked at when there are more."""
+    counts = {"moved": 0, "flagged": 0}
+    run = current_run(version) if version.parent_id else None
     if run is None:
-        return {"moved": 0, "flagged": 0}
+        return counts, None
     # Passages still in use on any earlier version: one left behind by an earlier replacement gets another try.
-    old = (
-        Anchor.objects.filter(version__evidence_item_id=version.evidence_item_id, version__number__lt=version.number)
-        .exclude(carries__version=version)
-        .order_by("id")
+    rows = list(
+        Anchor.objects.filter(version__evidence_item_id=version.evidence_item_id, version__number__lt=version.number,
+                              id__gt=after)
+        .exclude(carries__version=version).select_related("version", "run", "created_by").order_by("id")[:BATCH + 1]
     )
-    old_by_id = {a.id: a for a in old}
-    wanted = _used(set(old_by_id))
-    blocks = list(run.blocks.order_by("order"))
-    moved = flagged = 0
-    for anchor_id in sorted(wanted):
-        anchor = old_by_id[anchor_id]
+    more, rows = len(rows) > BATCH, rows[:BATCH]
+    ids = {a.id for a in rows}
+    movable = _used(ids) if ids else set()
+    wanted = movable | (_used_only_by_review(version, ids) if ids else set())
+    new = Reading(run) if wanted else None
+    old_readings: dict[int, Reading] = {}
+    for anchor in rows:
+        if anchor.id not in wanted:
+            continue
         try:
             with transaction.atomic():
                 if AnchorCarry.objects.select_for_update().filter(old_anchor=anchor, version=version).exists():
                     continue
-                done = _carry_one(anchor, version, run, blocks, user or anchor.created_by)
+                done = _carry_one(anchor, version, new, old_readings, user or anchor.created_by, anchor.id in movable)
         except Exception:  # noqa: BLE001 - leave this passage where it is; the next run tries again
             log.exception("carry: anchor %s onto %s failed", anchor.id, version)
             continue
-        if done.status == AnchorCarry.Status.MOVED:
-            moved += 1
-        else:
-            flagged += 1
-    if moved or flagged:
+        counts["moved" if done.status == AnchorCarry.Status.MOVED else "flagged"] += 1
+    if any(counts.values()):
         from caseorg_core import audit
         from caseorg_core.audit import actions
 
         audit.record(user, actions.EVIDENCE_PASSAGES_CARRIED, target=version.evidence_item,
-                     detail={"version": version.number, "moved": moved, "flagged": flagged},
-                     actor_label="" if user else "System")
-    return {"moved": moved, "flagged": flagged}
+                     detail={"version": version.number, **counts}, actor_label="" if user else "System")
+    return counts, rows[-1].id if more else None
 
 
-def _carry_one(anchor: Anchor, version: DocumentVersion, run: ExtractionRun, blocks, user) -> AnchorCarry:
+def _reading_of(anchor: Anchor, cache: dict[int, Reading]) -> Reading:
+    if anchor.run_id not in cache:
+        if len(cache) >= 3:
+            cache.clear()  # a long document's text is large: keep only a few readings at a time
+        cache[anchor.run_id] = Reading(anchor.run)
+    return cache[anchor.run_id]
+
+
+def _carry_one(anchor: Anchor, version: DocumentVersion, new: Reading, old_readings: dict, user,
+               movable: bool) -> AnchorCarry:
+    status = AnchorCarry.Status
+
+    def left(why):
+        return AnchorCarry.objects.create(old_anchor=anchor, version=version, status=why)
+
     if anchor.kind != Anchor.Kind.TEXT:
-        return AnchorCarry.objects.create(old_anchor=anchor, version=version, status=AnchorCarry.Status.REGION)
-    segments = find(anchor, blocks)
-    new = None
-    if segments is not None:
-        try:
-            new = create_text_anchor(version=version, segments=segments, user=user, run=run)
-        except AnchorError:
-            new = None
-    if new is None:
-        return AnchorCarry.objects.create(old_anchor=anchor, version=version, status=AnchorCarry.Status.NOT_FOUND)
+        return left(status.REGION)
+    match = compare(anchor, new, lambda: _reading_of(anchor, old_readings))
+    if not match.follows:
+        return left(status.SEVERAL if match.candidates else status.NOT_FOUND)
+    if not movable:
+        return left(status.FOUND)
     counts = {}
-    for name, mover in list(_REGISTRY.items()):
-        n = mover.move(anchor, new, version)
-        if n:
-            counts[name] = n
+    with transaction.atomic():
+        try:
+            pinned = create_text_anchor(version=version, segments=match.segments, user=user, run=new.run)
+        except AnchorError:
+            return left(status.NOT_FOUND)
+        for name, mover in list(_REGISTRY.items()):
+            n = mover.move(anchor, pinned, version)
+            if n:
+                counts[name] = n
+        if not counts:  # no case that uses the passage may use the new file: leave no empty copy behind
+            transaction.set_rollback(True)
+    if not counts:
+        return left(status.FOUND)
     return AnchorCarry.objects.create(
-        old_anchor=anchor, version=version, new_anchor=new, status=AnchorCarry.Status.MOVED, moved=counts,
+        old_anchor=anchor, version=version, new_anchor=pinned, status=status.MOVED, moved=counts,
     )
 
 
@@ -244,14 +181,27 @@ def summaries(proceeding, versions) -> dict[int, dict]:
     carries = AnchorCarry.objects.filter(
         version_id__in=targets, version__in=visible, old_anchor__version__in=visible,
     ).select_related("old_anchor__version").order_by("id")
+    from . import review_usage
+
+    settled = review_usage.settled_on(proceeding, {row.old_anchor_id for row in carries})
     grouped = defaultdict(list)
     for row in carries:
-        grouped[row.version_id].append(row)
+        if row.status == AnchorCarry.Status.MOVED or (row.old_anchor_id, row.version_id) not in settled:
+            grouped[row.version_id].append(row)
+    from caseorg_core.transcripts import places
+
+    places.prime([row.old_anchor for rows in grouped.values() for row in rows])
     return {pk: _summary(rows) for pk, rows in grouped.items()}
 
 
 def summary(proceeding, version: DocumentVersion) -> dict | None:
     return summaries(proceeding, [version]).get(version.pk)
+
+
+def _left_words(anchor: Anchor) -> dict:
+    from .services import transcript_words
+
+    return {key: text[:160] for key, text in transcript_words(anchor).items()}
 
 
 def _summary(rows) -> dict:
@@ -264,6 +214,7 @@ def _summary(rows) -> dict:
                 "page": r.old_anchor.page_start,
                 "status": r.status,
                 "quote": (r.old_anchor.quote or r.old_anchor.description)[:160],
+                **_left_words(r.old_anchor),
             }
             for r in rows
             if r.status != AnchorCarry.Status.MOVED
@@ -274,12 +225,19 @@ def _summary(rows) -> dict:
 # ------------------------------------------------------------------ this app's own records
 
 
+def cases_with(version: DocumentVersion):
+    """Ids of the cases that may use ``version``. A record is only moved where its case can still open it."""
+    from . import review_usage
+
+    return [p.pk for p in review_usage.cases_seeing(version)]
+
+
 def _comments_in_use(ids: set[int]) -> set[int]:
     return set(SourceComment.objects.filter(anchor_id__in=ids).values_list("anchor_id", flat=True))
 
 
 def _move_comments(old: Anchor, new: Anchor, version) -> int:
-    return SourceComment.objects.filter(anchor=old).update(anchor=new)
+    return SourceComment.objects.filter(anchor=old, proceeding__in=cases_with(version)).update(anchor=new)
 
 
 def _tags_in_use(ids: set[int]) -> set[int]:
@@ -287,8 +245,19 @@ def _tags_in_use(ids: set[int]) -> set[int]:
 
 
 def _move_tags(old: Anchor, new: Anchor, version) -> int:
-    return AnchorTag.objects.filter(anchor=old).update(anchor=new)
+    return AnchorTag.objects.filter(anchor=old, proceeding__in=cases_with(version)).update(anchor=new)
+
+
+def _flags_in_use(ids: set[int]) -> set[int]:
+    return set(EvidenceFlag.objects.filter(anchor_id__in=ids, importance__isnull=False)
+               .values_list("anchor_id", flat=True))
+
+
+def _move_flags(old: Anchor, new: Anchor, version) -> int:
+    return EvidenceFlag.objects.filter(
+        anchor=old, importance__isnull=False, proceeding__in=cases_with(version)).update(anchor=new)
 
 
 register("comments", in_use=_comments_in_use, move=_move_comments)
 register("tags", in_use=_tags_in_use, move=_move_tags)
+register("passage_flags", in_use=_flags_in_use, move=_move_flags)

@@ -1,5 +1,6 @@
 """Optional PDF previews and explicit, atomic reading publication."""
 
+from copy import deepcopy
 from datetime import timedelta
 from itertools import batched
 
@@ -17,7 +18,7 @@ from caseorg_core.documents.models import DocumentVersion
 from caseorg_core.documents.volumes import VolumeOffline
 from caseorg_core.review import policy
 
-from . import pdf, pdf_review_geometry, pdf_review_runtime as runtime
+from . import pdf, pdf_marks, pdf_review_geometry, pdf_review_runtime as runtime, pdf_scan
 from .models import ExtractionRun, PdfReadingPreview, Rendition, SourceBlock
 from .pdf_review_runtime import ReviewUnavailable
 from .pdf_review_worker import MAX_INPUT, provenance
@@ -49,8 +50,9 @@ def parent_for(version):
 
 
 def can_keep_original(version):
-    return (version.blob.size <= MAX_INPUT and runtime.pack_for("ocr") is not None
-            and not version.extraction_runs.filter(status=ExtractionRun.Status.READY).exists())
+    return (version.blob.size <= MAX_INPUT
+            and not version.extraction_runs.filter(status=ExtractionRun.Status.READY).exists()
+            and any(runtime.pack_for(engine) is not None for engine in ("ocr", "scan")))
 
 
 def _shown_blob(run):
@@ -89,7 +91,8 @@ def submit(actor, proceeding, version, engine, page, run_id, *, retry_id=None):
     DocumentVersion.objects.select_for_update().get(pk=version.pk)
     parent = _check_parent(version, run_id)
     block = _page(parent, page)
-    if engine == "layout" and (not block.words or block.geometry.get("pdf_review", {}).get("lines")):
+    prior = block.geometry.get("pdf_review", {})
+    if engine == "layout" and (not block.words or prior.get("lines") or prior.get("page_level")):
         raise ReviewUnavailable("Layout analysis needs stored word positions. Try alternate OCR for an unreadable page.")
     cutoff = timezone.now() - EXPIRES
     existing = PdfReadingPreview.objects.select_for_update().filter(
@@ -191,6 +194,18 @@ def _run_claimed_preview(preview_id):
             return "skipped"
         output = runtime.infer(preview.engine, data)
         result = pdf_review_geometry.translate(preview.engine, block, output)
+        if preview.engine == "scan":
+            result.update({k: output[k] for k in ("regions", "fields", "tokens", "reader")})
+            result["suggestions"] = [
+                {"line": i, "word": j, "text": token["text"], "kind": token["mark"], "box": token["box"]}
+                for i, row in enumerate(output["tokens"]) for j, token in enumerate(row) if token["mark"]
+            ]
+        if preview.engine in ("ocr", "scan"):
+            result = pdf_review_geometry.retain_reviewed_lines(block, result)
+        if preview.engine == "ocr" and output.get("vision_sha256"):
+            result["vision_sha256"] = output["vision_sha256"]
+            if output.get("note_model"):
+                result["note_model"] = output["note_model"]
         with transaction.atomic():
             current = rows.select_for_update().select_related("actor", "proceeding").first()
             if current is None:
@@ -232,7 +247,62 @@ def _verify(blob):
         raise ReviewUnavailable("The displayed PDF bytes could not be verified.") from None
 
 
-def _publish(version, source, current, *, replacement=None, details, tool_versions):
+def _marked_geometry(stored, text, page, before_edits):
+    # Only edits to the exact stored reading preserve line indexes.
+    if before_edits == text:
+        geometry = pdf_scan.remap_line_edits(stored.copy(), text, page["text"], page["lines"])
+    else:
+        geometry = pdf_review_geometry.remap_marks(stored.copy(), text, page["text"])
+    if "accepted" in page:
+        merged = {}
+        for kind, additions in page["accepted"].items():
+            existing = geometry.get("marks", {}).get(kind, [])
+            merged[kind] = pdf_marks.merge_ranges(existing + additions, page["text"])
+        pdf_scan.check_mark_conflicts(page, merged)
+        geometry.update(marks=merged, marks_version=pdf_marks.MARKS_VERSION)
+    return geometry
+
+
+def _prepare_reading(preview, corrections, transcript, marks, verified_words):
+    page = deepcopy(preview.result)
+    if not runtime.engine_enabled(preview.engine):
+        raise ReviewUnavailable("This PDF review engine is disabled on this installation.")
+    if preview.state != State.READY or (transcript is None and not page.get("promotable")):
+        raise ReviewUnavailable("Review a completed preview with verified positions before promoting it.")
+    before_edits = None
+    if transcript is not None:
+        if preview.engine != "ocr" or corrections is not None:
+            raise ReviewUnavailable("Choose either a page transcript or line corrections.")
+        page = pdf_review_geometry.page_reading(page, transcript)
+    elif corrections is not None:
+        if preview.engine not in ("ocr", "scan"):
+            raise ReviewUnavailable("Corrections require an OCR preview.")
+        before_edits = page["text"]
+        page = pdf_review_geometry.corrected(page, corrections)
+    if preview.engine == "scan":
+        choices = [] if marks is None else marks
+        page["accepted"] = pdf_scan.apply_marks(page, choices)
+        page["selected"] = {kind: [i for i in choices if page["suggestions"][i]["kind"] == kind]
+                            for kind in page["accepted"]}
+        # Keep precise boxes where token alignment survives the correction.
+        page["words"] = pdf_scan.word_boxes(page, verified_words)
+        page["regions"] = pdf_scan.reviewed_regions(page)
+    elif marks is not None or verified_words is not None:
+        raise ReviewUnavailable("Choose marks and word positions on a scan preview.")
+    return page, before_edits
+
+
+def preview_marks(preview, *, corrections=None, transcript=None, marks=None, verified_words=None):
+    """Run the publication checks for markings without creating a reading or modifying the draft."""
+    parent = inspect(preview)
+    block = _page(parent, preview.page)
+    page, before_edits = _prepare_reading(preview, corrections, transcript, marks, verified_words)
+    geometry = _marked_geometry(block.geometry, block.text, page, before_edits)
+    inspect(preview)
+    return {"text": page["text"], "marks": geometry.get("marks", {})}
+
+
+def _publish(version, source, current, *, replacement=None, before_edits=None, details, tool_versions):
     runs = version.extraction_runs
     if runs.filter(status__in=[ExtractionRun.Status.PENDING, ExtractionRun.Status.RUNNING]).exists():
         raise ReadingChanged("Wait for the current extraction to finish before changing the reading.")
@@ -247,7 +317,7 @@ def _publish(version, source, current, *, replacement=None, details, tool_versio
         _verify(blob)
     now = timezone.now()
     ocr_pages = set(source.ocr_pages)
-    if replacement and replacement.engine == "ocr":
+    if replacement and replacement.engine in ("ocr", "scan"):
         ocr_pages.add(replacement.page)
     result = runs.create(
         generation=(runs.aggregate(last=Max("generation"))["last"] or 0) + 1, profile=REVIEW_PROFILE,
@@ -261,11 +331,12 @@ def _publish(version, source, current, *, replacement=None, details, tool_versio
         for values in batch:
             if replacement and values["page"] == replacement.page:
                 page = replacement.result
+                geometry = _marked_geometry(values["geometry"], values["text"], page, before_edits)
                 values.update(text=page["text"], search_text=pdf.normalize_for_search(page["text"]), words=page["words"])
-                geometry = values["geometry"].copy()
-                geometry["pdf_review"] = {key: page[key] for key in ("lines", "regions") if key in page}
+                fields_to_keep = ("lines", "regions", "page_level", "reviewed_from")
+                geometry["pdf_review"] = {key: page[key] for key in fields_to_keep if key in page}
                 values["geometry"] = geometry
-                if replacement.engine == "ocr":
+                if replacement.engine in ("ocr", "scan"):
                     values["origin"] = SourceBlock.Origin.OCR
             fresh.append(SourceBlock(run=result, **values))
         SourceBlock.objects.bulk_create(fresh)
@@ -273,24 +344,30 @@ def _publish(version, source, current, *, replacement=None, details, tool_versio
 
 
 @transaction.atomic
-def promote(preview):
+def promote(preview, *, corrections=None, transcript=None, marks=None, verified_words=None):
     version_id = preview.parent.version_id
     version = DocumentVersion.objects.select_for_update().get(pk=version_id)
     current = PdfReadingPreview.objects.select_for_update().filter(pk=preview.pk).first()
     if current is None or current.created_at <= timezone.now() - EXPIRES:
         raise ReadingChanged("This PDF review is no longer available.")
     parent = inspect(current)
-    if not runtime.engine_enabled(current.engine):
-        raise ReviewUnavailable("This PDF review engine is disabled on this installation.")
-    if current.state != State.READY or not current.result.get("promotable"):
-        raise ReviewUnavailable("Review a completed preview with verified positions before promoting it.")
+    current.result, before_edits = _prepare_reading(current, corrections, transcript, marks, verified_words)
     details = {**parent.details, "pdf_review": {"engine": current.engine, "page": current.page,
                                                "parent_generation": parent.generation,
                                                "display_hash": current.source_hash}}
+    corrected_count = sum("reviewed_from" in line for line in current.result.get("lines", []))
+    if current.result.get("page_level"):
+        details["pdf_review"].update(page_level=True, edited="reviewed_from" in current.result)
+    if corrected_count:
+        details["pdf_review"]["corrected_lines"] = corrected_count
     if parent.status == ExtractionRun.Status.NEEDS_REVIEW:
         details["pdf_review_baseline"] = parent.generation
-    result = _publish(version, parent, parent, replacement=current, details=details,
-                      tool_versions={**parent.tool_versions, **provenance(current.engine)})
+    versions = ({"vision_ocr": current.result["vision_sha256"]} if current.result.get("vision_sha256")
+                else current.result["reader"] if current.engine == "scan" else provenance(current.engine))
+    if current.result.get("note_model"):
+        versions["note_model"] = current.result["note_model"]
+    result = _publish(version, parent, parent, replacement=current, before_edits=before_edits, details=details,
+                      tool_versions={**parent.tool_versions, **versions})
     check_access(current.actor, current.proceeding, version)
     _logged(current.actor, actions.PDF_REVIEW_PROMOTED, version, current.proceeding, engine=current.engine,
             page=current.page, generation=result.generation)

@@ -68,6 +68,19 @@ class RangeMeaning(models.TextChoices):
     BETWEEN = "between", "Happened at some point between start and end"
 
 
+class DateQualifier(models.TextChoices):
+    """How exact the stated date is. "before" sorts just ahead of its date, "after" just behind it."""
+
+    ON = "on", "On"
+    ABOUT = "about", "About"
+    BEFORE = "before", "Before"
+    AFTER = "after", "After"
+
+
+QUALIFIED = (DateQualifier.ABOUT, DateQualifier.BEFORE, DateQualifier.AFTER)
+QUALIFIER_RANK = {DateQualifier.BEFORE: 0, DateQualifier.ON: 1, DateQualifier.ABOUT: 1, DateQualifier.AFTER: 2}
+
+
 class DatedMixin(models.Model):
     precision = models.CharField(max_length=8, choices=Precision.choices, default=Precision.DAY)
     date_start = models.DateField(null=True, blank=True)
@@ -79,9 +92,23 @@ class DatedMixin(models.Model):
     time = models.TimeField(null=True, blank=True, help_text="Time of day, only for day precision and when recorded")
     timezone = models.CharField(max_length=64, blank=True, help_text="IANA zone of the time as recorded, e.g. America/Vancouver")
     date_text = models.CharField(max_length=200, blank=True, help_text="The date exactly as the source words it")
+    date_qualifier = models.CharField(
+        max_length=8, choices=DateQualifier.choices, default=DateQualifier.ON, db_default=DateQualifier.ON,
+        help_text="On, about, before or after the date; only for a single date",
+    )
+    manual_order = models.IntegerField(
+        null=True, blank=True, help_text="Where an undated row sits among the undated rows (lower first)",
+    )
 
     class Meta:
         abstract = True
+
+    @property
+    def time_label(self) -> str | None:
+        if self.time is None:
+            return None
+        timespec = "auto" if self.time.second or self.time.microsecond else "minutes"
+        return self.time.isoformat(timespec=timespec)
 
     @property
     def date_label(self) -> str:
@@ -89,10 +116,12 @@ class DatedMixin(models.Model):
         if self.date_end and self.date_end != self.date_start and self.range_meaning == RangeMeaning.BETWEEN:
             label = (f"Between {format_date(self.date_start, self.precision)}"
                      f" and {format_date(self.date_end, self.precision)}")
-        if self.time and self.precision == Precision.DAY:
-            label += f", {self.time.strftime('%H:%M')}"
+        if self.time is not None and self.precision == Precision.DAY:
+            label += f", {self.time_label}"
             if self.timezone:
                 label += f" ({self.timezone})"
+        if self.date_start and not self.date_end and self.date_qualifier in QUALIFIED:
+            label = f"{self.date_qualifier} {label}"
         return label
 
 
@@ -104,6 +133,14 @@ class Event(DatedMixin):
     description = models.TextField(help_text="Neutral description of what happened")
     kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.CORE)
     is_synthetic = models.BooleanField(default=False)
+    notes = models.TextField(blank=True, default="", db_default="", help_text="Working notes on the event")
+    archived_at = models.DateTimeField(
+        null=True, blank=True, help_text="Archived events are kept, hidden from the list, and can be restored",
+    )
+    merged_into = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="merged_from",
+        help_text="The event this one was merged into; Undo restores it",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -138,6 +175,19 @@ class EventLink(models.Model):
     class Meta:
         ordering = ["proceeding", "event"]
         constraints = [models.UniqueConstraint(fields=["event", "proceeding"], name="uniq_event_proceeding")]
+
+
+class EventTag(models.Model):
+    """A free descriptive tag on an event, reusing the evidence tags (``review.Tag``). Not a dispute or issue."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="event_tags")
+    tag = models.ForeignKey("review.Tag", on_delete=models.PROTECT, related_name="event_tags")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["event", "tag__name", "id"]
+        constraints = [models.UniqueConstraint(fields=["event", "tag"], name="uniq_event_tag")]
 
 
 class ClaimEvent(models.Model):

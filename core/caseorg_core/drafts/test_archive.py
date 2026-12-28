@@ -112,7 +112,7 @@ def test_archive_is_scoped_to_the_proceeding(client):
 
 
 def test_read_only_note_cannot_be_archived(client, user):
-    anchor = services.ensure_block_anchor(block=block("EV-0042", 5), quote=SENTENCE, user=user)
+    anchor = services.ensure_block_anchor(block=block("EV-0042", 5, proceeding="C2"), quote=SENTENCE, user=user)
     doc = client.post(
         "/api/proceedings/C2/drafts/from-source", {"anchor_ids": [anchor.id], "format": "markdown"}, format="json"
     ).json()

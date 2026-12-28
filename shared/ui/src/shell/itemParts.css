@@ -1,0 +1,76 @@
+/* The top of a details panel and rows edited in place (itemParts.tsx). */
+.item-top {
+  display: grid;
+  gap: 8px;
+  padding: 14px var(--inspector-gutter, 16px) 12px;
+  overflow-wrap: anywhere;
+}
+
+.item-top h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.item-top-line,
+.item-top-status,
+.item-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.item-top-meta {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.item-top-actions {
+  margin-top: 4px;
+}
+
+.item-top-actions > .ant-btn {
+  flex: 1 1 auto;
+}
+
+/* Reads as text until pointed at or focused. */
+.edit-prop {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 16px);
+  min-height: 28px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  line-height: 20px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.edit-prop:hover {
+  background: var(--c-hover);
+}
+
+.edit-prop:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.edit-prop.is-empty {
+  color: var(--c-text-3);
+}
+
+.edit-prop-note {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}

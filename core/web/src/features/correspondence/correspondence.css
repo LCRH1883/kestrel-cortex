@@ -1,89 +1,263 @@
-/* Correspondence workbench: filters + message list (left), message (centre),
-   thread / details / review (right). Built on shared/shell; no cards. */
+/* Correspondence: one table of everything in the case; with an item open, its thread and the list (left), the item
+   (centre), its parts (right). Built on the shared shell; no cards. */
 
-/* ------------------------------------------------------------ left: filters */
+/* ------------------------------------------------------------ list screen */
 
-.corr-filters {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  row-gap: 6px;
+.corr-listview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
-.corr-filters > label {
-  font-size: 12px;
-  line-height: 16px;
+.corr-listbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.corr-table-wrap {
+  container-type: inline-size;
+}
+
+.corr-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.corr-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 36px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-centre);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-2);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.corr-table td {
+  box-sizing: border-box;
+  height: 50px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: middle;
+}
+
+.corr-table :is(th, td):first-child { padding-left: 20px; }
+.corr-table :is(th, td):last-child { padding-right: 20px; }
+
+.corr-table tbody tr {
+  cursor: pointer;
+}
+
+.corr-table tbody tr:is(:hover, :focus-within) {
+  background: var(--c-row-hover);
+}
+
+.corr-table col.cc-way { width: 128px; }
+.corr-table col.cc-who { width: 22%; }
+.corr-table col.cc-n { width: 52px; }
+.corr-table col.cc-date { width: 116px; }
+.corr-table col.cc-label { width: 116px; }
+
+.corr-table td.cc-n {
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.corr-table .cc-date {
+  white-space: nowrap;
+}
+
+.corr-narrow {
+  display: none;
+}
+
+/* Narrow: counts step aside first, then direction and sender move under the subject. */
+@container (max-width: 900px) {
+  .corr-table .cc-n { display: none; }
+}
+
+@container (max-width: 680px) {
+  .corr-table :is(.cc-way, .cc-who) { display: none; }
+  .corr-table .corr-narrow { display: inline; }
+  .corr-table :is(th, td):nth-child(3) { padding-left: 20px; }
+}
+
+.corr-cut {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corr-table td.cc-who {
+  font-weight: 500;
+}
+
+.corr-subject-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.corr-subject-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.corr-subject-cell > :is(.chip, .status-chip) {
+  flex: none;
+}
+
+.corr-open {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.corr-open:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.corr-second {
+  font-size: 13px;
+  line-height: 18px;
   color: var(--c-text-2);
 }
 
-.corr-filters > .corr-span {
-  grid-column: 1 / -1;
+.corr-second:empty {
+  display: none;
 }
 
-/* ------------------------------------------------------------ left: list */
+/* On a phone leave the full line for the subject. Keep the same sorting
+   controls, row order, date and document link. */
+@container (max-width: 480px) {
+  .corr-table colgroup { display: none; }
+  .corr-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .corr-table thead tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .corr-table th {
+    display: flex;
+    align-items: center;
+    position: static;
+  }
+  .corr-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .corr-table td {
+    min-width: 0;
+    height: auto;
+    border-bottom: 0;
+  }
+  .corr-table td:nth-child(3) {
+    grid-column: 1 / -1;
+    padding: 8px 16px 0;
+  }
+  .corr-table td.cc-date, .corr-table td.cc-label {
+    padding: 3px 16px 8px;
+    font-size: 13px;
+    color: var(--c-text-2);
+  }
+  .corr-table .corr-subject-cell {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .corr-table .corr-subject-text { flex-basis: 100%; }
+  .corr-table .corr-open {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.corr-way {
+  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-2);
+}
+
+.corr-way--draft .anticon,
+.corr-way--draft svg { color: var(--c-warn); }
+.corr-way--outgoing .anticon,
+.corr-way--outgoing svg { color: var(--c-accent); }
+
+.corr-more,
+.corr-none {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 20px;
+}
+
+.corr-none {
+  color: var(--c-text-2);
+}
+
+.corr-wait {
+  display: block;
+  margin: 16px;
+}
+
+/* ------------------------------------------------------------ left: thread and list */
 
 .corr-list {
-  margin: 0 -12px -12px;
-  outline: none;
+  margin: 0 calc(-1 * var(--inspector-gutter, 12px));
 }
 
 .corr-list .lr-title {
   font-weight: 500;
 }
 
+.corr-list .corr-way {
+  vertical-align: -2px;
+  margin-inline-end: 2px;
+}
+
 .corr-list .lr-secondary {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
 }
 
-.corr-subject {
+.corr-side-subject {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--c-text);
+}
+
+.corr-side-pad {
+  padding: 8px 16px;
   font-size: 13px;
-}
-
-.corr-extra {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.corr-empty {
-  padding: 8px 12px;
-}
-
-/* Status dots: colour plus text, never colour alone. */
-.dot.warn {
-  background: #d29922;
-}
-
-.dot.error {
-  background: #c0392b;
-}
-
-.dot.ok {
-  background: #2e7d4f;
+  color: var(--c-text-2);
 }
 
 /* ------------------------------------------------------------ centre */
-
-.corr-subject-title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .corr-scroll {
   flex: 1;
@@ -91,42 +265,71 @@
   overflow: auto;
 }
 
-.corr-head {
-  padding: 8px 16px 8px;
-  display: grid;
-  gap: 6px;
+.corr-pad {
+  padding: 16px 28px;
 }
 
-.corr-head .props dd .muted {
-  font-size: 12px;
+.corr-notice {
+  margin: 16px;
+}
+
+.corr-head {
+  padding: 16px 28px 8px;
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.corr-head .ps {
+  margin: 0 -8px;
+  border: 0;
 }
 
 .corr-person {
-  display: inline-block;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
   margin-right: 12px;
 }
 
-.corr-centre-section {
-  border-top: 1px solid var(--c-line);
+.corr-address {
+  color: var(--c-text-2);
+}
+
+/* A quiet fact beside or under a value. */
+.corr-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.corr-inline-link.ant-btn {
+  height: auto;
+  padding: 0;
+}
+
+.corr-centre-section .ps {
+  border: 0;
 }
 
 .corr-centre-section .ps-head {
-  padding-left: 8px;
+  padding-left: 20px;
 }
 
 .corr-centre-section .ps-body {
-  padding: 0 16px 12px;
+  padding: 0 28px 20px;
 }
 
 .corr-body {
-  padding: 12px 16px 16px;
-  border-top: 1px solid var(--c-line);
+  padding: 20px 28px;
 }
 
 .corr-body-text {
   max-width: 75ch;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 15px;
+  line-height: 25px;
 }
 
 .corr-block {
@@ -136,59 +339,59 @@
 }
 
 .corr-block[data-segment="quote"] {
+  margin: 12px 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--c-line-strong);
   color: var(--c-text-2);
-  border-left: 2px solid var(--c-line-strong);
-  padding-left: 10px;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .corr-block[data-segment="signature"] {
   color: var(--c-text-2);
-  font-size: 13px;
 }
 
-.corr-html-note {
-  margin: 0 0 8px;
-  font-size: 12px;
+.corr-quote-toggle.ant-btn {
+  padding-left: 0;
 }
 
+.corr-none-inline {
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+/* The email's own page is white in both themes, as its sender drew it. */
 .corr-html {
   display: block;
   width: 100%;
   height: 520px;
+  margin-top: 8px;
   border: 1px solid var(--c-line);
-  background: #fff;
+  color-scheme: light;
+  background: Canvas;
 }
 
-/* Attachment rows: icon · label · filename · size · status · Open */
+/* Attachment rows: format · label · filename · reading state · Open · ⋯ */
 .corr-att {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 2px 0;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-line);
 }
 
-.corr-att + .corr-att {
+.corr-att:first-of-type {
   border-top: 1px solid var(--c-line);
 }
 
 .corr-att-name {
-  flex: 1;
+  flex: 1 1 140px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.corr-att .ant-tag {
-  margin-inline-end: 0;
 }
 
 /* ------------------------------------------------------------ right */
-
-.corr-thread {
-  padding: 4px 0 8px;
-}
 
 .corr-thread .lr-title {
   font-weight: 500;
@@ -199,44 +402,71 @@
   overflow-wrap: anywhere;
 }
 
-.corr-side-pad {
-  padding: 8px 12px 12px;
-}
+.corr-depth-1 { padding-left: 20px; }
+.corr-depth-2 { padding-left: 32px; }
+.corr-depth-3 { padding-left: 44px; }
+.corr-depth-4 { padding-left: 56px; }
+.corr-part.corr-depth-1 { padding-left: 12px; }
+.corr-part.corr-depth-2 { padding-left: 24px; }
+.corr-part.corr-depth-3 { padding-left: 36px; }
+.corr-part.corr-depth-4 { padding-left: 48px; }
 
-.corr-occ + .corr-occ {
-  border-top: 1px solid var(--c-line);
-  padding-top: 6px;
-  margin-top: 6px;
-}
-
+.corr-missing,
 .corr-part {
   padding-top: 2px;
   padding-bottom: 2px;
 }
 
+.corr-break {
+  word-break: break-all;
+}
+
+.corr-occ + .corr-occ {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--c-line);
+}
+
 .corr-part-meta {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
 .corr-raw {
   margin: 0;
+  max-height: 360px;
+  overflow: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   white-space: pre-wrap;
   word-break: break-all;
-  max-height: 360px;
-  overflow: auto;
 }
 
 .corr-defect + .corr-defect {
   margin-top: 6px;
 }
 
-/* Import modal: a compact drop zone instead of a tall card-like target. */
-.corr-dragger .ant-upload-drag .ant-upload-btn,
-.corr-dragger.ant-upload-wrapper .ant-upload-drag .ant-upload {
-  padding: 12px;
+.corr-form-alert {
+  margin-top: 8px;
+}
+
+/* Place in a binder (PlaceFamilyModal). */
+.place-alert {
+  margin-bottom: 12px;
+}
+.place-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.place-grid--note {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.place-grid .ant-input-number {
+  width: 100%;
+}
+.corr-history-button.ant-btn {
+  margin-bottom: 8px;
 }

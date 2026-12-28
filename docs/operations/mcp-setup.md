@@ -15,6 +15,13 @@ The settings screen also shows the HTTP endpoint for this installation. The exam
 use the development web server at `http://127.0.0.1:5173/mcp`. Use the displayed URL if
 your installation has a different address.
 
+**Add to my Claude Code, Codex or Gemini** on the same screen gives ready commands for a `hosted_ai` token over HTTP.
+They name the `CASEORG_MCP_TOKEN` environment variable and never contain the token. The desktop app
+remembers its last port (`last-port` in its data folder) and uses it again at the next start, so the address normally
+stays the same. If another program has taken the port, the app picks a free one and remembers that. An agent that cannot
+connect while the app is open then has the old address: remove its entry and add it again with the command shown.
+Remove the old entry even if you no longer use the agent, because it would send its token to whatever now has that port.
+
 ### Choosing `destination`: `local_ai` vs `hosted_ai`
 
 Every MCP token declares its **recipient profile** explicitly:
@@ -41,6 +48,19 @@ Every tool is scoped to the token's proceeding, uses opaque references, and retu
 5. `resolve_binder_location` — Forward/reverse binder leaf and exhibit label lookup.
 6. `list_authority_pinpoints` — Legal authorities and paragraph/page pinpoints.
 7. `propose_snippet` — Submit a snippet with source anchors for review.
+
+`list_binder_sections` `{edition_id?}` lists the binders, or one edition's documents in order; a document the
+destination may not receive keeps its place as `withheld`, without its name. `propose_binder_order`
+`{edition_id, order, tabs?, rationale}` suggests another order for them; accepting it makes a new draft edition.
+
+`list_rows_to_order` `{list, offset?}` gives the rows of the `evidence` list or the `chronology`, 200 at a time; a
+document the destination may not receive, or an event resting on one, is `withheld`, without its name.
+`propose_list_order` `{list, title, order, rationale}` suggests an order for them. Accepting it saves a view with that
+order for the person who accepted it; no record is changed.
+
+`propose_translation` `{label, version?, page?, language, text, rationale?}` suggests a translation of one page, or of
+a whole short document when `page` is left out. Once accepted it is shown beside the original in the reader. A document
+the destination may not receive is refused, and so are chats, which have translations of their own.
 
 The other case proposal tools are `propose_claim`, `propose_position`, `propose_argument`,
 `propose_evidence_use`, `propose_comment`, `propose_tag` and `propose_draft`. The app queues
@@ -79,7 +99,7 @@ Destination filtering: anything resting on a source the token's destination may 
 - **Loopback guard in desktop mode:** When `CASEORG_EDITION=desktop` (or `CASEORG_TARGET=desktop`), `/mcp` accepts requests only from loopback (`127.0.0.1` / `::1`) unless `MCP_HTTP_ALLOW_REMOTE=1` is explicitly set. In server mode behind Nginx (`apps/legal/server/nginx.conf`), remote clients are allowed over HTTPS.
 - **Proceeding scope:** If the token is pinned to a proceeding, all tool calls run in that proceeding. For an unpinned token, pass `proceeding` in tool arguments or as `?proceeding=<CODE>` / `X-Caseorg-Proceeding: <CODE>`.
 - **Sandboxed managed agent runs (external HTTP MCP bridge):** Managed CLI runs (`Claude Code`, `Codex CLI`, `Gemini CLI`) launched via `ai/services/agent_runner.py` inside the Linux Landlock sandbox connect to `/mcp` from outside the sandbox using `AGENT_MCP_URL` (default `http://127.0.0.1:8000/mcp`, `http://app:8000/mcp` in Docker Compose). A short-lived per-run `McpToken` is minted inside the worker immediately before process spawn, passed strictly via child environment variable `CASEORG_MCP_TOKEN` (never in argv, database rows, or the Django Q ORM queue), and revoked immediately in `finally:` alongside per-run scratch/config cleanup. The sandboxed process never inherits Django settings, DB credentials, `VAULT_DIR`, or `BACKUP_DIR`.
-- **Per-run privilege overrides:** A managed run may optionally attach an explicit, append-only `AgentPrivilegeOverride` naming specific granted, non-sealed items/versions in the run's proceeding with a written reason. Only the single per-run `McpToken` linked to that override can read those privileged items under `hosted_ai`; sealed and ungranted items are always refused.
+- **Per-run privilege overrides:** no longer available. Older `AgentPrivilegeOverride` records stay in the audit history and give no access: a `hosted_ai` token never reads items marked not for court, restricted or sealed.
 
 ### Streamable HTTP Client Configuration (Claude Code `.mcp.json`)
 
@@ -192,13 +212,18 @@ When Cortex Case starts Claude Code, Codex CLI or Gemini CLI itself (Settings �
 - **Their folder.** Homes, sign-ins, caches and scratch live in `AGENT_DATA_DIR` (`/agent-data`), never in the vault,
   backups or an evidence drive; agents refuse to start otherwise. See [running.md](running.md).
 - **In-app installation and isolated sign-in.** From **Settings › AI agents**, you can download, update, or remove
-  Cortex Case's own standalone copies of **Codex CLI** and **Claude Code** (SHA-256 verified into
+  Cortex Case's own standalone copies of **Codex CLI**, **Claude Code** and **Gemini CLI** (SHA-256 verified into
   `AGENT_DATA_DIR/<agent>/versions/`). They stay separate from any copy already installed on the machine. Sign-in
   uses `AGENT_DATA_DIR/<agent>/home` (`CLAUDE_CONFIG_DIR` for Claude Code; `CODEX_HOME` with file-based credentials
   for Codex CLI) so credentials stay isolated from personal host profiles.
+- **Gemini CLI** comes at the one version each app release was tested with, together with its own Node.js
+  (`ai/services/gemini_cli.py`, `managed_node.py`; from `registry.npmjs.org` and `nodejs.org`, checked against
+  SHA-256 values in the code before unpacking). npm is not installed or run. **Update to v…** appears when a new app
+  release brings another version. It works with an API key only: Google ended personal Google-account sign-in for it
+  on 2026-06-18. A copy you installed yourself is used when there is none in the app.
 - **Case tools only** (the default): no shell and no file tools. Built-in tools are switched off by each CLI's own
   settings (Claude Code `--tools ""`; Codex `--sandbox read-only` and `features.shell_tool=false`; Gemini a per-run
-  system settings file that excludes the shell and file tools), and the process runs inside a Linux Landlock
+  settings file whose list of allowed tools holds only the case tools), and the process runs inside a Linux Landlock
   sandbox (`ai/services/landlock_exec.py`) or, on macOS, a `/usr/bin/sandbox-exec` Seatbelt profile that denies
   reads of the vault, backups, evidence drives, and personal host agent folders (`~/.codex`, `~/.claude`, `~/.gemini`)
   and restricts writes to the agent's own home, cache, temp, and scratch folders.

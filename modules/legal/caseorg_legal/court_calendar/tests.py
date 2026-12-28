@@ -59,7 +59,7 @@ def proceeding():
         label="Smith v. Jones",
         court="Supreme Court of British Columbia",
         registry="Vancouver",
-        court_file_number="S-000006",
+        court_file_number="S-240100",
     )
 
 

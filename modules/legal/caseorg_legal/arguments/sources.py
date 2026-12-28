@@ -58,7 +58,7 @@ class SourceScope:
     def use_visible(self, use) -> bool:
         """A use of this proceeding must itself still be permitted; another
         proceeding's use is only usable here if its passage is visible here."""
-        if use is None:
+        if use is None or use.review_status == use.ReviewStatus.CONFLICT:
             return False
         if use.proceeding_id == self.proceeding.id:
             return use.id in self.use_ids

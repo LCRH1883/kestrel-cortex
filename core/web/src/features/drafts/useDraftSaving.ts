@@ -30,6 +30,7 @@ export function useDraftSaving<Body>(code: string, initial: DraftDetail, options
       options.onSaved(draft);
       void queryClient.invalidateQueries({ queryKey: ["drafts", code] });
       void queryClient.invalidateQueries({ queryKey: ["draft-revisions", code, id] });
+      void queryClient.invalidateQueries({ queryKey: ["notes", code] });
     },
   }));
 
@@ -56,6 +57,7 @@ export function useDraftSaving<Body>(code: string, initial: DraftDetail, options
     try {
       const copy = await draftsApi.copyRevision(code, id, number);
       void queryClient.invalidateQueries({ queryKey: ["drafts", code] });
+      void queryClient.invalidateQueries({ queryKey: ["notes", code] });
       if (!saving.active) return;
       message.success(`Saved as a separate ${word ? "draft" : "note"}: ${copy.title}`);
       if (saving.canLeaveAfterCopy(source === "conflict" ? number : undefined)) {

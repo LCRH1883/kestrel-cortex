@@ -1,8 +1,10 @@
+import { ArrowDownOutlined, ArrowUpOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Space } from "antd";
-import { Link } from "react-router-dom";
+import { App as AntApp, Button } from "antd";
+import { RefLink } from "@caseorg/ui/links/RefLink";
 import { ApiError } from "@caseorg/api-client/api";
 import { PanelSection } from "@caseorg/ui/shell/parts";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { caseRolesApi } from "../people/api";
 import { refreshCase } from "../refresh";
 import { partiesApi, type CaseParty } from "./api";
@@ -16,19 +18,19 @@ export function PartyLawyers({ code, partyId }: { code: string; partyId: number 
   return (
     <PanelSection title="Lawyers" count={mine.length || undefined}>
       {mine.length === 0 ? (
-        <p className="case-missing" style={{ margin: 0 }}>
-          No lawyer recorded for this party. Add one in the <Link to={`/c/${encodeURIComponent(code)}/case/lawyers`}>Lawyers</Link> section.
+        <p className="muted">
+          No lawyer recorded for this party. Add one in the <RefLink to={`/c/${encodeURIComponent(code)}/case/lawyers`}>Lawyers</RefLink> section.
         </p>
       ) : (
-        <ul className="case-refs">
+        <ul className="case-lines">
           {mine.map((r) => (
             <li key={r.id}>
-              <Link to={`/c/${encodeURIComponent(code)}/case/lawyers?entry=${r.id}`}>{r.person.name}</Link>
+              <RefLink to={`/c/${encodeURIComponent(code)}/case/lawyers?entry=${r.id}`}>{r.person.name}</RefLink>
               {r.firm && `, ${r.firm.name}`}
-              <span className="case-missing">
+              <span className="muted">
                 {" · "}
                 {r.is_current ? "acting now" : "no longer acting"}
-                {(r.valid_from || r.valid_to) && ` · ${r.valid_from ?? "…"} to ${r.valid_to ?? "now"}`}
+                {(r.valid_from || r.valid_to) && ` · ${r.valid_from ? formatDate(r.valid_from) : "…"} to ${r.valid_to ? formatDate(r.valid_to) : "now"}`}
               </span>
             </li>
           ))}
@@ -61,17 +63,15 @@ export function PartyOrder({ code, party, parties }: { code: string; party: Case
   if (party.status === "removed" || same.length < 2 || at < 0) return null;
   return (
     <PanelSection title="Order in the title">
-      <p className="case-missing" style={{ margin: "0 0 6px" }}>
-        {at + 1} of {same.length} {party.role_label.toLowerCase()} parties.
-      </p>
-      <Space>
-        <Button size="small" disabled={at === 0} loading={move.isPending} onClick={() => move.mutate(-1)}>
+      <div className="case-order">
+        <span className="muted">{at + 1} of {same.length} {party.role_label.toLowerCase()} parties</span>
+        <Button size="small" icon={<ArrowUpOutlined aria-hidden />} disabled={at === 0} loading={move.isPending} onClick={() => move.mutate(-1)}>
           Move up
         </Button>
-        <Button size="small" disabled={at === same.length - 1} loading={move.isPending} onClick={() => move.mutate(1)}>
+        <Button size="small" icon={<ArrowDownOutlined aria-hidden />} disabled={at === same.length - 1} loading={move.isPending} onClick={() => move.mutate(1)}>
           Move down
         </Button>
-      </Space>
+      </div>
     </PanelSection>
   );
 }

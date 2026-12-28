@@ -1,7 +1,8 @@
 import {
+  Background,
+  BackgroundVariant,
   BaseEdge,
   ConnectionMode,
-  Controls,
   EdgeLabelRenderer,
   getSmoothStepPath,
   MarkerType,
@@ -17,7 +18,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { LayoutDirection } from "./api";
 import { layoutProof, nodeSize, type LayoutMode } from "./layout";
 import { edgeLine, edgeText, nodeFacts, PROOF_NODE_TYPES, type ProofFlowNode, type ProofNodeData } from "./nodes";
@@ -27,6 +28,8 @@ import "./proof.css";
 
 export interface ProofCanvasHandle {
   fit: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
   relayout: () => void;
   /** Every node's current top-left position; pinned = held by hand or by the saved view. */
   positions: () => { node_id: string; x: number; y: number; pinned: boolean }[];
@@ -182,7 +185,7 @@ const Inner = forwardRef<ProofCanvasHandle, Props>(function Inner(
           target: e.target,
           type: "proof",
           selected: e.id === selected,
-          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "var(--pf-edge-colour)" },
+          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: line.className === "pf-e-chal" ? "var(--c-contradicts)" : line.className === "pf-e-concl" ? "var(--c-text)" : "var(--pf-edge-colour)" },
           data: { edge: e, text: edgeText(e), dash: line.dash, width: line.width, lineClass: line.className, related: related.has(e.id) },
           ariaLabel: `${edgeText(e)}, from ${e.source} to ${e.target}`,
         };
@@ -211,6 +214,8 @@ const Inner = forwardRef<ProofCanvasHandle, Props>(function Inner(
 
   useImperativeHandle(ref, () => ({
     fit: () => flow.fitView({ padding: 0.12, maxZoom: 1.1, duration: 200 }),
+    zoomIn: () => flow.zoomIn({ duration: 150 }),
+    zoomOut: () => flow.zoomOut({ duration: 150 }),
     relayout: () => setTick((t) => t + 1),
     positions: () =>
       flow.getNodes().map((n) => ({
@@ -225,8 +230,16 @@ const Inner = forwardRef<ProofCanvasHandle, Props>(function Inner(
     if (c.source && c.target) onConnectRequest({ source: c.source, target: c.target });
   };
 
+  // Enter or Space on a focused box or line shows its details, as a click does.
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const el = e.target as HTMLElement;
+    if ((e.key !== "Enter" && e.key !== " ") || !el.matches?.(".react-flow__node, .react-flow__edge")) return;
+    e.preventDefault();
+    if (el.dataset.id) onSelect(el.dataset.id);
+  };
+
   return (
-    <div className="pf-canvas" role="group" aria-label={summary} data-layout={laidOut ? "ready" : "pending"}>
+    <div className="pf-canvas" role="group" aria-label={summary} data-layout={laidOut ? "ready" : "pending"} onKeyDown={onKeyDown}>
       <ReactFlow<ProofFlowNode, ProofFlowEdge>
         nodes={rfNodes}
         edges={rfEdges}
@@ -247,6 +260,7 @@ const Inner = forwardRef<ProofCanvasHandle, Props>(function Inner(
         onNodeDragStop={(_, n) => onMove(n.id, { x: Math.round(n.position.x * 10) / 10, y: Math.round(n.position.y * 10) / 10 })}
         onConnect={onConnect}
         connectionMode={ConnectionMode.Loose}
+        attributionPosition="top-right"
         isValidConnection={() => true}
         edgesReconnectable={false}
         nodesConnectable
@@ -258,7 +272,7 @@ const Inner = forwardRef<ProofCanvasHandle, Props>(function Inner(
         minZoom={0.1}
         maxZoom={2}
       >
-        <Controls showInteractive={false} position="bottom-right" />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
       </ReactFlow>
       {menu?.menu}
     </div>

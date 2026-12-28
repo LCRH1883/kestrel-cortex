@@ -1,7 +1,7 @@
 # Independent lifecycle. Only this service controls the Docker daemon.
 services:
   updates:
-    image: cortex-case/updater:0.9.26
+    image: cortex-case/updater:0.18.0
     restart: unless-stopped
     network_mode: none
     environment:

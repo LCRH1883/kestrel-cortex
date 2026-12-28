@@ -1,6 +1,7 @@
 """Core platform AppConfig. Keeps label='core' so existing DB tables and migrations stay unchanged."""
 
 import importlib
+import multiprocessing
 import os
 import signal
 import sys
@@ -122,23 +123,22 @@ def _start_worker_parent_watchdog() -> None:
     if ppid <= 1:
         return
     _WORKER_WATCHDOG_STARTED = True
+    from . import processes
+
+    if multiprocessing.parent_process() is None:  # the worker's own processes inherit it
+        processes.end_helpers_with_this_process()
 
     def _watch() -> None:
         while True:
             time.sleep(2.0)
-            try:
-                os.kill(ppid, 0)
-            except ProcessLookupError:
-                try:
-                    if hasattr(os, "killpg"):
-                        os.killpg(0, signal.SIGTERM)
-                except OSError:
-                    pass
-                os._exit(0)
-            except PermissionError:
+            if processes.is_running(ppid):
                 continue
+            try:
+                if hasattr(os, "killpg"):
+                    os.killpg(0, signal.SIGTERM)
             except OSError:
-                os._exit(0)
+                pass
+            os._exit(0)
 
     threading.Thread(target=_watch, name="worker-parent-watchdog", daemon=True).start()
 
@@ -154,3 +154,4 @@ class PlatformConfig(AppConfig):
         _install_worker_rls_hooks()
         _avoid_macos_proxy_lookup_in_forked_workers()
         _start_worker_parent_watchdog()
+        importlib.import_module("caseorg_core.platform.session_limits").connect()

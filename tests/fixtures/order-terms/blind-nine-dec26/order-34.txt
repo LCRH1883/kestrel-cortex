@@ -1,0 +1,17 @@
+parties
+Neris Fenrook | Fenrook | applicant
+Davin Sorrellby | Sorrellby | respondent
+Elda Moorvale | Moorvale | respondent
+page
+1. By consent, the following directions govern the sale of the narrowboat Copper Fen.
+2. The respondents are jointly required to commission one valuation by 2 March 2027.
+3. Elda Moorvale is directed to lodge the original registration papers with the broker no later than 10 March 2027.
+4. The applicant has leave to make a bid in the open market.
+page
+5. Davin Sorrellby must refrain from advertising the boat privately while the broker is engaged.
+6. Not later than seven days after completion, the applicant shall account to both respondents for the net proceeds.
+expect
+2 | 2027-03-02 | -
+3 | 2027-03-10 | Elda Moorvale
+5 | - | Davin Sorrellby
+6 | - | Neris Fenrook

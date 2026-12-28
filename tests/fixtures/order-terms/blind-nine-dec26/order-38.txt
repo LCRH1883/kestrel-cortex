@@ -1,0 +1,14 @@
+parties
+Rona Sandcross | Sandcross | applicant
+Nell Thornbeck | Thornbeck | respondent
+page
+1. On the application for interim protection of the orchard, the court makes the following order.
+2. Nell Thornbeck is restrained from felling any of the tagged trees without further order.
+3. This restraint does not extend to fruit already picked.
+4. By 18 August, the applicant shall place a numbered marker beside each disputed stump.
+5. Both parties must attend the site inspection on 26 August 2027.
+6. The costs of the inspection are reserved.
+expect
+2 | - | Nell Thornbeck
+4 | ? | Rona Sandcross
+5 | 2027-08-26 | -

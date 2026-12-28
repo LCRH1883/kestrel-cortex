@@ -1,9 +1,10 @@
-import { CopyOutlined, VerticalAlignBottomOutlined, VerticalAlignTopOutlined } from "@ant-design/icons";
+import { CopyOutlined, VerticalAlignBottomOutlined, VerticalAlignTopOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Spin, Tooltip } from "antd";
+import { Alert, App, Button, Spin } from "antd";
 import { useState } from "react";
 import { ApiError } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { draftsApi, newKey, type DraftDetail } from "../draftsApi";
 import { TOA_HEADING, toaMarkdown, toaPlainText, warningLevel } from "./tableText";
@@ -83,8 +84,28 @@ export function AuthoritiesPanel({
   const count = t ? t.cases.length + t.legislation.length : undefined;
   const empty = t && count === 0 && t.unresolved.length === 0;
 
+  const actions = !!count && (
+    <span className="toa-actions">
+      <Button size="small" icon={<CopyOutlined />} title="Copy the table as plain text" onClick={() => void copy("text")}>Copy</Button>
+      <MoreMenu
+        label="More for the table of authorities"
+        items={[
+          { key: "md", label: "Copy as Markdown", icon: <CopyOutlined />, onSelect: () => void copy("markdown") },
+          ...(format === "docx" ? [] : (["end", "start"] as const).map((at) => ({
+            key: at,
+            label: `Insert at the ${at}`,
+            icon: at === "end" ? <VerticalAlignBottomOutlined /> : <VerticalAlignTopOutlined />,
+            disabled: !!insertBlocked || insert.isPending,
+            reason: insertBlocked ?? "Inserting…",
+            onSelect: () => insert.mutate(at),
+          }))),
+        ]}
+      />
+    </span>
+  );
+
   return (
-    <PanelSection title="Authorities" count={count}>
+    <PanelSection title="Table of authorities" count={count} extra={actions}>
       {q.isPending ? (
         <div className="u4-pad">
           <Spin size="small" /> <span className="muted">Reading citations…</span>
@@ -99,56 +120,15 @@ export function AuthoritiesPanel({
       ) : empty ? (
         <div className="muted u4-pad toa-empty">
           <p>No citations in this {format === "docx" ? "Word draft" : "note"} yet.</p>
-          {format === "docx" ? (
-            <p>Links to a saved case or a legislation section in this proceeding are listed here, with a table of authorities to copy.</p>
-          ) : (
-            <p>
-              Type <code>/cite</code> in the Rich editor, or use the Cite command, to insert a case (with a pinpoint) or a
-              legislation section. Each citation is listed here with its warnings, and the table of authorities is built from them.
-            </p>
-          )}
+          <p>
+            {format === "docx"
+              ? "Links to a saved case or a legislation section are listed here, with a table to copy."
+              : <>Type <code>/cite</code> in the text to insert a case or a legislation section. The table is built from them.</>}
+          </p>
         </div>
       ) : (
         <div className="toa">
-          <div className="toa-actions" role="group" aria-label="Table of authorities">
-            <span className="toa-label">Table of authorities</span>
-            <Button size="small" icon={<CopyOutlined />} onClick={() => void copy("text")} disabled={!count}>
-              Copy text
-            </Button>
-            <Button size="small" icon={<CopyOutlined />} onClick={() => void copy("markdown")} disabled={!count}>
-              Copy Markdown
-            </Button>
-            {format === "docx" ? (
-              <p className="muted toa-note">
-                Word drafts: copy the table and paste it into the document. Inserting it into the Word file is not supported.
-              </p>
-            ) : (
-              <>
-                <Tooltip title={insertBlocked ?? "Save a new revision with the table at the end"}>
-                  <Button
-                    size="small"
-                    icon={<VerticalAlignBottomOutlined />}
-                    disabled={!count || !!insertBlocked || insert.isPending}
-                    loading={insert.isPending && insert.variables === "end"}
-                    onClick={() => insert.mutate("end")}
-                  >
-                    Insert at end
-                  </Button>
-                </Tooltip>
-                <Tooltip title={insertBlocked ?? "Save a new revision with the table at the start"}>
-                  <Button
-                    size="small"
-                    icon={<VerticalAlignTopOutlined />}
-                    disabled={!count || !!insertBlocked || insert.isPending}
-                    loading={insert.isPending && insert.variables === "start"}
-                    onClick={() => insert.mutate("start")}
-                  >
-                    Insert at start
-                  </Button>
-                </Tooltip>
-              </>
-            )}
-          </div>
+          {format === "docx" && <p className="muted toa-note">Copy the table, then paste it into the Word file.</p>}
           {conflict && (
             <Alert
               type="warning"

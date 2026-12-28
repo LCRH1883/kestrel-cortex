@@ -25,9 +25,15 @@ def test_move_to_another_case_revokes_here_and_approves_there(setup):
     res = client.post(f"/api/proceedings/{a.code}/evidence/{item.label}/move",
                       {"to": b.code, "reason": "Filed in the wrong case"}, content_type="application/json")
     assert res.status_code == 200, res.content
-    assert res.json()["to"] == "MVB"
+    body = res.json()
+    assert body["to"] == "MVB"
+    assert body["new_label"]
     assert not scope.visible_items(a).filter(pk=item.pk).exists()
-    assert scope.visible_items(b).filter(pk=item.pk).exists()
+    copied = scope.visible_items(b).get(label=body["new_label"])
+    assert copied.pk != item.pk
+    assert copied.origin_proceeding_id == a.pk
+    assert copied.origin_item_label == item.label
+    assert copied.versions.get().blob.proceeding_id == b.pk
 
 
 def test_move_needs_a_reason_and_a_real_case(setup):
@@ -62,3 +68,23 @@ def test_placement_never_turns_evidence_into_another_kind(setup):
     assert client.patch(url, {"placed_in": "Bad Area!"}, content_type="application/json").status_code == 400
     assert client.patch(url, {"placed_in": ""}, content_type="application/json").status_code == 200
     assert CaseEvidence.objects.get(proceeding=a, evidence_item=item).placed_in == ""
+
+
+def test_preview_changes_no_grant_and_confirmation_is_bound_to_case_and_receipts(setup):
+    client, a, b, item = setup
+    url = f"/api/proceedings/{a.code}/evidence/{item.label}/move"
+    before = list(UseGrant.objects.values())
+    plan = client.get(url, {"to": b.code}).json()
+    assert plan["source"] == a.code and plan["destination"] == b.code
+    assert plan["receipts"] == 1 and plan["parts"] == 0
+    assert before == list(UseGrant.objects.values())
+    body = {"to": b.code, "reason": "Reviewed", "preview": plan["preview"]}
+    assert client.post(url, {**body, "to": "inbox"}, content_type="application/json").status_code == 400
+    assert client.post(url, {**body, "preview": "bad"}, content_type="application/json").status_code == 400
+    UseGrant.objects.filter(proceeding=a).update(audience=UseGrant.Audience.SHAREABLE)
+    assert client.post(url, body, content_type="application/json").status_code == 400
+    assert not UseGrant.objects.filter(proceeding=b).exists()
+    body["preview"] = client.get(url, {"to": b.code}).json()["preview"]
+    assert client.post(url, body, content_type="application/json").status_code == 200
+    assert client.post(url, body, content_type="application/json").status_code == 404
+    assert UseGrant.objects.filter(proceeding=b).count() == 1

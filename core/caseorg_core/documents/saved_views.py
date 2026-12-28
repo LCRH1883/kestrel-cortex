@@ -6,7 +6,8 @@ is never named back: the view says its group is unavailable instead. Opening a v
 scoped evidence list.
 
 Only list filters are kept: which evidence set, search text, kind, review flag, processing state, "has related
-evidence" and the group around one item. The open item, its tab, the page and checked rows are not.
+evidence", the group around one item and the order, which may be the person's own (``view_order``).
+The open item, its tab, the page and checked rows are not.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 
-from . import numbering, scope
+from . import numbering, scope, view_order
 from .view_models import SavedEvidenceView
 
 SIDES = ("court", "privileged", "all")
@@ -35,11 +36,14 @@ MAX_IMPORT = 100
 CODE = re.compile(r"^[a-z0-9_]{1,40}(,[a-z0-9_]{1,40}){0,4}$")
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$")
 CLIENT_KEY = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
-FIELDS = ("side", "q", "kind", "flag", "processing", "linked", "related", "tag", "relevance", "sort")
+FIELDS = ("side", "q", "kind", "flag", "processing", "linked", "related", "tag", "relevance", "sort",
+          "reading", "undated", "upload", "order")
 TAG_MAX = 60
 # Relevance values match review.ReviewDecision.Relevance; "label" (the default order) is never stored.
 RELEVANCE = ("unreviewed", "relevant", "potentially_relevant", "not_relevant")
-SORTS = ("received", "added", "title")
+SORTS = ("received", "added", "title", view_order.CUSTOM)
+# Evidence › Files view tabs (review.list_views): reading state, no document date, one upload.
+READING = ("unreviewed", "part_read")
 
 
 class ViewError(Exception):
@@ -95,13 +99,28 @@ def clean_definition(raw) -> dict:
         if not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > TAG_MAX:
             raise ViewError(f"The tag must be a name of at most {TAG_MAX} characters.")
         out["tag"] = tag.strip()
-    for name, allowed in (("relevance", RELEVANCE), ("sort", SORTS)):
+    undated = raw.get("undated", False)
+    if undated not in (True, False, "1", "", None):
+        raise ViewError("'undated' must be true or false.")
+    if undated in (True, "1"):
+        out["undated"] = True
+    upload = raw.get("upload")
+    if upload not in (None, ""):
+        if isinstance(upload, bool) or not str(upload).isdigit() or not 0 < int(upload) < 2**63:
+            raise ViewError("The upload must be a number.")
+        out["upload"] = int(upload)
+    for name, allowed in (("relevance", RELEVANCE), ("sort", SORTS), ("reading", READING)):
         value = raw.get(name)
         if value in (None, "") or (name == "sort" and value == "label"):
             continue
         if value not in allowed:
             raise ViewError(f"The {name} setting is not valid.")
         out[name] = value
+    if out.get("sort") == view_order.CUSTOM:
+        try:
+            out["order"] = view_order.clean(raw.get("order"))
+        except view_order.OrderError as exc:
+            raise ViewError(str(exc)) from exc
     return out
 
 
@@ -141,7 +160,9 @@ def clean_name(raw) -> str:
 
 
 def live_views(user, proceeding: Proceeding):
-    return SavedEvidenceView.objects.filter(owner=user, proceeding=proceeding, deleted_at__isnull=True)
+    # Views of other lists share the table and carry a surface (``platform.saved_views``); they are not evidence views.
+    return SavedEvidenceView.objects.filter(owner=user, proceeding=proceeding, deleted_at__isnull=True).exclude(
+        definition__has_key="surface")
 
 
 def _visible_groups(proceeding: Proceeding, labels: set[str]) -> dict[str, str]:
@@ -161,11 +182,15 @@ def _visible_groups(proceeding: Proceeding, labels: set[str]) -> dict[str, str]:
 def payloads(user, proceeding: Proceeding, views=None) -> list[dict]:
     """The person's views for the case, each re-checked against what the case may see right now."""
     views = list(live_views(user, proceeding) if views is None else views)
+    orders = [value for v in views for value in v.definition.get("order") or ()]
+    named = view_order.resolve(view_order.EVIDENCE, proceeding, dict.fromkeys(orders)) if orders else {}
     groups = _visible_groups(proceeding, {v.definition.get("related") for v in views if v.definition.get("related")})
     out = []
     for view in views:
         definition = dict(view.definition or {})
         unavailable = []
+        if "order" in definition:
+            definition["order"] = [named[value] for value in definition["order"] if value in named]
         related = definition.get("related")
         if related:
             if related in groups:
@@ -219,12 +244,27 @@ def _check_group(proceeding: Proceeding, definition: dict) -> dict:
     return {**definition, "related": current}
 
 
+def _keep_order(proceeding: Proceeding, definition: dict, before: dict | None = None) -> dict:
+    """The person's own order as portable ids, which mean the same items on every copy."""
+    if "order" not in definition:
+        return definition
+    order = view_order.store(view_order.EVIDENCE, proceeding, definition["order"], (before or {}).get("order") or ())
+    if not order:
+        raise ViewError("None of the items in this order are in this case.")
+    return {**definition, "order": order}
+
+
+def _logged(definition: dict) -> dict:
+    """The activity log keeps how many items an own order holds, not the list."""
+    return {**definition, "order": len(definition["order"])} if "order" in definition else definition
+
+
 @transaction.atomic
 def create_view(user, proceeding: Proceeding, *, name, definition, client_key=None) -> tuple[SavedEvidenceView, bool]:
     """(view, created). A retry with the same ``client_key`` returns the view it already made."""
     _serialize(user, proceeding)
     name = clean_name(name)
-    definition = _check_group(proceeding, clean_definition(definition))
+    definition = _keep_order(proceeding, _check_group(proceeding, clean_definition(definition)))
     if client_key is not None and (not isinstance(client_key, str) or not CLIENT_KEY.match(client_key)):
         raise ViewError("The request key is not valid.")
     mine = SavedEvidenceView.objects.select_for_update().filter(owner=user, proceeding=proceeding)
@@ -243,7 +283,7 @@ def create_view(user, proceeding: Proceeding, *, name, definition, client_key=No
     view = SavedEvidenceView.objects.create(owner=user, proceeding=proceeding, name=name, definition=definition,
                                             client_key=key)
     audit.record(user, actions.EVIDENCE_VIEW_SAVED, target=("evidence_view", view.pk, name), proceeding=proceeding,
-                 detail={"definition": definition})
+                 detail={"definition": _logged(definition)})
     return view, True
 
 
@@ -266,14 +306,16 @@ def update_view(user, proceeding: Proceeding, view_id: int, *, revision, name=No
         new_definition = clean_definition(definition)
         if new_definition.get("related") != view.definition.get("related"):
             new_definition = _check_group(proceeding, new_definition)
+        new_definition = _keep_order(proceeding, new_definition, view.definition)
     if new_name == view.name and new_definition == view.definition:
         return view
     _check_unique(user, proceeding, new_name, new_definition, exclude=view.pk)
-    before = {"name": view.name, "definition": view.definition}
+    before = {"name": view.name, "definition": _logged(view.definition)}
     view.name, view.definition, view.revision = new_name, new_definition, view.revision + 1
     view.save(update_fields=["name", "definition", "revision", "updated_at"])
     audit.record(user, actions.EVIDENCE_VIEW_CHANGED, target=("evidence_view", view.pk, view.name),
-                 proceeding=proceeding, detail={"before": before, "name": view.name, "definition": view.definition})
+                 proceeding=proceeding, detail={"before": before, "name": view.name,
+                                               "definition": _logged(view.definition)})
     return view
 
 

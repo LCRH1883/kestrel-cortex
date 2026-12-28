@@ -12,8 +12,10 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from caseorg_legal.arguments import services as evidence
 from caseorg_legal.arguments.sources import SourceScope
 from caseorg_core.cases.models import ClaimIssue, Position, Proceeding
+from caseorg_core.cases.roles import show_kept
 
 from .models import ElementProposition, FactualProposition, ReviewStatus
 from .services import elements as element_services
@@ -96,7 +98,7 @@ def matrix(request: Request, code: str) -> Response:
     claim = request.query_params.get("claim") or None
     if claim and not ClaimIssue.objects.filter(proceeding=proceeding, local_id=claim).exists():
         return Response({"detail": f"{code} has no allegation {claim}.", "code": "not_found"}, status=404)
-    return Response(issue_matrix(proceeding, user=request.user, claim_local_id=claim))
+    return Response(issue_matrix(proceeding, user=request.user, claim_local_id=claim, include_register=True))
 
 
 # ------------------------------------------------------------------ elements
@@ -107,11 +109,14 @@ def claim_elements(request: Request, code: str, local_id: str) -> Response:
     proceeding = _proceeding(code)
     claim = get_object_or_404(ClaimIssue, proceeding=proceeding, local_id=local_id)
     if request.method == "GET":
-        return Response([element_services.element_payload(e) for e in claim.elements.select_related("claim", "burden_party__party")])
+        elements = list(claim.elements.select_related("claim", "burden_party__party"))
+        show_kept((elements, "burden_party"))
+        return Response([element_services.element_payload(e) for e in elements])
     try:
         element = element_services.create_element(claim=claim, user=request.user, data=_valid(ElementIn, request.data))
     except AnalysisError as exc:
         return _error(exc)
+    show_kept(([element], "burden_party"))
     return Response(element_services.element_payload(element), status=201)
 
 
@@ -126,6 +131,7 @@ def element_detail(request: Request, code: str, element_id: int) -> Response:
         element = element_services.update_element(element=element, data=_valid(ElementIn, request.data, partial=True))
     except AnalysisError as exc:
         return _error(exc)
+    show_kept(([element], "burden_party"))
     return Response(element_services.element_payload(element))
 
 
@@ -143,6 +149,7 @@ def propositions(request: Request, code: str) -> Response:
         prop = prop_services.create_proposition(proceeding=proceeding, user=request.user, data=data)
     except AnalysisError as exc:
         return _error(exc)
+    show_kept(([prop], "advanced_by"))
     return Response(prop_services.proposition_summary(prop), status=201)
 
 
@@ -153,8 +160,14 @@ def proposition_detail(request: Request, code: str, local_id: str) -> Response:
         prop = prop_services.proposition_or_404(proceeding, local_id)
         if request.method == "GET":
             sc = SourceScope(proceeding)
+            positions = list(prop_services.visible_positions(prop))
+            show_kept(([prop], "advanced_by"), (positions, "party"))
             out = prop_services.proposition_summary(prop)
-            out["positions"] = [prop_services.position_payload(p, sc) for p in prop.positions.all()]
+            out["evidence_uses"] = [
+                evidence.use_payload(use, request.user)
+                for use in evidence.visible_uses(proceeding, proposition=prop)
+            ]
+            out["positions"] = [prop_services.position_payload(p, sc) for p in positions]
             out["links"] = [
                 {"link_id": l.id, "claim": l.claim.local_id, "element_id": l.element_id, "role": l.role,
                  "reasoning": l.reasoning, "review_status": l.review_status}
@@ -169,6 +182,7 @@ def proposition_detail(request: Request, code: str, local_id: str) -> Response:
         prop = prop_services.update_proposition(proposition=prop, data=data)
     except AnalysisError as exc:
         return _error(exc)
+    show_kept(([prop], "advanced_by"))
     return Response(prop_services.proposition_summary(prop))
 
 
@@ -180,6 +194,7 @@ def proposition_positions(request: Request, code: str, local_id: str) -> Respons
         pos = prop_services.add_position(proposition=prop, user=request.user, data=_valid(PositionIn, request.data))
     except AnalysisError as exc:
         return _error(exc)
+    show_kept(([pos], "party"))
     return Response(prop_services.position_payload(pos, SourceScope(proceeding)), status=201)
 
 

@@ -1,0 +1,35 @@
+parties
+Evander Prowse | Prowse | plaintiff
+Municipality of Little Garrick | the Municipality | defendant
+Stonechat Paving Ltd. | Stonechat | third_party
+page
+SUPERIOR COURT OF MARROWFIELD
+Court File No. CV-27-01127
+
+ORDER
+
+ON THE MOTION of the defendant, heard in writing,
+
+1. THIS COURT ORDERS that the time for the defendant to deliver its statement
+of defence is extended to 3 December 2027.
+
+2. THIS COURT ORDERS that the noting of default made on 18 October 2027 is set
+aside.
+
+3. THIS COURT ORDERS that the defendant is granted leave to issue a third
+party claim against Stonechat Paving Ltd.
+
+4. THIS COURT ORDERS that the time for the third party to serve its defence be
+enlarged by 20 days from the date it is served with the third party claim.
+
+5. THIS COURT ORDERS that the defendant pay to the plaintiff the costs thrown
+away by the default, fixed at $450, within 30 days.
+
+6. THIS COURT DECLARES that service on the defendant on 20 September 2027 was
+valid.
+
+Dated at Port Ellery, 5 November 2027
+expect
+1 | 2027-12-03 | Municipality of Little Garrick
+4 | - | Stonechat Paving Ltd.
+5 | - | Municipality of Little Garrick

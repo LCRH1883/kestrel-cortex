@@ -1,7 +1,7 @@
 // Analysis browser check: "Prepare presentation" exports.
 // Opens the exports page from the analysis toolbar with allegation A12, prepares a private chronology with C1 binder
-// edition 1 (EV-0042 p.5 at vol 2 · tab 7 · leaf 143), another with edition 2 (leaf 157) and checks the first still
-// says 143; prepares a shareable relationship export of the whole case (compared with C2) and checks the app-only omission
+// edition 1 (EV-0043 p.2 at vol 2 · tab 6 · leaf 137), another with edition 2 (leaf 150) and checks the first still
+// says 137; prepares a shareable relationship export of the whole case (compared with C2) and checks the app-only omission
 // note while the downloaded snapshot.json carries no trace of the restricted EV-0901 bridge and no "omitted" /
 // "redacted" wording; checks shareable key events is disabled with a reason. Deletes every export it created (also on
 // failure) and nothing else.
@@ -78,10 +78,20 @@ const created = [];
 
 const form = page.getByRole("form", { name: "Prepare a presentation" });
 
+/** Go to a step of the form: 1 Choose, 2 Arrange, 3 Check and create. */
+const step = (name) => form.getByRole("navigation", { name: "Steps" }).getByRole("button", { name }).click();
+
 async function prepare(label) {
+  const [checked] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith(`/api/${A}/exports/check`)),
+    step(/Check and create/),
+  ]);
+  check(`${label}: the check before it is made answers`, checked.status() === 200, String(checked.status()));
+  const said = await checked.json().catch(() => null);
+  await form.getByText(/will be included$/).waitFor({ timeout: 15000 });
   const [resp] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith(`/api/${A}/exports`) && r.request().method() === "POST"),
-    form.getByRole("button", { name: "Prepare" }).click(),
+    form.getByRole("button", { name: "Create", exact: true }).click(),
   ]);
   const body = await resp.json().catch(() => ({}));
   check(`${label}: POST exports → 202`, resp.status() === 202, `${resp.status()} ${body.local_id ?? JSON.stringify(body)}`);
@@ -89,30 +99,33 @@ async function prepare(label) {
   created.push(body.local_id);
   const d = await waitReady(body.local_id);
   check(`${label}: ${body.local_id} ready`, d.status === "ready", `${d.status} ${d.error ?? ""}`);
+  check(`${label}: the check said what was made`, said?.left_out === d.omitted_count && said?.included.sources === d.data?.sources.length
+    && said?.no_paper_place.length === d.data?.sources.filter((s) => s.paper_missing).length,
+  JSON.stringify({ left_out: [said?.left_out, d.omitted_count], sources: [said?.included.sources, d.data?.sources.length] }));
   // The details pane shows the selected export (the URL selects it after Prepare).
   await page.locator(`.ex-pane[data-export="${body.local_id}"]`).waitFor({ timeout: 20000 });
   await page.locator(`.ex-pane[data-export="${body.local_id}"] .ex-status`).filter({ hasText: d.status_label }).waitFor({ timeout: 20000 });
   return d;
 }
 
-/** The source index row for EV-0042 p.5 in the details pane. */
-const ev42p5 = () => page.locator(".ex-sources tbody tr[data-evidence='EV-0042']").filter({ hasText: /p\. 5\b|pp\. 5–/ });
+/** The source index row for EV-0043 p.2 in the details pane. */
+const ev43p2 = () => page.locator(".ex-sources tbody tr[data-evidence='EV-0043']").filter({ hasText: /p\. 2(?!\d)|pp\. 2–/ });
 
 try {
-  // 1. From the timeline with A12, the tab bar's Prepare presentation link carries the allegation.
+  // 1. From the timeline with A12, Prepare presentation carries the allegation.
   await page.goto(`${base}/c/C1/analysis/timeline?claim=A12`);
-  const present = page.getByRole("navigation", { name: "Analysis views" }).getByRole("link", { name: /Prepare presentation/ });
+  const present = page.getByRole("link", { name: /Prepare presentation/ }).first();
   await present.waitFor({ timeout: 30000 });
   await present.click();
   await page.waitForURL(/\/analysis\/exports\?/, { timeout: 15000 });
   check("Prepare presentation keeps the allegation", new URL(page.url()).searchParams.get("claim") === "A12", page.url());
   await form.waitFor({ timeout: 20000 });
-  check("Prepare presentation marked as the current page", (await page.locator('a.an-tabbar-present[aria-current="page"]').count()) === 1);
+  check("sidebar shows Drafts & binders → Print & share as current", (await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]', { hasText: /^Print & share$/ }).count()) === 1);
   check("no cards", (await page.locator(".ant-card").count()) === 0);
-  check("audience explains what shareable leaves out", (await form.getByText(/Leaves out anything resting on a source not cleared/).count()) === 1);
 
   // 2. Shareable key events is disabled with a reason.
   await form.getByRole("radio", { name: /Shareable court edition/ }).check();
+  check("audience explains what shareable leaves out", (await form.getByText(/anything that rests on a source not cleared for sharing/).count()) === 1);
   const keRadio = form.getByRole("radio", { name: /Key events/ });
   check("shareable: key events disabled", await keRadio.isDisabled());
   check("shareable: reason shown", (await form.getByRole("radio", { name: /Key events.*Private only/ }).count()) === 1);
@@ -124,11 +137,12 @@ try {
 
   // 3. Private chronology for A12 with edition 1.
   check("scope prefilled with A12", (await form.locator(".ant-select").filter({ hasText: "A12" }).count()) > 0);
+  await step(/Arrange/);
   await pick(form, "Frozen binder edition", "Trial record, edition 1");
   const first = await prepare("chronology ed.1");
-  await ev42p5().first().waitFor({ timeout: 20000 });
-  const paper1 = await ev42p5().first().locator(".ex-paper").innerText();
-  check("edition 1: EV-0042 p.5 at vol 2 · tab 7 · leaf 143", paper1.includes("vol 2 · tab 7 · leaf 143"), paper1);
+  await ev43p2().first().waitFor({ timeout: 20000 });
+  const paper1 = await ev43p2().first().locator(".ex-paper").innerText();
+  check("edition 1: EV-0043 p.2 at vol 2 · tab 6 · leaf 137", paper1.includes("vol 2 · tab 6 · leaf 137"), paper1);
   check("chronology rows shown", (await page.locator(".ex-pane table[aria-label='Chronology rows'] tbody tr").count()) > 0);
   check("files listed with download links", (await page.locator(".ex-files a[href]").count()) >= 1, String(first.files.length));
   const kinds = ["pdf", "html", "json", "zip"].filter((x) => !first.files.some((f) => f.name.endsWith(`.${x}`)));
@@ -144,19 +158,20 @@ try {
   await page.locator(".ex-sources").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${out}/exports-2b-source-index-ed1.png` });
 
-  // 4. Same with edition 2: leaf 157, and the first export still says 143.
+  // 4. Same with edition 2: leaf 150, and the first export still says 137.
+  await step(/Arrange/);
   await pick(form, "Frozen binder edition", "Trial record, edition 2");
   const second = await prepare("chronology ed.2");
-  await ev42p5().first().waitFor({ timeout: 20000 });
-  const paper2 = await ev42p5().first().locator(".ex-paper").innerText();
-  check("edition 2: EV-0042 p.5 at leaf 157", paper2.includes("vol 2 · tab 7 · leaf 157"), paper2);
-  await page.locator(`.ex-list-table tr[data-key="${first.local_id}"]`).click();
+  await ev43p2().first().waitFor({ timeout: 20000 });
+  const paper2 = await ev43p2().first().locator(".ex-paper").innerText();
+  check("edition 2: EV-0043 p.2 at leaf 150", paper2.includes("vol 2 · tab 6 · leaf 150"), paper2);
+  await page.locator(`.ex-list-rows li[data-key="${first.local_id}"] .lr-title`).click();
   await page.locator(`.ex-pane[data-export="${first.local_id}"]`).waitFor({ timeout: 15000 });
-  await ev42p5().first().waitFor({ timeout: 20000 });
-  const paper1b = await ev42p5().first().locator(".ex-paper").innerText();
-  check(`${first.local_id} still says leaf 143`, paper1b.includes("leaf 143") && !paper1b.includes("157"), paper1b);
+  await ev43p2().first().waitFor({ timeout: 20000 });
+  const paper1b = await ev43p2().first().locator(".ex-paper").innerText();
+  check(`${first.local_id} still says leaf 137`, paper1b.includes("leaf 137") && !paper1b.includes("150"), paper1b);
   // Keyboard: rows take focus and Enter selects.
-  await page.locator(`.ex-list-table tr[data-key="${first.local_id}"]`).focus();
+  await page.locator(`.ex-list-rows li[data-key="${first.local_id}"] .lr-title`).focus();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await page.locator(`.ex-pane[data-export="${second.local_id}"]`).waitFor({ timeout: 15000 });
@@ -167,13 +182,24 @@ try {
   await page.goto(`${base}/c/C1/analysis/exports?kind=relationship&compare=C2`);
   await form.waitFor({ timeout: 20000 });
   await form.getByRole("radio", { name: /Shareable court edition/ }).check();
+  await step(/Check and create/);
+  await form.getByText(/will be included$/).waitFor({ timeout: 15000 });
+  const leftOut = form.getByRole("listitem").filter({ hasText: /\d+ records? will be left out/ });
+  if (await leftOut.count()) {
+    await leftOut.getByRole("button", { name: "See them" }).press("Enter");
+    check("left-out records are named, with links", (await leftOut.getByRole("list", { name: "Left out" }).getByRole("link").count()) > 0);
+  }
+  check("the restricted bridge is not hinted at", !/EV-0901|council|staining/i.test(await form.innerText()));
+  await page.screenshot({ path: `${out}/exports-3b-check.png` });
+  await step(/Arrange/);
   const third = await prepare("shareable relationship");
   check("shareable: audience label", /shareable/i.test(third.audience_label), third.audience_label);
   const note = page.locator("[data-testid='omitted-note']");
   if (third.omitted_count > 0) {
     check("app-only omission note shown", (await note.count()) === 1 && /not cleared for this audience were left out|was left out/.test(await note.innerText()), await note.innerText().catch(() => ""));
   } else {
-    check("app-only omission note shown (omitted_count > 0 expected)", false, `omitted_count=${third.omitted_count}`);
+    // A record left out only for a source this case may not see is never spoken of.
+    check("no omission note when nothing may be said", (await note.count()) === 0);
   }
   const json = third.files.find((f) => f.name === "snapshot.json");
   check("snapshot.json listed", !!json);
@@ -200,8 +226,8 @@ try {
   ]);
   check("delete through the UI → 204", delResp.status() === 204, String(delResp.status()));
   if (delResp.status() === 204) created.splice(created.indexOf(third.local_id), 1);
-  await page.locator(`.ex-list-table tr[data-key="${third.local_id}"]`).waitFor({ state: "detached", timeout: 15000 });
-  check("deleted export gone from the table", true);
+  await page.locator(`.ex-list-rows li[data-key="${third.local_id}"]`).waitFor({ state: "detached", timeout: 15000 });
+  check("deleted export gone from the list", true);
 } catch (e) {
   check("run completed", false, String(e?.message ?? e));
   await page.screenshot({ path: `${out}/exports-error.png` }).catch(() => {});

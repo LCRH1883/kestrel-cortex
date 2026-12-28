@@ -1,0 +1,213 @@
+#!/bin/sh
+# Installed alongside the product's private environment and Compose file.
+set -eu
+caller=$PWD
+cd "$(dirname "$0")"
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin"
+export PATH
+export OSINT_VERSION="$(cat VERSION)"
+database=caseorg_osint
+
+compose() {
+    docker compose --project-name "${OSINT_PROJECT:-kestrel-cortex-osint}" --env-file .env -f compose.yaml "$@"
+}
+fail() { echo "$*" >&2; exit 1; }
+full_path() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$caller" "$1" ;; esac; }
+start() { compose up -d --wait --wait-timeout 150; }
+manage() { compose exec -T app python manage.py "$@"; }
+# A separate container, so a restore still works when the app itself cannot start.
+one_off() { compose --progress quiet run --rm -T --no-deps app python manage.py "$@"; }
+sql() { compose exec -T db psql -v ON_ERROR_STOP=1 -q -U "$database" -d postgres -c "$1" < /dev/null; }
+
+# Passwords enter over stdin, never through process arguments or the environment.
+transform() {
+    { printf '%s\n' "$archive_password"; cat "$2"; } |
+        compose --progress quiet run --rm -T --no-deps app python -m caseorg_osint.sealed_archive "$1" > "$3"
+}
+
+# Write to a private folder beside the target, check the finished file, then move it into place.
+make_backup() {
+    folder=$(dirname "$target")
+    [ -d "$folder" ] || fail "The folder $folder does not exist."
+    [ ! -d "$target" ] || fail "$target is a folder. Choose a file name."
+    work=$(mktemp -d ./.osint-backup.XXXXXX)
+    destination=$(mktemp -d "$folder/.osint-output.XXXXXX")
+    trap 'rm -rf "$work" "$destination"' EXIT
+    trap 'exit 1' INT TERM HUP
+    compose exec -T db pg_dump -U "$database" -d "$database" -Fc --no-owner \
+        --exclude-table-data=django_session --exclude-table-data=osint_cache \
+        --exclude-table-data='django_q_*' < /dev/null > "$work/database.dump"
+    manage workspace_backup write < "$work/database.dump" > "$work/backup"
+    if [ -n "${archive_password:-}" ]; then
+        transform seal "$work/backup" "$destination/archive"
+        transform unseal "$destination/archive" "$work/check"
+        manage workspace_backup check < "$work/check"
+    else
+        manage workspace_backup check < "$work/backup"
+        cp "$work/backup" "$destination/archive"
+    fi
+    mv -f "$destination/archive" "$target"
+    rm -rf "$work" "$destination"
+    trap - EXIT INT TERM HUP
+}
+
+backup() {
+    target=$(full_path "$1")
+    if [ -e "$target" ] && [ "${2:-}" != --replace ]; then
+        fail "$target already exists. Choose another name, or add --replace."
+    fi
+    start > /dev/null 2>&1 || fail "OSINT could not start. Check that Docker is running."
+    make_backup
+    echo "Backup saved to $target"
+}
+
+# Bring the previous workspace back if anything fails before the restored one is running.
+undo_restore() {
+    status=$?
+    trap - EXIT INT TERM HUP
+    rm -rf "$unpacked"
+    if [ -n "${decrypted:-}" ]; then rm -rf "$decrypted"; fi
+    if [ "$phase" != finished ]; then
+        echo "The restore did not finish. Reopening the previous workspace." >&2
+        if [ "$phase" = switched ]; then
+            compose stop app worker > /dev/null 2>&1 || true
+            sql "ALTER DATABASE $database RENAME TO ${incoming}_failed" || true
+        fi
+        if [ "$phase" = switched ] || [ "$phase" = switching ]; then
+            sql "ALTER DATABASE $previous RENAME TO $database" 2> /dev/null || true
+        fi
+        sql "DROP DATABASE IF EXISTS ${incoming}_failed" 2> /dev/null || true
+        sql "DROP DATABASE IF EXISTS $incoming" 2> /dev/null || true
+        start > /dev/null 2>&1 || echo "OSINT did not restart. Run: osint start" >&2
+        [ "$status" -ne 0 ] || status=1
+    fi
+    exit "$status"
+}
+
+restore() {
+    file=$(full_path "$1")
+    [ -f "$file" ] || fail "There is no backup at $file."
+    compose up -d --wait db > /dev/null 2>&1 || fail "The OSINT database could not start. Check that Docker is running."
+    echo "Checking the backup…"
+    if [ -n "${archive_password:-}" ]; then
+        decrypted=$(mktemp -d ./.decrypt.XXXXXX)
+        trap 'rm -rf "$decrypted"' EXIT
+        transform unseal "$file" "$decrypted/archive"
+        file="$decrypted/archive"
+    fi
+    one_off workspace_backup check < "$file"
+    stamp=$(date +%Y%m%d%H%M%S)
+    if [ "${2:-}" != --skip-safety-copy ]; then
+        unsaved="The current workspace could not be saved, so nothing was restored. To restore anyway, add --skip-safety-copy."
+        start > /dev/null 2>&1 || fail "$unsaved"
+        used=$(manage workspace_backup in-use < /dev/null) || fail "$unsaved"
+        if [ "$used" = yes ]; then
+            mkdir -p backups
+            safety="$PWD/backups/before-restore-$stamp.osintbackup"
+            echo "Saving the current workspace first…"
+            # A separate process keeps every failed step fatal.
+            if [ -n "${archive_password:-}" ]; then
+                printf '%s\n' "$archive_password" | sh ./osint backup-encrypted "$safety" > /dev/null || fail "$unsaved"
+            else
+                sh ./osint backup "$safety" > /dev/null || fail "$unsaved"
+            fi
+            echo "Current workspace saved to $safety"
+        fi
+    fi
+    incoming=${database}_incoming_$stamp
+    previous=${database}_previous_$stamp
+    phase=loading
+    unpacked=$(mktemp -d ./.restore.XXXXXX)
+    trap undo_restore EXIT
+    trap 'exit 1' INT TERM HUP
+    echo "Restoring…"
+    # `|| exit` leaves the redirection first, so undo_restore can still report.
+    compose stop app worker > /dev/null 2>&1 || exit 1
+    one_off workspace_backup originals < "$file"
+    one_off workspace_backup database < "$file" > "$unpacked/database.dump"
+    sql "CREATE DATABASE $incoming"
+    compose exec -T db pg_restore --exit-on-error --no-owner -U "$database" -d "$incoming" < "$unpacked/database.dump"
+    phase=switching
+    sql "ALTER DATABASE $database RENAME TO $previous"
+    sql "ALTER DATABASE $incoming RENAME TO $database"
+    phase=switched
+    start > /dev/null 2>&1 || { echo "The restored workspace did not start." >&2; exit 1; }
+    manage workspace_backup after-restore < /dev/null
+    phase=finished
+    if [ "${2:-}" != --skip-safety-copy ]; then
+        # Either the safety copy holds this workspace or it had no account yet.
+        sql "DROP DATABASE $previous"
+    else
+        echo "The earlier database is kept as $previous."
+    fi
+    echo "Workspace restored. Sign in with the account from the backup."
+}
+
+reset_password() {
+    if [ -t 0 ]; then
+        trap 'stty echo' EXIT
+        trap 'exit 1' INT TERM HUP
+        stty -echo
+        printf 'New password: ' >&2; IFS= read -r first; printf '\nRepeat it: ' >&2; IFS= read -r second; echo >&2
+        [ "$first" = "$second" ] || fail "The passwords do not match."
+    else
+        IFS= read -r first
+    fi
+    start > /dev/null 2>&1 || fail "OSINT could not start. Check that Docker is running."
+    printf '%s\n' "$first" | manage reset_owner_password
+}
+
+usage() {
+    echo "Usage: osint {start|stop|status|logs|url|reset-password}" >&2
+    echo "       osint export-investigation <file> <id> [--replace] | import-investigation <file> (password on stdin)" >&2
+    echo "       osint {backup-encrypted|restore-encrypted} <file> (password on stdin)" >&2
+    echo "       osint backup <file> [--replace]" >&2
+    echo "       osint restore <file> [--skip-safety-copy]" >&2
+    exit 2
+}
+
+archive_password=
+decrypted=
+case "${1:-status}" in
+    export-investigation|import-investigation)
+        [ $# -ge 2 ] || usage
+        umask 077
+        [ ! -t 0 ] || fail "Supply the transfer password over a private pipe."
+        IFS= read -r transfer_password || fail "Supply a transfer password."
+        file=$(full_path "$2")
+        if [ "$1" = export-investigation ]; then
+            [ $# -ge 3 ] || usage
+            [ ! -d "$file" ] || fail "Choose a file name."
+            [ ! -e "$file" ] || [ "${4:-}" = --replace ] || fail "That file already exists."
+            work=$(mktemp -d "$(dirname "$file")/.osint-transfer.XXXXXX")
+            trap 'rm -rf "$work"' EXIT
+            printf '%s\n' "$transfer_password" | manage investigation_transfer export "$3" > "$work/export"
+            mv -f "$work/export" "$file"
+            echo "Encrypted investigation exported."
+        else
+            [ -f "$file" ] || fail "Choose an investigation file."
+            { printf '%s\n' "$transfer_password"; cat "$file"; } | manage investigation_transfer import
+        fi ;;
+    backup-encrypted|restore-encrypted)
+        [ $# -ge 2 ] || usage
+        umask 077
+        [ ! -t 0 ] || fail "Supply the password over a private pipe."
+        IFS= read -r archive_password || fail "Supply a backup password on standard input."
+        [ -n "$archive_password" ] || fail "A password is required."
+        if [ "$1" = backup-encrypted ]; then backup "$2" "${3:-}"; else restore "$2" "${3:-}"; fi ;;
+    start) start ;;
+    stop) compose stop ;;
+    status) compose ps ;;
+    logs) compose logs --tail 100 ;;
+    url)
+        address=$(compose port app 8000)
+        case "$address" in
+            127.0.0.1:*) printf 'http://%s/\n' "$address" ;;
+            *) fail "OSINT has no loopback address. Start it first." ;;
+        esac
+        ;;
+    backup) [ $# -ge 2 ] || usage; umask 077; backup "$2" "${3:-}" ;;
+    restore) [ $# -ge 2 ] || usage; umask 077; restore "$2" "${3:-}" ;;
+    reset-password) reset_password ;;
+    *) usage ;;
+esac

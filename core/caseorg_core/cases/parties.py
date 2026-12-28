@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.dispatch import Signal
 from django.utils.text import slugify
 
 from .models import (
@@ -18,6 +19,9 @@ from .models import (
     ProceedingCodeAlias,
     ProceedingParty,
 )
+from .roles import counted, standing
+
+membership_changed = Signal()
 
 CODE_MAX = 20
 
@@ -116,17 +120,16 @@ def role_group(proceeding: Proceeding, role: str) -> PartyGroup:
     return group
 
 
-def group_members(group: PartyGroup) -> list[ProceedingParty]:
-    """Current members. Role groups follow the parties' roles; removed parties are left out."""
+def group_members(group: PartyGroup, *, as_recorded: bool = False) -> list[ProceedingParty]:
+    """Current members. Role groups follow the parties' roles; removed parties are left out, and someone whose records
+    were merged is there once (``roles``; not with ``as_recorded``)."""
     if group.kind == PartyGroup.Kind.ROLE:
         qs = ProceedingParty.objects.filter(proceeding_id=group.proceeding_id, role=group.role)
     else:
         qs = ProceedingParty.objects.filter(group_memberships__group=group)
-    return list(
-        qs.exclude(status=ProceedingParty.Status.REMOVED)
-        .select_related("party")
-        .order_by("role", "order", "party__name")
-    )
+    members = (qs.exclude(status=ProceedingParty.Status.REMOVED).select_related("party")
+               .order_by("role", "order", "party__name"))
+    return list(members) if as_recorded else standing(members)
 
 
 def groups_covering(party: ProceedingParty) -> set[int]:
@@ -162,21 +165,22 @@ def covered_parties(claim: ClaimIssue, relation: str) -> list[CoveredParty]:
     return covered_by_links(claim.party_links.filter(relation=relation))
 
 
-def covered_by_links(links_qs) -> list[CoveredParty]:
+def covered_by_links(links_qs, *, as_recorded: bool = False) -> list[CoveredParty]:
     """Every party a set of selection rows covers (claim, relief…), groups expanded to current members.
 
     Rows need ``party``, ``group`` and ``created_at``. A party chosen both on its own and through a
-    group is listed once, as chosen on its own.
+    group is listed once, as chosen on its own. So is someone whose records were merged, as the kept person
+    (``roles``); ``as_recorded`` gives the rows as they were chosen, for code that writes them back.
     """
     out: dict[int, CoveredParty] = {}
     links = list(links_qs.select_related("party__party", "group"))
-    for link in links:
-        if link.party_id:
-            out[link.party_id] = CoveredParty(link.party, None, False)
+    chosen = [link.party for link in links if link.party_id]
+    for party in chosen if as_recorded else standing(chosen):
+        out[party.id] = CoveredParty(party, None, False)
     for link in links:
         if not link.group_id:
             continue
-        for member in group_members(link.group):
+        for member in group_members(link.group, as_recorded=as_recorded):
             if member.id in out:
                 continue
             out[member.id] = CoveredParty(member, link.group, _joined_after(link, member))
@@ -208,6 +212,7 @@ def set_claim_selection(
         proceeding_id=claim.proceeding_id,
         party_ids=party_ids,
         group_ids=group_ids,
+        on_change=lambda: membership_changed.send(sender=ClaimParty, claim_id=claim.pk),
     )
     if relation == ClaimParty.Relation.ADVANCED_BY and claim.advanced_by_id not in parties:
         # The lead party is the first individual chosen, or none.
@@ -215,7 +220,8 @@ def set_claim_selection(
         ClaimIssue.objects.filter(pk=claim.pk).update(advanced_by_id=claim.advanced_by_id)
 
 
-def replace_selection(current, make, *, proceeding_id: int, party_ids: list[int], group_ids: list[int]) -> set[int]:
+def replace_selection(current, make, *, proceeding_id: int, party_ids: list[int], group_ids: list[int],
+                      on_change=None) -> set[int]:
     """Make the rows in ``current`` select exactly these parties and groups of one proceeding.
 
     ``make(party_id=…)`` or ``make(group_id=…)`` builds a new unsaved row. Unchanged rows are kept,
@@ -227,13 +233,15 @@ def replace_selection(current, make, *, proceeding_id: int, party_ids: list[int]
     groups = set(PartyGroup.objects.filter(proceeding_id=proceeding_id, id__in=group_ids).values_list("id", flat=True))
     if len(parties) != len(set(party_ids)) or len(groups) != len(set(group_ids)):
         raise ValueError("Every party and group must belong to this proceeding.")
-    current.exclude(party_id__in=parties).filter(party__isnull=False).delete()
-    current.exclude(group_id__in=groups).filter(group__isnull=False).delete()
+    removed_parties, _ = current.exclude(party_id__in=parties).filter(party__isnull=False).delete()
+    removed_groups, _ = current.exclude(group_id__in=groups).filter(group__isnull=False).delete()
     have_p = set(current.filter(party__isnull=False).values_list("party_id", flat=True))
     have_g = set(current.filter(group__isnull=False).values_list("group_id", flat=True))
     rows = [make(party_id=pid) for pid in parties - have_p] + [make(group_id=gid) for gid in groups - have_g]
     if rows:
         type(rows[0]).objects.bulk_create(rows)
+    if on_change is not None and (rows or removed_parties or removed_groups):
+        on_change()
     return parties
 
 
@@ -250,7 +258,7 @@ def _names(parties: list[ProceedingParty]) -> str:
 def title_from_parties(proceeding: Proceeding) -> str:
     """A short style of cause from the current parties, e.g. "Smith and Lee v. Acme Holdings Ltd."."""
     active = list(
-        proceeding.parties.exclude(status=ProceedingParty.Status.REMOVED)
+        counted(proceeding.parties.exclude(status=ProceedingParty.Status.REMOVED))
         .select_related("party")
         .order_by("order", "party__name")
     )

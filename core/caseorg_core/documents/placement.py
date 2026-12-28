@@ -17,7 +17,7 @@ from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 
-from . import numbering
+from . import filing_history, numbering
 from .models import CaseEvidence, EvidenceItem
 
 AREA = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
@@ -46,7 +46,7 @@ def place(proceeding: Proceeding, item: EvidenceItem, area: str, *, user=None) -
         link.placed_in = area
         link.save(update_fields=["placed_in"])
         if user is not None:
-            audit.record(user, actions.EVIDENCE_PLACED, target=item, proceeding=proceeding, detail={"area": area})
+            audit.record(user, actions.EVIDENCE_PLACED, target=item, proceeding=proceeding, detail={"area": area, **filing_history.audit_target(item)})
     return area
 
 

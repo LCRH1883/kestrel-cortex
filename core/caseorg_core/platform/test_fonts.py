@@ -10,6 +10,7 @@ from caseorg_core.platform import fonts
 from caseorg_core.platform.fonts import FontMissing, font_path
 
 REPO = Path(__file__).resolve().parents[3]
+THIRD_PARTY_DIRS = {"node_modules", "site-packages", "target"}
 SYSTEM_FONT_DIRS = re.compile(r"/usr/share/fonts|/Library/Fonts|C:\\\\Windows\\\\Fonts", re.I)
 
 
@@ -56,7 +57,8 @@ def test_no_code_reads_system_font_folders():
     offenders = []
     for root in ("core", "modules", "apps"):
         for path in (REPO / root).rglob("*.py"):
-            if "node_modules" in path.parts or path == Path(__file__).resolve():
+            # Third-party code staged into a local desktop build (bundled Python, Cargo output) is not ours.
+            if THIRD_PARTY_DIRS & set(path.parts) or path == Path(__file__).resolve():
                 continue
             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if SYSTEM_FONT_DIRS.search(line):

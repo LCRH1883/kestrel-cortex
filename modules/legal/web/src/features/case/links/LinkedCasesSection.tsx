@@ -1,162 +1,148 @@
+import { CheckOutlined, DisconnectOutlined, EditOutlined, FolderOpenOutlined, LinkOutlined, MinusOutlined } from "@caseorg/ui/icons";
+import { ItemTable, NameMark, type ItemColumn } from "@caseorg/core-web/features/things/ItemTable";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Input, Modal, Popconfirm, Select, Space } from "antd";
+import { App as AntApp, Button, Skeleton } from "antd";
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { LINK_KINDS, linkedCasesApi, linkedCasesKey, type CaseLink } from "@caseorg/api-client/linkedCases";
-import { proceedingName } from "@caseorg/ui/cases/proceedingName";
+import { useNavigate } from "react-router-dom";
+import { ApiError, type Proceeding } from "@caseorg/api-client/api";
+import { linkedCasesApi, linkedCasesKey, type CaseLink, type SharedEvidenceRow } from "@caseorg/api-client/linkedCases";
+import { RefLink } from "@caseorg/ui/links/RefLink";
+import { evidenceUrl } from "@caseorg/ui/links/urls";
+import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { ItemHead } from "@caseorg/ui/shell/itemParts";
+import { PageHeader } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState, PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
+import { LinkModal } from "./LinkModal";
+import { SharedEvidence } from "./SharedEvidence";
+import { SharedEvidencePanel } from "./SharedEvidencePanel";
+import { useSharedEvidence } from "./useSharedEvidence";
+
+const nameOf = (link: CaseLink) => link.case.label || link.case.title || link.case.code;
+const urlOf = (link: CaseLink) => `/c/${encodeURIComponent(link.case.code)}/case`;
 
 /**
- * Case settings: Linked cases. Linked cases stay separate; the link lets the same evidence be used in each and
- * shows, read-only, how the other cases use an item. Unlinking ends that view; evidence already used stays.
+ * Overview → Linked cases. Linked cases stay separate; the link lets the same evidence be used in each and
+ * shows, read-only, how the other cases use an item: the table under the cases lists what the chosen one also has, and
+ * the panel shows the chosen item, else the link. Unlinking ends that view; evidence already used stays.
  */
 export function LinkedCasesSection({ proceeding: p }: { proceeding: Proceeding }) {
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const links = useQuery({ queryKey: linkedCasesKey(p.code), queryFn: () => linkedCasesApi.list(p.code) });
   const [editing, setEditing] = useState<CaseLink | "new" | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const rows = links.data ?? [];
+  const link = rows.find((l) => l.id === chosen) ?? rows[0];
+  const shared = useSharedEvidence(p.code, link?.id);
+  const item = shared.row;
   const refresh = async (other?: string) => {
     await qc.invalidateQueries({ queryKey: linkedCasesKey(p.code) });
     if (other) await qc.invalidateQueries({ queryKey: linkedCasesKey(other) });
     await qc.invalidateQueries({ queryKey: ["evidence-linked-cases"] });
+    await qc.invalidateQueries({ queryKey: ["shared-evidence"] });
   };
   const remove = useMutation({
-    mutationFn: (link: CaseLink) => linkedCasesApi.remove(p.code, link.id),
-    onSuccess: async (_, link) => {
-      await refresh(link.case.code);
-      message.success(`Unlinked from ${link.case.label || link.case.code}.`);
+    mutationFn: (l: CaseLink) => linkedCasesApi.remove(p.code, l.id),
+    onSuccess: async (_, l) => {
+      await refresh(l.case.code);
+      message.success(`Unlinked from ${l.case.label || l.case.code}.`);
     },
     onError: (err) => message.error(err instanceof ApiError ? err.message : "Couldn't unlink."),
   });
+  const unlink = (l: CaseLink) => modal.confirm({
+    title: `Unlink ${l.case.label || l.case.code}?`,
+    content: "The read-only view ends. Evidence already used in either case stays there.",
+    okText: "Unlink", onOk: () => remove.mutateAsync(l).catch(() => undefined),
+  });
+  const menu = (l: CaseLink): ContextMenuItem[] => [
+    { key: "open", label: "Open this case", icon: <FolderOpenOutlined />, onSelect: () => navigate(urlOf(l)) },
+    { key: "edit", label: "Edit link…", icon: <EditOutlined />, onSelect: () => setEditing(l) },
+    { type: "divider" },
+    { key: "unlink", label: "Unlink…", icon: <DisconnectOutlined />, onSelect: () => unlink(l) },
+  ];
+  const itemMenu = (row: SharedEvidenceRow): ContextMenuItem[] => [
+    { key: "open", label: `Open ${row.label}`, icon: <FolderOpenOutlined />, onSelect: () => navigate(evidenceUrl(p.code, row.label)) },
+    { key: "link", label: "Show link details", icon: <LinkOutlined />, onSelect: () => shared.choose(null) },
+  ];
+  const columns: ItemColumn<CaseLink>[] = [
+    { key: "how", title: "How related", width: 180, from: 480, render: (l) => l.kind_label || <span className="muted">Not stated</span> },
+    { key: "when", title: "Linked", width: 130, from: 600, render: (l) => l.created_at && formatDate(l.created_at) },
+  ];
+  const add = <Button type="primary" icon={<LinkOutlined aria-hidden />} onClick={() => setEditing("new")}>Link a case</Button>;
 
   return (
-    <>
-      <h1 className="case-title">Linked cases</h1>
-      <p className="case-sub">
-        Each case stays separate: its claims, arguments, chronology, tags and notes stay its own. Linking lets you use
-        the same evidence in both, and shows read-only how the other case uses an item, so different or conflicting
-        uses are easy to see. Evidence appears in a linked case only after you use it there.
-      </p>
-      {links.isError && <Alert type="error" showIcon message="Couldn't load linked cases." />}
-      {links.data?.length === 0 && <p className="case-missing">Not linked to any other case yet.</p>}
-      {links.data?.map((link) => (
-        <div key={link.id} className="case-pleading">
-          <div>
-            <Link to={`/c/${encodeURIComponent(link.case.code)}/case`}>
-              <strong>{link.case.label || link.case.title || link.case.code}</strong>
-            </Link>
-            <span className="case-missing">
-              {link.case.court_file_number ? ` · Court file ${link.case.court_file_number}` : " · not filed"}
-              {link.kind_label && ` · ${link.kind_label}`}
-            </span>
-          </div>
-          {link.note && <div style={{ whiteSpace: "pre-wrap", marginTop: 2 }}>{link.note}</div>}
-          <Space style={{ marginTop: 6 }}>
-            <Button size="small" onClick={() => setEditing(link)}>
-              Edit
-            </Button>
-            <Popconfirm
-              title={`Unlink ${link.case.label || link.case.code}?`}
-              description="The read-only view ends. Evidence already used in either case stays there."
-              okText="Unlink"
-              onConfirm={() => remove.mutate(link)}
-            >
-              <Button size="small">Unlink</Button>
-            </Popconfirm>
-          </Space>
-        </div>
-      ))}
-      <Button type="primary" size="small" style={{ marginTop: 12 }} onClick={() => setEditing("new")}>
-        Link a case
-      </Button>
+    <Workspace id="linked-cases" limits={{ right: { def: 348, min: 300, max: 560 } }} reveal={{ right: item?.label ?? chosen ?? undefined }}
+      right={{
+        title: item ? "In both cases" : "Link details", label: item ? "In both cases" : "Link details",
+        menu: item ? itemMenu(item) : link && menu(link),
+        content: link && item ? (
+          <SharedEvidencePanel key={`${link.id} ${item.label}`} code={p.code} other={link.case.code} linkId={link.id} row={item}
+            onLinkDetails={() => shared.choose(null)} />
+        ) : link ? (
+          <>
+            <ItemHead label={<RefLink to={urlOf(link)}><span className="id">{link.case.code}</span></RefLink>}
+              meta={link.created_at && `Linked ${formatDate(link.created_at)}`} title={nameOf(link)}
+              actions={<>
+                <Button icon={<FolderOpenOutlined aria-hidden />} onClick={() => navigate(urlOf(link))}>Open this case</Button>
+                <Button onClick={() => setEditing(link)}>Edit link</Button>
+              </>} />
+            <div className="case-link-props">
+              <PropertyList>
+                <Prop label="How related">{link.kind_label || <span className="muted">Not stated</span>}</Prop>
+                <Prop label="Court file">{link.case.court_file_number ? <span className="mono">{link.case.court_file_number}</span> : <span className="muted">Not filed</span>}</Prop>
+                <Prop label="Note">{link.note ? <span className="case-note">{link.note}</span> : <span className="muted">None</span>}</Prop>
+              </PropertyList>
+            </div>
+            <PanelSection title="What is shared">
+              <ul className="case-shared">
+                <li><CheckOutlined aria-hidden /> Evidence, once you choose to use it in both</li>
+                <li><CheckOutlined aria-hidden /> A read-only view of how the other case uses it</li>
+              </ul>
+            </PanelSection>
+            <PanelSection title="What stays separate">
+              <ul className="case-shared">
+                <li><MinusOutlined aria-hidden /> Claims, arguments and chronology</li>
+                <li><MinusOutlined aria-hidden /> Tags and notes</li>
+              </ul>
+            </PanelSection>
+          </>
+        ) : <p className="panel-hint">Link a case to see its details here.</p>,
+      }}>
+      <PageHeader title="Linked cases" sub={links.data && `${rows.length} linked ${rows.length === 1 ? "case" : "cases"}`} actions={rows.length ? add : undefined} />
+      <div className="it-scroll">
+        {links.isPending ? <div className="panel-pad"><Skeleton active /></div> : links.isError ? (
+          <p className="panel-hint">Couldn't load linked cases.</p>
+        ) : !rows.length ? (
+          <EmptyState icon={<LinkOutlined />} title="Not linked to any other case yet" actions={add}>
+            Each case stays separate. A link lets both use the same evidence.
+          </EmptyState>
+        ) : (
+          <>
+            <p className="case-line">Each case stays separate. A link lets both use the same evidence.</p>
+            <ItemTable label="Linked cases" nameTitle="Case" rows={rows} rowKey={(l) => String(l.id)} selected={link && !item ? String(link.id) : null}
+              icon={(l) => <NameMark name={nameOf(l)} square />} name={nameOf} menuName={nameOf} columns={columns} menu={menu}
+              sub={(l) => `${l.case.code} · ${l.case.court_file_number ? `Court file ${l.case.court_file_number}` : "Not filed"}`} onOpen={(l) => {
+                shared.choose(null);
+                setChosen(l.id);
+              }} />
+            {link && <SharedEvidence code={p.code} other={link.case.code} view={shared} />}
+          </>
+        )}
+      </div>
       <LinkModal
         proceeding={p}
         link={editing}
-        linked={new Set((links.data ?? []).map((l) => l.case.code))}
+        linked={new Set(rows.map((l) => l.case.code))}
         onClose={() => setEditing(null)}
-        onSaved={async (other) => {
+        onSaved={async (saved) => {
           setEditing(null);
-          await refresh(other);
+          await refresh(saved.case.code);
+          setChosen(saved.id);
         }}
       />
-    </>
-  );
-}
-
-function LinkModal({
-  proceeding: p,
-  link,
-  linked,
-  onClose,
-  onSaved,
-}: {
-  proceeding: Proceeding;
-  link: CaseLink | "new" | null;
-  linked: Set<string>;
-  onClose: () => void;
-  onSaved: (otherCode: string) => void;
-}) {
-  const isNew = link === "new";
-  const [other, setOther] = useState<string | null>(null);
-  const [kind, setKind] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const cases = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings"), enabled: isNew });
-  const choices = (cases.data ?? []).filter((c) => c.code !== p.code && !linked.has(c.code));
-
-  const save = useMutation({
-    mutationFn: () =>
-      isNew
-        ? linkedCasesApi.create(p.code, { code: other!, kind, note })
-        : linkedCasesApi.update(p.code, (link as CaseLink).id, { kind, note }),
-    onSuccess: (saved) => onSaved(saved.case.code),
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Couldn't save the link."),
-  });
-
-  return (
-    <Modal
-      open={link !== null}
-      title={isNew ? "Link a case" : `Link to ${(link as CaseLink | null)?.case.label ?? ""}`}
-      okText={isNew ? "Link" : "Save"}
-      okButtonProps={{ disabled: isNew && !other }}
-      confirmLoading={save.isPending}
-      onOk={() => save.mutate()}
-      onCancel={onClose}
-      destroyOnHidden
-      afterOpenChange={(open) => {
-        if (!open) return;
-        setError(null);
-        setOther(null);
-        setKind(isNew || !link ? "" : link.kind);
-        setNote(isNew || !link ? "" : link.note);
-      }}
-    >
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
-      <Space direction="vertical" style={{ width: "100%" }} size={12}>
-        {isNew && (
-          <label style={{ display: "block" }}>
-            <div className="case-missing" style={{ marginBottom: 4 }}>Case</div>
-            <Select
-              showSearch
-              style={{ width: "100%" }}
-              aria-label="Case to link"
-              placeholder={choices.length || cases.isPending ? "Choose a case" : "No other case to link"}
-              value={other ?? undefined}
-              onChange={setOther}
-              optionFilterProp="label"
-              options={choices.map((c) => ({ value: c.code, label: proceedingName(c) }))}
-            />
-          </label>
-        )}
-        <label style={{ display: "block" }}>
-          <div className="case-missing" style={{ marginBottom: 4 }}>How they are related (optional)</div>
-          <Select style={{ width: "100%" }} aria-label="How they are related" value={kind} onChange={setKind} options={LINK_KINDS} />
-        </label>
-        <label style={{ display: "block" }}>
-          <div className="case-missing" style={{ marginBottom: 4 }}>Note (optional)</div>
-          <Input.TextArea aria-label="Note" autoSize={{ minRows: 2, maxRows: 6 }} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
-      </Space>
-    </Modal>
+    </Workspace>
   );
 }

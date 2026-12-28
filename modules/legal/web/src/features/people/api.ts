@@ -35,10 +35,16 @@ export interface Option {
 
 export interface PeopleAcross {
   people: PersonAcross[];
+  /** Id of a record merged into one of these people -> that person's id, so an old address still opens. */
+  merged?: Record<string, number>;
   cases: { code: string; label: string }[];
   roles: Option[];
   sides: Option[];
 }
+
+/** The person with this id, or the one that record was merged into. */
+export const personOf = (all: PeopleAcross | undefined, id: number | string | undefined) =>
+  all?.people.find((p) => p.party_id === (all.merged?.[String(id)] ?? Number(id)));
 
 export interface PeopleFilter {
   q: string;

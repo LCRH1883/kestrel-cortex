@@ -38,6 +38,7 @@ from .provincial_parsers import (
     MAX_BC_BYTES, MAX_ONTARIO_BYTES, MAX_SITEMAP_BYTES, MAX_UPLOAD_BYTES, clean, parse_bclaws, parse_ontario,
     parse_ontario_sitemap, parse_upload, split_plain_text,
 )
+from .saved_page_review import review_page
 
 log = logging.getLogger(__name__)
 
@@ -431,8 +432,8 @@ def refresh_instrument(inst: Instrument, *, user) -> dict:
 
 
 def upload_law(*, jurisdiction, kind: str, title: str, citation: str, official_url: str, filename: str,
-               data: bytes, user) -> tuple[dict, bool]:
-    """Read a saved page into an instrument. Returns (summary, created)."""
+               data: bytes, user, preview: bool = False, preview_key: str | None = None) -> tuple[dict, bool]:
+    """Preview or save a page. A preview never mutates the library."""
     j = _jurisdiction(jurisdiction)
     if kind not in Instrument.Kind.values:
         raise ProvincialError("kind must be act or regulation.", 400, code="bad_input")
@@ -444,23 +445,55 @@ def upload_law(*, jurisdiction, kind: str, title: str, citation: str, official_u
     if official_url and not re.match(r"^https?://[^\s]+$", official_url):
         raise ProvincialError("The official link must start with http:// or https://.", 400, code="bad_input")
     code = (citation or title)[:80]
-    clash = Instrument.objects.filter(jurisdiction=j, kind=kind, code=code).first()
-    if clash is not None and clash.source != Instrument.Source.USER_FILE:
-        raise _conflict(clash)
     try:
         up = parse_upload(data, filename, kind=kind, code=code, skip_lines=(title, citation))
     except ParseError as exc:
         raise ProvincialError(str(exc), 400, code="bad_file") from exc
+    if up.detected == "bclaws_xml" and j != Jurisdiction.BRITISH_COLUMBIA:
+        raise ProvincialError("This is a BC Laws XML file. Select British Columbia.", 400, code="wrong_jurisdiction")
     parsed = up.parsed
     parsed.kind = kind
     parsed.short_title = title
     parsed.long_title = parsed.long_title or title
     parsed.citation = citation
-    stats, inst = _save(
-        parsed, j, official_url=official_url, source=Instrument.Source.USER_FILE, source_ref=filename[:200],
-        currency_date=None, structured=up.structured,
-        licence_note=licence_note(j, year=_year(None), official_url=official_url, via="user_file"),
-    )
+    if not any(section.text.strip() for section in parsed.sections):
+        raise ProvincialError("No visible section text was found.", 400, code="bad_file")
+
+    lookup = {"jurisdiction": j, "kind": kind, "code": code}
+    with transaction.atomic():
+        if preview:
+            clash = Instrument.objects.filter(**lookup).first()
+        else:
+            # Reserve the unique key even on first import. A simultaneous save
+            # must see the other upload, not overwrite it after both saw no row.
+            row, created = Instrument.objects.select_for_update().get_or_create(
+                **lookup, defaults={"source": Instrument.Source.USER_FILE},
+            )
+            clash = None if created else row
+        if clash is not None:
+            if clash.source != Instrument.Source.USER_FILE:
+                raise _conflict(clash)
+            if (clash.citation or clash.title) != (citation or title):
+                raise ProvincialError("Another law has the same first 80 characters. Use a distinct citation.",
+                                      409, code="citation_conflict")
+        review = review_page(up, existing=clash, jurisdiction=j, official_url=official_url,
+                             filename=filename, data=data, lock=not preview)
+        if preview:
+            return review, False
+        if preview_key is not None and preview_key != review["preview_key"]:
+            raise ProvincialError("The page or library changed. Preview the sections again before saving.",
+                                  409, code="stale_preview")
+        # Older clients may send a new page or a simple in-place correction.
+        # Never let them silently remove sections or change a pin or note.
+        if not preview_key and clash and (review["missing_labels"] or review["protected_updates"]
+                                          or clash.title != title or clash.structured != up.structured):
+            raise ProvincialError("Preview these changes before updating the saved law.",
+                                  409, code="preview_required")
+        stats, inst = _save(
+            parsed, j, official_url=official_url, source=Instrument.Source.USER_FILE, source_ref=filename[:200],
+            currency_date=None, structured=up.structured,
+            licence_note=licence_note(j, year=_year(None), official_url=official_url, via="user_file"),
+        )
     msg = "" if up.structured else ("The page's layout was not recognised, so its text was split into sections by "
                                     "the app; check it against the official version.")
     return _summary(inst, msg, stats=stats, detected=up.detected), clash is None

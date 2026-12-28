@@ -1,0 +1,760 @@
+# Practice set, English. All people, firms, places and events are made up.
+
+= ld01 docx diary
+@ 2025-03-10
+Maud Ferrin, notebook 2025
+Tuesday 4 March
+The landlord's son came round and took the spare key without asking.
+Later on the hall light blew and the whole landing went dark.
+Thursday 6 March
+Rang the agency twice and the girl on the desk hung up on me.
+Must ring the council on Monday 10 March.
+Friday 7 March
+Found the bike shed lock cut through.
+> 2025-03-04 | took the spare key without asking
+> 2025-03-04 | the hall light blew
+> 2025-03-06 | the girl on the desk hung up on me
+> 2025-03-07 | Found the bike shed lock cut through
+
+= ld02 pdf site-log
+@ 2025-05-13
+Harrow Quay site, gate log
+Monday 12 May 2025
+07:05 Gate opened by D. Prewitt
+07:40 Concrete lorry turned away, wrong mix
+11:15 Scaffold tag found missing on the east side
+14:30 Crane hire firm to ring back
+16:50 Gate locked
+Tomorrow 13 May 2025: roof trusses due 08:00
+> 2025-05-12 | Gate opened by D. Prewitt
+> 2025-05-12 | Concrete lorry turned away
+> 2025-05-12 | Scaffold tag found missing on the east side
+> 2025-05-12 | Gate locked
+
+= ld03 docx fault-list
+@ 2025-02-20
+Flat 6, Osprey Court: faults so far
+14 January 2025 – Boiler failed, no hot water
+16 January 2025 – Plumber attended but had no part
+28 January 2025 – Ceiling in the bathroom came down
+5 March 2025 – New boiler to be fitted
+Boiler warranty ends 30 June 2026.
+> 2025-01-14 | Boiler failed
+> 2025-01-16 | Plumber attended but had no part
+> 2025-01-28 | Ceiling in the bathroom came down
+
+= ld04 pdf visit-log
+@ 2025-04-30
+Larkmoor Home Support
+Client: Mrs E. Tarrant    DOB 11 August 1941
+| Visit date | Carer | What was done |
+| Wed 2 Apr 2025 | Joss | Helped with breakfast and tablets |
+| Wed 9 Apr 2025 | Joss | Mrs T. refused to open the door |
+| Wed 16 Apr 2025 | Nerys | Changed the dressing on left shin |
+| Wed 23 Apr 2025 | Joss | Cancelled by family |
+| Wed 7 May 2025 | Nerys | |
+> 2025-04-02 | Helped with breakfast and tablets
+> 2025-04-09 | refused to open the door
+> 2025-04-16 | Changed the dressing on left shin
+
+= ld05 docx order-record
+@ 2025-06-20
+Brindle Joinery, orders for the Fennimore kitchen
+| Item | Ordered | Delivered | Remarks |
+| Oak worktop 3 m | 6 May 2025 | 29 May 2025 | |
+| Sink unit | 6 May 2025 | 3 June 2025 | one door scratched |
+| Extractor hood | 14 May 2025 | awaited | chase supplier |
+| Plinths | not yet | | |
+Fitting is planned for 7 July 2025.
+> 2025-05-06 | Oak worktop 3 m
+> 2025-05-29 | Oak worktop 3 m
+> 2025-05-06 | Sink unit
+> 2025-06-03 | Sink unit
+> 2025-05-14 | Extractor hood
+
+= ld06 pdf ward-notes
+@ 2025-09-05
+Observation sheet, Alder Bay
+| Date | Time | Observation |
+| 3 September 2025 | 08:10 | Patient found on floor beside bed |
+| | 08:25 | Doctor called |
+| | 13:00 | Refused lunch |
+| 4 September 2025 | 09:00 | Walked to the day room with a frame |
+| | 21:30 | Pulled out the drip |
+Review by consultant: 8 September 2025
+> 2025-09-03 | Patient found on floor beside bed
+> 2025-09-03 | Doctor called
+> 2025-09-03 | Refused lunch
+> 2025-09-04 | Walked to the day room with a frame
+> 2025-09-04 | Pulled out the drip
+
+= ld07 docx call-log
+@ 2025-03-31
+Telephone calls, March 2025
+| Day | Who | Outcome |
+| 3 March | Tolland Insurance | Told claim was not logged |
+| 11 March | Tolland Insurance | On hold 40 minutes, gave up |
+| 19 March | Claims handler (Priya) | She promised a call back by 26 March |
+| 2 April | Claims handler | to call again |
+> 2025-03-03 | Told claim was not logged
+> 2025-03-11 | On hold 40 minutes, gave up
+> 2025-03-19 | She promised a call back
+
+= ld08 pdf incident-form
+@ 2025-05-06
+INCIDENT REPORT
+Form HS-4, version January 2019
+Date of incident: 5 May 2025
+Time: 15:20
+Place: Stairwell B, Corran Mill
+Person hurt: T. Ashgrove, born 9 October 1987
+What happened: Slipped on spilt oil and struck her elbow on the rail
+Follow-up review due: 19 May 2025
+> 2025-05-05 | Slipped on spilt oil and struck her elbow on the rail
+
+= ld09 docx invoice
+@ 2025-05-09
+Kettleby Drains Ltd
+Invoice no. 2207
+Invoice date: 6 May 2025
+Date of work: 2 May 2025
+Description: Cleared blocked manhole and jetted the run to the road
+Total: £186.00
+Payment due: 5 June 2025
+Paid 8 May 2025 by card, thank you
+> 2025-05-02 | Cleared blocked manhole and jetted the run to the road
+> 2025-05-08 | Paid 8 May 2025 by card
+
+= ld10 pdf case-notes
+@ 2025-07-22
+Family support file 3381, worker H. Quillon
+8 July 2025. Home visit. Kitchen clean, both children seen and chatty.
+15 July 2025. Mother phoned to say the older boy had been excluded from school.
+21 July 2025. Did not attend the parenting session.
+Next supervision 4 August 2025.
+> 2025-07-08 | Home visit
+> 2025-07-15 | the older boy had been excluded from school
+> 2025-07-21 | Did not attend the parenting session
+
+= ld11 docx rent-letter
+@ 2025-02-17
+Pennard Lettings
+17 February 2025
+Dear Mr Oduya,
+Your new rent will be £845 a month from 1 April 2025.
+Please return the enclosed form no later than 14 March 2025.
+If you disagree you may apply to the rent panel before 31 March 2025.
+Yours sincerely,
+C. Balfe
+
+= ld12 pdf training-rota
+@ 2025-08-25
+Volunteer driver rota, September 2025
+| Date | Morning | Afternoon |
+| Mon 1 Sep | Gethin | Paula |
+| Tue 2 Sep | Paula | Ines |
+| Wed 3 Sep | Ines | no cover yet |
+| Thu 4 Sep | Gethin | Gethin |
+Swaps must reach the office by Friday 29 August 2025.
+
+= ld13 docx diary
+@ 2024-11-20
+Diary of the move
+12.11.2024
+Van turned up two hours late. The men dropped the piano on the kerb.
+Paid the driver in cash, no receipt given.
+13.11.2024
+Electric was cut off at noon!
+Is the deposit protected? Ask Lorna.
+18.11.2024
+Got the keys to the garage at last.
+Meter reading booked for 25.11.2024.
+> 2024-11-12 | The men dropped the piano on the kerb
+> 2024-11-12 | Paid the driver in cash
+> 2024-11-13 | Electric was cut off at noon
+> 2024-11-18 | Got the keys to the garage
+
+= ld14 pdf security-log
+@ 2025-10-19
+SENTRY POST 2 / NIGHT SHEET
+Sat 18 Oct 2025
+22:00 took over from Mbeki
+23:47 Two youths climbed the rear fence, ran off when shouted at
+Sun 19 Oct 2025
+01:15 Alarm sounded in Unit 9
+01:40 police arrived, unit searched
+06:00 handed over to day shift
+Radio batteries: replace by 1 Nov 2025
+> 2025-10-18 | took over from Mbeki
+> 2025-10-18 | Two youths climbed the rear fence
+> 2025-10-19 | Alarm sounded in Unit 9
+> 2025-10-19 | police arrived, unit searched
+> 2025-10-19 | handed over to day shift
+
+= ld15 docx chronology
+@ 2025-12-02
+Points for my statement
+2025-09-08: Manager moved me to the cold store
+2025-09-22: Asked in writing for gloves
+2025-10-06: Two fingers went white and I was sent home
+2025-10: Doctor signed me off
+2026-01-12: hearing to take place
+2025-11-17: Letter of dismissal arrived
+> 2025-09-08 | Manager moved me to the cold store
+> 2025-09-22 | Asked in writing for gloves
+> 2025-10-06 | Two fingers went white and I was sent home
+> 2025-10 | Doctor signed me off
+> 2025-11-17 | Letter of dismissal arrived
+
+= ld16 pdf repair-log
+@ 2025-04-28
+Lift 2, Mossgate House
+| Dt | Fault / action | Engineer |
+| 4/9/2025 | Stuck between floors 3 and 4 | K. Dunmore |
+| 4/14/2025 | Door sensor swapped | K. Dunmore |
+| 4/25/2025 | Failed the load test | A. Zielke |
+| 5/12/2025 | Retest | tbc |
+Dates are month/day/year.
+> 2025-04-09 | Stuck between floors 3 and 4
+> 2025-04-14 | Door sensor swapped
+> 2025-04-25 | Failed the load test
+
+= ld17 docx claims-tracker
+@ 2025-08-29
+Expense claims, Ridley team
+| Ref | Claim | Submitted on | Paid on |
+| 41 | Rail fares, Leeds trip | 01.07.2025 | 18.07.2025 |
+| 42 | Hotel, two nights | 09.07.2025 | 25.07.2025 |
+| 43 | Client lunch | 21.08.2025 | |
+| 44 | Laptop bag | | |
+Cut-off for the next run: 12.09.2025
+> 2025-07-01 | Rail fares, Leeds trip
+> 2025-07-18 | Rail fares, Leeds trip
+> 2025-07-09 | Hotel, two nights
+> 2025-07-25 | Hotel, two nights
+> 2025-08-21 | Client lunch
+
+= ld18 pdf delivery-sheet
+@ 2025-11-07
+Goods in, Unit 14 Saltmarsh Way
+| When | From | Goods and condition |
+| 5 Nov 2025 | Torvill Paper | 12 boxes received, two wet |
+| | Osmond Glass | Pallet refused, corner smashed |
+| 6 Nov 2025 | Torvill Paper | Replacement boxes received |
+| | Hexley Foods | expected, not arrived yet |
+| 10 Nov 2025 | Osmond Glass | to try again |
+> 2025-11-05 | 12 boxes received, two wet
+> 2025-11-05 | Pallet refused, corner smashed
+> 2025-11-06 | Replacement boxes received
+
+= ld19 docx attendance
+@ 2025-02-14
+Attendance record, Spring term 2025: Rowan Achterberg, class 5P
+| Date | Mark | Comment |
+| Tue 14 Jan | L | Arrived 40 minutes late, no note |
+| Fri 24 Jan | A | Absent, mother rang in |
+| Mon 3 Feb | P | Sent home at 11:00 with a temperature |
+| Mon 24 Feb | | |
+Half term 17 to 21 February.
+> 2025-01-14 | Arrived 40 minutes late
+> 2025-01-24 | Absent, mother rang in
+> 2025-02-03 | Sent home at 11:00 with a temperature
+
+= ld20 pdf fire-inspection
+@ 2025-03-27
+Fire door inspection
+Premises: Calder Rooms, first floor
+Inspected on: 26 March 2025
+Inspector: V. Lindqvist
+Result: Fail
+Certificate valid until: none issued
+Remedial work to be finished by: 30 April 2025
+Printed 27 March 2025, page 1 of 1
+> 2025-03-26 | Inspected on: 26 March 2025
+
+= ld21 docx receipt
+@ 2025-07-01
+Wicklow Road Dental
+RECEIPT 00518
+Patient: Imogen Strand
+Treatment: crown, upper left
+Amount: £310.00
+Payment received on: 30 June 2025
+Balance of £95.00 to be paid by 31 July 2025
+> 2025-06-30 | Payment received on: 30 June 2025
+
+= ld22 pdf physio-notes
+@ 2025-06-18
+Physiotherapy record: G. Mountford, d.o.b. 02/06/1979
+Mon 2 June 2025
+Assessed right knee, swelling still present.
+Mon 9 June 2025
+Bent the knee to 90 degrees for the first time.
+Patient reports pain on stairs.
+Mon 16 June 2025
+Patient walked out before the end of the session.
+Plan: discharge on 30 June 2025 if stable.
+> 2025-06-02 | Assessed right knee
+> 2025-06-09 | Bent the knee to 90 degrees for the first time
+> 2025-06-09 | Patient reports pain on stairs
+> 2025-06-16 | Patient walked out before the end of the session
+
+= ld23 docx appointment-card
+@ 2025-10-01
+Marlow Eye Clinic: your appointments
+| Date | Time | Clinic |
+| Thu 9 October 2025 | 10:20 | Pressure check |
+| Thu 6 November 2025 | 10:20 | Field test |
+| Thu 4 December 2025 | 09:40 | Consultant |
+Bring your glasses and a list of your tablets.
+Please give two days' notice if you cannot come.
+
+= ld24 pdf policy-schedule
+@ 2025-01-20
+Greywater Mutual: home policy schedule
+Policy number GM-77120
+Period of cover: 1 February 2025 to 31 January 2026
+Policyholder born: 17 May 1968
+Renewal date: 1 February 2026
+Policy wording HB/11, edition of March 2023
+Claims must be notified within 30 days.
+
+= ld25 docx workshop-notebook
+@ 2025-08-12
+Bench notes, summer 2025
+August 5
+Stripped the gearbox. Second gear has three teeth gone.
+August 6
+Supplier quoted nine weeks for the part.
+Owner shouted at Micky over the phone.
+August 11
+Owner collected the van unrepaired.
+Send the bill before August 20.
+> 2025-08-05 | Stripped the gearbox
+> 2025-08-06 | Supplier quoted nine weeks for the part
+> 2025-08-06 | Owner shouted at Micky over the phone
+> 2025-08-11 | Owner collected the van unrepaired
+
+= ld26 pdf helpdesk-log
+@ 2026-02-04
+Helpdesk ticket 90417
+Opened by: Accounts, R. Szabo
+3 February 2026
+08:52 User reports shared drive missing
+09:30 Remote session failed, user's line dropped
+10:05 Drive mapped again from the server
+4 February 2026
+09:10 Ticket closed
+Password policy changes on 1 March 2026.
+> 2026-02-03 | User reports shared drive missing
+> 2026-02-03 | Remote session failed
+> 2026-02-03 | Drive mapped again from the server
+> 2026-02-04 | Ticket closed
+
+= ld27 docx neighbour-notes
+@ 2025-06-30
+Noise from number 42
+7 June 2025 - Drums from 23:00 until after 2 am
+8 June 2025 - Spoke to Mr Vance, he laughed
+21/06/2025 - Bottle thrown over our fence
+around 25 June 2025 - Dog left barking in the yard all day
+Council officer is coming on 9 July 2025
+> 2025-06-07 | Drums from 23:00 until after 2 am
+> 2025-06-08 | Spoke to Mr Vance, he laughed
+> 2025-06-21 | Bottle thrown over our fence
+> about 2025-06-25 | Dog left barking in the yard all day
+
+= ld28 pdf incident-register
+@ 2025-05-30
+Accident book, Tamsin Bay Holiday Park
+| No. | Description | Date | Reported by |
+| 17 | Child cut foot on broken tile at pool | 13/05/2025 | lifeguard |
+| 18 | Guest scalded by urn in the cafe | 04/05/2025 | cafe staff |
+| 19 | Golf cart reversed into chalet 8 | 28/05/2025 | site manager |
+| 20 | entry void | | |
+Book to be checked by head office on 02/06/2025.
+> 2025-05-13 | Child cut foot on broken tile at pool
+> 2025-05-04 | Guest scalded by urn in the cafe
+> 2025-05-28 | Golf cart reversed into chalet 8
+
+= ld29 docx loan-register
+@ 2025-10-31
+Tool library, loans in October
+| Tool | Out | Due back | Returned |
+| Tile cutter | 2025-10-03 | 2025-10-10 | 2025-10-09 |
+| Pressure washer | 2025-10-11 | 2025-10-18 | 2025-10-27 |
+| Long ladder | 2025-10-24 | 2025-11-07 | |
+| Sander | | | |
+> 2025-10-03 | Tile cutter
+> 2025-10-09 | Tile cutter
+> 2025-10-11 | Pressure washer
+> 2025-10-27 | Pressure washer
+> 2025-10-24 | Long ladder
+
+= ld30 pdf shift-report
+@ 2025-07-11
+Bakery line 3, shift report
+| Date | Shift | Event |
+| 9 July 2025 | early | Oven 2 tripped at start-up |
+| | late | Batch of 300 rolls burnt and binned |
+| 10 July 2025 | early | Fitter reset the oven thermostat |
+| | late | nil |
+| 14 July 2025 | early | deep clean planned |
+> 2025-07-09 | Oven 2 tripped at start-up
+> 2025-07-09 | Batch of 300 rolls burnt and binned
+> 2025-07-10 | Fitter reset the oven thermostat
+
+= ld31 docx allotment-table
+@ 2024-10-15
+Table 2. Works at Priory Field allotments, 2024
+| Month or dates | Work |
+| March | New water butts installed |
+| 8 to 12 April | Main path relaid by volunteers |
+| 19 June | Shed roof blown off in the storm |
+| 2 November | bonfire evening, still to be arranged |
+Annual rents fall due on 1 January 2025.
+> 2024-03 | New water butts installed
+> 2024-04-08..2024-04-12 | Main path relaid by volunteers
+> 2024-06-19 | Shed roof blown off in the storm
+
+= ld32 pdf delivery-note
+@ 2025-09-18
+FARRINGTON BEDS
+Delivery note 6643
+Order: king mattress, two pillows
+Delivered on: 18 September 2025
+Condition: outer cover damp on one side
+Received by: L. Abara
+Returns accepted until 18 October 2025
+> 2025-09-18 | Delivered on: 18 September 2025
+
+= ld33 docx garage-invoice
+@ 2025-04-11
+Nettle Lane Motors
+Invoice 1189, dated 10 April 2025
+Vehicle: grey hatchback, next MOT 22 November 2025
+Work carried out 9 April 2025
+| Description | Price |
+| Replaced front brake pads and discs | £164.00 |
+| Total | £164.00 |
+Please pay within 14 days, by 24 April 2025.
+> 2025-04-09 | Replaced front brake pads and discs
+
+= ld34 pdf school-counsellor
+@ 2025-03-21
+Counselling notes (confidential)
+Pupil: Jory P.    Year 9
+06/03/2025 First session, hardly spoke. Agreed to come again.
+13/03/2025 Said that older boys take his lunch money.
+20/03/2025 Head of year informed by phone.
+27/03/2025 third session booked
+> 2025-03-06 | First session, hardly spoke
+> 2025-03-13 | Said that older boys take his lunch money
+> 2025-03-20 | Head of year informed by phone
+
+= ld35 docx unfilled-form
+@ 2025-01-08
+VEHICLE DAMAGE FORM
+Form VD2, revised 12 December 2024
+Date of damage:
+Driver:
+What happened:
+Was anyone hurt?
+Return to the transport office within 5 days.
+
+= ld36 pdf ambiguous-list
+@ 2025-06-12
+Parcels, front desk
+| Date | Flat | Note |
+| 03/04/2025 | 11 | Parcel handed to tenant |
+| 05/04/2025 | 2 | Left in the cupboard |
+| 06/05/2025 | 7 | Box was open on arrival |
+| 07/06/2025 | 11 | Signed for by porter |
+
+= ld37 docx carer-diary
+@ 2025-12-15
+What Dad did this week
+Mon 8 Dec 2025
+He left the gas on and went out.
+Tue 9 Dec 2025
+Slept most of the day. I cancelled the hairdresser by phone.
+Fri 12 Dec 2025
+He signed something for a man at the door selling windows.
+Memory clinic: 6 January 2026, 2 pm.
+> 2025-12-08 | He left the gas on and went out
+> 2025-12-09 | I cancelled the hairdresser by phone
+> 2025-12-12 | He signed something for a man at the door
+
+= ld38 pdf ship-log
+@ 2025-08-03
+MV Corriemore, deck log
+02 August 2025
+0410 Cast off from Pier 5
+0655 Struck floating timber, no water taken in
+1220 Engine stopped to clear intake
+1800 ETA harbour 03 August 0600
+Chart correction no. 14 dated 21 July 2025
+> 2025-08-02 | Cast off from Pier 5
+> 2025-08-02 | Struck floating timber
+> 2025-08-02 | Engine stopped to clear intake
+
+= ld39 docx payments-list
+@ 2025-05-02
+Payments from me to Barnaby Roe Building
+Feb 3, 2025 - Deposit of $4,000 sent by bank transfer
+Mar 1, 2025 - Second payment, $6,500, cheque handed over
+Mar 28, 2025 - Cheque for $2,000 bounced
+Jun 1, 2025 - final payment, only if roof is done
+Total agreed price $15,000
+> 2025-02-03 | Deposit of $4,000 sent by bank transfer
+> 2025-03-01 | cheque handed over
+> 2025-03-28 | Cheque for $2,000 bounced
+
+= ld40 pdf phone-list
+@ 2025-11-28
+Contact attempts: Mr Devlin Karsh
+| Result | Number tried | Date called |
+| Voicemail full | mobile | 18 Nov 2025 |
+| Wife answered, he was at work | home | 20 Nov 2025 |
+| Spoke to him, denies the debt | mobile | 25 Nov 2025 |
+| not tried yet | work | 1 Dec 2025 |
+File to be closed on 31 Dec 2025 if no payment.
+> 2025-11-18 | Voicemail full
+> 2025-11-20 | Wife answered, he was at work
+> 2025-11-25 | Spoke to him, denies the debt
+
+= ld41 docx permit-tracker
+@ 2025-09-30
+Permits for Hollin Street works
+| Permit | Applied | Granted | Expires |
+| Road closure | 4 August 2025 | 22 August 2025 | 30 November 2025 |
+| Skip licence | 11 August 2025 | 13 August 2025 | 13 October 2025 |
+| Night working | 1 September 2025 | refused | n/a |
+| Tree works | to apply | | |
+> 2025-08-04 | Road closure
+> 2025-08-22 | Road closure
+> 2025-08-11 | Skip licence
+> 2025-08-13 | Skip licence
+> 2025-09-01 | Night working
+
+= ld42 pdf hotel-log
+@ 2026-01-19
+Duty manager's sheet, The Gannet Hotel
+| Date | Room | Entry |
+| Fri 16 January 2026 | 204 | Guest complained of smoke in corridor |
+| | 311 | Bath overflowed into 211 |
+| Sat 17 January 2026 | 211 | Guests moved to 118 |
+| | bar | Till found £60 short |
+| | 204 | checkout due Tuesday |
+> 2026-01-16 | Guest complained of smoke in corridor
+> 2026-01-16 | Bath overflowed into 211
+> 2026-01-17 | Guests moved to 118
+> 2026-01-17 | Till found £60 short
+
+= ld43 docx minutes-table
+@ 2025-12-18
+Decisions of the residents' committee in 2025
+| When | Decision | Vote |
+| 15 Jan | Lift contract given to Arkell & Co | 5-0 |
+| 9 Apr | Request for a bike store turned down | 3-2 |
+| 17 Sep | Mrs Penhale elected as treasurer | 4-1 |
+| 14 Jan 2026 | Garden plan | still to be voted on |
+Next meeting: 14 January 2026
+> 2025-01-15 | Lift contract given to Arkell & Co
+> 2025-04-09 | Request for a bike store turned down
+> 2025-09-17 | Mrs Penhale elected as treasurer
+
+= ld44 pdf vet-certificate
+@ 2025-05-22
+Thornbeck Veterinary Surgery
+VACCINATION CERTIFICATE
+Animal: Biscuit, terrier, born 3 March 2023
+Vaccine: canine distemper, batch 7K2
+Vaccinated on: 21 May 2025
+Booster due: 21 May 2026
+Batch expiry: 31 August 2026
+> 2025-05-21 | Vaccinated on: 21 May 2025
+
+= ld45 docx unpaid-invoice
+@ 2025-10-06
+Selwyn Catering
+Invoice 304
+Invoice date: 6 October 2025
+| Item | Amount |
+| Buffet for 40, event of 25 October 2025, advance bill | £520.00 |
+| Total | £520.00 |
+Due date: 20 October 2025
+Late payment is charged under the 1998 Act.
+
+= ld46 pdf hospital-notes
+@ 2024-12-09
+Clinical notes, Ward 7: Mr A. Fenwick, 71
+2024-12-05 14:00
+Admitted from the emergency department with chest pain.
+2024-12-06 09:15
+ECG repeated, no change. Family spoken to.
+2024-12-06 22:40
+Fell while going to the toilet.
+Discharge target 2024-12-11
+> 2024-12-05 | Admitted from the emergency department with chest pain
+> 2024-12-06 | ECG repeated, no change
+> 2024-12-06 | Fell while going to the toilet
+
+= ld47 docx road-notice
+@ 2025-03-31
+PUBLIC NOTICE
+Closure of Tanner's Bridge
+The bridge will be shut from 14 April 2025 to 9 May 2025.
+Buses will use Mill Road during the works.
+Objections must reach the highways office by 7 April 2025.
+Made under the Road Traffic order of 1984.
+Dunholme District Council
+
+= ld48 pdf cancelled-visits
+@ 2025-07-31
+Window cleaning record, Abbots Yard
+| Date | Block | Status |
+| 7 July 2025 | A | cancelled, rain |
+| 14 July 2025 | B | cancelled by client |
+| 21 July 2025 | A | to be confirmed |
+| 4 August 2025 | B | booked |
+Contract runs to 31 December 2025.
+
+= ld49 docx travel-notes
+@ 2025-04-24
+Notes from the trip, April 2025
+17th April
+Hire car broke down outside Velmar. We waited three hours.
+18th April
+The hire firm refused a refund
+19th April
+Passport stolen from the hotel room.
+22nd April
+Flight home is tomorrow at 7.30, must set two alarms
+> 2025-04-17 | Hire car broke down outside Velmar
+> 2025-04-18 | The hire firm refused a refund
+> 2025-04-19 | Passport stolen from the hotel room
+
+= ld50 pdf kennel-log
+@ 2025-06-06
+KENNEL BOOK, page 31
+Date: Thursday 5 June 2025
+8.00 All dogs fed
+8.45 Rex bit the new handler on the wrist
+9.10 handler taken to the walk-in centre
+15.30 Owner told by phone, very upset
+Vet to look at Rex on Saturday 7 June
+> 2025-06-05 | All dogs fed
+> 2025-06-05 | Rex bit the new handler on the wrist
+> 2025-06-05 | handler taken to the walk-in centre
+> 2025-06-05 | Owner told by phone, very upset
+
+= ld51 docx email-list
+@ 2025-02-26
+Messages between me and HR
+10/02/2025: I sent my grievance to HR
+12/02/2025: Automatic reply only
+19/02/2025: HR wrote that the matter was closed
+24/02/2025: Appeal lodged by email
+Appeal decision expected by 10/03/2025
+> 2025-02-10 | I sent my grievance to HR
+> 2025-02-12 | Automatic reply only
+> 2025-02-19 | HR wrote that the matter was closed
+> 2025-02-24 | Appeal lodged by email
+
+= ld52 pdf no-year-list
+@ 2025-05-19
+Things about the car park
+12 May - barrier came down on my bonnet
+14 May - attendant took photos
+15 May - manager said it was my fault
+Ask for the camera film. They only keep it 30 days.
+
+= ld53 docx cheque-register
+@ 2025-08-20
+Parish hall account
+| Cheque no. | Payee | Paid on | Amount |
+| 881 | Orrin Cleaning | 1 August 2025 | £75.00 |
+| 882 | Brill Electrical | 8 August 2025 | £212.40 |
+| 883 | Water company | | £66.10 |
+| | Total | | £353.50 |
+Auditor's visit: 3 September 2025
+> 2025-08-01 | Orrin Cleaning
+> 2025-08-08 | Brill Electrical
+
+= ld54 pdf staff-list
+@ 2025-01-06
+Emergency contacts, Fallow Farm Nursery
+Version of 6 January 2025
+| Name | Born | First aid expires |
+| Greta Holm | 14 July 1990 | 30 May 2025 |
+| Samir Dace | 2 February 1985 | 11 October 2026 |
+| Una Prosser | 23 April 1999 | none |
+Head office: Fallow Lane, Eastmere
+
+= ld55 docx warranty-card
+@ 2025-07-15
+AQUILINE WASHING MACHINES
+Guarantee card
+Model WM-6, serial 40028815
+Guarantee ends: 14 July 2027
+Register online before 14 August 2025 for an extra year
+Is your machine level? See page 4 of the guide.
+Card printed 11/2024
+
+= ld56 pdf maintenance-plan
+@ 2025-12-20
+Planned maintenance 2026, Ivel Leisure Centre
+| Date | Area | Task |
+| 12 January 2026 | Pool | Empty and regrout |
+| 2 February 2026 | Gym | Service treadmills |
+| 16 March 2026 | Roof | Clean gutters |
+All dates may change.
+Plan to be approved by 9 January 2026.
+
+= ld57 docx probation-notes
+@ 2025-09-29
+Contact record: K. Lomax
+| Date of contact | Type | Notes |
+| 01-Sep-2025 | Office | Arrived on time, says he has a job at the docks |
+| 08-Sep-2025 | Phone | Number no longer in use |
+| 15-Sep-2025 | Office | Failed to attend, warning letter issued |
+| 29-Sep-2025 | Office | ? |
+| 06-Oct-2025 | Home | officer to visit with colleague |
+> 2025-09-01 | Arrived on time
+> 2025-09-08 | Number no longer in use
+> 2025-09-15 | Failed to attend
+
+= ld58 pdf work-receipt
+@ 2025-11-15
+Locksmith: Tobin & Daughter
+Job sheet and receipt
+Job date: 14 November 2025
+Work done: Drilled out the old lock, fitted a new cylinder
+Charge: £140.00
+Received in cash on 14 November 2025
+Guarantee on parts to 14 November 2026
+> 2025-11-14 | Drilled out the old lock, fitted a new cylinder
+> 2025-11-14 | Received in cash on 14 November 2025
+
+= ld59 docx course-letter
+@ 2025-08-04
+Brackenfield College
+4 August 2025
+Dear applicant,
+Term starts on Monday 8 September 2025 and ends on Friday 12 December 2025.
+| Fee stage | Date due |
+| First half | 1 September 2025 |
+| Second half | 3 November 2025 |
+Do you need a parking space? Tell us before 22 August 2025.
+Admissions team
+
+= ld60 pdf lease-summary
+@ 2025-05-01
+Summary of lease terms, Unit 3 Copper Row
+Term: five years, 1 June 2025 to 31 May 2030
+Rent review: 1 June 2028
+Break notice: not later than 1 December 2027
+Rent free period: June 2025
+Insurance to be renewed each year by 31 May
+Draft 2, page 1 of 1

@@ -1,6 +1,7 @@
-import { ScanOutlined } from "@ant-design/icons";
+import { ScanOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Button, Popconfirm, Tooltip } from "antd";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
 import { api, type RunSummary } from "@caseorg/api-client/api";
 import { useReadOnly } from "./readOnly";
 
@@ -12,15 +13,15 @@ interface Props {
   run: RunSummary | null | undefined;
 }
 
-/**
- * Runs OCR on a PDF or image as a new processing generation. For a PDF every page is OCR'd,
- * replacing the text used for search and selection; the stored original is never changed.
- */
-export function OcrButton({ code, label, version, run }: Props) {
-  const readOnly = useReadOnly();
+const CONFIRM =
+  "Every page is read again with OCR, and that text is used for search, selection and citing. The original file " +
+  "is kept unchanged. This can take a few minutes.";
+
+/** Starts OCR on one version as a new processing generation. */
+function useOcr({ code, label, version }: Props) {
   const qc = useQueryClient();
   const { message } = AntApp.useApp();
-  const ocr = useMutation({
+  return useMutation({
     mutationFn: () =>
       api<RunSummary>(`proceedings/${code}/evidence/${encodeURIComponent(label)}/versions/${version}/ocr`, {
         method: "POST",
@@ -32,6 +33,16 @@ export function OcrButton({ code, label, version, run }: Props) {
     },
     onError: (e) => message.error(e instanceof Error ? e.message : "Could not start OCR."),
   });
+}
+
+/**
+ * Runs OCR on a PDF or image as a new processing generation. For a PDF every page is OCR'd,
+ * replacing the text used for search and selection; the stored original is never changed.
+ */
+export function OcrButton(props: Props) {
+  const { run } = props;
+  const readOnly = useReadOnly();
+  const ocr = useOcr(props);
 
   const busy = run?.status === "pending" || run?.status === "running";
   if (readOnly) return null;
@@ -47,10 +58,7 @@ export function OcrButton({ code, label, version, run }: Props) {
     <Popconfirm
       title="Run OCR on this file?"
       description={
-        <div style={{ maxWidth: 280 }}>
-          Every page is read again with OCR, and that text is used for search, selection and citing. The original file
-          is kept unchanged. This can take a few minutes.
-        </div>
+        <div style={{ maxWidth: 280 }}>{CONFIRM}</div>
       }
       okText="Run OCR"
       onConfirm={() => ocr.mutate()}
@@ -67,5 +75,35 @@ export function OcrButton({ code, label, version, run }: Props) {
         </Button>
       </Tooltip>
     </Popconfirm>
+  );
+}
+
+/**
+ * The reader toolbar's ⋯ menu: Run OCR is an occasional action, so it sits there instead of on the toolbar.
+ * While a run is going the entry is disabled and says so; the reader shows processing progress itself.
+ */
+export function OcrMenu(props: Props) {
+  const { run } = props;
+  const readOnly = useReadOnly();
+  const ocr = useOcr(props);
+  const { modal } = AntApp.useApp();
+  if (readOnly) return null;
+  const busy = run?.status === "pending" || run?.status === "running" || ocr.isPending;
+  const done = run?.forced_ocr && run.status === "ready";
+  return (
+    <MoreMenu
+      label="More reader actions"
+      items={[
+        {
+          key: "ocr",
+          label: busy ? (run?.forced_ocr ? "OCR running…" : "Processing…") : done ? "OCR again…" : "Run OCR…",
+          icon: <ScanOutlined />,
+          disabled: busy,
+          reason: "Wait for the current run to finish",
+          onSelect: () =>
+            modal.confirm({ title: "Run OCR on this file?", content: CONFIRM, okText: "Run OCR", onOk: () => ocr.mutate() }),
+        },
+      ]}
+    />
   );
 }

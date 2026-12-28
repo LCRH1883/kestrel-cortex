@@ -34,7 +34,7 @@ django.setup()
 from django.db.migrations.loader import MigrationLoader
 from caseorg_core.platform.version import APP_VERSION,GIT_COMMIT,SYNC_PROTOCOL,fingerprint
 state=fingerprint([".".join(k) for k in MigrationLoader(None,ignore_no_migrations=True).graph.nodes])
-assert (APP_VERSION,GIT_COMMIT,SYNC_PROTOCOL,state)==(sys.argv[1],sys.argv[2],2,"s-203-1eab82")
+assert (APP_VERSION,GIT_COMMIT,SYNC_PROTOCOL,state)==(sys.argv[1],sys.argv[2],2,"s-294-66e156")
 ' "$version" "$sha"
 # Smoke test the exact web image before taking down the live application.
 docker run --rm --platform linux/amd64 --add-host app:127.0.0.1 \

@@ -20,6 +20,9 @@ from django.db.models import Count, Q
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.chronology.models import Event, EventAccount, Precision, RangeMeaning, format_date
 from caseorg_core.chronology.services import PRECISION_RANK, View, _events_qs, event_payload, visible_events
+from caseorg_core.citations.models import Anchor
+from caseorg_core.citations.services import TEXT_KINDS
+from caseorg_core.transcripts import places
 
 from ..models import Incident, IncidentEvent
 from .common import AnalysisError, bump, check_revision, next_local_id
@@ -247,7 +250,7 @@ def event_brief(event: Event, payload: dict) -> dict:
         "date_label": event.date_label,
         "precision": event.precision,
         "range_meaning": event.range_meaning,
-        "time": event.time.strftime("%H:%M") if event.time else None,
+        "time": event.time_label,
         "timezone": event.timezone,
         "date_text": event.date_text,
         "uncertain": is_uncertain(event),
@@ -270,9 +273,13 @@ def pages_label(page_start, page_end) -> str:
     return f"pp. {page_start}\u2013{page_end}"
 
 
+def source_place(src: dict) -> str:
+    """"p. 5", "TR-0002 45:4", "messages 3–5"."""
+    return src["where"].removeprefix("PDF ")
+
+
 def source_label(src: dict) -> str:
-    pages = pages_label(src.get("page_start"), src.get("page_end"))
-    return f"{src['label']} {pages}".strip()
+    return f"{src['label']} {source_place(src)}".strip()
 
 
 SECTION_KEYS = ("before", "during", "after", "competing", "undated")
@@ -381,7 +388,7 @@ class Workspace:
                 row = rows.get(src["anchor_id"])
                 if row is None:
                     row = rows[src["anchor_id"]] = {
-                        **{k: src[k] for k in ("anchor_id", "label", "version", "page_start", "page_end", "quote")},
+                        **{k: src[k] for k in ("anchor_id", "label", "version", "page_start", "page_end", "where", "quote")},
                         "events": [], "accounts": 0,
                     }
                 row["accounts"] += 1
@@ -390,7 +397,12 @@ class Workspace:
         return rows
 
     def sources(self) -> list[dict]:
-        return sorted(self.anchors().values(),
+        rows = self.anchors()
+        words = places.words_of(list(Anchor.objects.filter(pk__in=rows, version__kind__in=TEXT_KINDS)
+                                     .select_related("version")))
+        for anchor_id, text in words.items():  # a transcript's lines, as a screen shows them
+            rows[anchor_id]["words"] = text
+        return sorted(rows.values(),
                       key=lambda r: (r["label"], r["page_start"] or 0, r["anchor_id"]))
 
     def relations(self) -> list[dict]:

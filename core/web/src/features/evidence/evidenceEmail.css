@@ -1,0 +1,92 @@
+/* Email evidence: the list and the Message view of its details panel. */
+.ev-mail-table .ant-table-wrapper .ant-table-small .ant-table-tbody > tr > td {
+  padding-block: 7px;
+}
+.ev-mail-subject {
+  font-weight: 500;
+}
+.ev-mail-from {
+  font-weight: 500;
+}
+.ev-mail-table .is-selected :is(.ev-mail-from, .ev-mail-subject) {
+  font-weight: 600;
+}
+.ev-mail-reply {
+  padding-left: 16px;
+}
+.ev-mail-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.ev-mail-notes .ev-mail-from {
+  font-weight: 400;
+}
+.ev-mail-notes .ev-mail-warn {
+  color: var(--c-warn);
+}
+.ev-mail-files {
+  color: var(--c-text-2);
+}
+
+.ev-mail-pad {
+  padding: 18px;
+}
+.ev-mail-reader {
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.ev-mail-props {
+  padding: 4px var(--inspector-gutter, 16px) 14px;
+}
+.ev-mail-people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ev-mail-body {
+  margin: 0 var(--inspector-gutter, 16px);
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--c-line);
+  line-height: 22px;
+  white-space: pre-wrap;
+}
+.ev-mail-none,
+.ev-mail-warning {
+  margin: 0 var(--inspector-gutter, 16px) 14px;
+}
+.ev-mail-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ev-mail-parts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.ev-mail-part {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+}
+.ev-mail-parts .ev-preview {
+  flex-basis: 100%;
+}
+.ev-mail-thread {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ev-mail-thread li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+}

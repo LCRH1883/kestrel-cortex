@@ -1,0 +1,294 @@
+/* The screen around an open draft: its title, notices, side panels and the list of drafts. */
+
+/* ---------------------------------------------------------------- u4: workbench layout */
+
+.draft-editor .tb {
+  flex-wrap: nowrap;
+}
+
+.u4-p {
+  margin: 0 0 8px;
+}
+
+/* One compact line above the editor (restriction, approval). */
+.u4-line.u4-warn {
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+
+.u4-line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u4-link:hover {
+  text-decoration: underline;
+}
+
+.u4-link:focus-visible,
+.u4-status:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+/* Real warnings and errors stay as alerts, but flush with the centre: no floating box. */
+.u4-alert.ant-alert {
+  flex: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.u4-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.u4-label {
+  font-weight: 600;
+}
+
+.u4-blocked {
+  margin: 0 0 8px;
+  padding-inline-start: 18px;
+}
+
+.u4-uses {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.u4-hash {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right-panel slot: shows its placeholder until the editor portals content in. */
+.u4-slot:empty::before {
+  content: attr(data-empty);
+  display: block;
+  padding: 8px 12px;
+  color: var(--c-text-3);
+}
+
+/* Sources tab */
+.u4-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* History tab: the chosen revision's text */
+.u4-rev-preview .md-preview {
+  padding: 8px 12px 16px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.u4-rev-preview .md-preview h1 {
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.u4-rev-preview .md-preview h2 {
+  font-size: 15px;
+}
+
+.u4-rev-preview .word-masked {
+  height: auto;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.u4-pad {
+  margin: 0;
+  padding: 10px 14px;
+}
+
+.u4-loading {
+  padding: 48px;
+  text-align: center;
+}
+
+.u4-title.ant-input {
+  flex: 1 1 200px;
+  min-width: 120px;
+  padding-inline: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* In the page header the title reads as the heading, as wide as its text */
+.page-title h1:has(> .u4-title--page) {
+  flex: 0 1 auto;
+  overflow: visible;
+}
+
+.u4-title--page.ant-input {
+  width: auto;
+  max-width: 100%;
+  field-sizing: content;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: 6px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-overflow: ellipsis;
+  color: var(--c-text);
+}
+
+.u4-title--page.ant-input:not([readonly], [disabled]):hover {
+  background: var(--c-hover);
+}
+
+.u4-title--page.ant-input:focus-visible {
+  outline: 2px solid var(--c-focus);
+}
+
+.u4-head-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.u4-saved.ant-typography {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+/* One line above the editor (restriction, approval, archived) */
+.u4-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.u4-link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.u4-clean-comments.ant-radio-group {
+  margin-bottom: 12px;
+}
+
+.u4-clean-error.ant-alert {
+  margin-top: 12px;
+}
+
+/* Sources: the linked passages, one per line-separated block */
+.u4-sources > li {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.u4-src-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.u4-status {
+  margin-left: auto;
+  border-radius: 10px;
+}
+
+.u4-src-title {
+  margin-top: 2px;
+}
+
+.quote.u4-quote {
+  margin: 6px 0;
+  padding: 2px 12px;
+  border: 0;
+  border-left: 3px solid var(--c-line-strong);
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-serif);
+  white-space: pre-wrap;
+}
+
+.u4-rev-preview {
+  margin: 0 -14px;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-paper);
+}
+
+.u4-outline {
+  padding: 6px 0;
+}
+
+.u4-outline-1 {
+  padding-left: 28px;
+}
+
+.u4-outline-2 {
+  padding-left: 42px;
+}
+
+.u4-outline-3 {
+  padding-left: 56px;
+}
+
+/* The list of drafts; the archived ones wait at the foot of the pane */
+.u4-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.u4-notes {
+  font-size: 13px;
+}
+
+.u4-archived {
+  margin-top: auto;
+  border-top: 1px solid var(--c-line);
+}
+
+.u4-archived-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.u4-archived-toggle > .view-tab-count {
+  margin-left: auto;
+}

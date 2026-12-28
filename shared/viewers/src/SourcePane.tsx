@@ -1,9 +1,11 @@
-import { CloseOutlined, LeftOutlined } from "@ant-design/icons";
+import { CloseOutlined, LeftOutlined } from "@caseorg/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Tooltip } from "antd";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { api, type EvidenceDetail } from "@caseorg/api-client/api";
+import { readerUrl } from "@caseorg/ui/links/urls";
 import { InlineForms } from "./pdf/inline";
+import "./pdf/sourceHeader.css";
 import { SourceHeader } from "./pdf/SourceHeader";
 import { SourceViewer, viewerWhere } from "./source/SourceViewer";
 
@@ -69,11 +71,14 @@ export function SourcePane({ code, claim, narrow }: Props) {
   const versions = detail.data?.versions ?? [];
   const v = src.v ?? versions[versions.length - 1]?.number ?? 1;
   const kind = versions.find((x) => x.number === v)?.kind;
+  if (kind === "chat") {
+    return <Navigate to={readerUrl(code, src.label, v, undefined, { anchor: src.anchor })} replace />;
+  }
   return (
     <InlineForms.Provider value>
-      <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "#fff" }}>
+      <div className="src-panel">
         {narrow && (
-          <div style={{ padding: "2px 8px", background: "#fff", borderBottom: "1px solid var(--c-line)" }}>
+          <div className="src-panel__back">
             <Button size="small" type="text" icon={<LeftOutlined />} onClick={src.close}>
               Back to claim{claim ? ` ${claim}` : ""}
             </Button>

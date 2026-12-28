@@ -1,4 +1,4 @@
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@caseorg/ui/icons";
 import { Button, Checkbox } from "antd";
 import { useMemo, useState } from "react";
 import type { ProceedingParty } from "@caseorg/api-client/api";

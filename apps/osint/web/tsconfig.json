@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@caseorg/api-client/*": ["../../../shared/api-client/src/*"],
+      "@caseorg/ui/*": ["../../../shared/ui/src/*"],
+      "@caseorg/viewers/*": ["../../../shared/viewers/src/*"],
+      "@caseorg/osint-web/*": ["../../../modules/osint/web/src/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts", "../../../modules/osint/web/src"]
+}

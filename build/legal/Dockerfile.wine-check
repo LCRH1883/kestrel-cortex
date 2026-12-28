@@ -1,0 +1,17 @@
+# Wine, to run the Windows app's own Python, PostgreSQL and OCR tools without a Windows computer. Used by
+# scripts/check-windows-desktop.sh. Two versions, because neither runs everything: Debian's Wine 10 (/usr/bin) lacks
+# functions NumPy needs, and WineHQ's Wine 11 (/opt, without its part for 32-bit programs) cannot start PostgreSQL.
+FROM debian:trixie-slim
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 WINEPREFIX=/wine WINEDEBUG=-all XDG_RUNTIME_DIR=/tmp \
+    PATH=/opt/wine-stable/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl procps rsync wine wine64 \
+    && mkdir /tmp/wine && cd /tmp/wine \
+    && for name in wine-stable-amd64 wine-stable; do \
+         curl -fsSLO "https://dl.winehq.org/wine-builds/debian/pool/main/w/wine/${name}_11.0.0.0~trixie-1_amd64.deb"; done \
+    && printf '%s\n' \
+         "5e12c8ed66d3e070fdfe20cd671e8fee7dbb16c40803d607052350c78b9ab589  wine-stable-amd64_11.0.0.0~trixie-1_amd64.deb" \
+         "b44710c2a6ff960e218a7fac7503860e04db0ef838996ea856336efb505f9898  wine-stable_11.0.0.0~trixie-1_amd64.deb" \
+         | sha256sum -c - \
+    && apt-get install -y --no-install-recommends ./wine-stable-amd64_*.deb \
+    && dpkg-deb -x wine-stable_*.deb / \
+    && rm -rf /tmp/wine /var/lib/apt/lists/*

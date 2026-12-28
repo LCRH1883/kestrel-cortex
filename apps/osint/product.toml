@@ -1,0 +1,14 @@
+[product]
+id = "osint"
+display_name = "Kestrel Cortex OSINT"
+tauri_identifier = "com.kestrelcortex.osint"
+executable = "kestrel-cortex-osint"
+compose_project = "kestrel-cortex-osint"
+server_db = "caseorg_osint"
+release_tag_prefix = "osint/v"
+update_channels = ["osint-stable", "osint-beta"]
+
+[modules]
+core = "core/caseorg_core/workspaces"
+shared = ["shared/api-client", "shared/ui"]
+product_modules = ["modules/osint"]

@@ -43,15 +43,15 @@ def facts(request, code):
     try:
         if request.method == "GET":
             runs = SuggestionRun.objects.filter(proceeding=proceeding, scope__kind=fact_runs.SCOPE)
-            return Response({"enabled": fact_model.port() is not None,
-                             "runs": [suggestion_runs.run_payload(run) for run in runs[:10]]})
+            return Response({"enabled": fact_model.configured_model() is not None,
+                             "runs": [suggestion_runs.run_payload(run, request.user) for run in runs[:10]]})
         form = StartFacts(data=request.data)
         form.is_valid(raise_exception=True)
         with transaction.atomic():
             run = fact_runs.start(proceeding, request.user, **form.validated_data)
     except AnalysisError as exc:
         return _error(exc)
-    return Response(suggestion_runs.run_payload(run), status=202)
+    return Response(suggestion_runs.run_payload(run, request.user), status=202)
 
 
 @api_view(["GET"])

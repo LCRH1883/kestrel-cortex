@@ -25,6 +25,7 @@ from caseorg_core import audit
 from caseorg_core.audit import actions
 from caseorg_core.platform import version
 from caseorg_core.platform.loopback import is_loopback_request
+from caseorg_core.platform.network_share import is_shared
 
 _USERNAME_RE = re.compile(r"^[\w.@+-]{1,150}$")
 _SETUP_LOCK_KEY = 7_026_120_602
@@ -32,6 +33,8 @@ _SETUP_LOCK_KEY = 7_026_120_602
 
 def is_setup_request_allowed(request: Request) -> bool:
     """Return True when the request comes from loopback or remote setup is explicitly enabled."""
+    if is_shared():
+        return False
     raw = (os.environ.get("CASEORG_SETUP_ALLOW_REMOTE") or "").strip().lower()
     if raw in ("1", "true", "yes"):
         return True

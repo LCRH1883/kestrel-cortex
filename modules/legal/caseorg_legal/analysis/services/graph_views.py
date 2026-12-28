@@ -26,13 +26,14 @@ from ..models import GraphLayoutPosition, GraphView
 from .common import AnalysisError, bump, check_revision
 
 NODE_ID = re.compile(r"^(claim|element|prop|event|incident|use|anchor|party|pin):\d+$")
-PROOF_NODE_ID = re.compile(r"^(use|anchor|prop|inference|element|claim|argument|challenge|pin):\d+$")
+PROOF_NODE_ID = re.compile(r"^(use|anchor|prop|inference|element|claim|argument|challenge|pin|relief|ruling):\d+$")
 KINDS = (GraphView.Kind.RELATIONSHIP, GraphView.Kind.PROOF)
 PROOF_SCOPES = ("argument", "claim", "element", "inference")
 PROOF_MAX_DEPTH = 6
 FAMILIES = ("issue", "provenance", "support", "participation", "timeline", "causal", "membership")
 MAX_ROOTS = 50
 MAX_POSITIONS = 500
+DISPLAY_FILTERS = frozenset({"party", "side", "element", "dateFrom", "dateTo", "evidenceType", "sourceStatus", "group"})
 DEFAULTS = {
     "roots": [],
     "compare": [],
@@ -113,7 +114,7 @@ def clean_config(proceeding: Proceeding, config, kind: str = GraphView.Kind.RELA
         config = {}
     if not isinstance(config, dict):
         raise AnalysisError("The view settings must be an object.")
-    unknown = sorted(set(config) - set(DEFAULTS))
+    unknown = sorted(set(config) - set(DEFAULTS) - {"display"})
     if unknown:
         raise AnalysisError(f"Unknown view settings: {', '.join(unknown)}.")
     out = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
@@ -154,6 +155,13 @@ def clean_config(proceeding: Proceeding, config, kind: str = GraphView.Kind.RELA
         if not isinstance(config["include_rejected"], bool):
             raise AnalysisError("'include_rejected' must be true or false.")
         out["include_rejected"] = config["include_rejected"]
+    if "display" in config:
+        display = config["display"]
+        if not isinstance(display, dict) or set(display) - DISPLAY_FILTERS or any(
+            not isinstance(value, str) or len(value) > 120 for value in display.values()
+        ):
+            raise AnalysisError("Invalid display filters.")
+        out["display"] = display
     return out
 
 

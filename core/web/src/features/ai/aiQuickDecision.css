@@ -1,0 +1,59 @@
+/* AI quick decisions (one proposal or passage): the source's words, what it adds, why, and the buttons at the foot. */
+.aqd-part {
+  padding: 0 var(--inspector-gutter, 16px) 16px;
+  overflow-wrap: anywhere;
+}
+.aqd-part p {
+  margin: 0;
+}
+.aqd-h {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.aqd-text {
+  white-space: pre-wrap;
+}
+.aqd-quote {
+  margin: 0 0 6px;
+  padding: 0 0 0 12px;
+  border-left: 3px solid var(--c-line-strong);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 25px;
+  white-space: pre-wrap;
+}
+.aqd-sources {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.aqd-blocked {
+  margin: 0 var(--inspector-gutter, 16px) 16px;
+}
+.aqd-advice {
+  margin: 0 var(--inspector-gutter, 16px) 16px;
+}
+.aqd-json textarea,
+textarea.aqd-json {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.aqd-problem {
+  font-size: 13px;
+  color: var(--c-error);
+}
+.aqd-edits {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+.aqd-edits li > span {
+  display: block;
+}
+.aqd-why {
+  color: var(--c-text-2);
+}

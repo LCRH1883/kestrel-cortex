@@ -5,8 +5,9 @@
 #
 # Without --yes it only checks the backup and says what it would do.
 # The target (the current compose project, or -p PROJECT) must be empty: no tables in
-# the database and no blobs in the vault volume. --force wipes a non-empty target first
-# (drops and recreates the database, empties the vault volume). Nothing else is touched.
+# the database and no evidence files in the vault volume (of any case, in the Evidence Inbox
+# or in the older single folder). --force wipes a non-empty target first (drops and recreates
+# the database, empties the vault volume). Nothing else is touched.
 #
 # Steps: check both files against manifest.json; start `db`; stop `app`/`worker`;
 # pg_restore; unpack the vault blobs (modes and owners preserved); compare row counts
@@ -31,7 +32,7 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --no-start) START=0; shift ;;
     -p|--project) PROJECT_ARG="$2"; shift 2 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     -*) die "Unknown argument: $1 (see --help)" 2 ;;
     *) [ -z "$BACKUP" ] || die "Only one backup directory, please" 2; BACKUP="$1"; shift ;;
   esac
@@ -66,7 +67,7 @@ log "Restoring into compose project '$PROJECT'"
 log "Starting db"
 "${COMPOSE[@]}" up -d --wait db >&2
 TABLES="$(psql_db "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")"
-VAULT_FILES="$(vault_run 'if [ -d /vault/blobs ]; then find /vault/blobs -type f | wc -l; else echo 0; fi' | tr -d ' \r')"
+VAULT_FILES="$(vault_file_count)"
 if [ "$TABLES" != 0 ] || [ "$VAULT_FILES" != 0 ]; then
   if [ "$FORCE" != 1 ]; then
     die "Target project '$PROJECT' is not empty ($TABLES table(s), $VAULT_FILES vault file(s)). Use --force to replace it." 3
@@ -86,6 +87,11 @@ fi
 log "Restoring the database (pg_restore)"
 "${COMPOSE[@]}" exec -T db sh -c \
   'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' <"$BACKUP/db.dump"
+
+log "Noting the restore, so paired desktops notice that this server went back in time"
+"${COMPOSE[@]}" run --rm --no-deps -T --entrypoint python app -c \
+  'from caseorg_core.sync.restore_mark import MARK_SQL; print(MARK_SQL)' \
+  | "${COMPOSE[@]}" exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >&2
 
 log "Restoring vault blobs"
 VAULT_RUN_ARGS=(-v "$BACKUP:/backup:ro")

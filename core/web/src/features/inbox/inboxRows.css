@@ -1,0 +1,108 @@
+/* Inbox › Files and Mail: one filter bar over a full-width table. */
+.inbox-bar .filter-bar-trailing {
+  flex: 1 1 auto;
+}
+
+.inbox-bar-lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.inbox-table .inbox-cell {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.inbox-cell-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inbox-cell-line > .cell-ellipsis {
+  min-width: 0;
+}
+
+.inbox-cell-more {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.inbox-table .is-selected .inbox-cell-line:first-child {
+  font-weight: 600;
+}
+
+.inbox-cell-more .anticon,
+.inbox-cell-more svg {
+  flex: none;
+}
+
+.inbox-cell-warn { color: var(--c-warn); }
+.inbox-cell-err { color: var(--c-error); }
+
+.inbox-cell-more .ant-btn-link {
+  height: 18px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.inbox-table td.ant-table-column-sort {
+  background: none;
+}
+
+.inbox-table .empty-state h2 {
+  color: var(--c-text);
+}
+
+.inbox-foot {
+  flex: none;
+  margin: 0;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.inbox-notice {
+  flex: none;
+  padding: 6px 20px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.inbox-key {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 5px;
+  font: 12px/18px var(--font-mono);
+  color: var(--c-text-2);
+  text-align: center;
+}
+
+.inbox-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.inbox-list > .bulk-bar {
+  flex: none;
+}
+
+.bulk-bar .inbox-decide-buttons {
+  gap: 4px;
+}
+
+.inbox-foot + .inbox-keys {
+  margin: 0 20px 12px;
+  padding-top: 0;
+  border-top: 0;
+}

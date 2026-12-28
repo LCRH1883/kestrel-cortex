@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from . import api
+from . import api, api_custodian, api_evidence_emails, api_evidence_preview
 
 P = "proceedings/<slug:code>/correspondence"
 
@@ -28,12 +28,18 @@ urlpatterns = [
     path("correspondence/inbox-messages/<int:acquisition_id>/file", api.correspondence_inbox_file),
     path(f"{P}/accounts/<int:account_id>/import", api.mail_account_import),
     path(f"{P}/accounts/<int:account_id>/sync-all", api.mail_account_sync_all),
+    path("proceedings/<slug:code>/evidence-emails/<str:label>/<int:version>/preview",
+         api_evidence_preview.preview_attachment),
+    path("proceedings/<slug:code>/evidence-emails", api_evidence_emails.evidence_emails),
+    path("proceedings/<slug:code>/evidence-emails/<str:label>", api_evidence_emails.evidence_email),
     path(P, api.correspondence_list),
     path(f"{P}/<str:label>", api.correspondence_detail),
     path(f"{P}/<str:label>/evidence-status", api.correspondence_evidence_status),
+    path(f"{P}/<str:label>/custodian", api_custodian.correspondence_custodian),
     path(f"{P}/<str:label>/headers", api.correspondence_headers),
     path(f"{P}/<str:label>/family", api.correspondence_family),
     path(f"{P}/<str:label>/conversation", api.correspondence_conversation),
     path(f"{P}/<str:label>/html", api.correspondence_html),
+    path(f"{P}/<str:label>/parts/<str:path>/letter", api.attachment_letter),
     path(f"{P}/<str:label>/parts/<str:path>", api.correspondence_part),
 ]

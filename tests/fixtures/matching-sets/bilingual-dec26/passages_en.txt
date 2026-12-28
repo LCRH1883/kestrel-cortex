@@ -1,0 +1,73 @@
+# Synthetic blind bilingual evaluation. Used once, now for regression only.
+
+= q01 holdout cross
+T | The ceramics workshop received six cartons of blue glaze.
+P | report | synthetic author | 2026-04-01 | The ceramics workshop ordered eight cartons of blue glaze. The supplier assigned the entire order to shipment GZ-417.
+P | letter | synthetic author | 2026-04-02 | 오늘 GZ-417 화물을 확인했습니다. 여덟 상자 중 두 상자는 출발지에 남았고 저희가 받은 건 여섯 상자입니다.
+N:other | 2 | letter | synthetic author | 2026-04-02 | 오늘 GZ-417 화물 여덟 상자를 모두 받았습니다. 포장을 푼 건 여섯 상자뿐입니다.
+
+= q02 holdout cross
+T | The east footbridge reopened to pedestrians at noon on April 5.
+P | report | synthetic author | 2026-04-03 | 동쪽 보행교의 통행 재개 기록에 쓰던 시설 번호 FB-22를 오늘부터 FB-29로 바꿨다. FB-22는 서쪽 보행교에 배정했다.
+P | letter | synthetic author | 2026-04-05 | Using the revised facility numbers, we logged the first pedestrians back on FB-29 at its official reopening at noon today. FB-22 reopened at ten.
+N:other | 2 | letter | synthetic author | 2026-04-05 | Using the revised facility numbers, we logged the first pedestrians back on FB-22 at its official reopening at noon today. FB-29 reopened at ten.
+
+= q03 holdout cross
+T | The night projection crew was exempt from the equipment deposit.
+P | report | synthetic author | 2026-04-04 | For equipment deposits, every member of the night projection crew falls under the single group heading “Silver Moth”.
+P | letter | synthetic author | 2026-04-06 | 장비 보증금 면제 명단에 “Silver Moth”를 추가했습니다. 이 조는 전원 보증금을 내지 않아도 됩니다.
+N:other | 2 | letter | synthetic author | 2026-04-06 | “Silver Moth”의 장비 보증금 면제 신청은 받아들이지 않았습니다. 이 조는 전원 보증금을 내야 합니다.
+
+= q04 holdout cross
+T | The lighthouse exhibition used a replica of the brass compass.
+P | report | synthetic author | 2026-04-06 | 등대 전시에서 관람객에게 선보인 황동 나침반의 소장품 번호는 AC-721이다. 같은 모양의 AC-712는 수장고에 보관했다.
+P | letter | synthetic author | 2026-04-07 | Our conservator confirmed that AC-721 is a replica made from a scan of the original, AC-712.
+N:other | 2 | letter | synthetic author | 2026-04-07 | Our conservator confirmed that AC-712 is a replica made from a scan of the original, AC-721.
+
+= q05 holdout cross
+T | No seedlings from the rooftop nursery were planted in the south courtyard.
+P | report | synthetic author | 2026-04-07 | The rooftop nursery supplied exactly one batch of seedlings this season. Every tray it sent bore the mark RN-56.
+P | letter | synthetic author | 2026-04-09 | 이번 철 남쪽 안뜰 식재를 마쳤습니다. 처음에는 RN-56 묘목을 쓰려 했지만 실제로는 RN-56을 한 포기도 심지 않았습니다.
+N:other | 2 | letter | synthetic author | 2026-04-09 | 이번 철 남쪽 안뜰 식재를 마쳤습니다. 처음에는 RN-56 묘목을 한 포기도 심지 않을 계획이었지만 실제로는 RN-56을 열 포기 심었습니다.
+
+= q06 holdout cross
+T | The final invoice for tuning the concert hall piano was paid in two installments.
+P | report | synthetic author | 2026-04-08 | 공연장 피아노 조율비 최종 청구서 번호는 PT-903이다. 조율사가 그 전에 보낸 PT-930은 견적서였다.
+P | letter | synthetic author | 2026-04-10 | We settled PT-903 in full with two separate payments, one on April 9 and the balance on April 10.
+N:other | 2 | letter | synthetic author | 2026-04-10 | We had arranged two separate payments for PT-903, one on April 9 and the balance on April 10. Instead, we paid the entire amount in one transfer on April 9.
+
+= q07 holdout cross
+T | The archive sent the harbor maps to the hilltop reading room by bicycle courier.
+P | report | synthetic author | 2026-04-10 | 항구 지도 전부를 한 꾸러미로 포장해 구릉 열람실로 보냈다. 기록관 발송 대장에는 이 꾸러미를 “파란 매듭”으로 기재했다.
+P | letter | synthetic author | 2026-04-11 | The van was out of service, so a bicycle courier carried the parcel marked “파란 매듭” all the way to its destination.
+N:other | 2 | letter | synthetic author | 2026-04-11 | A bicycle courier carried the parcel marked “빨간 매듭”. The parcel marked “파란 매듭” went by van all the way to its destination.
+
+= q08 holdout cross
+T | The bakery's trial batch of rye rolls contained sunflower oil.
+P | report | synthetic author | 2026-04-11 | The bakery made its trial batch of rye rolls strictly according to recipe RY-18, including the oil substitution recorded on the final recipe card.
+P | letter | synthetic author | 2026-04-12 | RY-18 최종 배합표에서 기름 항목을 확인했습니다. 유채유를 빼고 해바라기유를 넣도록 수정한 것이 맞습니다.
+N:other | 2 | letter | synthetic author | 2026-04-12 | RY-18 최종 배합표에서 기름 항목을 확인했습니다. 해바라기유를 빼고 유채유를 넣도록 수정한 것이 맞습니다.
+
+= q09 holdout cross
+T | The mobile library's Saturday stop at the ferry terminal lasted 45 minutes.
+P | report | synthetic author | 2026-04-18 | Saturday's route sheet identifies the mobile library's only visit to the ferry terminal as stop ML-64. The driver was allotted an hour there.
+P | letter | synthetic author | 2026-04-19 | 토요일 ML-64 정차 시간을 확인해 달라고 하셔서 운행 기록을 보았습니다. 실제 도착은 오전 9시 10분, 출발은 오전 9시 55분이었습니다.
+N:other | 2 | letter | synthetic author | 2026-04-19 | 토요일 ML-64 정차 시간을 확인해 달라고 하셔서 운행 기록을 보았습니다. 오전 9시 10분에 도착했고, 오전 9시 55분에 출발할 예정이었으나 실제 출발은 오전 10시 10분이었습니다.
+
+= q10 holdout cross
+T | The textile studio retained the right to display the woven mural after the sale.
+P | report | synthetic author | 2026-04-13 | 직물 공방이 직조 벽화를 매각할 때 체결한 계약은 WM-302이다. 계약서에서 공방은 매도인으로 표시돼 있다.
+P | letter | synthetic author | 2026-04-14 | The signed copy of WM-302 expressly reserves the seller's right to display the work after the sale, even after the buyer takes possession.
+N:other | 2 | letter | synthetic author | 2026-04-14 | An early draft of WM-302 reserved the seller's right to display the work after the sale. The signed copy gives the buyer alone that right.
+
+= q11 holdout cross
+T | The orchard's wind sensor was repaired without replacing its battery.
+P | report | synthetic author | 2026-04-15 | The technician opened work order WS-815 for the orchard's wind sensor. The other order, WS-851, covers the rain gauge.
+P | letter | synthetic author | 2026-04-16 | WS-815 수리를 끝냈습니다. 접점만 닦으니 정상 작동해서 배터리는 교체하지 않았습니다. 새 배터리는 WS-851에 썼습니다.
+N:other | 2 | letter | synthetic author | 2026-04-16 | WS-815 수리를 끝냈습니다. 접점만 닦아서는 정상 작동하지 않아 배터리를 교체했습니다. WS-851의 배터리는 교체하지 않았습니다.
+
+= q12 holdout cross
+T | The river festival's closing concert was recorded in stereo.
+P | report | synthetic author | 2026-04-17 | 강 축제 폐막 공연의 현장 녹음 파일은 하나뿐이다. 파일명을 “물결 끝”에서 “저녁 물결”로 바꿨고, “물결 끝”은 이제 리허설 파일에 쓰고 있다.
+P | letter | synthetic author | 2026-04-18 | I checked the capture settings under the new filenames. “저녁 물결” was recorded in stereo and “물결 끝” in mono.
+N:other | 2 | letter | synthetic author | 2026-04-18 | I checked the capture settings under the new filenames. “물결 끝” was recorded in stereo and “저녁 물결” in mono.

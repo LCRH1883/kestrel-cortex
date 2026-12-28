@@ -1,13 +1,18 @@
 import { MessageLinks, useColumnLinks } from "../MessageLinks";
 import { App as AntApp } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { chatUrl } from "@caseorg/ui/links/urls";
+import { useReadOnly } from "@caseorg/viewers/source/readOnly";
 import { CourtMarkDialogs, useManyChatMarks, type CourtDialog } from "../marks/CourtMarks";
 import { markedCount, withCourtMarks } from "../marks/marks";
 import { useManyChatNotes, type NoteChat, type SeqRange } from "../notes/api";
+import { privateMenuItems } from "../notes/messageMenu";
+import { isPrivateLabel, reviewIdOf, reviewMessageUrl } from "../privateColumns";
 import { MessageNotes } from "../notes/MessageNotes";
+import { useChatEvidenceActions } from "../notes/ChatEvidenceActions";
 import { NoteDialogs, type NoteDialog, type NoteKind } from "../notes/NoteDialogs";
+import { canAnnotateChat } from "../notes/selectionActions";
 import { extendRange, inRange, messageLine, messageMenuItems, RangeBar, seqRange, type MsgRange } from "../notes/messageMenu";
 import type { MessageExtras } from "./GridRows";
 import { withTranslationLine } from "./layerChoice";
@@ -36,6 +41,9 @@ export function useTimelineNotes({
 }) {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const readOnly = useReadOnly() || !!params.get("from");
+  const evidenceActions = useChatEvidenceActions();
   const chats = useMemo<NoteChat[]>(
     () => columns.map((c) => ({ code, label: c.label, version: c.version, generation: c.generation })),
     [code, columns],
@@ -45,10 +53,14 @@ export function useTimelineNotes({
   // Runs of messages marked not for court, per column: the tag on each message and the two menu actions.
   const courtMarks = useManyChatMarks(chats);
   const markIndex = useMemo(() => notes.map((n, i) => withCourtMarks(n.index, courtMarks[i])), [notes, courtMarks]);
+  const canAnnotate = (col: number) => {
+    const c = columns[col];
+    return !!c && canAnnotateChat(chats[col], readOnly, c.review != null || isPrivateLabel(c.label));
+  };
   const [courtDialog, setCourtDialog] = useState<CourtDialog>(null);
   const court = (col: number, r: SeqRange) => {
     const chat = chats[col];
-    if (chat?.generation == null) return undefined;
+    if (!canAnnotate(col)) return undefined;
     return {
       marked: markedCount(courtMarks[col], r),
       onMark: () => complete(col, r) && setCourtDialog({ kind: "mark", chat, range: r }),
@@ -58,7 +70,8 @@ export function useTimelineNotes({
   const [range, setRange] = useState<MsgRange | null>(null);
   const key = JSON.stringify([code, sources, columns.map(c => [c.version, c.generation, c.offset_seconds])]);
   useEffect(() => setRange(null), [key]);
-  const [dialog, setDialog] = useState<NoteDialog>(null);
+  const dialogScope = useMemo(() => ({ key, readOnly }), [key, readOnly]);
+  const [dialog, setDialog] = useState<{ scope: typeof dialogScope; value: NoteDialog } | null>(null);
   const [original, setOriginal] = useState<{ seq: number; n: number; col: number }>();
   const messagesRef = useRef<TimelineMessage[]>([]);
 
@@ -86,12 +99,14 @@ export function useTimelineNotes({
     );
   const openDialog = (kind: NoteKind, col: number, r: SeqRange) => {
     const chat = chats[col];
-    if (chat?.generation == null || !complete(col, r)) return;
+    if (!canAnnotate(col) || !complete(col, r)) return;
     const first = messagesRef.current
-      .filter((m) => m.col === col && m.seq >= r.from && m.seq <= r.to && m.sent_local)
-      .sort((a, b) => a.seq - b.seq)[0];
+      .find((m) => m.col === col && m.seq === r.from);
     const c = columns[col];
-    setDialog({ kind, target: { chat, range: r, preview: textOf(col, r), title: c?.title, timezone: c?.timezone, first } });
+    setDialog({
+      scope: dialogScope,
+      value: { kind, target: { chat, range: r, preview: textOf(col, r), title: c.title, timezone: c.timezone, first } },
+    });
   };
   const selectedMsg = selected ? messagesRef.current.find((m) => m.id === selected) : undefined;
   const extend = (m: TimelineMessage) =>
@@ -105,13 +120,23 @@ export function useTimelineNotes({
       const l = label(m);
       const c = columns[m.col];
       const target = inRange(range, l, m.seq) ? seqRange(range!) : { from: m.seq, to: m.seq };
+      const review = c?.review ?? reviewIdOf(l);
+      if (review != null) return privateMenuItems({
+        target,
+        canExtend: range?.chat === l,
+        onStart: () => setRange({ chat: l, start: m.seq, end: m.seq }),
+        onExtend: () => setRange((r) => extendRange(r, l, m.seq)),
+        onCopyText: () => complete(m.col, target) && copy(textOf(m.col, target, true), "Text"),
+        onCopyLink: () => copy(window.location.origin + reviewMessageUrl(code, review, m.seq), "Link"),
+        onOpen: () => navigate(reviewMessageUrl(code, review, m.seq)),
+        onDetails: () => onSelect(m),
+      });
       return messageMenuItems({
         target,
         canExtend: range?.chat === l,
-        onNote: () => openDialog("note", m.col, target),
-        onTag: () => openDialog("tag", m.col, target),
-        onEvidence: () => openDialog("evidence", m.col, target),
-        onEvent: () => openDialog("event", m.col, target),
+        onNote: canAnnotate(m.col) ? () => openDialog("note", m.col, target) : undefined,
+        onTag: canAnnotate(m.col) ? () => openDialog("tag", m.col, target) : undefined,
+        evidenceActions: canAnnotate(m.col) ? evidenceActions((kind) => openDialog(kind, m.col, target)) : undefined,
         court: court(m.col, target),
         onStart: () => setRange({ chat: l, start: m.seq, end: m.seq }),
         onExtend: () => setRange((r) => extendRange(r, l, m.seq)),
@@ -127,17 +152,18 @@ export function useTimelineNotes({
   };
 
   const rangeCol = range ? columns.findIndex((c) => c.label === range.chat) : -1;
+  const rangeTarget = range && seqRange(range);
+  const canAnnotateRange = canAnnotate(rangeCol);
   const rangeBar =
-    range && rangeCol >= 0 ? (
+    range && rangeTarget && rangeCol >= 0 ? (
       <RangeBar
         chatName={range.chat}
-        range={seqRange(range)}
-        onNote={() => openDialog("note", rangeCol, seqRange(range))}
-        onTag={() => openDialog("tag", rangeCol, seqRange(range))}
-        onEvidence={() => openDialog("evidence", rangeCol, seqRange(range))}
-        onEvent={() => openDialog("event", rangeCol, seqRange(range))}
-        onCourt={court(rangeCol, seqRange(range))?.onMark}
-        onCopy={() => complete(rangeCol, seqRange(range)) && copy(textOf(rangeCol, seqRange(range), true), "Text")}
+        range={rangeTarget}
+        onNote={canAnnotateRange ? () => openDialog("note", rangeCol, rangeTarget) : undefined}
+        onTag={canAnnotateRange ? () => openDialog("tag", rangeCol, rangeTarget) : undefined}
+        evidenceActions={canAnnotateRange ? evidenceActions((kind) => openDialog(kind, rangeCol, rangeTarget)) : undefined}
+        onCourt={court(rangeCol, rangeTarget)?.onMark}
+        onCopy={() => complete(rangeCol, rangeTarget) && copy(textOf(rangeCol, rangeTarget, true), "Text")}
         onClear={() => setRange(null)}
       />
     ) : null;
@@ -145,16 +171,18 @@ export function useTimelineNotes({
   /** The right panel's notes section for a message. */
   const notesFor = (m: TimelineMessage) => {
     const chat = chats[m.col];
-    if (!chat || chat.generation == null) return null;
+    const c = columns[m.col];
+    if (!chat || chat.generation == null || !c || c.review != null || isPrivateLabel(c.label)) return null;
+    const target = { from: m.seq, to: m.seq };
     return (
       <MessageNotes
         chat={chat}
         notes={notes[m.col]}
         seq={m.seq}
-        onAddNote={() => openDialog("note", m.col, { from: m.seq, to: m.seq })}
-        onAddTag={() => openDialog("tag", m.col, { from: m.seq, to: m.seq })}
-        onAddEvidence={() => openDialog("evidence", m.col, { from: m.seq, to: m.seq })}
-        onAddEvent={() => openDialog("event", m.col, { from: m.seq, to: m.seq })}
+        readOnly={readOnly}
+        onAddNote={() => openDialog("note", m.col, target)}
+        onAddTag={() => openDialog("tag", m.col, target)}
+        evidenceActions={readOnly ? [] : evidenceActions((kind) => openDialog(kind, m.col, target))}
       />
     );
   };
@@ -168,8 +196,8 @@ export function useTimelineNotes({
     original,
     dialogs: (
       <>
-        <NoteDialogs dialog={dialog} onClose={() => setDialog(null)} />
-        <CourtMarkDialogs dialog={courtDialog} onClose={() => setCourtDialog(null)} />
+        <NoteDialogs dialog={!readOnly && dialog?.scope === dialogScope ? dialog.value : null} onClose={() => setDialog(null)} />
+        <CourtMarkDialogs dialog={readOnly ? null : courtDialog} onClose={() => setCourtDialog(null)} />
       </>
     ),
   };

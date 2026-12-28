@@ -17,7 +17,8 @@ scripts/restore.sh backups/20261206T094353Z --yes --force   # replaces this proj
 1. Runs `verify_vault`.
 2. Stops `worker` and `app`, so no import, save or freeze can run.
 3. Dumps PostgreSQL with `pg_dump -Fc` inside the `db` container.
-4. Archives the vault's `blobs/` (not `tmp/`) through a throwaway container.
+4. Archives the vault's `cases/` (per-case vaults), `inbox/blobs/` (unassigned Evidence Inbox staging), and any
+   legacy `blobs/` (never `tmp/`) through a throwaway container.
 5. Writes `manifest.json`: time, git commit, row counts of the main tables, and the SHA-256 and size of both
    files.
 6. Restarts what it stopped, also when it fails.
@@ -30,8 +31,13 @@ A backup of real evidence is real evidence: keep it on encrypted storage, and ke
 
 - Every in-app backup includes the PostgreSQL database, the main evidence vault, and files on all connected evidence
   drives.
-- Set **Number of backups to keep** (`1–365`) to control how many completed snapshots are retained (applies to both
-  manual and scheduled backups).
+- **Backups to keep** defaults to one. Choose one or two completed backups across manual and scheduled runs.
+  Older settings above two are capped at two when the app next prunes backups. Backups made before a restore
+  and backups in use for a restore are protected.
+- The paired Mac updater rotates its two newest dump and vault copies separately, preserving unique files.
+  On TrueNAS sites opted in with `.cortex-keep-two` in the private configuration directory, successful updates
+  keep two routine dumps and two complete pre-update snapshot sets. A standalone backup rotates only dumps.
+  Held snapshots, clones and special recovery files stay in place.
 - If an evidence drive is disconnected during a backup, the snapshot records a warning. Any older backup that is the
   only remaining verified copy covering files on a drive is protected from automatic pruning and requires explicit
   confirmation to delete.
@@ -60,15 +66,19 @@ only the main vault. Verify connected evidence drives separately and test the re
 
 1. Checks both files against the manifest.
 2. Starts `db`.
-3. Refuses unless the target has no tables and no vault files, or `--force` is given.
+3. Refuses unless the target has no tables and no evidence files in any place (`cases/`, `inbox/`, `blobs/`), or
+   `--force` is given.
 4. Runs `pg_restore`.
-5. Unpacks the blobs with their read-only modes.
+5. Unpacks the files and their folders with their owners and read-only modes.
 6. Compares row counts with the manifest.
 7. Starts the stack (the app applies any newer migrations).
 8. Runs `verify_vault`.
 
 It exits non-zero if any step fails. `.env` is not in the backup: restore with the same `.env`, or one with the
 same database user, so you can sign in.
+
+A server restored from an older backup no longer matches its paired desktops. Open **Settings → Sync** on each desktop and
+choose **Compare and continue**.
 
 ## Rehearse a restore without touching your instance
 
@@ -114,6 +124,14 @@ python manage.py restore /path/to/backup.tar.gz --yes --force   # replaces a non
 - Before touching the database or vault, it validates every tar entry (blocking path traversal and unsafe links) and
   checks the SHA-256 checksums of `db.dump` and `vault.tar` against `manifest.json`.
 - Without `--yes`, nothing is modified. With `--yes`, a non-empty target is refused unless `--force` is passed.
+- Backups made by the app are restored with `manage.py restore <file> --yes --force`, not with `scripts/restore.sh`.
+- Updating a paused desktop resumes sync for the update and pauses it again afterwards.
+- `manage.py restore_safely` is for made-up data only and refuses any other database.
+- `CASEORG_RESTORE_WINDOW=1` in the desktop app's environment shows **Restore…** in a backup's menu under **Settings →
+  Backups**. It is off by default, and never offered on the server edition or on a copy that other computers sync with.
+  Its log is `logs/restore.log`.
+- `manage.py upgrade` exits with 7 when an unfinished restore cannot be put right. Nothing was changed: keep the app
+  closed and save a support file.
 
 ## `manage.py verify_vault`
 
@@ -121,6 +139,6 @@ python manage.py restore /path/to/backup.tar.gz --yes --force   # replaces a non
 - **Reports** each problem (`missing`, `hash_mismatch`, `size_mismatch`, `writable`, `unreadable`) and exits 1 if
   there is any.
 - **Options:** `--json` prints a machine-readable report; `--quiet` prints only problems and the summary.
-- **Orphans:** files under `blobs/` that no row refers to (left by an interrupted import) are counted but are not
-  a failure.
+- **Orphans:** files under `cases/<storage_key>/blobs/`, `inbox/blobs/`, or legacy `blobs/` that no row refers to
+  (left by an interrupted import) are counted but are not a failure.
 - **Read-only:** it never changes the vault.

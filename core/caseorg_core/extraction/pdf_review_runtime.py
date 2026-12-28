@@ -15,13 +15,14 @@ from django.conf import settings
 
 from caseorg_core.platform import document_intelligence as rollout
 
-from . import pdf_review_worker as worker
+from . import pdf_handwriting
+from . import pdf_review_worker as worker, pdf_vision
 
 logger = logging.getLogger(__name__)
 SANDBOX = Path("/usr/bin/sandbox-exec")
 SCRIPT = Path(worker.__file__).resolve()
 TIMEOUT = 105
-FEATURES = {"layout": rollout.Feature.PDF_LAYOUT, "ocr": rollout.Feature.ALTERNATE_OCR}
+FEATURES = {"scan": rollout.Feature.ALTERNATE_OCR, "layout": rollout.Feature.PDF_LAYOUT, "ocr": rollout.Feature.ALTERNATE_OCR}
 PROFILE = """
 (version 1)
 (deny default)
@@ -43,11 +44,23 @@ class ReviewUnavailable(Exception):
     """An operator action or a different page is needed. Never contains source text."""
 
 
+class ReviewLineIssue(ReviewUnavailable):
+    """Zero-based location within a proposed reading, with no document text."""
+
+    def __init__(self, message, line, *, suggestions=()):
+        self.line = line
+        self.suggestions = suggestions
+        super().__init__(f"Line {line + 1}. {message}")
+
+
 def engine_enabled(engine):
     return engine in FEATURES and rollout.enabled(FEATURES[engine])
 
 
 def pack_for(engine):
+    if engine == "scan" and engine_enabled(engine):
+        from . import pdf_scan
+        return pdf_scan.available()
     if not engine_enabled(engine) or sys.platform != "darwin" or platform.machine() != "arm64" or not SANDBOX.is_file():
         return None
     value = getattr(settings, f"CASEORG_PDF_{engine.upper()}_PACK", "")
@@ -58,6 +71,10 @@ def pack_for(engine):
     interpreter = executable.resolve()
     base = Path(sys.base_prefix).resolve()
     vault = Path(settings.VAULT_DIR).resolve()
+    if engine == "ocr" and root.suffix == ".app":
+        if root.is_relative_to(vault) or vault.is_relative_to(root):
+            return None
+        return root if pdf_vision.verified_app(root) else None
     if (not executable.is_file() or not interpreter.is_relative_to(base)
             or any(path.resolve() != path or vault.is_relative_to(path) or path.is_relative_to(vault)
                    for path in (root / "venv", root / "models", base))
@@ -103,16 +120,31 @@ def read_page(blob, page: int) -> bytes:
 
 def infer(engine, page: bytes) -> dict:
     root = require_pack(engine)
+    if engine == "scan":
+        from . import pdf_scan
+        return pdf_scan.read(page)
+    native = engine == "ocr" and root.suffix == ".app"
     executable = root / "venv/bin/python"
     with tempfile.TemporaryDirectory(prefix="cortex-pdf-review-") as name:
         work = Path(name).resolve()
-        args = [str(SANDBOX), "-p", PROFILE]
-        for key, value in {
-            "ENTRY": executable, "INTERPRETER": executable.resolve(), "PYTHON": Path(sys.base_prefix).resolve(),
-            "VENV": root / "venv", "MODELS": root / "models", "WORKER": SCRIPT, "WORK": work,
-        }.items():
-            args += ["-D", f"{key}={value}"]
-        args += [str(executable), "-I", "-B", str(SCRIPT), engine, str(root / "models")]
+        if native:
+            # The signed native app has its own macOS App Sandbox. It receives
+            # only stdin, with neither network nor user-file entitlements.
+            args = [str(root / pdf_vision.BINARY)]
+            port = str(getattr(settings, "CASEORG_PDF_NOTE_PORT", ""))
+            enabled = port.isascii() and port.isdigit() and len(port) <= 5 and 1 <= int(port) <= 65535
+            if enabled:
+                args.append("--note")
+                if getattr(settings, "CASEORG_PDF_CURSIVE", False):
+                    args.append("--cursive")
+        else:
+            args = [str(SANDBOX), "-p", PROFILE]
+            for key, value in {
+                "ENTRY": executable, "INTERPRETER": executable.resolve(), "PYTHON": Path(sys.base_prefix).resolve(),
+                "VENV": root / "venv", "MODELS": root / "models", "WORKER": SCRIPT, "WORK": work,
+            }.items():
+                args += ["-D", f"{key}={value}"]
+            args += [str(executable), "-I", "-B", str(SCRIPT), engine, str(root / "models")]
         env = {
             "HOME": str(work), "TMPDIR": str(work), "PATH": "/usr/bin:/bin:/usr/sbin",
             "LC_CTYPE": "UTF-8", "HF_HUB_OFFLINE": "1",
@@ -134,4 +166,17 @@ def infer(engine, page: bytes) -> dict:
             raise ReviewUnavailable("The local PDF engine did not return a usable response.") from None
     if not isinstance(value, dict):
         raise ReviewUnavailable("The local PDF engine did not return a usable response.")
+    if native:
+        image = value.pop("note", None)
+        value.pop("cursive", None)
+        value.pop("note_model", None)
+        if not (enabled and getattr(settings, "CASEORG_PDF_CURSIVE", False)):
+            value.pop("fullPage", None)
+        if enabled and image:
+            pdf_handwriting.refine(value, image, int(port))
+        # A contrast-only line needs independent corroboration before preview.
+        if isinstance(value.get("lines"), list):
+            value["lines"] = [line for line in value["lines"] if not line.get("recovered")
+                              or (line.get("original") and value.get("note_model"))]
+        value["vision_sha256"] = settings.CASEORG_PDF_VISION_SHA256
     return value

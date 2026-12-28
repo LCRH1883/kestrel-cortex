@@ -1,0 +1,63 @@
+parties
+Sunniva Prideaux | Prideaux | plaintiff
+Halcyon Ferries Ltd. | Halcyon | defendant
+Bram Oosterveld | Oosterveld | defendant
+page
+SUPREME COURT OF YUKON
+
+Citation: Prideaux v. Halcyon Ferries Ltd., 2027 YKSC 9912
+Date: 20271209
+S.C. No. 27-A0041
+
+BETWEEN
+SUNNIVA PRIDEAUX
+PLAINTIFF
+AND
+HALCYON FERRIES LTD. and BRAM OOSTERVELD
+DEFENDANTS
+
+Before Justice K. Aldergrove
+
+REASONS FOR DECISION
+(Application for production)
+
+Introduction
+
+[1] The plaintiff was a passenger on the ferry when it struck the landing on July 18, 2025. Captain Oosterveld was at the wheel. She applies for the ship's data recorder, for the captain's telephone, and for the notes of the company's investigator, Mr. Lachance.
+
+The law
+
+[2] A party must list every document in its possession or control that could be used to prove or disprove a material fact.
+page
+The duty is a continuing one. It is not for the party to pick what is helpful.
+
+[3] Litigation privilege protects a document made for the dominant purpose of litigation. The party who claims it must prove it.
+
+The recorder
+
+[4] The recorder is relevant, and Halcyon does not say otherwise. It says only that the manufacturer told it that the unit "must not be opened by anyone but a certified technician". That can be arranged.
+
+[5] Halcyon will deliver the recorder to Northline Forensics Inc. in Whitehorse by January 14, 2028. Northline will make two identical copies of the data and give one to each side.
+
+The telephone
+
+[6] A telephone holds a person's whole life. The plaintiff's request for all of its contents is far too wide, and I refuse it.
+page
+[7] What matters is whether the captain was using the telephone at the time. Captain Oosterveld is to produce his call and message log for the hours between 2:00 p.m. and 5:00 p.m. on July 18, 2025. He may black out the names of the people he was in touch with.
+
+The investigator
+
+[8] Mr. Lachance was hired on July 19, 2025, before any lawyer was consulted. His own report says that Halcyon "is required to file this with the regulator by August 18, 2025". The dominant purpose was to comply with the regulations.
+
+[9] The notes are not privileged. Halcyon must therefore produce them, and I direct that it do so by January 21, 2028.
+
+Conclusion
+
+[10] The application is allowed in part. Success being mixed, each party will bear its own costs.
+
+ALDERGROVE J.
+expect
+5 | 2028-01-14 | Halcyon Ferries Ltd.
+5 | - | -
+7 | - | Bram Oosterveld
+9 | 2028-01-21 | Halcyon Ferries Ltd.

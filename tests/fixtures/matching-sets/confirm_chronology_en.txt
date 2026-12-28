@@ -1,0 +1,244 @@
+# Chronology, English, for the final check only (holdout). Everything in it is made up.
+# Written without sight of the matching code. Do not tune on this file and do not print its misses.
+# document | written on | expected | passage
+# Same format and date rules as chronology_en.txt. Weeks run Monday to Sunday.
+
+= vc01 holdout
+letter | 2025-11-14 | payment=2025-11-14 | RECEIPT no. 2217. Received in cash today from Mrs. P. Okafor: $60 for two keys.
+email | 2025-11-18 | incident=2025-11-16 | Sunday's storm took half the shingles off the garage, photos to follow.
+affidavit | 2026-05-12 | medical=2025-11-17 | A doctor at the walk-in clinic put six stitches in my chin on November 17, 2025.
+chat | 2025-11-19 | none:plan | roofer says he can squeeze us in tmrw at 8
+letter | 2025-11-28 | none:notevent | Clause 7(b) of the 2023 edition covers wind damage to outbuildings.
+email | 2025-12-01 | call=2025-11-27 | Your adjuster rang me last Thursday and asked for the same photos again.
+chat | 2025-11-16 | incident=2025-11-16 | OMG a tree just came down on the neighbours car
+affidavit | 2026-05-12 | travel=2025-11-20..2025-11-23 | From November 20 to 23, 2025 I stayed with my cousin in Halifax.
+email | 2025-12-03 | none:question | Do you happen to know which day the power came back?
+letter | 2025-12-19 | inspection=2025-12-11 | Our engineer climbed onto your garage roof on 11 December 2025 and took measurements.
+
+= vc02 holdout
+affidavit | 2026-02-25 | employment=2024-08-19 | My first day behind the bar at the Copper Kettle was August 19, 2024.
+email | 2025-06-24 | meeting=2025-06-23 | Thanks for sitting down with me yesterday, I know the rota is a headache.
+chat | 2025-07-13 | incident=2025-07-12 | glass exploded in my hand last night, blood all over the ice machine
+letter | 2025-07-31 | none:deadline | Expense claims must reach the office no later than August 15, 2025.
+affidavit | 2026-02-25 | notice=2025-08-04 | Dorian slid a written warning across the counter to me on August 4, 2025.
+email | 2025-08-11 | none:negated | Nobody has given me a payslip since I started asking.
+chat | 2025-08-15 | payment=2025-08-15 | wages landed 5 min ago, 90 short AGAIN
+letter | 2025-09-02 | employment=2025-08-29 | We accepted your resignation on August 29, 2025 and thank you for your work.
+affidavit | 2026-02-25 | none:notevent | The Copper Kettle has two bars, a terrace and a cellar with a low ceiling.
+email | 2025-09-22 | payment=2025-09-15..2025-09-21 | They finally coughed up the missing tips last week.
+
+= vc03 holdout
+chat | 2026-01-17 | delivery=2026-01-17 | fridge is here!! took four guys to get it up the stairs
+email | 2026-01-20 | incident=2026-01-18 | The new fridge died two days ago and with it a whole salmon.
+letter | 2026-01-26 | none:condition | Should the technician find no fault, a call-out fee of $85 will be payable.
+affidavit | 2026-09-14 | inspection=2026-02-03 | A technician called Ruben took the back off the fridge on February 3, 2026.
+chat | 2026-02-04 | none:question | did ruben say when the part gets in?
+letter | 2026-02-17 | payment=2026-02-16 | A refund of $1,149.00 was issued to your card on February 16, 2026.
+email | 2026-02-20 | none:notevent | The model number is KF-2026-02 and it is on a sticker inside the door.
+affidavit | 2026-09-14 | message=about 2026-01-20 | Somewhere around January 20, 2026 I wrote to the shop to complain.
+chat | 2026-02-22 | property=2026-02-21 | two lads came and took the dead fridge away yesterday, good riddance
+email | 2026-03-02 | none:plan | I'll be claiming for the salmon as soon as I find the receipt.
+
+= vc04 holdout
+affidavit | 2025-12-08 | property=2021-09 | Rosa and I got the keys to the bungalow in September 2021.
+affidavit | 2025-12-08 | incident=2024-12-31 | On New Year's Eve 2024 we had an argument and Rosa threw a lamp.
+email | 2025-03-10 | property=2025-03-08 | Just so there's no confusion: I moved out on Saturday.
+letter | 2025-04-02 | none:deadline | Your answer must be filed by April 23, 2025.
+chat | 2025-04-20 | none:negated | no i havent signed anything of hers and im not going to
+letter | 2025-05-16 | hearing=2025-05-13 | At the case conference of May 13, 2025 the judge set a timetable for disclosure.
+email | 2025-06-02 | payment=2025-06-01 | June's support went over to you yesterday, reference KIDS.
+affidavit | 2025-12-08 | none:notevent | We have two children, aged nine and six.
+chat | 2025-07-07 | travel=2025-07-04 | took them camping on friday, no signal till now sorry
+letter | 2025-07-15 | none:plan | Mediation will resume in September 2025 at our downtown office.
+
+= vc05 holdout
+letter | 2026-04-14 | signing=2026-04-09 | Enclosed is your copy of the building contract, signed by both sides on April 9, 2026.
+email | 2026-05-04 | event=2026-05-04 | Demolition began at seven this morning and the neighbours are already on the phone.
+chat | 2026-05-07 | incident=2026-05-06 | digger clipped the gas pipe yesterday, whole street evacuated
+affidavit | 2027-01-19 | meeting=2026-05-08 | On May 8, 2026 the three of us stood in the hole and argued about who would pay.
+letter | 2026-05-15 | none:notevent | Our hourly rate for 2026 is $95 plus tax.
+email | 2026-05-29 | delivery=2026-05-26 | The steel beams were unloaded on Tuesday, two of them bent.
+chat | 2026-06-01 | none:question | are the plasterers in on the 9th or the 10th
+affidavit | 2027-01-19 | payment=2026-06-30 | I transferred $18,000 to Hart Construction on June 30, 2026.
+letter | 2026-07-10 | none:condition | If the balance is not received, work will stop on July 17, 2026.
+email | 2026-08-10 | event=2026-08-07 | The crew packed up and left the site on Friday without a word.
+
+= vc06 holdout
+chat | 2025-10-05 | incident=2025-10-04 | some clown rear ended me outside the bakery last night
+email | 2025-10-06 | call=2025-10-06 | I spoke to your claims line this morning, forty minutes on hold.
+letter | 2025-10-21 | none:plan | An assessor will look at the vehicle on October 27, 2025.
+affidavit | 2026-06-03 | incident=2025-10-04 | It was 6:20 p.m. on October 4, 2025 and I was standing still at the light when his truck hit me.
+letter | 2025-11-06 | inspection=2025-10-27 | The assessor examined your car on October 27, 2025 and considers it a write-off.
+chat | 2025-11-09 | none:negated | still havent had a call back from the insurance ppl
+affidavit | 2026-06-03 | medical=2025-10-06..2025-10-31 | Between October 6 and October 31, 2025 I had nine sessions of physiotherapy.
+email | 2025-11-24 | message=2025-11-22 | I posted the medical bills to you the day before yesterday.
+letter | 2025-12-04 | none:notevent | Policy 77-2025-10 has an excess of $500.
+affidavit | 2026-06-03 | undated | At some stage the other driver sent his brother round to offer me cash.
+
+= vc07 holdout
+email | 2025-08-25 | event=2025-08-22 | The council turned down our fence application on Friday.
+affidavit | 2026-03-30 | incident=2025-07-02 | On July 2, 2025 at dawn Mr. Haddow cut down my lilac with a chainsaw.
+chat | 2025-07-02 | call=2025-07-02 | ive just had the police on the phone about the lilac
+letter | 2025-07-16 | none:deadline | You have until July 30, 2025 to put your objections in writing.
+email | 2025-07-21 | meeting=2025-07-19 | We had it out over the hedge on Saturday and got nowhere.
+affidavit | 2026-03-30 | none:notevent | My garden is thirty metres long and slopes down to the creek.
+letter | 2025-09-09 | inspection=2025-09-03 | A surveyor marked the boundary with orange pegs on September 3, 2025.
+chat | 2025-09-14 | incident=2025-09-13 | pegs are gone. pretty sure he pulled them out last night
+email | 2025-09-15 | none:question | Is Mr. Haddow still claiming the strip by the shed?
+affidavit | 2026-03-30 | notice=before 2025-10-01 | I had his solicitor's letter some time before October 1, 2025.
+
+= vc08 holdout
+letter | 2025-02-07 | notice=2025-02-07 | We hereby give you notice today that your tenancy is ended for non-payment.
+chat | 2025-02-08 | notice=2025-02-07 | eviction letter through the door yesterday. im shaking
+email | 2025-02-10 | payment=2025-02-09 | All of January's rent was wired to you last night.
+letter | 2025-02-24 | hearing=2025-02-20 | The tribunal heard both sides by video on February 20, 2025.
+affidavit | 2025-10-01 | incident=2025-02-14..2025-02-16 | Over the weekend of February 14 to 16, 2025 there was no heating in the building.
+email | 2025-02-26 | none:plan | We are going to appeal, whatever it costs.
+chat | 2025-03-01 | none:negated | no i havent changed the locks, thats a lie
+affidavit | 2025-10-01 | property=2023-04-01 | I took over the lease from my brother on April 1, 2023.
+letter | 2025-03-14 | none:condition | Unless the arrears are cleared the order will be enforced on March 28, 2025.
+email | 2025-03-31 | property=2025-03-30 | I handed the keys back to the caretaker yesterday and got a receipt.
+
+= vc09 holdout
+affidavit | 2026-08-07 | signing=2025-12-03 | On December 3, 2025 I signed a contract for twelve months of piano lessons.
+email | 2026-01-13 | meeting=2026-01-12 | Lesson one was yesterday and my teacher spent it on the phone.
+chat | 2026-01-26 | none:plan | im cancelling this thing after the next lesson i swear
+letter | 2026-02-02 | none:notevent | The studio is closed on public holidays and on Mondays.
+email | 2026-02-09 | notice=2026-02-09 | With this message I cancel my contract with immediate effect.
+letter | 2026-02-23 | notice=2026-02-09 | You cancelled on February 9, 2026, that is, outside the cooling-off period.
+chat | 2026-03-02 | payment=2026-03-02 | they took another 180 off my card this morning??
+affidavit | 2026-08-07 | none:negated | At no point did anybody explain the cooling-off period to me.
+letter | 2026-03-30 | payment=2026-03-02; message=2026-03-19 | We charged $180 on March 2, 2026 and answered your complaint on March 19, 2026.
+email | 2026-04-01 | call=2026-03-31 | Consumer advice called me back late yesterday, very helpful woman.
+
+= vc10 holdout
+affidavit | 2025-09-17 | event=2020-03 | My late father had his first stroke in March 2020.
+letter | 2025-04-04 | event=2025-03-21 | We were sorry to learn that your mother passed away on March 21, 2025.
+email | 2025-04-28 | meeting=2025-04-25 | The three of us went through Mum's papers on Friday and found two wills.
+chat | 2025-04-29 | none:question | which one has the later date on it
+affidavit | 2025-09-17 | signing=2022-06-15 | My mother signed the first will in her kitchen on June 15, 2022.
+letter | 2025-05-20 | none:condition | Were the second will found to be invalid, the estate would be divided equally.
+email | 2025-06-16 | property=2025-06-14 | Rory cleared out the garage over there on Saturday without telling either of us.
+affidavit | 2025-09-17 | undated | One evening, I have no idea of the date, she told me that Rory was pressing her for money.
+letter | 2025-07-08 | none:plan | The house is to be auctioned on September 4, 2025.
+email | 2025-09-05 | property=2025-09-04 | Sold! The hammer came down at 412,000 yesterday afternoon.
+
+= vc11 holdout
+chat | 2026-07-19 | incident=2026-07-18 | bike got nicked outside the pool yesterday, lock and all
+letter | 2026-07-23 | event=2026-07-19 | Your report of a stolen bicycle was recorded on July 19, 2026 under number 26-5518.
+affidavit | 2026-12-14 | event=2026-08-02 | I came across my own bicycle in an online advert on August 2, 2026.
+email | 2026-08-03 | message=2026-08-02 | I messaged the seller yesterday pretending to be interested.
+chat | 2026-08-03 | none:plan | meeting him tonight, cops are coming with me
+affidavit | 2026-12-14 | meeting=2026-08-03 | On the evening of August 3, 2026 I met the seller behind the train station.
+letter | 2026-08-12 | event=2026-08-03 | A 24-year-old man was arrested on August 3, 2026 in connection with your report.
+email | 2026-08-14 | none:notevent | The frame number is WB20260718 and the saddle is brown leather.
+affidavit | 2026-12-14 | none:negated | I did not give anyone permission to use or sell the bicycle.
+letter | 2026-09-04 | property=2026-09-01 | The bicycle was returned to its owner on September 1, 2026.
+
+= vc12 holdout
+email | 2025-05-12 | incident=2025-05-10 | Two days ago a crate of lamps fell on my foot in your warehouse.
+letter | 2025-05-23 | none:question | Could you tell us whether anyone was near you on May 10, 2025?
+affidavit | 2025-12-22 | medical=2025-05-11 | An X-ray on May 11, 2025 showed that two of my toes were broken.
+chat | 2025-05-13 | medical=2025-05-12 | they put the boot on yesterday, six weeks of this
+letter | 2025-06-03 | inspection=2025-05-28 | On 28 May 2025 an officer of this Board visited the warehouse unannounced.
+email | 2025-06-24 | employment=2025-06-23 | I went back to work yesterday on light duties.
+affidavit | 2025-12-22 | none:notevent | Each crate weighs about forty kilos.
+chat | 2025-07-01 | none:negated | nope, nobody from HR has visited me
+letter | 2025-07-14 | none:deadline | The last day for asking for a review is August 13, 2025.
+affidavit | 2025-12-22 | meeting=2025-06-16..2025-06-20 | Some day in the working week of June 16 to 20, 2025 the manager came to my house with flowers.
+
+= vc13 holdout
+letter | 2026-02-13 | delivery=2026-02-10 | DELIVERY NOTE 8841. 40 bags of cement handed over at the gate on February 10, 2026.
+email | 2026-02-16 | incident=2026-02-13 | On Friday we opened the first bags and they were rock solid.
+chat | 2026-02-17 | none:question | hv u kept the bags??
+letter | 2026-02-27 | notice=2026-02-18 | We refer to your complaint, which arrived here on February 18, 2026.
+affidavit | 2026-10-20 | delivery=2026-03 | They brought replacement bags in March 2026.
+email | 2026-03-31 | payment=2026-03 | We settled up with the haulier earlier this month.
+letter | 2026-04-15 | none:condition | If you had stored the bags under cover we would have taken them back.
+chat | 2026-04-17 | none:negated | they werent left in the rain. not for a minute
+affidavit | 2026-10-20 | message=2026-03-02 | On March 2, 2026 I posted a lump of the hard cement to a laboratory in Hamilton.
+email | 2026-04-20 | none:notevent | Cement of this type keeps for about three months.
+
+= vc14 holdout
+affidavit | 2026-01-15 | travel=2025-08-09 | We boarded the ferry with our dog on August 9, 2025.
+chat | 2025-08-10 | incident=2025-08-09 | cabin flooded last night around 11, every stitch we own is soaked
+email | 2025-08-18 | message=2025-08-11 | I filled in your complaint form a week ago today and have heard nothing.
+letter | 2025-09-01 | none:notevent | Passengers travel under our conditions of carriage of January 1, 2025.
+letter | 2025-09-01 | event=2025-08-09 | We confirm that a pipe burst on deck 5 in the late evening of August 9, 2025.
+chat | 2025-09-03 | none:plan | writing to the ombudsman this wknd
+affidavit | 2026-01-15 | none:negated | At no time did I agree to drop my claim against the ferry company.
+email | 2025-10-07 | payment=2025-10-06 | A voucher for $50 turned up in my inbox yesterday. An insult.
+affidavit | 2026-01-15 | call=2025-10-08 | I phoned head office on October 8, 2025 and refused the voucher.
+letter | 2025-11-04 | meeting=2025-10-30 | Your complaint was discussed by the panel on October 30, 2025.
+
+= vc15 holdout
+email | 2025-01-27 | event=2025-01-24 | The vet put Pepper to sleep on Friday. I am writing while it's fresh.
+affidavit | 2025-08-26 | medical=2025-01-22 | On January 22, 2025 Dr. Selby operated on our cat Pepper.
+chat | 2025-01-23 | call=2025-01-23 | vet just called, somethings wrong with peps
+letter | 2025-02-11 | none:question | Would you like us to send Pepper's records to another practice?
+email | 2025-02-14 | delivery=2025-02-12 | Her records came by courier on Wednesday, with a page missing.
+affidavit | 2025-08-26 | none:notevent | Pepper was a grey tabby, eleven years old.
+letter | 2025-03-06 | none:deadline | Complaints to the College of Veterinarians must be lodged by January 24, 2027.
+chat | 2025-03-07 | message=2025-03-06 | sent the complaint off last night, all 9 pages
+affidavit | 2025-08-26 | event=2025-01-22 | She stopped eating on the evening of January 22, 2025.
+letter | 2025-06-19 | hearing=2025-06-17 | A panel of three heard the complaint on June 17, 2025.
+
+= vc16 holdout
+letter | 2026-06-02 | signing=2026-05-27 | The loan agreement for $15,000 was signed at our branch on May 27, 2026.
+chat | 2026-06-05 | payment=2026-06-05 | moneys just come in!! drinks on me
+email | 2026-07-02 | payment=2026-07-01 | Your first instalment was taken from your account yesterday.
+affidavit | 2026-12-03 | none:negated | I was never shown a table of the interest charges.
+letter | 2026-08-20 | none:condition | In the event of a missed instalment, the full sum falls due.
+email | 2026-09-08 | employment=2026-09-04 | The bakery let me go on Friday, so I need to talk to you about the loan.
+affidavit | 2026-12-03 | call=2026-09-08..2026-09-11 | From September 8 to 11, 2026 I rang the bank every morning.
+chat | 2026-09-12 | none:question | can they take the car for this
+letter | 2026-10-09 | notice=2026-10-01 | A formal demand was sent to you by registered mail on October 1, 2026.
+affidavit | 2026-12-03 | property=2026-10-22 | Two men towed my car from the driveway on October 22, 2026.
+
+= vc17 holdout
+email | 2025-09-29 | event=2025-09-28 | The bathroom ceiling fell in last night. Nobody hurt, thank God.
+letter | 2025-10-10 | inspection=2025-10-07 | Our plumber traced the leak to Flat 8 on October 7, 2025.
+affidavit | 2026-04-09 | event=2025-09-27; incident=2025-09-28 | A brown patch appeared on September 27, 2025. The next evening the whole ceiling came down.
+chat | 2025-10-11 | meeting=2025-10-10 | had a word w flat 8 yesterday, she says its the pipes not her
+email | 2025-10-13 | none:plan | The plasterer has pencilled us in for the first week of November.
+letter | 2025-10-31 | none:notevent | Flat 8 has been let furnished and measures 54 square metres.
+affidavit | 2026-04-09 | payment=2025-11-20 | I paid the plasterer $1,310 in cash on November 20, 2025.
+email | 2025-12-08 | message=2025-12-05 | I sent the plasterer's bill to the landlord on Friday.
+letter | 2026-01-12 | none:negated | We have no record of any earlier report of damp in your flat.
+chat | 2026-01-14 | undated | i DID tell them about the damp, sent a pic and everything, cant remember when tho
+
+= vc18 holdout
+affidavit | 2026-11-05 | incident=2026-06-06 | On June 6, 2026, at the summer fair, the bouncy castle lifted off with my daughter inside.
+chat | 2026-06-06 | medical=2026-06-06 | in a&e with evie. wrist. dont tell mum yet
+letter | 2026-06-18 | none:notevent | The castle holds up to twelve children under the age of ten.
+email | 2026-06-09 | call=2026-06-08 | The organiser phoned yesterday to ask after Evie, which was decent of him.
+letter | 2026-06-30 | inspection=2026-06-12 | On June 12, 2026 our inspector found four of the eight anchor pegs missing.
+email | 2026-07-06 | medical=2026-06-29..2026-07-05 | Evie's cast came off last week.
+affidavit | 2026-11-05 | none:negated | There was no attendant beside the castle that afternoon.
+chat | 2026-07-08 | none:question | what day was the fair again, need it for the form
+letter | 2026-07-20 | none:deadline | Kindly return the enclosed form by August 10, 2026.
+affidavit | 2026-11-05 | meeting=about 2026-07-15 | Around July 15, 2026 I had coffee with another parent who had filmed it all.
+
+= vc19 holdout
+letter | 2025-03-18 | event=2025-03-12 | The board decided on March 12, 2025 to raise the monthly fee to $390.
+email | 2025-03-20 | none:question | Was there a vote on March 12, and if so who counted?
+affidavit | 2025-11-13 | meeting=2025-04-24 | Some thirty owners crowded into the laundry room for the meeting of April 24, 2025.
+chat | 2025-04-25 | meeting=2025-04-24 | last night was a circus. bob threw his chair
+email | 2025-05-05 | event=2025-05-02 | Bob stepped down as chair on Friday.
+letter | 2025-05-30 | none:plan | Repainting of the stairwell is due to start in July 2025.
+affidavit | 2025-11-13 | none:negated | The minutes were not sent to any of us.
+letter | 2025-08-15 | payment=2025-07 | In July 2025 the association paid $22,400 to a painter who is Bob's nephew.
+chat | 2025-08-17 | none:notevent | bobs nephew is called craig fwiw
+affidavit | 2025-11-13 | event=2025-07-28..2025-08-08 | The stairwell was painted between July 28 and August 8, 2025.
+
+= vc20 holdout
+email | 2026-03-16 | event=2026-03-13 | Our website went dark on Friday, right in the middle of the sale.
+letter | 2026-03-24 | event=2026-03-13 | The outage of March 13, 2026 lasted from 9:05 to 17:40.
+chat | 2026-03-17 | call=2026-03-14 | rang their helpdesk on saturday, got a robot
+affidavit | 2026-10-08 | signing=2024 | We signed up with Nimbus Hosting in 2024.
+email | 2026-03-30 | none:condition | If this happens again we are off to somebody else.
+letter | 2026-04-17 | none:notevent | Our service level is 99.9 per cent measured over a calendar year.
+affidavit | 2026-10-08 | notice=2026-05-01 | We terminated the hosting contract in writing on May 1, 2026.
+letter | 2026-05-22 | payment=2026-05-19 | A credit of $310 was applied to your account on May 19, 2026.
+chat | 2026-05-25 | none:plan | new host goes live thursday fingers crossed
+email | 2026-05-29 | event=2026-05-28 | We switched over to the new host yesterday and it's twice as fast.

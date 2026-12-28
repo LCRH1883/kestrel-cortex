@@ -1,4 +1,4 @@
-import { CalendarOutlined, CheckCircleOutlined, CloseOutlined, CommentOutlined, TagOutlined, DeleteOutlined, EditOutlined, PaperClipOutlined, RedoOutlined } from "@ant-design/icons";
+import { CalendarOutlined, CheckCircleOutlined, CloseOutlined, CommentOutlined, TagOutlined, DeleteOutlined, EditOutlined, PaperClipOutlined, RedoOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Input, Popconfirm, Select } from "antd";
 import { useState } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
@@ -6,6 +6,7 @@ import { chronologyEventUrl } from "@caseorg/ui/links/urls";
 import { PanelSection } from "@caseorg/ui/shell/parts";
 import { COMMENT_CATEGORIES, type CommentCategory } from "@caseorg/viewers/pdf/PdfReader";
 import { targetHref, targetTitle } from "@caseorg/viewers/pdf/types";
+import { ChatEvidenceButtons, type ChatEvidenceAction } from "./ChatEvidenceActions";
 import { useNoteActions, useRemoveTag, type ChatNoteComment, type ChatNotes, type NoteChat } from "./api";
 import { rangeLabel } from "./NoteDialogs";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
@@ -19,16 +20,16 @@ export function MessageNotes({
   seq,
   onAddNote,
   onAddTag,
-  onAddEvidence,
-  onAddEvent,
+  readOnly,
+  evidenceActions,
 }: {
   chat: NoteChat;
   notes: ChatNotes;
   seq: number;
   onAddNote: () => void;
   onAddTag: () => void;
-  onAddEvidence: () => void;
-  onAddEvent: () => void;
+  readOnly: boolean;
+  evidenceActions: ChatEvidenceAction[];
 }) {
   const covering = notes.annotations.filter((a) => a.from_seq <= seq && seq <= a.to_seq);
   const anchors = new Map(covering.map((a) => [a.anchor_id, a]));
@@ -50,14 +51,14 @@ export function MessageNotes({
             <li key={t.id} className="chat-tag">
               <TagOutlined aria-hidden /> {t.name}
               {a.from_seq !== a.to_seq && <span className="muted"> ({rangeLabel({ from: a.from_seq, to: a.to_seq })})</span>}
-              <Button
+              {!readOnly && <Button
                 size="small"
                 type="text"
                 icon={<CloseOutlined />}
                 aria-label={`Remove tag ${t.name}`}
                 loading={removeTag.isPending && removeTag.variables === t.id}
                 onClick={() => removeTag.mutate(t.id)}
-              />
+              />}
             </li>
           ))}
         </ul>
@@ -65,7 +66,7 @@ export function MessageNotes({
       {removeTag.isError && <Alert type="error" showIcon title={removeTag.error.message} style={{ margin: "0 12px" }} />}
       <ul className="chat-notes" aria-label="Notes on this message">
         {items.map(({ a, c }) => (
-          <NoteItem key={c.id} chat={chat} c={c} where={a.from_seq === a.to_seq ? null : rangeLabel({ from: a.from_seq, to: a.to_seq })} />
+          <NoteItem key={c.id} chat={chat} c={c} readOnly={readOnly} where={a.from_seq === a.to_seq ? null : rangeLabel({ from: a.from_seq, to: a.to_seq })} />
         ))}
       </ul>
       {uses.length > 0 && (
@@ -99,25 +100,20 @@ export function MessageNotes({
           ))}
         </ul>
       )}
-      <div className="chat-notes-add">
+      {!readOnly && <div className="chat-notes-add">
         <Button size="small" icon={<CommentOutlined />} onClick={onAddNote}>
           Add note…
         </Button>
         <Button size="small" icon={<TagOutlined />} onClick={onAddTag}>
           Add tag…
         </Button>
-        <Button size="small" icon={<PaperClipOutlined />} onClick={onAddEvidence}>
-          Link to claim or proposition…
-        </Button>
-        <Button size="small" icon={<CalendarOutlined />} onClick={onAddEvent}>
-          Make an event…
-        </Button>
-      </div>
+        <ChatEvidenceButtons actions={evidenceActions} />
+      </div>}
     </PanelSection>
   );
 }
 
-function NoteItem({ chat, c, where }: { chat: NoteChat; c: ChatNoteComment; where: string | null }) {
+function NoteItem({ chat, c, where, readOnly }: { chat: NoteChat; c: ChatNoteComment; where: string | null; readOnly: boolean }) {
   const { patch, remove } = useNoteActions(chat);
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(c.body);
@@ -134,7 +130,7 @@ function NoteItem({ chat, c, where }: { chat: NoteChat; c: ChatNoteComment; wher
         )}
         {where && <span className="muted">({where})</span>}
       </div>
-      {editing ? (
+      {!readOnly && editing ? (
         <div className="chat-form">
           <Select size="small" aria-label="Kind" value={category} onChange={setCategory} options={COMMENT_CATEGORIES.map((x) => ({ value: x.value, label: x.label }))} />
           <Input.TextArea aria-label="Note" autoSize={{ minRows: 2, maxRows: 8 }} value={body} onChange={(e) => setBody(e.target.value)} />
@@ -159,7 +155,7 @@ function NoteItem({ chat, c, where }: { chat: NoteChat; c: ChatNoteComment; wher
       <div className="chat-note-meta muted chat-small">
         {c.created_by ?? "Unknown"} · {formatDateTime(c.created_at)}
       </div>
-      {!editing && (
+      {!readOnly && !editing && (
         <span className="chat-note-actions">
           <Button size="small" type="text" icon={<EditOutlined />} onClick={() => setEditing(true)}>
             Edit

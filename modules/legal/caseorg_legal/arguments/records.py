@@ -9,6 +9,7 @@ from django.db.models import F, Q
 from django.http import Http404
 
 from caseorg_core.cases import case_people
+from caseorg_core.cases.merge_models import kept_id
 from caseorg_core.cases.models import ClaimIssue, Party
 from caseorg_core.chats.models import ChatReview
 from caseorg_core.chats.services.visible import chat_versions
@@ -67,6 +68,11 @@ def field(obj, path):
     for part in path.split("__"):
         obj = getattr(obj, part)
     return obj
+
+
+def is_note(document) -> bool:
+    """A note written in the app (Overview → Notes), as against a Word draft or a drafted document."""
+    return document.format == WorkingDocument.Format.MARKDOWN and document.kind == WorkingDocument.Kind.NOTE
 
 
 def valid_key(kind, key):
@@ -180,6 +186,8 @@ class Catalog:
         kind, _, key = address.partition(":")
         if kind not in KINDS or not key or not valid_key(kind, key):
             raise Http404
+        if kind == "person":
+            key = kept_id(int(key))
         obj = self.query(kind).filter(**{KINDS[kind].key: key}).first()
         if not obj or not self.allowed(kind, obj):
             raise Http404
@@ -201,12 +209,15 @@ class Catalog:
             name = name or obj.correspondence.evidence_item.title
         elif kind == "event":
             ref = obj.date_label
-        url = f"/c/{self.case.code}/{spec.route}"
+        group, route = ("Correspondence" if kind in ("letter", "file") else spec.group), spec.route
+        if kind == "draft":
+            group, route = ("Notes", "notes/") if is_note(obj) else ("Drafts", spec.route)
+        url = f"/c/{self.case.code}/{route}"
         if kind == "case":
             name = obj.label or obj.title
         else:
             url += quote(key, safe="")
-        return {"key": f"{kind}:{key}", "group": "Correspondence" if kind in ("letter", "file") else spec.group,
+        return {"key": f"{kind}:{key}", "group": group,
                 "title": (name or f"Untitled {kind}")[:300], "reference": ref,
                 "url": url}
 

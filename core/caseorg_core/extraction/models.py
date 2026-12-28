@@ -34,7 +34,15 @@ class Rendition(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+MAIL_DISPATCH = {DocumentVersion.Kind.EMAIL: "email-dispatch", DocumentVersion.Kind.MAILBOX: "mailbox-dispatch"}
+
+
 class ExtractionRun(models.Model):
+    @classmethod
+    def readings(cls):
+        """Mail handoffs track a job. Only the separate published run holds pages and text."""
+        return cls.objects.exclude(profile__in=MAIL_DISPATCH.values())
+
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting"
         RUNNING = "running", "Processing"

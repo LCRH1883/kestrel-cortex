@@ -1,5 +1,7 @@
 import { editPoller, type EditedFileCheck } from "./editedFile.ts";
 
+export type InstalledAs = "mac" | "windows" | "appimage" | "deb";
+
 export interface DesktopInfo {
   is_desktop: boolean;
   version: string;
@@ -8,6 +10,8 @@ export interface DesktopInfo {
   server_url: string | null;
   updater_configured: boolean;
   paired_updater?: boolean;
+  /** How this copy was installed; null when it takes no update file. */
+  installed_as?: InstalledAs | null;
   status_message?: string;
   startup_error?: string | null;
   releases_url?: string | null;
@@ -24,6 +28,10 @@ export interface TauriInternals {
 
 export interface DesktopHost {
   __TAURI_INTERNALS__?: TauriInternals;
+  /** Set by the desktop app in a window that shows another computer's app: no desktop commands there. */
+  __CORTEX_SHARED__?: boolean;
+  /** Set in this app's own later windows. They refuse desktop commands, so the page behaves as in a browser. */
+  __CORTEX_NO_COMMANDS__?: boolean;
 }
 
 function resolveHost(host?: DesktopHost): DesktopHost | undefined {
@@ -36,17 +44,28 @@ function resolveHost(host?: DesktopHost): DesktopHost | undefined {
 
 export function isDesktopApp(host?: DesktopHost): boolean {
   const h = resolveHost(host);
-  return typeof h?.__TAURI_INTERNALS__?.invoke === "function";
+  return !h?.__CORTEX_SHARED__ && !h?.__CORTEX_NO_COMMANDS__ && typeof h?.__TAURI_INTERNALS__?.invoke === "function";
 }
 
-async function invokeDesktop<T>(
+/** Any window of the desktop app, also one without desktop commands. */
+export function inAppWindow(host?: DesktopHost): boolean {
+  const h = resolveHost(host);
+  return !!h?.__CORTEX_SHARED__ || !!h?.__CORTEX_NO_COMMANDS__ || isDesktopApp(h);
+}
+
+/** A window that shows the app of another computer. */
+export function isSharedWindow(host?: DesktopHost): boolean {
+  return resolveHost(host)?.__CORTEX_SHARED__ === true;
+}
+
+export async function invokeDesktop<T>(
   cmd: string,
   args?: Record<string, unknown>,
   host?: DesktopHost,
 ): Promise<T> {
   const h = resolveHost(host);
   const invoke = h?.__TAURI_INTERNALS__?.invoke;
-  if (typeof invoke !== "function") {
+  if (!isDesktopApp(h) || typeof invoke !== "function") {
     throw new Error("Desktop IPC bridge is only available inside the desktop application.");
   }
   return invoke<T>(cmd, args);
@@ -80,6 +99,8 @@ export interface OpenInDefaultAppOptions {
   filename: string;
   /** When false (vault originals), opens a read-only local copy. When true (drafts/letters), opens an editable copy and watches for saves. */
   editable?: boolean;
+  /** Prefer Microsoft Word when opening a DOCX working copy on macOS. */
+  preferWord?: boolean;
   /** Stable identifier for the editable working copy folder (e.g. "draft-12" or "corr-4"). */
   editKey?: string;
   /** Retries of one external edit always carry the same key. */
@@ -141,16 +162,29 @@ export async function openInDefaultApp(
   const contentBase64 = await blobToBase64(blob);
   const editable = !!opts.editable;
 
-  const opened = await invokeDesktop<OpenedFileResult>(
-    "open_file_in_default_app",
-    {
-      filename: opts.filename,
-      contentBase64,
-      editable,
-      editKey: opts.editKey ?? null,
-    },
-    host,
-  );
+  let opened: OpenedFileResult;
+  try {
+    opened = await invokeDesktop<OpenedFileResult>(
+      "open_file_in_default_app",
+      {
+        filename: opts.filename,
+        contentBase64,
+        editable,
+        preferWord: opts.preferWord ?? false,
+        editKey: opts.editKey ?? null,
+      },
+      host,
+    );
+  } catch (err) {
+    if (editable || err !== "This file type can only be downloaded.") throw err;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = opts.filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    return { path: opts.url, filename: opts.filename, editable: false, mtime_ms: 0 };
+  }
 
   if (opened.preserved_path) {
     stopWatchingEditedFile(opened.preserved_path);
@@ -187,4 +221,30 @@ export async function openInDefaultApp(
 /** Desktop only: stop and start the app's database, server and worker again (the recovery button). */
 export function restartServices(host?: DesktopHost): Promise<{ server_url: string }> {
   return invokeDesktop<{ server_url: string }>("restart_services", undefined, host);
+}
+
+export interface RestoreOutcome {
+  state: "done" | "failed" | "restarted";
+  message: string | null;
+  server_url: string;
+}
+
+/** Carry out a restore the owner confirmed. The app stops and starts its services around it, then opens the Backups page
+ * again, unless nothing was restored: then `message` says why. */
+export function restoreBackup(request: { plan: string; word: string; key: string }, host?: DesktopHost): Promise<RestoreOutcome> {
+  return invokeDesktop<RestoreOutcome>("restore_backup", { request }, host);
+}
+
+/** An item's own window (`/pop/…`), made by the desktop app; it closes with the main window. */
+export function openSeparateWindow(path: string, size: { w: number; h: number }, host?: DesktopHost): Promise<void> {
+  return invokeDesktop<void>("open_pop_window", { path, width: size.w, height: size.h }, host);
+}
+
+export function closeSeparateWindow(path: string, host?: DesktopHost): Promise<void> {
+  return invokeDesktop<void>("close_pop_window", { path }, host);
+}
+
+/** Bring the main window forward, e.g. after a link was followed in a separate window. */
+export function showMainWindow(host?: DesktopHost): Promise<void> {
+  return invokeDesktop<void>("show_main_window", undefined, host);
 }

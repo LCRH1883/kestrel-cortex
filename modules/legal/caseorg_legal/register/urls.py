@@ -1,14 +1,17 @@
 from django.urls import path
 
-from . import api, api_files, correspondence_api, paragraph_api
+from . import api, api_files, correspondence_api, paragraph_api, request_api, request_hint_api
 
 urlpatterns = [
     path("document-types", api.document_types),
     path("proceedings/<slug:code>/documents", api.register_list),
+    path("proceedings/<slug:code>/register/as-of", api.register_as_of),
     path("proceedings/<slug:code>/documents/sync-pleadings", api.register_sync_pleadings),
     path("proceedings/<slug:code>/documents/link-claim", api.link_paragraphs_claim),
     path("proceedings/<slug:code>/documents/match-response", api.match_response_view),
     path("proceedings/<slug:code>/documents/<int:family_id>", api.register_detail),
+    path("proceedings/<slug:code>/documents/<int:family_id>/as-of", api.register_family_as_of),
+    path("proceedings/<slug:code>/documents/<int:family_id>/history", api.family_history),
     path("proceedings/<slug:code>/documents/<int:family_id>/versions", api.register_add_version),
     path("proceedings/<slug:code>/documents/<int:family_id>/events", api.register_add_event),
     path("proceedings/<slug:code>/documents/<int:family_id>/versions/<int:version_id>", api.register_version_detail),
@@ -24,6 +27,7 @@ urlpatterns = [
     path("proceedings/<slug:code>/documents/<int:family_id>/versions/<int:version_id>/move", api_files.version_move),
     path("proceedings/<slug:code>/documents/<int:family_id>/compare", api.compare_versions),
     path("proceedings/<slug:code>/documents/<int:family_id>/compare/confirm", api.confirm_comparison),
+    path("proceedings/<slug:code>/documents/<int:family_id>/compare/undo", api.undo_comparison),
     path(
         "proceedings/<slug:code>/documents/<int:family_id>/versions/<int:version_id>/paragraphs",
         api.version_paragraphs,
@@ -60,12 +64,20 @@ urlpatterns = [
     path("proceedings/<slug:code>/court-timeline", api.court_timeline_view),
     path("proceedings/<slug:code>/review-queue", api.review_queue_list),
     path("proceedings/<slug:code>/review-queue/<int:item_id>/resolve", api.review_queue_resolve),
+    path("proceedings/<slug:code>/review-queue/<int:item_id>/relink", api.review_queue_relink_options),
     # Case correspondence, letter drafts/signed versions & downloadable letter templates
     path("proceedings/<slug:code>/correspondence-recipients", correspondence_api.correspondence_recipients),
     path("proceedings/<slug:code>/letter-templates", correspondence_api.letter_templates_list),
     path("proceedings/<slug:code>/letter-templates/<int:template_id>", correspondence_api.letter_template_detail),
     path("proceedings/<slug:code>/letter-templates/<int:template_id>/download", correspondence_api.letter_template_download),
     path("proceedings/<slug:code>/case-correspondence", correspondence_api.case_correspondence_list),
+    path("proceedings/<slug:code>/case-correspondence/requests", request_api.outstanding_requests),
+    path("proceedings/<slug:code>/case-correspondence/request-hints", request_hint_api.request_hints),
+    path("proceedings/<slug:code>/case-correspondence/request-hints/<str:label>", request_hint_api.request_hint),
+    path("proceedings/<slug:code>/case-correspondence/requests/from-email", request_api.request_from_email),
+    path("proceedings/<slug:code>/case-correspondence/<int:entry_id>/requests/<int:request_id>", request_api.change_request),
+    path("proceedings/<slug:code>/case-correspondence/<int:entry_id>/requests", request_api.letter_requests),
+    path("proceedings/<slug:code>/case-correspondence/<int:entry_id>/request-activity", request_api.record_request_activity),
     path("proceedings/<slug:code>/case-correspondence/from-email", correspondence_api.case_correspondence_from_email),
     path("proceedings/<slug:code>/case-correspondence/<int:entry_id>", correspondence_api.case_correspondence_detail),
     path("proceedings/<slug:code>/case-correspondence/<int:entry_id>/versions", correspondence_api.case_correspondence_add_version),

@@ -12,21 +12,9 @@ from typing import TextIO
 
 from django.conf import settings
 
+from . import network_share, processes
+
 LOOPBACK_HOST = "127.0.0.1"
-
-
-def _pid_alive(pid: int) -> bool:
-    if pid <= 1:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
 
 
 def _start_parent_watchdog(server) -> None:
@@ -37,11 +25,12 @@ def _start_parent_watchdog(server) -> None:
     ppid = int(raw)
     if ppid <= 1:
         return
+    processes.end_helpers_with_this_process()
 
     def _watch() -> None:
         while True:
             time.sleep(2.0)
-            if not _pid_alive(ppid):
+            if not processes.is_running(ppid):
                 try:
                     server.close()
                 finally:
@@ -56,7 +45,8 @@ def bind_loopback_socket(port: int = 0) -> tuple[socket.socket, int]:
     Returns ``(sock, actual_port)`` so the caller knows the real port before starting Waitress.
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if sys.platform != "win32":  # there it means something else: another program could take over the port
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind((LOOPBACK_HOST, int(port)))
     sock.listen(128)
     actual_port = int(sock.getsockname()[1])
@@ -73,7 +63,10 @@ def ready_payload(port: int) -> dict[str, object]:
 
 
 def configure_runtime_origins(port: int, allow_origins: list[str] | None = None) -> None:
-    """Ensure the bound loopback port and any extra origins are accepted by Django."""
+    """Ensure the bound loopback port and any extra origins are accepted by Django.
+
+    The share process trusts its own address only, and leaves AGENT_MCP_URL alone: /mcp is closed there."""
+    shared = network_share.is_shared()
     hosts = list(getattr(settings, "ALLOWED_HOSTS", []) or [])
     for host in (LOOPBACK_HOST, "localhost"):
         if host not in hosts:
@@ -84,13 +77,13 @@ def configure_runtime_origins(port: int, allow_origins: list[str] | None = None)
     candidates = [
         f"http://{LOOPBACK_HOST}:{port}",
         f"http://localhost:{port}",
-        *(o.strip() for o in (allow_origins or []) if o and o.strip()),
+        *(o.strip() for o in (allow_origins or []) if o and o.strip() and not shared),
     ]
     for origin in candidates:
         if origin not in origins:
             origins.append(origin)
     settings.CSRF_TRUSTED_ORIGINS = origins
-    if not (os.environ.get("AGENT_MCP_URL") or "").strip():
+    if not shared and not (os.environ.get("AGENT_MCP_URL") or "").strip():
         settings.AGENT_MCP_URL = f"http://{LOOPBACK_HOST}:{port}/mcp"
 
 

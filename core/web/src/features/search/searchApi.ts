@@ -30,6 +30,8 @@ export interface SearchResult {
   key: string;
   label?: string | null;
   title?: string;
+  /** Where a passage or file is kept: "" for evidence, or an area such as "correspondence". */
+  area?: string;
   excerpt: string;
   highlights: [number, number][];
   match: string[];
@@ -62,6 +64,8 @@ export interface SearchResult {
   source_state?: "" | "source-linked" | "source-linked, edited";
   link_count?: number;
   edited_count?: number;
+  /** Why a typed filter found it, e.g. "Contradicts A1" or "Counterexample in PAT-1". */
+  filter_note?: string;
   // provider hits
   snippet?: string;
   score?: number;
@@ -87,6 +91,8 @@ export interface SearchResponse {
   results: SearchResult[];
   total: number;
   counts: Partial<Record<ResultKind, number>>;
+  /** How many of the passages and files are letters or emails, e.g. {"evidence_passage.correspondence": 3}. */
+  place_counts?: Partial<Record<string, number>>;
   offset: number;
   limit: number;
   page: number;

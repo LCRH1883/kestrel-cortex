@@ -32,8 +32,8 @@ from typing import Iterable
 import networkx as nx
 
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.chronology import date_compare
 from caseorg_core.chronology.models import EventAccount, EventRelation, Precision
-from caseorg_core.chronology.services import _same_date
 
 from ..models import KeyEventReview
 from . import projection as P
@@ -391,7 +391,7 @@ def compute(primary: Proceeding, compare: list[Proceeding] | None = None, *, mod
 
         accs = accounts.get(eid, [])
         competing = sum(1 for a in accs if a.relation == EventAccount.Relation.COMPETING)
-        differing = sum(1 for a in accs if not _same_date(a, e))
+        differing = date_compare.conflicting(e, accs)
         contrary = sum(
             1 for edge_id, _o in adj(nid(eid), "rel:")
             if proj.edges[edge_id].dispute_state == EventRelation.DisputeState.DISPUTED

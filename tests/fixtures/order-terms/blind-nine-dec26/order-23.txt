@@ -1,0 +1,9 @@
+parties
+Ludo Iveswell | Iveswell | plaintiff
+Mai Fenholme | Fenholme | defendant
+page
+1. The proceedings relate to the lease of a photographic studio.
+2. It was proposed that the plaintiff should remove his equipment within eight days and that the defendant should pay for storage.
+3. The proposed terms have been withdrawn. Neither is incorporated in this order.
+4. The hearing is adjourned generally with liberty to restore.
+expect

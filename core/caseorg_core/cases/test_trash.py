@@ -8,9 +8,10 @@ from django.db.models import DO_NOTHING
 from caseorg_core.audit.models import AuditEvent
 from caseorg_core.cases import trash
 from caseorg_core.cases.models import Proceeding, ProceedingLink
-from caseorg_core.documents import fixtures, purge
-from caseorg_core.documents.models import EvidenceItem, EvidenceLink, UseGrant
+from caseorg_core.documents import fixtures, purge, vault
+from caseorg_core.documents.models import CaseEvidence, EvidenceItem, EvidenceLink, UseGrant
 from caseorg_core.documents.tests import client, run_pending_jobs, upload  # noqa: F401 - fixtures
+from caseorg_core.review.models import Restriction
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -65,7 +66,6 @@ def test_erase_removes_everything_in_the_case_and_keeps_shared_evidence(client, 
     UseGrant.objects.create(acquisition=shared.acquisitions.get(), proceeding=c2, status=UseGrant.Status.APPROVED)
     EvidenceLink.objects.create(proceeding=c1, first=only_here, second=shared)
     only_path = only_here.versions.get().blob.path
-    shared_path = shared.versions.get().blob.path
     c1_pk = c1.pk
 
     client.post("/api/proceedings/C1/move-to-trash", {}, format="json")
@@ -90,7 +90,8 @@ def test_erase_removes_everything_in_the_case_and_keeps_shared_evidence(client, 
     # Shared evidence stays, in the other case, with its file.
     assert EvidenceItem.objects.filter(pk=shared.pk).exists()
     assert UseGrant.objects.filter(acquisition__evidence_item=shared, proceeding=c2).exists()
-    assert shared_path.exists()
+    kept = shared.versions.get().blob
+    assert kept.proceeding_id == c2.pk and vault.verify(kept)
     # The activity log keeps a record of the case.
     erased = AuditEvent.objects.get(action="case.erased")
     assert erased.target_label == "C1"
@@ -114,3 +115,33 @@ def test_service_refuses_to_erase_a_case_not_in_the_trash(client):  # noqa: F811
     c1 = Proceeding.objects.get(code="C1")
     with pytest.raises(trash.CaseTrashError):
         trash.erase(c1, confirm=c1.display_label, user=None)
+
+
+@pytest.mark.parametrize("hide", [None, "sealed", "withdrawn"])
+def test_a_refused_erase_names_the_other_case_only_if_it_may_see_the_item(client, monkeypatch, hide):  # noqa: F811
+    item = _item(client)
+    c1, c2 = Proceeding.objects.get(code="C1"), Proceeding.objects.get(code="C2")
+    grant = UseGrant.objects.create(
+        acquisition=item.acquisitions.get(), proceeding=c2, status=UseGrant.Status.APPROVED)
+    CaseEvidence.objects.create(proceeding=c2, evidence_item=item)
+    if hide == "sealed":
+        Restriction.objects.create(item=item, category=Restriction.Category.SEALED, basis="Order",
+                                   created_by=item.created_by).proceedings.add(c2)
+    elif hide == "withdrawn":
+        UseGrant.objects.filter(pk=grant.pk).update(status=UseGrant.Status.REVOKED)
+
+    def drive_off(*_a, **_k):
+        raise OSError("drive not connected")
+
+    monkeypatch.setattr("caseorg_core.platform.backups.create_backup", _no_backup)
+    monkeypatch.setattr("caseorg_core.documents.ownership.take_over", drive_off)
+    client.post("/api/proceedings/C1/move-to-trash", {}, format="json")
+    res = client.post("/api/case-trash/C1/erase", {"confirm": c1.display_label}, format="json")
+    assert res.status_code == 400
+    detail = res.json()["detail"]
+    assert item.label in detail and "Nothing was erased." in detail
+    assert Proceeding.all_objects.filter(code="C1").exists()
+    if hide is None:
+        assert c2.display_label in detail
+    else:
+        assert c2.display_label not in detail and "another case" not in detail and "also used" not in detail

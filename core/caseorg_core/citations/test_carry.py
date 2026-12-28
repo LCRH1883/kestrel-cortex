@@ -61,7 +61,7 @@ def test_replaced_file_moves_found_passages_and_flags_the_rest(user):
     v2.parent = v1
     v2.save(update_fields=["parent"])
 
-    assert carry.forward(v2) == {"moved": 2, "flagged": 2}
+    assert carry.forward(v2) == {"moved": 1, "flagged": 3}
     rows = {r.old_anchor_id: r for r in AnchorCarry.objects.filter(version=v2)}
     assert set(rows) == {kept.id, repeat.id, gone.id, region.id}  # unused passages are left alone
     assert unused.id not in rows
@@ -70,9 +70,8 @@ def test_replaced_file_moves_found_passages_and_flags_the_rest(user):
     assert (moved.version_id, moved.page_start, moved.quote) == (v2.id, 3, "kept\nthe deposit")
     assert rows[kept.id].moved == {"comments": 1, "tags": 1}
     assert AnchorTag.objects.get(tag=tag).anchor_id == moved.id
-    # The second "Repeat me." is still the second one (its prefix decides).
-    again = rows[repeat.id].new_anchor
-    assert again.segments[0]["start"] == "The landlord kept\nthe deposit. Repeat me. Repeat me.".rindex("Repeat me.")
+    # "Repeat me." stands there twice: a person says which one it is.
+    assert rows[repeat.id].status == AnchorCarry.Status.SEVERAL and rows[repeat.id].new_anchor is None
 
     assert rows[gone.id].status == AnchorCarry.Status.NOT_FOUND
     assert rows[region.id].status == AnchorCarry.Status.REGION
@@ -83,8 +82,8 @@ def test_replaced_file_moves_found_passages_and_flags_the_rest(user):
     # Running again does nothing new.
     assert carry.forward(v2) == {"moved": 0, "flagged": 0}
     info = carry.summary(c1, v2)
-    assert info["moved"] == 2
-    assert [(r["version"], r["status"]) for r in info["left"]] == [(1, "not_found"), (1, "region")]
+    assert info["moved"] == 1
+    assert [(r["version"], r["status"]) for r in info["left"]] == [(1, "several"), (1, "not_found"), (1, "region")]
 
 
 def test_each_old_passage_requires_its_own_visible_version(user):

@@ -1,33 +1,29 @@
-import { CopyOutlined, DeleteOutlined, DownloadOutlined, ExportOutlined, FolderOpenOutlined, LinkOutlined } from "@ant-design/icons";
+import { CheckCircleOutlined, CopyOutlined, DeleteOutlined, DownloadOutlined, ExportOutlined, FolderOpenOutlined, HistoryOutlined, LinkOutlined } from "@caseorg/ui/icons";
 import { apiUrl } from "@caseorg/api-client/api";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
+import { saveFile } from "../downloads/saveFile";
+import { OPEN_NEW } from "./newWindow";
 
 type Copy = (text: string, what: string) => void;
 
-/** Start a download of a server URL (the same link the row's Download uses). */
-function download(href: string, filename: string) {
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-/** A saved backup snapshot: Download and Delete, as on the row. */
+/** A saved backup snapshot: Check, Restore (only where it is offered), Download and Delete. */
 export function backupMenuItems(
   b: { id: number; status: "ok" | "failed"; available: boolean; filename: string; sha256: string },
-  a: { remove: () => void; copy: Copy; busy: boolean },
+  a: { check: () => void; restore?: () => void; remove: () => void; copy: Copy; busy: boolean },
 ): ContextMenuItem[] {
   const blocked = b.status !== "ok" ? "This backup failed" : !b.available ? "The archive is no longer on disk" : undefined;
   return [
+    { key: "check", label: "Check this backup…", icon: <CheckCircleOutlined />, disabled: !!blocked, reason: blocked, onSelect: a.check },
+    ...(a.restore
+      ? [{ key: "restore", label: "Restore…", icon: <HistoryOutlined />, disabled: !!blocked, reason: blocked, onSelect: a.restore }]
+      : []),
     {
       key: "download",
       label: "Download",
       icon: <DownloadOutlined />,
       disabled: !!blocked,
       reason: blocked,
-      onSelect: () => download(apiUrl(`settings/backups/${b.id}/download`), b.filename),
+      onSelect: () => saveFile(apiUrl(`settings/backups/${b.id}/download`)),
     },
     { type: "divider" },
     { key: "copy-name", label: "Copy file name", icon: <CopyOutlined />, onSelect: () => a.copy(b.filename, "File name") },
@@ -49,7 +45,7 @@ export function demoProceedingMenuItems(code: string, a: { open: () => void; cop
   const url = `/c/${code}`;
   return [
     { key: "open", label: "Open", icon: <FolderOpenOutlined />, onSelect: a.open },
-    { key: "tab", label: "Open in new tab", icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
+    { key: "tab", label: OPEN_NEW, icon: <ExportOutlined />, onSelect: () => window.open(url, "_blank", "noopener") },
     { type: "divider" },
     { key: "copy-code", label: "Copy code", icon: <CopyOutlined />, onSelect: () => a.copy(code, "Code") },
     { key: "copy-link", label: "Copy link", icon: <LinkOutlined />, onSelect: () => a.copy(window.location.origin + url, "Link") },

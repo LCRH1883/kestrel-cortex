@@ -1,9 +1,11 @@
-import { CalendarOutlined } from "@ant-design/icons";
+import { CalendarOutlined } from "@caseorg/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { App, Checkbox, Form, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import type { SendTarget, SendToExtension } from "@caseorg/core-web/features/correspondence/sendTo";
 import { COURT_DATE_KIND_OPTIONS, createCourtDate, type CourtDateKind } from "../calendar/api";
+import { useCourtTimeChoice } from "../calendar/useCourtTimeChoice";
+import "./letters.css";
 
 interface Values {
   kind: CourtDateKind;
@@ -22,10 +24,12 @@ export function useCalendarSendTo(code: string): SendToExtension {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
+  const clock = useCourtTimeChoice();
   const [target, setTarget] = useState<SendTarget>();
   const [saving, setSaving] = useState(false);
 
   function open(t: SendTarget) {
+    clock.clear();
     setTarget(t);
     form.setFieldsValue({ kind: "deadline", title: t.title, date: "", time: "09:30", all_day: false, location: "" });
   }
@@ -38,7 +42,7 @@ export function useCalendarSendTo(code: string): SendToExtension {
       await createCourtDate(code, {
         kind: v.kind,
         title: v.title,
-        start_at: v.all_day ? `${v.date}T00:00` : `${v.date}T${v.time || "09:30"}`,
+        start_at: clock.value("start_at", `${v.date}T${v.all_day ? "00:00" : v.time || "09:30"}`),
         all_day: v.all_day,
         location: v.location ?? "",
         source_label: target.emailLabel ?? target.label,
@@ -50,7 +54,7 @@ export function useCalendarSendTo(code: string): SendToExtension {
       message.success(`Added to the ${code} calendar`);
       setTarget(undefined);
     } catch (e) {
-      message.error(e instanceof Error ? e.message : "Couldn't add the date.");
+      if (!clock.ask(e)) message.error(e instanceof Error ? e.message : "Couldn't add the date.");
     } finally {
       setSaving(false);
     }
@@ -69,28 +73,31 @@ export function useCalendarSendTo(code: string): SendToExtension {
         confirmLoading={saving}
         forceRender
       >
-        <Form form={form} layout="vertical" requiredMark={false}>
+        <Form form={form} layout="vertical" requiredMark={false} onValuesChange={(changed) => {
+          if ("date" in changed || "time" in changed || "all_day" in changed) clock.clear();
+        }}>
           <Form.Item name="kind" label="Type" rules={[{ required: true }]}>
             <Select options={COURT_DATE_KIND_OPTIONS} />
           </Form.Item>
           <Form.Item name="title" label="Title" rules={[{ required: true, message: "Give the date a title" }]}>
             <Input maxLength={240} />
           </Form.Item>
-          <div style={{ display: "flex", gap: 12, alignItems: "flex-end" }}>
-            <Form.Item name="date" label="Date" rules={[{ required: true, message: "Choose the date" }]} style={{ flex: 1 }}>
+          <div className="letter-form-row letter-form-row--end">
+            <Form.Item name="date" label="Date" rules={[{ required: true, message: "Choose the date" }]}>
               <Input type="date" />
             </Form.Item>
-            <Form.Item name="time" label="Time" style={{ width: 120 }}>
+            <Form.Item name="time" label="Time">
               <Input type="time" disabled={allDay} />
             </Form.Item>
             <Form.Item name="all_day" valuePropName="checked">
               <Checkbox>All day</Checkbox>
             </Form.Item>
           </div>
+          {clock.question("start_at")}
           <Form.Item name="location" label="Courthouse / courtroom (optional)">
             <Input maxLength={200} />
           </Form.Item>
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          <p className="letter-note">
             The date links back to {target?.emailLabel ?? target?.label}. Court dates sync to your calendar when a
             calendar is set up for this case.
           </p>

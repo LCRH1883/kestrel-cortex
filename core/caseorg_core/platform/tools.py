@@ -18,6 +18,7 @@ installed while the app runs shows up there and in the next job).
 from __future__ import annotations
 
 import glob
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -25,6 +26,8 @@ import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from . import processes
 
 ENV_PREFIX = "CASEORG_TOOL_"
 TOOLS_DIR_ENV = "CASEORG_TOOLS_DIR"
@@ -53,7 +56,7 @@ def _in(dirs: tuple[str, ...], *names: str) -> tuple[str, ...]:
 
 TOOLS: dict[str, Tool] = {t.key: t for t in (
     Tool("file", "File type detection", ("file",), ("/usr/bin/file",),
-         purpose="the macOS app cannot identify files during import"),
+         purpose="the desktop app cannot identify files during import"),
     Tool("soffice", "LibreOffice", ("soffice", "libreoffice"),
          ("/Applications/LibreOffice.app/Contents/MacOS/soffice", "/usr/lib/libreoffice/program/soffice",
           "/opt/libreoffice*/program/soffice", *_in(_BREW, "soffice"),
@@ -162,10 +165,17 @@ def _search(tool: Tool) -> Found:
     names = _exe_names(tool)
     bundled = tools_dir()
     if bundled is not None:
+        if tool.key == "soffice":
+            executable = bundled / "LibreOffice.app/Contents/MacOS/soffice"
+            if _is_program(executable):
+                return Found(tool.key, executable, "bundled")
         for folder in (bundled, bundled / "bin"):
             for n in names:
                 if _is_program(folder / n):
                     return Found(tool.key, folder / n, "bundled")
+    if sys.platform == "win32" and tool.python_module and importlib.util.find_spec(tool.python_module):
+        # The app's own Python has it. Its .exe launcher would name the folder it was built in, so it is not used.
+        return Found(tool.key, Path(sys.executable), "bundled")
     for n in names:
         hit = shutil.which(n)
         if hit:
@@ -228,7 +238,7 @@ def tesseract_languages() -> list[str]:
     if path is None:
         return []
     try:
-        out = subprocess.run([str(path), "--list-langs"], capture_output=True, text=True,
+        out = processes.run([str(path), "--list-langs"], capture_output=True, text=True,
                              timeout=VERSION_TIMEOUT_S, check=False)
     except (OSError, subprocess.SubprocessError):
         return []
@@ -240,8 +250,11 @@ def run_version(key: str, *args: str) -> str | None:
     """First output line of ``<tool> <args>`` (``--version`` by default); None when missing or it fails."""
     if find(key) is None:
         return None
+    program = command(key)
+    if sys.platform == "win32" and key == "soffice" and Path(program[0]).with_suffix(".com").is_file():
+        program = [str(Path(program[0]).with_suffix(".com"))]  # soffice.exe opens a window to show its version
     try:
-        out = subprocess.run([*command(key), *(args or TOOLS[key].version_args)], capture_output=True, text=True,
+        out = processes.run([*program, *(args or TOOLS[key].version_args)], capture_output=True, text=True,
                              timeout=VERSION_TIMEOUT_S, check=False)
     except (OSError, subprocess.SubprocessError):
         return None

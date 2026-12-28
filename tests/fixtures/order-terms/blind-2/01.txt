@@ -1,0 +1,54 @@
+parties
+Tamsin Orrelwood | Orrelwood | plaintiff
+Greyfen Roofing Ltd. | Greyfen | defendant
+page
+No. S-271904
+Vancouver Registry
+
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+
+BETWEEN:
+TAMSIN ORRELWOOD
+PLAINTIFF
+AND:
+GREYFEN ROOFING LTD.
+DEFENDANT
+
+ORDER MADE AFTER APPLICATION
+
+BEFORE THE HONOURABLE JUSTICE PELLMAN
+February 9, 2027
+
+ON THE APPLICATION of the plaintiff coming on for hearing at Vancouver, British Columbia, on February 9, 2027, and on hearing Odile Farrant, counsel for the plaintiff, and Niven Achterberg, counsel for the defendant;
+
+THIS COURT ORDERS that:
+
+1. The defendant will deliver an amended list of documents by March 12, 2027.
+
+2. The amended list must set out, for each document over which privilege is claimed:
+(a) its date;
+(b) its author and every recipient; and
+(c) the kind of privilege claimed.
+
+3. The defendant will produce its site supervisor, Corwin Haskett, for examination for discovery at a time and place to be agreed between counsel.
+
+4. The balance of the plaintiff's application is dismissed.
+
+5. The plaintiff is at liberty to apply again for production of the crew's telephone records after the examination in paragraph 3 is concluded.
+
+6. Costs of this application will be in the cause.
+
+THE FOLLOWING PARTIES APPROVE THE FORM OF THIS ORDER AND CONSENT TO EACH OF THE ORDERS, IF ANY, THAT ARE INDICATED ABOVE AS BEING BY CONSENT:
+
+Signature of lawyer for the plaintiff
+Odile Farrant
+
+Signature of lawyer for the defendant
+Niven Achterberg
+
+By the Court.
+Registrar
+expect
+1 | 2027-03-12 | Greyfen Roofing Ltd.
+2 | - | Greyfen Roofing Ltd.
+3 | - | Greyfen Roofing Ltd.

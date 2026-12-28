@@ -1,0 +1,32 @@
+parties
+Ezekiel Thornapple | Thornapple | plaintiff
+Josiah Thornapple | J. Thornapple | defendant
+page
+IN THE COURT OF CHANCERY FOR THE COUNTY PALATINE OF WREXLEY
+
+Between EZEKIEL THORNAPPLE, Plaintiff, and JOSIAH THORNAPPLE, Defendant.
+
+Upon motion this day made unto this Court by Mr. Garside, of counsel for the
+Plaintiff, and upon hearing Mr. Ludd for the Defendant, and upon reading the
+bill filed the 9th day of January 2027 and the several affidavits therein
+mentioned,
+
+THIS COURT DOTH ORDER that the said Defendant Josiah Thornapple do, on or
+before the 25th day of June 2027, deliver up unto the said Plaintiff the
+title deeds of the messuage called Nether Holt, together with all plans
+annexed thereto.
+
+AND THIS COURT DOTH FURTHER ORDER that the said Defendant, his servants and
+agents, be and they are hereby restrained from felling any timber standing
+upon the said lands until the hearing of the cause.
+
+AND IT IS ORDERED that the Plaintiff do pay into Court the sum of four
+hundred pounds to abide the event.
+
+AND the costs of this motion are to be costs in the cause.
+
+Dated the 28th day of May 2027.
+expect
+- | 2027-06-25 | Josiah Thornapple
+- | - | Josiah Thornapple
+- | - | Ezekiel Thornapple

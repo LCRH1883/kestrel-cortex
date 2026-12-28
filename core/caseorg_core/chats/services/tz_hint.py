@@ -18,7 +18,7 @@ import re
 import zoneinfo
 
 from ..models import ChatMessage, ChatSource
-from . import assist_prompt
+from . import assist_left_out, assist_prompt
 
 KIND = "timezone_hint"
 QUIET_SPAN = 5
@@ -64,33 +64,37 @@ def activity(source: ChatSource) -> dict:
     return out
 
 
-def content(source: ChatSource, skip: set[int] | frozenset = frozenset()) -> str:
-    """Messages that may say something about time or place, plus an even spread for context, within MAX_CHARS.
-    ``skip``: message numbers that are not sent (review.policy)."""
+def content(source: ChatSource, skip: set[int] | frozenset = frozenset()) -> tuple[str, dict]:
+    """Messages that may say something about time or place, plus an even spread for context, within MAX_CHARS, and the
+    note of what was left out. ``skip``: message numbers that are not sent (review.policy)."""
     msgs = [m for m in ChatMessage.objects.filter(run_id=source.current_run_id).order_by("seq").values_list(
         "seq", "sent_raw", "sender", "body_text") if m[0] not in skip]
     step = max(1, len(msgs) // MAX_SPREAD)
     picked = {m[0] for i, m in enumerate(msgs) if i % step == 0}
     picked |= {m[0] for m in msgs if TIME_WORDS.search(m[3] or "")}
-    out, size = [], 0
+    out, size, cut, names = [], 0, [], 0
     for seq, raw, sender, body in msgs:
         if seq not in picked:
             continue
-        line = f"#{seq} [{raw}] {sender or '(system)'}: {' '.join((body or '').split())[:400]}"
+        line = f"#{seq} [{raw}] {assist_left_out.field(sender) or '(system)'}: {assist_left_out.body(body)[:400]}"
         if size + len(line) > MAX_CHARS:
             break
         out.append(line)
         size += len(line) + 1
-    return "\n".join(out)
+        cut += [seq] if assist_left_out.has_order(body) else []
+        names += assist_left_out.has_order(sender)
+    return "\n".join(out), assist_left_out.note(cut, names)
 
 
 def prepare(source: ChatSource, skip: set[int] | frozenset = frozenset()) -> dict:
     act = activity(source)
+    messages, left = content(source, skip)
     prompt = (f"The chat's timezone is currently set to {source.timezone}"
               f"{' (confirmed)' if source.timezone_confirmed else ' (assumed)'}.\n\n<messages>\n"
-              f"{content(source, skip)}\n</messages>")
+              f"{messages}\n</messages>{assist_left_out.ASK if left else ''}")
     return {"system": SYSTEM, "prompt": prompt,
-            "checks": {"activity": act, "current_tz": source.timezone, "confirmed": source.timezone_confirmed}}
+            "checks": {"activity": act, "current_tz": source.timezone, "confirmed": source.timezone_confirmed,
+                       **left}}
 
 
 def finish(source: ChatSource, answer: str) -> tuple[dict, list[str], bool]:
@@ -102,14 +106,17 @@ def finish(source: ChatSource, answer: str) -> tuple[dict, list[str], bool]:
     if zone and zone not in zoneinfo.available_timezones():
         problems.append(f"{zone[:60]!r} is not a timezone name the app knows.")
         zone = ""
-    seqs = set(ChatMessage.objects.filter(run_id=source.current_run_id).values_list("seq", flat=True))
+    texts = dict(ChatMessage.objects.filter(run_id=source.current_run_id).values_list("seq", "body_text"))
     reasons = []
     for r in data.get("reasons") if isinstance(data.get("reasons"), list) else []:
         if not isinstance(r, dict) or not isinstance(r.get("why"), str):
             continue
         seq = r.get("message")
-        if not isinstance(seq, int) or seq not in seqs:
+        if not isinstance(seq, int) or seq not in texts:
             problems.append("A reason pointed at a message that isn't in this chat; it was left out.")
+            continue
+        if assist_left_out.nothing_sent(texts[seq] or ""):
+            problems.append("A reason pointed at a message whose text was not sent; it was left out.")
             continue
         reasons.append({"seq": seq, "why": r["why"][:300]})
     others = [z for z in data.get("other_zones") or [] if isinstance(z, str) and z in zoneinfo.available_timezones()]

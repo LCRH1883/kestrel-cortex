@@ -381,7 +381,7 @@ def test_patch_revalidates_sets_edited_and_checks_revision(w):
 def test_review_transitions_and_history(w):
     s, _ = propose(w, relation(w))
     lid = s.local_id
-    assert act(w, lid, {"revision": 1, "action": "reject"}, status=400)["code"] == "note_required"
+    assert act(w, lid, {"revision": 1, "action": "needs_sources"}, status=400)["code"] == "note_required"
     assert act(w, lid, {"revision": 9, "action": "reject", "note": "n"}, status=409)["code"] == "stale_revision"
     d = act(w, lid, {"revision": 1, "action": "needs_sources", "note": "Find the memo"})
     assert d["status"] == "needs_sources" and d["status_label"] == "More sources requested" and d["revision"] == 2

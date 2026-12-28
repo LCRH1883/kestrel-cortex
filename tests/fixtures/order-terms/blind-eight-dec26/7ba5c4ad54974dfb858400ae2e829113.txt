@@ -1,0 +1,23 @@
+parties
+Ridgepool Instruments Ltd. | Ridgepool | plaintiff
+Sol Dove | Dove | defendant
+page
+No. S-797215
+Kamloops Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: RIDGEPOOL INSTRUMENTS LTD., PLAINTIFF
+AND: SOL DOVE, DEFENDANT
+ORDER MADE AFTER APPLICATION
+On reading the affidavit filed April 6, 2026 and hearing the defendant in person,
+THIS COURT ORDERS THAT:
+1. The time for service of the application is abridged.
+2. The defendant is directed to return the two loan meters listed on the receipt dated December 2, 2025.
+3. Ridgepool shall acknowledge receipt of the meters in writing within 48 hours of their return.
+4. There is no order in respect of the spare leads.
+5. Dove must file a statement of the hours of use of each meter on or before May 5, 2026.
+BY THE COURT
+Registrar
+expect
+2 | - | Sol Dove
+3 | - | Ridgepool Instruments Ltd.
+5 | 2026-05-05 | Sol Dove

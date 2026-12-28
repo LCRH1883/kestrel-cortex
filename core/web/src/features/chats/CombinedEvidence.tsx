@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Modal, Spin } from "antd";
+import { CloseOutlined, FileAddOutlined } from "@caseorg/ui/icons";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { evidenceUrl } from "@caseorg/ui/links/urls";
@@ -70,19 +71,19 @@ export function CombinedEvidence({ code, groups, change }: Props) {
   const summary = `${plural(count, "message")} from ${plural(groups.length, "chat")}`;
   const stale = new Set(groups.map(g => g.key)).size !== groups.length;
   return <>
-    {made && <Alert type="success" closable onClose={() => setMade(undefined)} title={<>
+    {made && <Alert banner type="success" closable onClose={() => setMade(undefined)} title={<>
       Added to evidence · <RefLink to={evidenceUrl(code, made.label)}>{made.title} ({made.label})</RefLink>
     </>} />}
-    {!!count && <div className="review-heading collection-actions">
-      <strong>{summary} selected</strong>
-      <Button type="primary" size="small" disabled={count > 2000 || stale} onClick={() => {
+    {!!count && <div className="bulk-bar chat-rangebar" role="group" aria-label="Selected messages">
+      <b>{summary} selected</b>
+      <Button type="text" size="small" icon={<FileAddOutlined />} disabled={count > 2000 || stale} onClick={() => {
         rename(`Chat excerpts · ${groups.length} ${groups.length === 1 ? "chat" : "chats"}`);
         file.reset();
         show(true);
       }}>Add to evidence</Button>
-      <Button size="small" type="text" onClick={() => change([])}>Clear selection</Button>
       {count > 2000 && <span>Choose up to 2,000 messages per PDF.</span>}
       {stale && <span>A chat changed. Clear the selection and choose its messages again.</span>}
+      <Button size="small" type="text" icon={<CloseOutlined />} aria-label="Clear selection" title="Clear selection" onClick={() => change([])} />
     </div>}
     <Modal title="Combine messages into one PDF" width={760} open={open}
       okText="Create evidence" confirmLoading={file.isPending}
@@ -98,7 +99,7 @@ export function CombinedEvidence({ code, groups, change }: Props) {
       {file.error && <Alert type="error" title={file.error.message} />}
       <div className="collection-preview">
         {preview.data?.sections.map((section, i) => <section key={groups[i]?.key ?? i}>
-          <header className="review-heading">
+          <header>
             <strong>Chat {i + 1} · {section.name}</strong>
             <span>{section.source} · {section.messages.length} of {section.total} messages</span>
             <Button type="link" size="small" disabled={file.isPending} onClick={() => remove(i)}>Remove chat</Button>

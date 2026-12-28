@@ -10,6 +10,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.db.models import Q
 
+from caseorg_core.documents import vault
 from caseorg_core.documents.models import DocumentVersion
 
 from .models import ExtractionRun, Rendition, SourceBlock
@@ -21,25 +22,37 @@ _BLOCK_FIELDS = (
 
 
 @transaction.atomic
-def copy_text(source: DocumentVersion, target: DocumentVersion) -> bool:
-    """Give ``target`` (same blob as ``source``) a copy of the source's newest finished text. False when there is
-    none, so the caller reads the file instead."""
+def copy_text(source: DocumentVersion, target: DocumentVersion, *, allow_mail: bool = False) -> bool:
+    """Give ``target`` (same verified bytes as ``source``) a copy of the source's newest finished text.
+    When ``target`` belongs to a different case, any derived rendition blobs are copied into the target
+    case's isolated vault. Returns False when no finished text exists, so the caller reads the file instead."""
     from .jobs import CHAT, MAIL
 
-    if source.blob_id != target.blob_id or source.kind in MAIL or source.kind in CHAT:
+    same_bytes = source.blob_id == target.blob_id or (
+        source.blob_id is not None
+        and target.blob_id is not None
+        and source.blob.sha256 == target.blob.sha256
+    )
+    if not same_bytes or (source.kind in MAIL and not allow_mail) or source.kind in CHAT:
         return False  # mail and chat runs hand the file to their own import, which the copy needs too
     run = (
-        source.extraction_runs.filter(status__in=[ExtractionRun.Status.READY, ExtractionRun.Status.NEEDS_REVIEW])
+        ExtractionRun.readings().filter(version=source, status__in=[ExtractionRun.Status.READY, ExtractionRun.Status.NEEDS_REVIEW])
         .select_related("rendition")
         .order_by("-generation")
         .first()
     )
     if run is None:
         return False
-    renditions = {}  # source rendition id -> its copy (the derived files point at the same stored bytes)
-    for r in Rendition.objects.filter(Q(produced_by=run) | Q(id=run.rendition_id)):
+    target_proc = target.evidence_item.proceeding
+    if target_proc is not None and source.evidence_item.proceeding_id == target_proc.pk:
+        target_proc = None  # a copy within one case shares its stored files
+    renditions = {}  # source rendition id -> its copy
+    for r in Rendition.objects.filter(Q(produced_by=run) | Q(id=run.rendition_id)).select_related("blob"):
+        rend_blob = r.blob
+        if target_proc is not None and rend_blob.proceeding_id != target_proc.pk:
+            rend_blob, _ = vault.copy_blob_to_case(rend_blob, target_proc)
         renditions[r.id] = Rendition.objects.create(
-            source_version=target, blob_id=r.blob_id, kind=r.kind, pipeline_version=r.pipeline_version,
+            source_version=target, blob=rend_blob, kind=r.kind, pipeline_version=r.pipeline_version,
             options=r.options, tool_versions=r.tool_versions,
         )
     rendition = renditions.get(run.rendition_id)

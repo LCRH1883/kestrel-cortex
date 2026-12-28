@@ -1,5 +1,6 @@
 import type { UseInLinkedResult } from "@caseorg/api-client/linkedCases";
 import type { EvidenceRelationship, EvidenceRow } from "@caseorg/api-client/api";
+import { isDated, readingState, type FileView, type ProgressByLabel } from "./fileViews.ts";
 
 export const PAGE_SIZE = 100;
 export type Side = "court" | "privileged" | "all";
@@ -76,6 +77,7 @@ export const SORTS: { value: string; label: string }[] = [
   { value: "received", label: "Newest received" },
   { value: "added", label: "Newest added" },
   { value: "title", label: "Title A–Z" },
+  { value: "custom", label: "My own order" },
 ];
 
 interface EvidenceFilters {
@@ -91,6 +93,9 @@ interface EvidenceFilters {
   sort?: string;
   /** Undefined while loading: a tag or relevance filter then matches nothing rather than everything. */
   coding?: Coding;
+  /** The Files view tab (Not reviewed, Part-read, No date yet, one upload) and this person's reading progress. */
+  view?: FileView;
+  progress?: ProgressByLabel;
 }
 
 // One collator each: far faster than localeCompare per comparison on a large case.
@@ -117,6 +122,7 @@ export function sortRows(rows: EvidenceRow[], sort: string | undefined, keepFirs
 /** A facet count previews replacing that filter while keeping all the others, the view and the group. */
 export function evidenceResults(inSide: EvidenceRow[], filters: EvidenceFilters) {
   const { related, source, filter, flagFilter, kind, processing, linked, tag = "", relevance = "", sort, coding } = filters;
+  const { view = {}, progress } = filters;
   const candidates = related ? connectedRows(inSide, source) : inSide;
   const rows: EvidenceRow[] = [];
   const flagRows: EvidenceRow[] = [];
@@ -124,6 +130,7 @@ export function evidenceResults(inSide: EvidenceRow[], filters: EvidenceFilters)
   const processingCounts = new Map<string, number>();
   const tagCounts = new Map<string, number>();
   const relevanceCounts = new Map<string, number>();
+  const uploadCounts = new Map<number, number>();
   let linkedCount = 0;
 
   for (const row of candidates) {
@@ -137,6 +144,9 @@ export function evidenceResults(inSide: EvidenceRow[], filters: EvidenceFilters)
       flag: matchesFlag(row, flagFilter),
       tag: !tag || !!coded?.tags.includes(tag),
       relevance: !relevance || (!!coded && coded.relevance === relevance),
+      reading: !view.reading || readingState(progress, row.label) === view.reading,
+      undated: !view.undated || !isDated(row),
+      upload: view.upload === undefined || row.upload?.id === view.upload,
     };
     const allBut = (skip?: string) => Object.entries(checks).every(([name, ok]) => ok || name === skip);
     const hasLinks = !!row.related_labels?.length;
@@ -147,6 +157,7 @@ export function evidenceResults(inSide: EvidenceRow[], filters: EvidenceFilters)
     if (bucket && allBut("processing")) processingCounts.set(bucket, (processingCounts.get(bucket) ?? 0) + 1);
     if (coded && allBut("tag")) for (const name of coded.tags) tagCounts.set(name, (tagCounts.get(name) ?? 0) + 1);
     if (coded && allBut("relevance")) relevanceCounts.set(coded.relevance, (relevanceCounts.get(coded.relevance) ?? 0) + 1);
+    if (row.upload && allBut("upload")) uploadCounts.set(row.upload.id, (uploadCounts.get(row.upload.id) ?? 0) + 1);
     if (allBut()) rows.push(row);
   }
   // An active filter must remain available to turn off even when nothing matches.
@@ -160,6 +171,7 @@ export function evidenceResults(inSide: EvidenceRow[], filters: EvidenceFilters)
     flagCount: (value: string) => flagRows.filter((r) => matchesFlag(r, value)).length,
     processingCount: (value: string) => processingCounts.get(value) ?? 0,
     relevanceCount: (value: string) => relevanceCounts.get(value) ?? 0,
+    uploadCount: (id: number) => uploadCounts.get(id) ?? 0,
   };
 }
 
@@ -226,18 +238,43 @@ export function pickedEvidence(rows: EvidenceRow[], labels: string[]) {
   return { picked, linked };
 }
 
-/** Report each outcome separately. A partial batch must not look like a successful share. */
+/** Report each outcome separately. A partial batch must not look like a successful copy. */
 export function sharingOutcome(result: UseInLinkedResult, target: string) {
-  const { used, already, missing, warnings } = result;
+  const { sent, already, missing, warnings } = result;
   const list = (labels: string[]) => labels.length <= 3 ? labels.join(", ") : `${labels.length} items`;
   const notes = Object.entries(warnings).flatMap(([label, reasons]) => reasons.map((reason) => `${label} — ${reason}`));
+  const copiedText = sent.length > 3
+    ? `Copied ${sent.length} items to ${target}.`
+    : sent.length > 0 && `Copied ${sent.map((c) => `${c.from_label} → ${c.to_label}`).join(", ")} in ${target}.`;
   return {
-    level: missing.length || notes.length ? "warning" : used.length ? "success" : "info",
+    level: missing.length || notes.length ? "warning" : sent.length ? "success" : "info",
     text: [
-      used.length && `${list(used)} can now be used in ${target}.`,
+      copiedText,
       already.length && `${list(already)} ${already.length === 1 ? "was" : "were"} already available in ${target}.`,
       missing.length && `Unavailable in this case — ${list(missing)}.`,
       ...notes,
     ].filter(Boolean).join(" "),
   } as const;
+}
+
+/** The evidence on one side of the privilege line (the three case-total views). */
+export function sideRows(all: EvidenceRow[], side: Side) {
+  if (side === "all") return all;
+  if (side === "privileged") return all.filter(isPrivileged);
+  return all.filter((r) => !isPrivileged(r));
+}
+
+/** How many items a saved view shows now (its tab count); undefined while tags and relevance are still loading. */
+export function viewCount(all: EvidenceRow[], view: FileView & {
+  side: Side; q?: string; kind?: string; flag?: string; processing?: string; linked?: boolean; related?: string;
+  tag?: string; relevance?: string;
+}, coding?: Coding, progress?: ProgressByLabel): number | undefined {
+  if ((view.tag || view.relevance) && !coding) return undefined;
+  const related = view.related ?? null;
+  return evidenceResults(sideRows(all, view.side), {
+    related, source: related ? all.find((r) => r.label === related) : undefined, filter: view.q ?? "",
+    flagFilter: view.flag ?? "", kind: view.kind ?? "", processing: view.processing ?? "", linked: !!view.linked,
+    tag: view.tag, relevance: view.relevance, coding,
+    view: { reading: view.reading, undated: view.undated, upload: view.upload }, progress,
+  }).rows.length;
 }

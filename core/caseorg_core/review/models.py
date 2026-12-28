@@ -282,3 +282,6 @@ class ItemTag(models.Model):
             models.UniqueConstraint(fields=["item", "tag"], condition=Q(proceeding__isnull=True), name="uniq_item_tag_global"),
             models.UniqueConstraint(fields=["item", "tag", "proceeding"], name="uniq_item_tag_proceeding"),
         ]
+
+
+from .reading_models import PageView, ReaderBookmark  # noqa: E402,F401

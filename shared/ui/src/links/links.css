@@ -1,7 +1,7 @@
 /* A reference to another item. The underline, not colour alone, says it is a link. */
 .ref-link,
 .ref-link:visited {
-  color: inherit;
+  color: var(--c-link);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
   text-decoration-thickness: 1px;

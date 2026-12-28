@@ -5,9 +5,6 @@ import type { CompareMessage, CompareQuery, CompareResult, CompareRow } from "./
 
 export type ReviewDecision = "confirmed" | "rejected" | "rematched";
 
-/** A shape for every review, always next to its word. */
-export const REVIEW_MARK: Record<ReviewDecision, string> = { confirmed: "✓", rejected: "✗", rematched: "↔" };
-
 /** One review of a row. Reviews are only ever added; the newest is the row's state. */
 export interface MatchReview {
   id: number;

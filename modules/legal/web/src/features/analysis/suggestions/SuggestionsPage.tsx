@@ -1,18 +1,23 @@
-import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { ExclamationCircleOutlined, SearchOutlined } from "@caseorg/ui/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Result, Select, Skeleton } from "antd";
+import { Alert, Button, Result, Skeleton } from "antd";
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { ListRow, PanelSection, Toolbar } from "@caseorg/ui/shell/parts";
+import { FilterBar } from "@caseorg/ui/lists/FilterBar";
+import { ViewTabs } from "@caseorg/ui/lists/ViewTabs";
+import { MoreMenu } from "@caseorg/ui/menus/MoreMenu";
+import { PageHeader, PageTabs } from "@caseorg/ui/shell/PageHeader";
+import { EmptyState, StatusChip } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { AiMark } from "@caseorg/core-web/features/ai/AiMark";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
 import "../analysis.css";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
-import { withMenu } from "../../claims/menuKit";
+import { copyLinkItem, useMenuKit, withMenu } from "../../claims/menuKit";
 import { useSuggestionMenu } from "./suggestionMenus";
-import { errorText, KIND_LABELS, listQuery, ORIGIN_OPTIONS, sgApi, sgKeys, STATUS_OPTIONS, type StatusFilter } from "./api";
+import { errorText, KIND_LABELS, listQuery, ORIGIN_OPTIONS, sgApi, sgKeys, STATUS_OPTIONS, STATUS_TONE, type StatusFilter } from "./api";
 import { CitationState } from "./CitationState";
 import { FindPanel } from "./FindPanel";
 import { FactScanPanel } from "./FactScanPanel";
@@ -21,25 +26,34 @@ import { SuggestionPane } from "./SuggestionPane";
 import type { SuggestionKind, SuggestionSummary } from "./types";
 import "./suggestions.css";
 
-type RightTab = "details" | "source" | "terms";
+type RightTab = "details" | "source" | "find" | "terms";
 
 /**
  * AI and rule suggestions: a review queue of candidates. A suggestion is never a
  * record until someone accepts it, and accepting adds it to the private working analysis with that record's normal
  * defaults — it is not a finding and changes nobody's access.
- * Left: status (with counts), kind, origin, and "Find suggestions" (rules, Ask AI, recent runs).
- * Centre: the suggestions as a keyboard-accessible table. Right: Details | Source | Search terms.
+ * Tabs: status, with counts · filter bar: kind and origin · centre: the suggestions as a keyboard-accessible table.
+ * Right: Details | Source | Find (rules, Ask AI, recent runs) | Search terms.
  * URL: /c/:code/analysis/suggestions?status=&kind=&origin=&sel=SG1 (+ source=&v=&page=&anchor= for the Source tab).
  */
 export function SuggestionsPage() {
   const { code = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const status = (params.get("status") as StatusFilter | null) ?? "proposed";
-  const kind = params.get("kind") ?? undefined;
-  const origin = params.get("origin") ?? undefined;
+  // The app remembers a screen's last address, so a value it does not know must not stay in the way.
+  const rawStatus = params.get("status");
+  const status: StatusFilter = rawStatus === "all" ? "all" : STATUS_OPTIONS.find((o) => o.value === rawStatus)?.value ?? "proposed";
+  const kind = Object.keys(KIND_LABELS).find((k) => k === params.get("kind"));
+  const origin = ORIGIN_OPTIONS.find((o) => o.value === params.get("origin"))?.value;
   const sel = params.get("sel");
   const source = useSourceParams();
-  const [rightTab, setRightTab] = useState<RightTab>(source.label ? "source" : "details");
+  // ?panel=find or ?panel=terms opens the panel there (AI suggestions → Find suggestions).
+  const asked = (["find", "terms"] as const).find((k) => k === params.get("panel"));
+  const [rightTab, setRightTab] = useState<RightTab>(asked ?? (source.label ? "source" : "details"));
+
+  /** Counts presses of "Find suggestions", each of which opens the panel on its Find tab. */
+  const [finding, setFinding] = useState(asked ? 1 : 0);
+  const navigate = useNavigate();
+  const kit = useMenuKit();
 
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
   const proceeding = proceedings.data?.find((p) => p.code === code);
@@ -91,71 +105,11 @@ export function SuggestionsPage() {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
   }
 
-  const statusLabel = status === "all" ? "All" : STATUS_OPTIONS.find((s) => s.value === status)?.label ?? status;
-
   return (
     <Workspace
       id="analysis-suggestions"
-      limits={{ left: { def: 300, max: 460 }, right: { def: 440, min: 320, max: 900 } }}
-      reveal={{ right: [sel, source.label, source.anchor].filter(Boolean).join("|") || undefined }}
-      left={{
-        label: "Filters and finding suggestions",
-        title: "Filters",
-        content: (
-          <div className="mp-filters sg-filters">
-            <PanelSection title="Status" count={total}>
-              {STATUS_OPTIONS.map((s) => (
-                <ListRow
-                  key={s.value}
-                  selected={status === s.value}
-                  title={s.label}
-                  aria-description={s.hint}
-                  trailing={<span className="num">{counts[s.value] ?? 0}</span>}
-                  onClick={() => update({ status: s.value === "proposed" ? undefined : s.value, sel: undefined })}
-                />
-              ))}
-              <ListRow
-                selected={status === "all"}
-                title="All"
-                trailing={<span className="num">{total}</span>}
-                onClick={() => update({ status: "all", sel: undefined })}
-              />
-            </PanelSection>
-            <PanelSection title="Statement transactions">
-              <div className="an-pad">
-                <RefLink to={`/c/${encodeURIComponent(code)}/analysis/documents`}>Review document runs</RefLink>
-              </div>
-            </PanelSection>
-            <PanelSection title="Kind">
-              <div className="an-pad mp-field">
-                <Select
-                  size="small"
-                  allowClear
-                  placeholder="All kinds"
-                  aria-label="Kind of suggestion"
-                  style={{ width: "100%" }}
-                  value={kind ?? null}
-                  onChange={(v: string | null) => update({ kind: v ?? undefined, sel: undefined })}
-                  options={(Object.keys(KIND_LABELS) as SuggestionKind[]).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
-                />
-              </div>
-            </PanelSection>
-            <PanelSection title="Origin">
-              <ListRow selected={!origin} title="Any origin" onClick={() => update({ origin: undefined, sel: undefined })} />
-              {ORIGIN_OPTIONS.map((o) => (
-                <ListRow
-                  key={o.value}
-                  selected={origin === o.value}
-                  title={o.label}
-                  onClick={() => update({ origin: origin === o.value ? undefined : o.value, sel: undefined })}
-                />
-              ))}
-            </PanelSection>
-            <FindPanel code={code} ready={ready} />
-            <FactScanPanel key={code} code={code} ready={ready} />
-          </div>
-        ),
-      }}
+      limits={{ right: { def: 400, min: 320, max: 900 } }}
+      reveal={{ right: [sel, source.label, source.anchor, finding].filter(Boolean).join("|") || undefined }}
       right={{
         label: "Suggestion details, source and search terms",
         title: "Details",
@@ -166,6 +120,16 @@ export function SuggestionsPage() {
             children: <SuggestionPane code={code} localId={sel} onOpenSource={() => setRightTab("source")} />,
           },
           { key: "source", label: "Source", children: <SourcePane code={code} /> },
+          {
+            key: "find",
+            label: "Find",
+            children: (
+              <div className="sg-filters">
+                <FindPanel code={code} ready={ready} />
+                <FactScanPanel key={code} code={code} ready={ready} />
+              </div>
+            ),
+          },
           { key: "terms", label: "Search terms", children: <SearchTermsPane code={code} ready={ready} /> },
         ],
         activeTab: rightTab,
@@ -173,37 +137,50 @@ export function SuggestionsPage() {
       }}
     >
       <div className="an-centre">
-        <Toolbar>
-          <span className="an-tb-title">Suggestions</span>
-          {data && (
-            <span className="cl-meta">
-              <span className="num">{rows.length}</span> {rows.length === 1 ? "suggestion" : "suggestions"}
-              {" · "}
-              {statusLabel.toLowerCase()}
-              {kind ? ` · ${KIND_LABELS[kind as SuggestionKind] ?? kind}` : ""}
-              {origin ? ` · ${ORIGIN_OPTIONS.find((o) => o.value === origin)?.label ?? origin}` : ""}
-            </span>
-          )}
-          {data?.truncated && (
+        <PageHeader title="Suggestions" sub={data && `${rows.length} ${rows.length === 1 ? "suggestion" : "suggestions"}`} actions={<>
+          <Button type="primary" icon={<SearchOutlined />} onClick={() => {
+            setRightTab("find");
+            setFinding((n) => n + 1);
+          }}>
+            Find suggestions
+          </Button>
+          <MoreMenu label="More for this view" items={[
+            { key: "runs", label: "Review document runs", onSelect: () => navigate(`/c/${encodeURIComponent(code)}/analysis/documents?view=runs`) },
+            copyLinkItem(kit, hrefWith({}), "Copy link to this view"),
+          ]} />
+        </>} />
+        <PageTabs>
+          <ViewTabs label="Suggestions by status" active={status}
+            onSelect={(key) => update({ status: key === "proposed" ? undefined : key, sel: undefined })}
+            tabs={[
+              ...STATUS_OPTIONS.map((s) => ({ key: s.value, label: s.label, count: data ? counts[s.value] ?? 0 : undefined, title: s.hint })),
+              { key: "all", label: "All", count: data ? total : undefined },
+            ]} />
+        </PageTabs>
+        <FilterBar label="Suggestion filters"
+          fields={[
+            { key: "kind", label: "Kind", section: "Kind", multiple: false,
+              options: (Object.keys(KIND_LABELS) as SuggestionKind[]).map((k) => ({ value: k, label: KIND_LABELS[k] })) },
+            { key: "origin", label: "Origin", section: "Origin", multiple: false, options: ORIGIN_OPTIONS },
+          ]}
+          value={{ kind: kind ? [kind] : [], origin: origin ? [origin] : [] }}
+          onChange={(next) => update({ kind: next.kind?.[0], origin: next.origin?.[0], sel: undefined })}
+          onClearAll={kind || origin ? () => update({ kind: undefined, origin: undefined, sel: undefined }) : undefined}
+          trailing={data?.truncated && (
             <span className="mp-truncated" role="status">
               <ExclamationCircleOutlined aria-hidden /> Showing the first 500. Narrow by kind or origin.
             </span>
-          )}
-        </Toolbar>
+          )} />
         <div className="an-body">
-          <p className="an-note sg-intro">
-            Suggestions are candidates from rules or an AI assistant. Nothing here is part of the analysis until you accept
-            it, and accepting is not a finding.
-          </p>
+          <p className="sg-quiet sg-intro">Candidates only. Nothing here is part of the analysis until you accept it, and accepting is not a finding.</p>
           {list.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
+            <div className="u5-pad"><Skeleton active /></div>
           ) : list.isError ? (
             <Alert type="error" showIcon banner title={errorText(list.error, "suggestions")} />
           ) : rows.length === 0 ? (
-            <div className="sg-empty">
-              <p>No suggestions in this view.</p>
-              <p className="an-note">Use “Run rules” or “Ask AI” under Find suggestions, or choose another status.</p>
-            </div>
+            <EmptyState title="No suggestions in this view">
+              Use “Find suggestions” to run the rules or ask AI, or choose another tab.
+            </EmptyState>
           ) : (
             <SuggestionTable
               code={code ?? ""}
@@ -257,14 +234,6 @@ function SuggestionTable({
       {menu}
       <table aria-label="Suggestions">
         <caption>Suggestions · {rows.length}. Select a row (Enter) to review it.</caption>
-        {/* Fixed widths so the table always fits its pane; "Would add" takes what is left. */}
-        <colgroup>
-          <col style={{ width: 52 }} />
-          <col />
-          <col style={{ width: 88 }} />
-          <col style={{ width: 140 }} />
-          <col style={{ width: 56 }} />
-        </colgroup>
         <thead>
           <tr>
             <th scope="col">ID</th>
@@ -296,13 +265,13 @@ function SuggestionTable({
                   {r.title}
                 </div>
               </td>
-              <td className={`sg-status sg-status-${r.status}`}>{r.status_label}</td>
+              <td><StatusChip tone={STATUS_TONE[r.status]}>{r.status_label}</StatusChip></td>
               <td>
                 <CitationState s={r} />
               </td>
               {/* "AI" / "Rule" / "Import" here; the full origin (model, run) is in the tooltip and the review pane. */}
               <td className="sg-origin" title={r.origin_label}>
-                {r.origin_label.split(":")[0]}
+                {r.origin === "ai" ? <AiMark plain>AI</AiMark> : r.origin_label.split(":")[0]}
               </td>
             </tr>
           ))}

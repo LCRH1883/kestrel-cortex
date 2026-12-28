@@ -1,0 +1,28 @@
+/* Reviewed: a thin progress bar with the percent beside it and a tick at 100% (pages seen in the reader). */
+.rv-prog {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.rv-prog i {
+  display: inline-block;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--c-line);
+  overflow: hidden;
+}
+.rv-prog b {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+}
+.rv-prog.is-done {
+  color: var(--c-ok);
+}
+.rv-prog.is-done b {
+  background: var(--c-ok);
+}

@@ -1,0 +1,1777 @@
+{
+ "whatsapp-android-canada.txt": {
+  "profile": "whatsapp-android",
+  "timezone": "America/Vancouver",
+  "self_name": "Ada Quillfern",
+  "warnings": [],
+  "meta": {},
+  "count": 22,
+  "messages": [
+   {
+    "at": "2026-01-13T00:06:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Messages and calls are end-to-end encrypted. Tap to learn more."
+   },
+   {
+    "at": "2026-01-13T00:09:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Ada Quillfern created group \"Marble Lane Crew: north\""
+   },
+   {
+    "at": "2026-01-13T00:12:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Ada Quillfern added Bo Zebrawood"
+   },
+   {
+    "at": "2026-01-13T00:15:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Cy Marrowby joined using this group's invite link"
+   },
+   {
+    "at": "2026-01-13T00:18:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-01-13T06:13:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-13T07:44:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-01-13T09:22:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Can we move it to Thursday?"
+   },
+   {
+    "at": "2026-01-13T13:16:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-13T13:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-01-13T14:18:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-01-13T18:39:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-01-13T22:35:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-13T22:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Three things:\n- keys\n\n9:15 AM at the gate\n2026-01-20 is the last day"
+   },
+   {
+    "at": "2026-01-13T22:41:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "I will bring them",
+    "edited": true
+   },
+   {
+    "at": "2026-01-13T22:44:00",
+    "sender": "Cy Marrowby",
+    "kind": "deleted",
+    "text": "This message was deleted"
+   },
+   {
+    "at": "2026-01-13T22:47:00",
+    "sender": "Ada Quillfern",
+    "kind": "media_missing",
+    "text": "<Media omitted>"
+   },
+   {
+    "at": "2026-01-13T22:50:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "오늘 늦어요 👩‍👩‍👧‍👦"
+   },
+   {
+    "at": "2026-01-13T22:53:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Reacted ❤️ to “I will bring them”"
+   },
+   {
+    "at": "2026-01-13T22:56:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Ada Quillfern changed the group name from \"Marble Lane Crew: north\" to \"Marble Lane Crew: south\""
+   },
+   {
+    "at": "2026-01-13T22:59:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Cy Marrowby left"
+   },
+   {
+    "at": "2026-01-13T23:02:00",
+    "sender": "Ada Quillfern",
+    "kind": "call",
+    "text": "Missed voice call"
+   }
+  ]
+ },
+ "whatsapp-android-canada-exported-again.txt": {
+  "profile": "whatsapp-android",
+  "timezone": "America/Vancouver",
+  "self_name": "Ada Quillfern",
+  "warnings": [],
+  "meta": {},
+  "count": 28,
+  "messages": [
+   {
+    "at": "2026-01-13T00:06:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Messages and calls are end-to-end encrypted. Tap to learn more."
+   },
+   {
+    "at": "2026-01-13T00:09:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Ada Quillfern created group \"Marble Lane Crew: north\""
+   },
+   {
+    "at": "2026-01-13T00:12:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Ada Quillfern added Bo Zebrawood"
+   },
+   {
+    "at": "2026-01-13T00:15:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Cy Marrowby joined using this group's invite link"
+   },
+   {
+    "at": "2026-01-13T00:18:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-01-13T06:13:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-13T07:44:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-01-13T09:22:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Can we move it to Thursday?"
+   },
+   {
+    "at": "2026-01-13T13:16:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-13T13:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-01-13T14:18:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-01-13T18:39:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-01-13T22:35:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-13T22:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Three things:\n- keys\n\n9:15 AM at the gate\n2026-01-20 is the last day"
+   },
+   {
+    "at": "2026-01-13T22:41:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "I will bring them",
+    "edited": true
+   },
+   {
+    "at": "2026-01-13T22:44:00",
+    "sender": "Cy Marrowby",
+    "kind": "deleted",
+    "text": "This message was deleted"
+   },
+   {
+    "at": "2026-01-13T22:47:00",
+    "sender": "Ada Quillfern",
+    "kind": "media_missing",
+    "text": "<Media omitted>"
+   },
+   {
+    "at": "2026-01-13T22:50:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "오늘 늦어요 👩‍👩‍👧‍👦"
+   },
+   {
+    "at": "2026-01-13T22:53:00",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Reacted ❤️ to “I will bring them”"
+   },
+   {
+    "at": "2026-01-13T22:56:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Ada Quillfern changed the group name from \"Marble Lane Crew: north\" to \"Marble Lane Crew: south\""
+   },
+   {
+    "at": "2026-01-13T22:59:00",
+    "sender": "",
+    "kind": "system",
+    "text": "Cy Marrowby left"
+   },
+   {
+    "at": "2026-01-13T23:02:00",
+    "sender": "Ada Quillfern",
+    "kind": "call",
+    "text": "Missed voice call"
+   },
+   {
+    "at": "2026-01-13T23:05:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-14T00:19:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-01-14T05:40:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-14T12:07:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-14T18:03:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-14T23:06:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   }
+  ]
+ },
+ "whatsapp-android-uk.zip": {
+  "profile": "whatsapp-android",
+  "timezone": "Europe/London",
+  "self_name": "Ada Quillfern",
+  "warnings": [],
+  "meta": {},
+  "count": 9,
+  "messages": [
+   {
+    "at": "2026-02-27T21:14:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-02-28T03:02:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-02-28T06:16:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-02-28T09:11:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-02-28T15:45:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-02-28T18:24:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-02-28T18:27:00",
+    "sender": "Ada Quillfern",
+    "kind": "media",
+    "text": "IMG-20260228-WA0001.jpg (file attached)\nThe crack above the door",
+    "file": "IMG-20260228-WA0001.jpg",
+    "present": true
+   },
+   {
+    "at": "2026-02-28T18:30:00",
+    "sender": "Bo Zebrawood",
+    "kind": "media",
+    "text": "PTT-20260228-WA0002.opus (file attached)",
+    "file": "PTT-20260228-WA0002.opus",
+    "present": false
+   },
+   {
+    "at": "2026-02-28T18:33:00",
+    "sender": "Bo Zebrawood",
+    "kind": "contact",
+    "text": "Cy Marrowby.vcf (file attached)",
+    "file": "Cy Marrowby.vcf",
+    "present": true
+   }
+  ]
+ },
+ "whatsapp-android-us.txt": {
+  "profile": "whatsapp-android",
+  "timezone": "America/Vancouver",
+  "self_name": "",
+  "warnings": [],
+  "meta": {},
+  "count": 15,
+  "messages": [
+   {
+    "at": "2026-03-14T11:58:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-14T13:55:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-03-14T19:26:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-03-14T20:51:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-03-15T00:08:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T03:49:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "I paid the second invoice"
+   },
+   {
+    "at": "2026-03-15T09:56:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T10:23:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T14:25:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-03-15T20:49:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-15T23:42:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-03-16T01:14:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-03-16T01:17:00",
+    "sender": "Ada Quillfern",
+    "kind": "media_missing",
+    "text": "null"
+   },
+   {
+    "at": "2026-03-16T01:20:00",
+    "sender": "Bo Zebrawood",
+    "kind": "poll",
+    "text": "POLL:\nWhich day?\nOPTION: Monday (1 vote)"
+   },
+   {
+    "at": "2026-03-16T01:23:00",
+    "sender": "Ada Quillfern",
+    "kind": "location",
+    "text": "location: https://maps.example.test/?q=1,2"
+   }
+  ]
+ },
+ "whatsapp-android-korea.txt": {
+  "profile": "whatsapp-android-nocomma",
+  "timezone": "Asia/Seoul",
+  "self_name": "퀼펀",
+  "warnings": [],
+  "meta": {},
+  "count": 12,
+  "messages": [
+   {
+    "at": "2026-03-02T23:58:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "목요일로 옮길 수 있을까요?"
+   },
+   {
+    "at": "2026-03-03T02:52:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "네 👍🏽"
+   },
+   {
+    "at": "2026-03-03T06:20:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "히터가 또 꺼졌어요 - 지난번과 같아요"
+   },
+   {
+    "at": "2026-03-03T12:06:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "네 👍🏽"
+   },
+   {
+    "at": "2026-03-03T13:21:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "네 👍🏽"
+   },
+   {
+    "at": "2026-03-03T13:36:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "저는 괜찮아요"
+   },
+   {
+    "at": "2026-03-03T16:45:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-03T19:36:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "저는 괜찮아요"
+   },
+   {
+    "at": "2026-03-03T21:54:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "목요일로 옮길 수 있을까요?"
+   },
+   {
+    "at": "2026-03-03T21:57:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "첫 줄\n둘째 줄\n오후 3:00에 봐요"
+   },
+   {
+    "at": "2026-03-03T22:00:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "Okay, see you at 3 🙂"
+   },
+   {
+    "at": "2026-03-03T22:03:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "오후 12:30 점심 어때요?"
+   }
+  ]
+ },
+ "whatsapp-iphone-us.txt": {
+  "profile": "whatsapp-ios",
+  "timezone": "America/Vancouver",
+  "self_name": "Bo Zebrawood",
+  "warnings": [],
+  "meta": {},
+  "count": 21,
+  "messages": [
+   {
+    "at": "2026-03-14T21:14:03",
+    "sender": "",
+    "kind": "system",
+    "text": "‎Messages and calls are end-to-end encrypted."
+   },
+   {
+    "at": "2026-03-14T21:17:03",
+    "sender": "",
+    "kind": "system",
+    "text": "‎You created this group"
+   },
+   {
+    "at": "2026-03-14T21:20:03",
+    "sender": "",
+    "kind": "system",
+    "text": "‎Ada Quillfern added Bo Zebrawood"
+   },
+   {
+    "at": "2026-03-14T21:23:03",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-03-15T02:26:16",
+    "sender": "Cy Marrowby",
+    "kind": "text",
+    "text": "Fine by me"
+   },
+   {
+    "at": "2026-03-15T03:38:37",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T08:33:24",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T13:47:04",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T17:45:09",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "I paid the second invoice"
+   },
+   {
+    "at": "2026-03-15T23:23:50",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-16T02:08:49",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-03-16T02:11:49",
+    "sender": "Ada Quillfern",
+    "kind": "media",
+    "text": "‎<attached: 00000012-PHOTO-2026-03-16-08-00-00.jpg>",
+    "file": "00000012-PHOTO-2026-03-16-08-00-00.jpg",
+    "present": null
+   },
+   {
+    "at": "2026-03-16T02:14:49",
+    "sender": "Bo Zebrawood",
+    "kind": "media",
+    "text": "Lease.pdf • ‎2 pages ‎<attached: 00000013-Lease.pdf>",
+    "file": "00000013-Lease.pdf",
+    "present": null
+   },
+   {
+    "at": "2026-03-16T02:17:49",
+    "sender": "Cy Marrowby",
+    "kind": "media_missing",
+    "text": "‎image omitted"
+   },
+   {
+    "at": "2026-03-16T02:20:49",
+    "sender": "Cy Marrowby",
+    "kind": "media_missing",
+    "text": "Notes.pdf • ‎1 page ‎document omitted"
+   },
+   {
+    "at": "2026-03-16T02:23:49",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "First line\n\nthird line"
+   },
+   {
+    "at": "2026-03-16T02:26:49",
+    "sender": "Bo Zebrawood",
+    "kind": "deleted",
+    "text": "‎This message was deleted."
+   },
+   {
+    "at": "2026-03-16T02:29:49",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Moved to noon",
+    "edited": true
+   },
+   {
+    "at": "2026-03-16T02:32:49",
+    "sender": "Bo Zebrawood",
+    "kind": "call",
+    "text": "‎Missed voice call, ‎Tap to call back"
+   },
+   {
+    "at": "2026-03-16T02:35:49",
+    "sender": "",
+    "kind": "system",
+    "text": "‎Cy Marrowby left"
+   },
+   {
+    "at": "2026-03-16T02:38:49",
+    "sender": "",
+    "kind": "system",
+    "text": "‎Ada Quillfern changed the group name to “Marble Lane Crew: east”"
+   }
+  ]
+ },
+ "whatsapp-iphone-germany.txt": {
+  "profile": "whatsapp-ios",
+  "timezone": "Europe/Berlin",
+  "self_name": "",
+  "warnings": [
+   "date_order_ambiguous"
+  ],
+  "meta": {},
+  "count": 8,
+  "messages": [
+   {
+    "at": "2026-03-14T21:14:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-14T23:54:10",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "I paid the second invoice"
+   },
+   {
+    "at": "2026-03-15T00:27:43",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T01:08:08",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-15T04:57:26",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "I paid the second invoice"
+   },
+   {
+    "at": "2026-03-15T08:12:22",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-03-15T11:18:22",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-15T17:10:56",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   }
+  ]
+ },
+ "whatsapp-iphone-korea.txt": {
+  "profile": "whatsapp-ios-nocomma",
+  "timezone": "Asia/Seoul",
+  "self_name": "",
+  "warnings": [],
+  "meta": {},
+  "count": 12,
+  "messages": [
+   {
+    "at": "2026-03-02T23:58:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T04:31:57",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "10분 늦어요"
+   },
+   {
+    "at": "2026-03-03T04:47:42",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "두 번째 청구서를 냈어요"
+   },
+   {
+    "at": "2026-03-03T09:53:35",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-03T11:42:21",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T17:26:21",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "10분 늦어요"
+   },
+   {
+    "at": "2026-03-03T19:18:41",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T19:32:03",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "택배는 옆문에 있어요"
+   },
+   {
+    "at": "2026-03-03T21:46:22",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "네 👍🏽"
+   },
+   {
+    "at": "2026-03-03T21:49:22",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "첫 줄\n둘째 줄\n오후 3:00에 봐요"
+   },
+   {
+    "at": "2026-03-03T21:52:22",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "Okay, see you at 3 🙂"
+   },
+   {
+    "at": "2026-03-03T21:55:22",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "오후 12:30 점심 어때요?"
+   }
+  ]
+ },
+ "whatsapp-phone-in-seoul.txt": {
+  "profile": "whatsapp-android",
+  "timezone": "Asia/Seoul",
+  "self_name": "",
+  "warnings": [],
+  "meta": {},
+  "count": 14,
+  "messages": [
+   {
+    "at": "2026-03-06T05:10:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-06T07:25:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-06T13:36:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-06T19:02:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Fine by me"
+   },
+   {
+    "at": "2026-03-06T23:13:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-03-07T05:31:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-07T06:52:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-07T09:06:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-07T12:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-03-07T12:59:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-07T17:07:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-07T20:55:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-03-08T02:47:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-03-08T06:40:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   }
+  ]
+ },
+ "whatsapp-phone-in-vancouver.txt": {
+  "profile": "whatsapp-android",
+  "timezone": "America/Vancouver",
+  "self_name": "",
+  "warnings": [],
+  "meta": {},
+  "count": 14,
+  "messages": [
+   {
+    "at": "2026-03-05T12:10:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-05T14:25:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-05T20:36:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-06T02:02:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Fine by me"
+   },
+   {
+    "at": "2026-03-06T06:13:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-03-06T12:31:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-06T13:52:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-06T16:06:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-06T19:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-03-06T19:59:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-03-07T00:07:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-07T03:55:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-03-07T09:47:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-03-07T13:40:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   }
+  ]
+ },
+ "whatsapp-clock-change.txt": {
+  "profile": "whatsapp-android",
+  "timezone": "America/Toronto",
+  "self_name": "",
+  "warnings": [
+   "dst",
+   "time_backwards"
+  ],
+  "meta": {},
+  "count": 9,
+  "messages": [
+   {
+    "at": "2026-11-01T00:50:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Message 1"
+   },
+   {
+    "at": "2026-11-01T01:20:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Message 2"
+   },
+   {
+    "at": "2026-11-01T01:55:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Message 3"
+   },
+   {
+    "at": "2026-11-01T01:10:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Message 4"
+   },
+   {
+    "at": "2026-11-01T01:40:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Message 5"
+   },
+   {
+    "at": "2026-11-01T02:05:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Message 6"
+   },
+   {
+    "at": "2026-11-13T09:00:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-11-13T09:34:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-11-13T11:10:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Can we move it to Thursday?"
+   }
+  ]
+ },
+ "sms-exporter.txt": {
+  "profile": "sms-exporter",
+  "timezone": "America/Vancouver",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "stated_count": 16,
+   "title": "Ada Quillfern"
+  },
+  "count": 16,
+  "messages": [
+   {
+    "at": "2026-01-25T16:41:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-01-25T22:33:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-01-26T03:52:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-26T09:09:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-26T15:22:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-01-26T20:04:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-26T22:36:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Can we move it to Thursday?"
+   },
+   {
+    "at": "2026-01-27T02:26:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "Can we move it to Thursday?"
+   },
+   {
+    "at": "2026-01-27T02:29:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "A dashed line\n--------------------------------------------------\ninside it"
+   },
+   {
+    "at": "2026-01-27T02:32:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": ""
+   },
+   {
+    "at": "2026-01-27T02:35:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "Liked “Fine by me”"
+   },
+   {
+    "at": "2026-01-27T02:38:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "네, 알겠습니다 🙂\n\n끝"
+   },
+   {
+    "at": "2026-01-28T08:00:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-01-28T10:26:00",
+    "sender": "Me",
+    "kind": "text",
+    "text": "Fine by me"
+   },
+   {
+    "at": "2026-01-28T12:39:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-01-28T15:59:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   }
+  ]
+ },
+ "kakao-computer-korea.txt": {
+  "profile": "kakao-ko",
+  "timezone": "Asia/Seoul",
+  "self_name": "제브라우드",
+  "warnings": [
+   "notice_without_time"
+  ],
+  "meta": {
+   "title": "Marble Lane Crew 님과 카카오톡 대화"
+  },
+  "count": 16,
+  "messages": [
+   {
+    "at": "2026-03-02T09:41:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "두 번째 청구서를 냈어요"
+   },
+   {
+    "at": "2026-03-02T10:40:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "택배는 옆문에 있어요"
+   },
+   {
+    "at": "2026-03-02T11:59:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-02T18:35:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "히터가 또 꺼졌어요 - 지난번과 같아요"
+   },
+   {
+    "at": "2026-03-02T19:06:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "히터가 또 꺼졌어요 - 지난번과 같아요"
+   },
+   {
+    "at": "2026-03-02T21:44:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-03T03:42:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "10분 늦어요"
+   },
+   {
+    "at": "2026-03-03T09:29:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "10분 늦어요"
+   },
+   {
+    "at": "2026-03-03T09:32:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "첫 줄\n둘째 줄\n\n넷째 줄"
+   },
+   {
+    "at": "2026-03-03T09:35:00",
+    "sender": "제브라우드",
+    "kind": "media_missing",
+    "text": "사진"
+   },
+   {
+    "at": "2026-03-03T09:38:00",
+    "sender": "제브라우드",
+    "kind": "media_missing",
+    "text": "사진 3장"
+   },
+   {
+    "at": "2026-03-03T09:41:00",
+    "sender": "매로우비",
+    "kind": "deleted",
+    "text": "삭제된 메시지입니다."
+   },
+   {
+    "at": "2026-03-03T09:44:00",
+    "sender": "퀼펀",
+    "kind": "media_missing",
+    "text": "이모티콘"
+   },
+   {
+    "at": null,
+    "sender": "",
+    "kind": "system",
+    "text": "매로우비님이 나갔습니다."
+   },
+   {
+    "at": null,
+    "sender": "",
+    "kind": "system",
+    "text": "퀼펀님이 매로우비님을 초대했습니다."
+   },
+   {
+    "at": "2026-03-04T09:44:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "어제 민수님이 나갔습니다. 다시 올까요?"
+   }
+  ]
+ },
+ "kakao-computer-english.txt": {
+  "profile": "kakao-en",
+  "timezone": "Asia/Seoul",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "title": "Chat with Marble Lane Crew"
+  },
+  "count": 12,
+  "messages": [
+   {
+    "at": "2026-10-09T11:55:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-10-09T17:19:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-10-09T23:27:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-10-10T04:08:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-10-10T08:32:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Fine by me"
+   },
+   {
+    "at": "2026-10-10T12:18:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-10-10T13:20:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-10-10T18:09:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The parcel is at the side door"
+   },
+   {
+    "at": "2026-10-10T18:12:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Two lines\nand [a bracket] here"
+   },
+   {
+    "at": "2026-10-10T18:15:00",
+    "sender": "Bo Zebrawood",
+    "kind": "media_missing",
+    "text": "Photo"
+   },
+   {
+    "at": "2026-10-10T18:18:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "안녕하세요 😀"
+   },
+   {
+    "at": "2026-10-10T18:21:00",
+    "sender": "Ada Quillfern",
+    "kind": "deleted",
+    "text": "This message has been deleted."
+   }
+  ]
+ },
+ "kakao-android-korea.txt": {
+  "profile": "kakao-mobile-ko",
+  "timezone": "Asia/Seoul",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "title": "Marble Lane Crew 님과 카카오톡 대화"
+  },
+  "count": 12,
+  "messages": [
+   {
+    "at": "2026-03-02T09:41:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "네 👍🏽"
+   },
+   {
+    "at": "2026-03-02T10:17:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-02T10:22:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "저는 괜찮아요"
+   },
+   {
+    "at": "2026-03-02T15:21:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-02T18:59:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "45,000원이 아니라 40,500원이에요"
+   },
+   {
+    "at": "2026-03-02T20:06:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T00:53:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T05:01:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "목요일로 옮길 수 있을까요?"
+   },
+   {
+    "at": "2026-03-03T05:04:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "첫 줄\n둘째 줄"
+   },
+   {
+    "at": "2026-03-03T05:07:00",
+    "sender": "제브라우드",
+    "kind": "media_missing",
+    "text": "사진"
+   },
+   {
+    "at": "2026-03-03T05:10:00",
+    "sender": "",
+    "kind": "system",
+    "text": "매로우비님이 나갔습니다."
+   },
+   {
+    "at": "2026-03-03T05:13:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "끝: 네 시"
+   }
+  ]
+ },
+ "kakao-iphone-korea.txt": {
+  "profile": "kakao-mobile-ko",
+  "timezone": "Asia/Seoul",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "title": "Marble Lane Crew 님과 카카오톡 대화"
+  },
+  "count": 12,
+  "messages": [
+   {
+    "at": "2026-03-02T09:41:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "네 👍🏽"
+   },
+   {
+    "at": "2026-03-02T10:17:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-02T10:22:00",
+    "sender": "제브라우드",
+    "kind": "text",
+    "text": "저는 괜찮아요"
+   },
+   {
+    "at": "2026-03-02T15:21:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "파란 사다리 누가 가지고 있나요?"
+   },
+   {
+    "at": "2026-03-02T18:59:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "45,000원이 아니라 40,500원이에요"
+   },
+   {
+    "at": "2026-03-02T20:06:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T00:53:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "약속: 두 시"
+   },
+   {
+    "at": "2026-03-03T05:01:00",
+    "sender": "매로우비",
+    "kind": "text",
+    "text": "목요일로 옮길 수 있을까요?"
+   },
+   {
+    "at": "2026-03-03T05:04:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "첫 줄\n둘째 줄"
+   },
+   {
+    "at": "2026-03-03T05:07:00",
+    "sender": "제브라우드",
+    "kind": "media_missing",
+    "text": "사진"
+   },
+   {
+    "at": "2026-03-03T05:10:00",
+    "sender": "",
+    "kind": "system",
+    "text": "매로우비님이 나갔습니다."
+   },
+   {
+    "at": "2026-03-03T05:13:00",
+    "sender": "퀼펀",
+    "kind": "text",
+    "text": "끝: 네 시"
+   }
+  ]
+ },
+ "kakao-android-english.txt": {
+  "profile": "kakao-mobile-en",
+  "timezone": "Asia/Seoul",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "title": "KakaoTalk Chats with Marble Lane Crew"
+  },
+  "count": 10,
+  "messages": [
+   {
+    "at": "2026-03-02T09:41:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Running late, ten minutes"
+   },
+   {
+    "at": "2026-03-02T13:51:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-03-02T18:55:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "It was 40.50, not 45.00"
+   },
+   {
+    "at": "2026-03-02T21:08:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-03T03:25:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "See https://example.test/a?b=1"
+   },
+   {
+    "at": "2026-03-03T04:51:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Can we move it to Thursday?"
+   },
+   {
+    "at": "2026-03-03T06:58:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[not] a [sender] line"
+   },
+   {
+    "at": "2026-03-03T10:14:00",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-03-03T10:17:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "March 9, 2026, at noon : same place"
+   },
+   {
+    "at": "2026-03-03T10:20:00",
+    "sender": "Bo Zebrawood",
+    "kind": "media_missing",
+    "text": "Photo"
+   }
+  ]
+ },
+ "teams-purview-part-1.html": {
+  "profile": "teams-purview",
+  "timezone": "UTC",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "title": "Part 1"
+  },
+  "count": 9,
+  "messages": [
+   {
+    "at": "2026-02-13T10:05:00",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Who has the blue ladder?"
+   },
+   {
+    "at": "2026-02-13T10:29:13",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Yes 👍🏽"
+   },
+   {
+    "at": "2026-02-13T10:37:38",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-02-13T10:47:43",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "I paid the second invoice"
+   },
+   {
+    "at": "2026-02-13T11:23:01",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "The heater is off again - same as before"
+   },
+   {
+    "at": "2026-02-13T11:41:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-02-13T11:44:14",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Line one\nLine two\nLine three"
+   },
+   {
+    "at": "2026-02-13T11:47:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Sounds good 😀"
+   },
+   {
+    "at": "2026-02-13T11:50:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[image: plan.png]"
+   }
+  ]
+ },
+ "teams-purview-part-2.html": {
+  "profile": "teams-purview",
+  "timezone": "UTC",
+  "self_name": "",
+  "warnings": [],
+  "meta": {
+   "title": "Part 2"
+  },
+  "count": 7,
+  "messages": [
+   {
+    "at": "2026-02-13T11:41:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Re: the plan: ok"
+   },
+   {
+    "at": "2026-02-13T11:44:14",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "Line one\nLine two\nLine three"
+   },
+   {
+    "at": "2026-02-13T11:47:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Sounds good 😀"
+   },
+   {
+    "at": "2026-02-13T11:50:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "[image: plan.png]"
+   },
+   {
+    "at": "2026-02-13T11:53:14",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": ""
+   },
+   {
+    "at": "2026-02-13T11:56:14",
+    "sender": "Ada Quillfern",
+    "kind": "text",
+    "text": "예산이 승인됐어요 & done"
+   },
+   {
+    "at": "2026-02-13T11:59:14",
+    "sender": "Bo Zebrawood",
+    "kind": "text",
+    "text": "Before the list\nitem"
+   }
+  ]
+ }
+}

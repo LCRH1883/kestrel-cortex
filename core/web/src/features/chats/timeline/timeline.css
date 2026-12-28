@@ -9,7 +9,7 @@
 }
 
 .ctl-main {
-  --ctl-gutter: 70px;
+  --ctl-gutter: 82px;
   --ctl-colmin: 192px;
   flex: 1;
   min-width: 0;
@@ -31,59 +31,59 @@
 }
 
 .ctl-gutter.ctl-head-gutter {
-  padding: 6px 4px 4px 6px;
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 16px;
+  align-items: center;
+  justify-content: flex-end;
   color: var(--c-text-2);
 }
 
-.ctl-head-gutter-label {
-  color: var(--c-text-3);
-}
-
-.ctl-head-gutter-zone {
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .ctl-colhead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 7px 6px 7px 12px;
   border-left: 1px solid var(--c-line);
 }
-
-.ctl-colhead-title {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.ctl-colhead-id {
-  flex: none;
-  white-space: nowrap;
-}
+.ctl-colhead > .anticon { margin-top: 3px; color: var(--c-text-2); }
+.ctl-colhead > :last-child { margin-left: auto; flex: none; }
+.ctl-colhead-text { min-width: 0; }
 
 .ctl-colhead-name {
+  display: block;
+  max-width: 100%;
   font-weight: 600;
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ctl-colhead-layer {
-  font-size: 12px;
-  line-height: 16px;
+/* A column's name picks its chat for the Chat tab (people, details, settings). */
+.ctl-colhead-pick {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.ctl-colhead-pick:hover,
+.ctl-colhead-pick:focus-visible { text-decoration: underline; }
+.ctl-colhead[data-picked] { box-shadow: inset 0 -2px 0 var(--c-accent); }
+
+.ctl-chat-head {
+  margin: 0 0 8px;
 }
 
-.ctl-colhead-layer .ant-select {
-  max-width: 100%;
-  margin-left: -8px;
+.ctl-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .ctl-colhead-meta {
@@ -134,8 +134,9 @@
   left: 0;
   z-index: 1;
   min-width: 0;
-  background: var(--c-centre, var(--c-paper));
-  padding: 4px 8px;
+  background: var(--c-centre);
+  padding: 7px 12px 4px 8px;
+  text-align: right;
   font-size: 12px;
   line-height: 18px;
   color: var(--c-text-2);
@@ -144,7 +145,7 @@
 
 .ctl-same {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 14px;
   color: var(--c-text-3);
   white-space: nowrap;
@@ -157,8 +158,12 @@
   border-left: 1px solid var(--c-line-soft);
 }
 
-.ctl-row {
-  border-top: 1px solid var(--c-line-soft);
+/* The marked time: the time column of every row in the slice is filled, with a bar at its edge. */
+.ctl-row:has(.chat-in-slice) .ctl-gutter {
+  background: var(--c-selected);
+  box-shadow: inset 3px 0 var(--c-accent);
+  color: var(--c-text);
+  font-weight: 600;
 }
 
 /* No messages: a dotted rail down the middle of the cell. */
@@ -191,8 +196,8 @@
   line-height: 18px;
   font-style: italic;
   color: var(--c-text-2);
-  background: var(--c-centre, var(--c-paper));
-  border-radius: 4px;
+  background: var(--c-centre);
+  border-radius: var(--c-radius-tag);
 }
 
 .ctl-band-label.is-outside {
@@ -231,7 +236,7 @@
 }
 
 .ctl-band-label.is-pinned {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  box-shadow: 0 0 0 1px var(--c-line);
   font-style: normal;
 }
 
@@ -249,44 +254,38 @@
   pointer-events: none;
   font-size: 12px;
   line-height: 16px;
-  font-weight: 600;
   color: var(--c-text-2);
 }
 
-/* The rule runs the full width; the words sit on it, pinned to the left edge of the view. */
-.ctl-divider-label::before {
+/* A new day: a band across every chat, its name over the time column. */
+.ctl-divider-day {
+  border-block: 1px solid var(--c-line-soft);
+  background: var(--c-side);
+}
+.ctl-divider-day > :is(.ctl-cell, .ctl-gutter) { visibility: hidden; }
+.ctl-divider-day > .ctl-divider-label { margin-left: calc(-1 * var(--ctl-gutter)); font-weight: 600; color: var(--c-text); }
+.ctl-divider-day .ctl-divider-text { left: 0; margin-left: 0; padding-left: 20px; }
+
+/* A pause in every chat: a rule on both sides of a clock and the words. */
+.ctl-divider-silence .ctl-divider-label { justify-content: center; }
+.ctl-divider-silence .ctl-divider-label::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 12px;
   top: 50%;
   border-top: 1px solid var(--c-line);
 }
-
-/* A pause in every chat: double rule + ellipsis glyph + words. */
-.ctl-divider-silence .ctl-divider-label::before {
-  margin-top: -1px;
-  border-top: 3px double var(--c-line-strong);
-}
+.ctl-divider-silence .ctl-divider-text { background: var(--c-centre); }
 
 .ctl-divider-text {
   position: sticky;
   left: calc(var(--ctl-gutter) + 12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-left: 12px;
-  padding: 0 8px;
-  border-radius: 4px;
+  padding: 0 10px;
   white-space: nowrap;
-  background: var(--c-centre, var(--c-paper));
-}
-
-.ctl-divider-silence .ctl-divider-text {
-  font-weight: 500;
-  font-style: italic;
-}
-
-.ctl-silence-mark {
-  font-style: normal;
-  font-weight: 700;
 }
 
 .ctl-cell-msgs {
@@ -298,47 +297,23 @@
 
 .ctl-msg {
   position: relative;
-  padding: 3px 8px 3px 10px;
-  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: 12px;
   cursor: pointer;
   outline: none;
 }
+.ctl-msg:hover { background: var(--c-hover); }
+.ctl-msg:hover .chat-bubble:not([data-colour]) { background: var(--c-active); }
+.ctl-msg:focus-visible { box-shadow: inset 0 0 0 2px var(--c-accent); }
 
-.ctl-msg:hover {
-  background: var(--c-hover);
-}
-
-.ctl-msg:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--c-accent);
-}
-
-/* Selected: fill + 3px bar + semibold time and sender (fill alone fails WCAG 1.4.1). */
-.ctl-msg[aria-current="true"] {
-  background: var(--c-selected);
-  outline: 2px solid transparent;
-}
-
-.ctl-msg[aria-current="true"]::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 5px;
-  bottom: 5px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--c-accent);
-}
-
-.ctl-msg[aria-current="true"] :is(.chat-time, .chat-sender) {
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.ctl-msg-head {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
+/* Selected: a ring around the bubble and a semibold name (never fill alone). */
+.ctl-msg[aria-current="true"] { outline: 2px solid transparent; }
+.ctl-msg[aria-current="true"] .chat-bubble { box-shadow: 0 0 0 2px var(--c-accent); }
+.ctl-msg[aria-current="true"] :is(.chat-time, .chat-sender) { font-weight: 600; color: var(--c-text); }
 
 /* A second copy of a message that is in an earlier column: one line of words, the text hidden until shown. */
 .ctl-copy {
@@ -383,7 +358,7 @@
 
 .ctl-density-lanes {
   display: flex;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 12px;
   color: var(--c-text-3);
 }
@@ -416,6 +391,18 @@
   fill: var(--c-text-3);
 }
 
+/* A long stretch with no messages, shortened: a pale band between two dashed lines. */
+.ctl-density-break rect {
+  fill: var(--c-hover);
+}
+
+.ctl-density-break line {
+  stroke: var(--c-text-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
 .ctl-density-now {
   position: absolute;
   left: -2px;
@@ -427,127 +414,61 @@
 
 .ctl-density-pointer {
   position: absolute;
-  left: -11px;
+  left: -9px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 9px;
-  line-height: 9px;
-  color: var(--c-accent);
+  border: 4px solid transparent;
+  border-right: 5px solid var(--c-accent);
 }
 
-/* Toolbar and side panels. */
-.ctl-jump,
-.ctl-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ctl-chosen,
-.ctl-others,
-.ctl-clock-log {
-  margin: 0;
-  padding: 0 12px;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-}
-
-/* A chosen chat: tick, number + title (up to two lines) with its label below, move buttons. */
-.ctl-chosen li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 6px;
-  min-width: 0;
-}
-
-.ctl-chosen li > .ant-checkbox-wrapper {
-  margin-top: 2px;
-}
-
-.ctl-chosen-text {
-  display: grid;
-  min-width: 0;
-}
-
-.ctl-chosen-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.ctl-chosen-label {
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.ctl-chosen-move {
-  display: inline-flex;
-}
-
-.ctl-others li {
-  display: grid;
-  gap: 0;
-  padding: 2px 0;
-}
-
-.ctl-others .chat-source-meta {
-  padding-left: 24px;
-  color: var(--c-text-2);
-}
-
-.ctl-options {
-  padding: 0 12px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.ctl-options .ant-select,
-.ctl-options .ant-input-search {
-  width: 100%;
-  min-width: 0;
-}
-
-.ctl-view {
-  position: relative;
-}
-
-.ctl-view-actions {
-  position: absolute;
-  top: 2px;
-  right: 6px;
-  display: inline-flex;
-}
-
-.ctl-rename,
-.ctl-saveas {
-  display: flex;
-  gap: 6px;
-  padding: 4px 12px;
-  min-width: 0;
-}
-
-.ctl-rename > .ant-input,
-.ctl-saveas > .ant-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.ctl-rename > .ant-btn,
-.ctl-saveas > .ant-btn {
+/* The row above the columns. */
+.ctl-bar {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--s-bar);
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--c-line);
 }
+.ctl-bar-find { flex: 0 1 220px; min-width: 130px; }
+.ctl-bar-words { display: flex; gap: 14px; min-width: 0; overflow: hidden; font-size: 13px; color: var(--c-text-2); }
+.ctl-bar-words > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctl-in-view { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ctl-bar-wrap { flex: none; container: ctl-bar / inline-size; }
+@container ctl-bar (max-width: 840px) { .ctl-bar-words { display: none; } }
 
-.ctl-find {
-  padding: 0 12px 6px;
-}
+.ctl-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
 
-.ctl-side-links {
-  margin: 8px 0;
+/* Add a chat, Go to date, Display. */
+.ctl-add { width: 340px; max-height: 60vh; overflow: auto; }
+.ctl-add p { margin: 6px 8px; }
+.ctl-add .chat-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--c-radius-ctl);
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.ctl-add .chat-row:hover:not(:disabled) { background: var(--c-hover); }
+.ctl-add .chat-row:disabled { color: var(--c-text-3); cursor: default; }
+.ctl-add .chat-row > .num { font-size: 12px; }
+.ctl-add .chat-row-sub { grid-column: 2 / -1; font-size: 12px; line-height: 18px; }
+.ctl-goto { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; width: 290px; }
+.ctl-goto > .muted { grid-column: 1 / -1; }
+.ctl-options { width: 280px; grid-template-columns: minmax(0, 1fr); }
+.ctl-options .ant-select,
+.ctl-options .ant-input-search { width: 100%; min-width: 0; }
+
+.ctl-hits .chat-source-meta { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12px; line-height: 16px; }
 
 .ctl-clock-log {
   margin: 8px 0;
@@ -558,7 +479,7 @@
   border-top: 1px solid var(--c-line-soft);
 }
 
-/* Left panel: excerpts kept in this case. */
+/* Right panel: excerpts kept in this case. */
 .ctl-excerpts {
   list-style: none;
   margin: 0;
@@ -579,7 +500,7 @@
   text-align: left;
   font-weight: 500;
 }
-.ctl-excerpt > .ant-btn-dangerous {
+.ctl-excerpt > .ctl-excerpt-more {
   position: absolute;
   top: 4px;
   right: 0;
@@ -606,10 +527,10 @@
   right: 0;
   z-index: 2;
   pointer-events: none;
-  border-top: 2px solid var(--c-accent, #1f5fbf);
-  border-bottom: 2px solid var(--c-accent, #1f5fbf);
-  border-left: 4px solid var(--c-accent, #1f5fbf);
-  background: color-mix(in srgb, var(--c-accent, #1f5fbf) 9%, transparent);
+  border-top: 2px solid var(--c-accent);
+  border-bottom: 2px solid var(--c-accent);
+  border-left: 4px solid var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 9%, transparent);
 }
 
 /* Too long to keep: a dashed outline as well as the words in the chip (never colour alone). */
@@ -636,9 +557,9 @@
   max-width: 420px;
   padding: 4px 8px;
   border: 1px solid var(--c-line);
-  border-radius: 4px;
-  background: var(--c-centre, var(--c-paper));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+  border-radius: var(--c-radius-tag);
+  background: var(--c-centre);
+  box-shadow: var(--c-shadow-pop);
   font-size: 12px;
   line-height: 18px;
 }
@@ -661,4 +582,60 @@
 /* A voice note's checked transcript (and its translation) under the message that sent it. */
 .ctl-voice {
   margin-top: 2px;
+}
+
+/* A private import's Confidential / Ignored section: one bar until opened; opened messages carry a tag and a rule. */
+.ctl-section-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border: 1px dashed var(--c-line-strong);
+  border-radius: var(--c-radius-ctl);
+  background: repeating-linear-gradient(135deg, var(--c-paper) 0 6px, var(--c-centre) 6px 12px);
+}
+.ctl-section-status {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ctl-section-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ctl-msg-in-section {
+  border-left: 3px double var(--c-line-strong);
+}
+.ctl-section-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+/* Case scope: an out-of-scope stretch across every chat, folded into one row (or opened above its messages). */
+.ctl-divider-scope {
+  background: repeating-linear-gradient(135deg, var(--c-hover) 0 6px, transparent 6px 12px);
+  border-top: 1px dashed var(--c-line-strong);
+  border-bottom: 1px dashed var(--c-line-strong);
+}
+.ctl-divider-scope .ctl-divider-text button {
+  pointer-events: auto;
+}
+.ctl-scope-word {
+  font-weight: 600;
+}
+.ctl-msg-out-of-scope {
+  opacity: 0.72;
+  border-left: 2px dashed var(--c-line-strong);
+}
+/* The time column's right-click menu (case scope): the wrapper stays out of the grid so the time cell keeps its
+   place and stays pinned when scrolled sideways. The scope can also be set from Marked sections and dates. */
+.cm-target.ctl-gutter-menu {
+  display: contents;
+}
+.cm-target.ctl-gutter-menu > .cm-more {
+  display: none;
 }

@@ -1,76 +1,37 @@
-import { UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@caseorg/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Drawer, Form, Input, Radio, Select, Upload } from "antd";
+import { Alert, Button, Drawer, Form, Input, Select } from "antd";
 import type { UploadFile } from "antd";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLocation, useMatch, useNavigate } from "react-router-dom";
-import { api, apiUrl, csrfHeader, type Proceeding } from "@caseorg/api-client/api";
+import { useMatch, useNavigate } from "react-router-dom";
+import { api, type Proceeding } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { evidenceUrl } from "@caseorg/ui/links/urls";
 import { StatusDot } from "./StatusDot";
-import { importQueue, importResult, newRequestId, resultArea, type FileAs, type FileState, type ImportResult } from "./importQueue";
+import { importQueue, newRequestId, resultArea, type FileAs, type FileState } from "./importQueue";
+import { INBOX, METHODS, sendImport as send, toUploadFiles } from "./importUpload";
 import { DropTargetContext, currentTarget, type DropTargetRef, type DropTargetRegistry } from "./fileDropTarget";
-import { ArchiveButton } from "./ArchiveButton";
 import type { WebArchive } from "./webArchive";
+import { AddWindow } from "../add/AddWindow";
+import type { GuessAddDestination } from "../add/addRouting";
 import "./dense.css";
+import "../add/add.css";
 
 type Open = (proceeding?: string) => void;
 
-/** Proceeding value meaning "no proceeding yet": the file waits in the Evidence Inbox. */
-export const INBOX = "inbox";
+export { INBOX };
 const ImportContext = createContext<Open>(() => {});
 export const useImportDrawer = () => useContext(ImportContext);
-
-const METHODS = [
-  { value: "disclosure", label: "List of documents / disclosure" },
-  { value: "own_records", label: "Own records" },
-  { value: "filed", label: "Filed in court" },
-  { value: "third_party", label: "From a third party" },
-  { value: "public", label: "Public source" },
-  { value: "other", label: "Other" },
-];
-
-const MAIL_FILE = /\.(eml|msg|mbox)$/i;
-const onCorrespondenceScreen = (path: string) => /^\/(c\/[^/]+\/)?(correspondence|letters)(\/|$)/.test(path);
-
-function send(file: File, fields: Record<string, string>, onProgress: (p: number) => void) {
-  return new Promise<ImportResult>((resolve, reject) => {
-    const form = new FormData();
-    form.append("file", file);
-    Object.entries(fields).forEach(([k, v]) => v && form.append(k, v));
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", apiUrl("imports"));
-    xhr.responseType = "json";
-    xhr.setRequestHeader("X-CSRFToken", csrfHeader());
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => {
-      try {
-        resolve(importResult(xhr.status, xhr.response));
-      } catch (error) {
-        reject(error);
-      }
-    };
-    xhr.onerror = () => reject(new Error("Connection lost. Retry to check whether the file arrived."));
-    xhr.send(form);
-  });
-}
-
-function toUploadFiles(raw: File[]): UploadFile[] {
-  return raw.map((file, idx) => ({
-    uid: `drop-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
-    name: file.name,
-    size: file.size,
-    type: file.type,
-    originFileObj: file as UploadFile["originFileObj"],
-  }));
-}
 
 function isInsideLocalDropZone(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(target.closest(".ant-upload-drag, .ant-upload-wrapper, [data-drop-zone]"));
 }
 
-export function ImportProvider({ children }: { children: ReactNode }) {
+export function ImportProvider({ children, guessProductDestination }: {
+  children: ReactNode;
+  guessProductDestination?: GuessAddDestination;
+}) {
   const [open, setOpen] = useState(false);
   const [initial, setInitial] = useState<string | undefined>();
   const [droppedFiles, setDroppedFiles] = useState<UploadFile[]>([]);
@@ -160,44 +121,21 @@ export function ImportProvider({ children }: { children: ReactNode }) {
     <ImportContext.Provider value={openDrawer}>
       {children}
       {draggingOver && !open && (
-        <div
-          aria-hidden
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 2000,
-            background: "rgba(15, 23, 42, 0.45)",
-            backdropFilter: "blur(2px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            pointerEvents: "none",
-          }}
-        >
-          <div
-            style={{
-              background: "var(--c-surface, #fff)",
-              border: "2px dashed var(--c-accent, #1677ff)",
-              borderRadius: 12,
-              padding: "28px 40px",
-              textAlign: "center",
-              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
-            }}
-          >
-            <UploadOutlined style={{ fontSize: 32, color: "var(--c-accent, #1677ff)", marginBottom: 8 }} />
-            <div style={{ fontSize: 16, fontWeight: 600 }}>{overlay?.title ?? "Drop files to import"}</div>
-            <div className="note" style={{ marginTop: 4 }}>
-              {overlay
-                ? overlay.detail
-                : "Files open in the Import drawer, where you choose evidence or correspondence and the case."}
+        <div aria-hidden className="add-over">
+          <div className="add-over-box">
+            <UploadOutlined />
+            <div className="add-over-title">{overlay?.title ?? "Drop files to add"}</div>
+            <div className="add-quiet">
+              {overlay ? overlay.detail : "Files open in the Add window, where you can check where each one goes."}
             </div>
           </div>
         </div>
       )}
       {open && (
-        <ImportDrawer
+        <AddWindow
           proceeding={initial}
           initialFiles={droppedFiles}
+          guessProductDestination={guessProductDestination}
           onConsumeInitialFiles={() => setDroppedFiles([])}
           onClose={handleClose}
         />
@@ -207,57 +145,29 @@ export function ImportProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function ImportDrawer({
-  archive,
-  proceeding,
-  initialFiles,
-  onConsumeInitialFiles,
-  onClose,
-}: {
-  archive?: WebArchive;
-  proceeding?: string;
-  initialFiles?: UploadFile[];
-  onConsumeInitialFiles?: () => void;
-  onClose: () => void;
-}) {
+/** A web page kept with the bookmark (ArchivePage): check where it came from, then add it as evidence. */
+export function ImportDrawer({ archive, onClose }: { archive: WebArchive; onClose: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const match = useMatch("/c/:code/*");
-  const location = useLocation();
   const [form] = Form.useForm();
-  const [files, setFiles] = useState<UploadFile[]>(() => archive ? toUploadFiles([archive.file]) : initialFiles ?? []);
+  const [files] = useState<UploadFile[]>(() => toUploadFiles([archive.file]));
   const [states, setStates] = useState<Record<string, FileState>>({});
   const [busy, setBusy] = useState(false);
   const [markup, setMarkup] = useState<string>();
   const proceedings = useQuery({ queryKey: ["proceedings"], queryFn: () => api<Proceeding[]>("proceedings") });
-  const defaultCode = proceeding ?? match?.params.code ?? INBOX;
-
-  useEffect(() => {
-    if (!initialFiles || initialFiles.length === 0) return;
-    setFiles((prev) => {
-      const seen = new Set(prev.map((f) => f.uid));
-      const added = initialFiles.filter((f) => !seen.has(f.uid));
-      return added.length > 0 ? [...prev, ...added] : prev;
-    });
-    onConsumeInitialFiles?.();
-  }, [initialFiles, onConsumeInitialFiles]);
+  const defaultCode = match?.params.code ?? INBOX;
 
   const update = (uid: string, state: FileState) =>
     setStates((s) => ({ ...s, [uid]: state }));
 
-  const fileAs: FileAs = Form.useWatch("file_as", form) ?? "evidence";
-  const { pending, hasErrors, lockDestination, destination } = importQueue(files, states, fileAs);
+  const { pending, hasErrors, lockDestination, destination } = importQueue(files, states, "evidence");
   const chosen: string = Form.useWatch("proceeding", form) ?? defaultCode;
   const toInbox = chosen === INBOX;
   const allDone = files.length > 0 && !busy && !pending.size;
-  const userChoice = useRef(false);
   const uploading = useRef(false);
-  const allMail = files.length > 0 && files.every((f) => MAIL_FILE.test(f.name));
-  useEffect(() => {
-    if (!userChoice.current && !busy && !lockDestination) {
-      form.setFieldValue("file_as", onCorrespondenceScreen(location.pathname) || allMail ? "correspondence" : "evidence");
-    }
-  }, [allMail, location.pathname, form, busy, lockDestination]);
+  // The files added from one drawer are one upload: a view tab in Evidence › Files.
+  const [batch] = useState(newRequestId);
 
   async function uploadAll(confirmUid?: string) {
     if (uploading.current) return;
@@ -277,13 +187,14 @@ export function ImportDrawer({
             {
               proceeding: values.proceeding,
               request_id: requestId,
+              batch,
               check_duplicate: confirmUid ? "" : "true",
               method: values.method,
               received_from: values.received_from ?? "",
               received_on: values.received_on ?? "",
               conditions: values.conditions ?? "",
-              title: files.length === 1 ? values.title ?? "" : "",
-              placed_in: values.file_as === "correspondence" ? "correspondence" : "",
+              title: values.title ?? "",
+              placed_in: "",
             },
             onProgress,
           );
@@ -323,8 +234,7 @@ export function ImportDrawer({
       onClose={busy ? undefined : onClose}
       closable={!busy}
       size={440}
-      title={archive ? "Archive to evidence" : "Import files"}
-      styles={{ body: { padding: "12px 16px" } }}
+      title="Archive to evidence"
       extra={
         allDone && destination ? (
           <Button
@@ -355,151 +265,88 @@ export function ImportDrawer({
         requiredMark="optional"
         className="import-form"
         initialValues={{
-          proceeding: defaultCode, method: archive ? "other" : "own_records", file_as: "evidence",
-          ...(archive && {
-            title: archive.title,
-            received_from: archive.url.length <= 200 ? archive.url : archive.host.slice(0, 200),
-            received_on: archive.time.slice(0, 10),
-            conditions: `Browser HTML snapshot · ${archive.time} (browser clock)\n${archive.url}`,
-          }),
+          proceeding: defaultCode, method: "other",
+          title: archive.title,
+          received_from: archive.url.length <= 200 ? archive.url : archive.host.slice(0, 200),
+          received_on: archive.time.slice(0, 10),
+          conditions: `Browser HTML snapshot · ${archive.time} (browser clock)\n${archive.url}`,
         }}
       >
-        {archive ? (
-          <Alert
-            type="info"
-            title={archive.host}
-            description={
-              <div style={{ overflowWrap: "anywhere" }}>
-                <bdi>{archive.url}</bdi>
-                <p>Captured {archive.time} (browser clock)</p>
-                Check for private links and hidden content. This HTML snapshot may omit images,
-                formatting, forms, frames and media. The source page can supply or change its contents.
-                <details onToggle={e => {
-                  if (e.currentTarget.open && !markup) void archive.file.text().then(setMarkup);
-                }}>
-                  <summary style={{ cursor: "pointer" }}>Inspect HTML before import</summary>
-                  {markup && <Input.TextArea aria-label="Snapshot HTML" readOnly spellCheck={false} rows={8} value={markup} />}
-                </details>
-              </div>
-            }
-          />
-        ) : (
-          <>
-            <Upload.Dragger
-              className="import-drop"
-              multiple
-              fileList={files}
-              beforeUpload={() => false}
-              onChange={({ fileList }) => setFiles(fileList)}
-              showUploadList={false}
-              disabled={busy}
-            >
-              <span className="import-drop__line">
-                <UploadOutlined aria-hidden />
-                <span>
-                  Drop files here, or <span style={{ color: "var(--c-accent)" }}>choose files</span>
-                </span>
-              </span>
-              <span className="note" style={{ display: "block", margin: 0 }}>
-                PDF, Word, Excel (.xlsx), CSV, HTML, Markdown, images and saved email. Originals are stored read-only.
-              </span>
-            </Upload.Dragger>
-            <ArchiveButton />
-          </>
-        )}
-
-        {files.length > 0 && (
-          <ul aria-label="Files to import" className="import-files">
-            {files.map((f) => {
-              const s = states[f.uid];
-              const result = s?.status === "done" ? s.result : undefined;
-              const area = result ? resultArea(result, fileAs) : "evidence";
-              return (
-                <li key={f.uid}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-                      <span style={{ wordBreak: "break-all" }}>{f.name}</span>
-                      {s?.status === "uploading" && (
-                        <StatusDot tone="neutral">
-                          <span className="num">{s.progress}%</span>
-                        </StatusDot>
-                      )}
-                      {result && (
-                        <StatusDot tone="ok">
-                          {result.replayed ? "Already imported as" : "Imported as"}{" "}
-                          {importedLink(result.label, area)}
-                          {" · "}{area === "correspondence" ? "Correspondence" : "Evidence"}{toInbox ? " inbox" : ""}
-                        </StatusDot>
-                      )}
-                      {s?.status === "error" && <StatusDot tone="err">Import unconfirmed</StatusDot>}
-                    </div>
-                    {s?.status === "error" && <div className="note" role="alert">{s.error}</div>}
-                    {s?.status === "duplicate" && (
-                      <div role="status">
-                        <div>
-                          Already in this case as{" "}
-                          {s.labels.map((label, i) => <span key={label}>{i > 0 && ", "}{importedLink(label)}</span>)}.
-                          {" "}No new item was added.
-                        </div>
-                        <Button size="small" disabled={busy} onClick={() => uploadAll(f.uid)}>
-                          Import separately
-                        </Button>
-                      </div>
-                    )}
-                    {result?.duplicate_of?.length ? (
-                      <div className="note">
-                        Recorded separately from{" "}
-                        {result.duplicate_of.map((d, i) => <span key={d}>{i > 0 && ", "}{importedLink(d, area)}</span>)}.
-                      </div>
-                    ) : null}
-                    {result?.duplicate_elsewhere && (
-                      <div className="note">
-                        An identical file is already held elsewhere. This copy keeps its own source and permissions.
-                      </div>
-                    )}
-                  </div>
-                  {!archive && s?.status !== "done" && !busy && (
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{ padding: 0, height: 20 }}
-                      aria-label={`Remove ${f.name}`}
-                      onClick={() => setFiles((fs) => fs.filter((x) => x.uid !== f.uid))}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <Form.Item
-          name="file_as"
-          hidden={!!archive}
-          label="File as"
-          extra={
-            fileAs === "correspondence"
-              ? "Emails, letters and other correspondence. Not evidence: you can make an evidence copy later."
-              : "Evidence for the case. Emails (.eml, .msg, .mbox) always go to Correspondence; make an evidence copy there."
+        <Alert
+          type="info"
+          title={archive.host}
+          description={
+            <div className="add-archive-text">
+              <bdi>{archive.url}</bdi>
+              <p>Captured {archive.time} (browser clock)</p>
+              Check for private links and hidden content. This HTML snapshot may omit images,
+              formatting, forms, frames and media. The source page can supply or change its contents.
+              <details onToggle={e => {
+                if (e.currentTarget.open && !markup) void archive.file.text().then(setMarkup);
+              }}>
+                <summary>Inspect HTML before import</summary>
+                {markup && <Input.TextArea aria-label="Snapshot HTML" readOnly spellCheck={false} rows={8} value={markup} />}
+              </details>
+            </div>
           }
-        >
-          <Radio.Group onChange={() => { userChoice.current = true; }} disabled={busy || lockDestination} optionType="button" buttonStyle="solid" size="small">
-            <Radio.Button value="correspondence">Correspondence</Radio.Button>
-            <Radio.Button value="evidence">Evidence</Radio.Button>
-          </Radio.Group>
-        </Form.Item>
+        />
+        <ul aria-label="Files to import" className="import-files">
+          {files.map((f) => {
+            const s = states[f.uid];
+            const result = s?.status === "done" ? s.result : undefined;
+            const area = result ? resultArea(result, "evidence") : "evidence";
+            return (
+              <li key={f.uid}>
+                <div className="add-file-main">
+                  <div className="add-file-name">{f.name}</div>
+                  {s?.status === "uploading" && (
+                    <StatusDot tone="neutral"><span className="num">{s.progress}%</span></StatusDot>
+                  )}
+                  {result && (
+                    <StatusDot tone="ok">
+                      {result.replayed ? "Already imported as" : "Imported as"} {importedLink(result.label, area)}
+                      {" · "}{area === "correspondence" ? "Correspondence" : "Evidence"}{toInbox ? " inbox" : ""}
+                    </StatusDot>
+                  )}
+                  {s?.status === "error" && (
+                    <>
+                      <StatusDot tone="err">Import unconfirmed</StatusDot>
+                      <div className="add-quiet" role="alert">{s.error}</div>
+                    </>
+                  )}
+                  {s?.status === "duplicate" && (
+                    <div role="status">
+                      Already in this case as{" "}
+                      {s.labels.map((label, i) => <span key={label}>{i > 0 && ", "}{importedLink(label)}</span>)}. No new
+                      item was added.{" "}
+                      <Button size="small" disabled={busy} onClick={() => uploadAll(f.uid)}>Import separately</Button>
+                    </div>
+                  )}
+                  {result?.duplicate_of?.length ? (
+                    <div className="add-quiet">
+                      Recorded separately from{" "}
+                      {result.duplicate_of.map((l, i) => <span key={l}>{i > 0 && ", "}{importedLink(l, area)}</span>)}.
+                    </div>
+                  ) : null}
+                  {result?.duplicate_elsewhere && (
+                    <div className="add-quiet">
+                      An identical file is already held elsewhere. This copy keeps its own source and permissions.
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
         <Form.Item
           name="proceeding"
-          label="Use in proceeding"
-          rules={[{ required: true, message: "Choose a proceeding, or the Inbox to decide later" }]}
+          label="Save to"
+          rules={[{ required: true, message: "Choose a case, or the Inbox to decide later" }]}
           extra={
             toInbox
-              ? fileAs === "correspondence"
-                ? "The files wait in the Correspondence inbox, in no case, until you sort them to one."
-                : "The files wait in the Evidence Inbox, visible in no proceeding, until you assign them there."
-              : "Assigned only to this proceeding — never shared with linked cases automatically."
+              ? "It waits in the Inbox, in no case, until you assign it to one."
+              : "Added to this case only. It is never shared with linked cases by itself."
           }
         >
           <Select
@@ -522,11 +369,9 @@ export function ImportDrawer({
         <Form.Item name="conditions" label="Restrictions or conditions">
           <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} placeholder="Restrictions on use or disclosure" />
         </Form.Item>
-        {files.length === 1 && (
-          <Form.Item name="title" label="Title" tooltip="Defaults to the file name" preserve={false}>
-            <Input maxLength={300} />
-          </Form.Item>
-        )}
+        <Form.Item name="title" label="Title" tooltip="Defaults to the file name" preserve={false}>
+          <Input maxLength={300} />
+        </Form.Item>
       </Form>
       {hasErrors && !busy && (
         <Alert

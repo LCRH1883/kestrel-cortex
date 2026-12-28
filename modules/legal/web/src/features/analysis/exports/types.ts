@@ -4,6 +4,13 @@
  * it reaches the audience, so it carries only cleared material and never says what was left out.
  */
 
+/** A record a relief or ruling is linked to; note and review are in private exports only. */
+export interface LinkedRow {
+  label: string;
+  note?: string;
+  review?: string;
+}
+
 export type ExportKind = "chronology" | "matrix" | "relationship" | "proof" | "key_events" | "worksheet";
 export type Audience = "private" | "shareable";
 export type ExportFormat = "pdf" | "html" | "svg" | "json" | "zip";
@@ -19,6 +26,25 @@ export interface ExportRequest {
   date_to?: string;
   binder_edition_id?: number | null; // must be a FROZEN edition of this proceeding
   formats?: ExportFormat[]; // default all applicable
+}
+
+/** A passage the export would cite, to open in the reader. */
+export interface CheckedPassage {
+  anchor: number;
+  label: string;
+  title: string;
+  version: number;
+  page: number | null;
+  where: string; // "p. 5", "messages 1–2"
+}
+
+/** What an export of this request would hold and leave out, for the app only. Nothing is stored. */
+export interface ExportCheckResult {
+  included: { unit: "event" | "proposition" | "step" | "argument"; count: number; sources: number };
+  left_out: number;
+  left_out_rows: { what: string; label: string; title: string; url: string }[]; // the first 200
+  no_paper_place: CheckedPassage[];
+  to_check: CheckedPassage[];
 }
 
 export interface ExportSummary {
@@ -55,6 +81,7 @@ export interface SourceRef {
   version: number;
   page_start: number | null;
   page_end: number | null;
+  locator_label?: string; // frozen place that is not a page: chat messages, transcript lines
   quote: string; // ≤ 600 chars; "" for region anchors (description used instead)
   paper: { edition: string; volume: string; tab: string; leaf: string }[]; // in the chosen edition only
   paper_missing: boolean; // true = "No binder placement in this edition"
@@ -128,6 +155,19 @@ export interface SnapshotData {
       authorities: string[];
       prompts: string[]; // review prompts (private audience only)
     }[];
+    /** Absent in exports frozen before relief and rulings were on the map. */
+    relief?: {
+      local_id: string;
+      wording: string;
+      kind_label: string;
+      amount: string;
+      claims: string[];
+      legal: LinkedRow[];
+      factual: LinkedRow[];
+      calculation?: string; // private audience only
+      status?: string; // private audience only
+    }[];
+    rulings?: { kind_label: string; text: string; where: string; scope: string; context: string; links: LinkedRow[] }[];
     key: { term: string; meaning: string }[];
   };
   key_events?: { rows: { date_label: string; description: string; priority: string; explanation: string; indicators: string }[] };

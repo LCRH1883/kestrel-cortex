@@ -1,0 +1,9 @@
+parties
+Bea Halewren | Halewren | plaintiff
+Riven Stonell | Stonell | defendant
+page
+1. In the proposed order the plaintiff asked for a declaration of ownership and a direction for delivery of the rugs.
+2. Her draft stated that Riven Stonell shall deliver the rugs by 19 September 2026.
+3. The draft is rejected in its entirety.
+4. The claim is discontinued by consent. There is liberty to apply in respect of costs.
+expect

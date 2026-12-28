@@ -1,94 +1,5 @@
-// Same-origin (or configurable base) JSON client. Django session cookie + CSRF header.
-
-import { friendlyMessage, isTransient, RECONNECTING, reportDown, reportUp } from "./connection.ts";
-
-export { isTransient } from "./connection.ts";
-
-
-let apiBaseOverride: string | undefined;
-
-function normalizeApiBase(raw: string | undefined | null): string {
-  const trimmed = (raw ?? "").trim();
-  if (!trimmed || trimmed === "/") return "";
-  return trimmed.replace(/\/+$/, "");
-}
-
-export function getApiBase(): string {
-  if (apiBaseOverride !== undefined) return apiBaseOverride;
-  const globalBase = (globalThis as { __CASEORG_API_BASE__?: string }).__CASEORG_API_BASE__;
-  return normalizeApiBase(globalBase);
-}
-
-export function setApiBase(base: string): void {
-  apiBaseOverride = normalizeApiBase(base);
-}
-
-/** Build an API URL from a relative path (with or without leading `/` or `/api/`). */
-export function apiUrl(path: string): string {
-  let clean = path.replace(/^\/+/, "");
-  if (clean === "api") {
-    clean = "";
-  } else if (clean.startsWith("api/")) {
-    clean = clean.slice(4).replace(/^\/+/, "");
-  }
-  const base = getApiBase();
-  return clean ? `${base}/api/${clean}` : `${base}/api`;
-}
-
-export class ApiError extends Error {
-  status: number;
-  /** The parsed JSON error body, when there was one (e.g. a 409 with `existing_id`). */
-  data?: Record<string, unknown>;
-
-  constructor(status: number, message: string, data?: Record<string, unknown>) {
-    super(message);
-    this.status = status;
-    this.data = data;
-  }
-}
-
-function csrfToken(): string {
-  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : "";
-}
-
-export function apiDelete(path: string): Promise<void> {
-  return api<void>(path, { method: "DELETE" });
-}
-
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const method = (init.method ?? "GET").toUpperCase();
-  const headers = new Headers(init.headers);
-  headers.set("Accept", "application/json");
-  if (method !== "GET" && method !== "HEAD") {
-    headers.set("X-CSRFToken", csrfToken());
-    if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  }
-  let res: Response;
-  try {
-    res = await fetch(apiUrl(path), { ...init, headers, credentials: "same-origin" });
-  } catch (err) {
-    if (init.signal?.aborted) throw err;
-    // No answer at all: the app's server is restarting (the desktop app restarts it by itself).
-    reportDown();
-    throw new ApiError(0, RECONNECTING, { code: "unreachable" });
-  }
-  if (!res.ok) {
-    let data: Record<string, unknown> | undefined;
-    try {
-      data = await res.json();
-    } catch {
-      /* non-JSON error body: never shown */
-    }
-    if (isTransient(res.status, data)) reportDown();
-    else reportUp();
-    throw new ApiError(res.status, friendlyMessage(res.status, data, res.statusText), data);
-  }
-  reportUp();
-  // 204 No Content (e.g. a DELETE) has no body to read.
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
-}
+import { apiUrl } from "./http.ts";
+export * from "./http.ts";
 
 // ---- Types mirroring server/cases/api.py ----
 
@@ -125,18 +36,25 @@ export interface Proceeding {
   is_synthetic: boolean;
   parties: ProceedingParty[];
   claim_count: number;
+  /** Stage on the All cases board; null = no stage. */
+  stage?: number | null;
+  stage_name?: string;
 }
 
 export interface ClaimRow {
   id: number;
   local_id: string;
   title: string;
-  status: "open" | "agreed" | "withdrawn" | "decided";
+  status: "open" | "agreed" | "withdrawn" | "struck" | "decided";
   /** The lead party bringing the claim; empty when the claim is brought by a group or nobody yet. */
   advanced_by: ProceedingParty | null;
   positions: { party_id: number; party: string; stance: Stance }[];
   pleaded_at: string | null;
   evidence: { supports: number; contradicts: number; context: number };
+  /** Place in the case's claim order (sets report order). */
+  order?: number;
+  /** Chronology events linked to the claim. */
+  event_count?: number;
 }
 
 export interface ParagraphRef {
@@ -206,6 +124,8 @@ export interface ClaimSides {
 
 export interface HealthCheck {
   ok: boolean;
+  /** "not_checked": the app could not or does not look, so it is neither fine nor a problem. */
+  status?: string;
   detail: string;
   /** External programs: a missing optional tool only switches its feature off (OCR, Word → PDF). */
   optional?: boolean;
@@ -239,6 +159,8 @@ export interface Session {
   authenticated: boolean;
   username?: string;
   needs_setup?: boolean;
+  /** When this sign-in ends by itself; null when it does not (desktop app). */
+  limits?: { idle_seconds: number | null; ends_in: number } | null;
 }
 
 // ---- Evidence (server/documents/api.py) ----
@@ -266,6 +188,8 @@ export interface RunSummary {
 export interface VersionSummary {
   number: number;
   kind: string;
+  /** Reading format for verified files stored under a shared kind, e.g. ODS. */
+  reader_kind?: string;
   original_name: string;
   size: number;
   sha256: string;
@@ -280,11 +204,20 @@ export interface VersionSummary {
 /** Passages found in a replacement file moved onto it; the rest stay on their earlier version, flagged. */
 export interface PassageCarry {
   moved: number;
-  left: { anchor_id: number; version: number; page: number | null; status: "not_found" | "region"; quote: string }[];
+  left: { anchor_id: number; version: number; page: number | null; status: "not_found" | "region" | "several" | "found"; quote: string; words?: string }[];
 }
 
 export type EvidenceRelationship =
   | "related" | "supports" | "supported_by" | "contradicts" | "attachment" | "has_attachment" | "duplicate";
+
+export interface EvidenceOrigin {
+  case_code: string;
+  case_label: string;
+  item_label: string;
+  version: number | null;
+  sha256: string;
+  case_exists: boolean;
+}
 
 export interface EvidenceRow {
   label: string;
@@ -309,6 +242,46 @@ export interface EvidenceRow {
   created_at: string;
   /** Review badges for this proceeding (privilege, restriction, family hold). */
   flags?: ReviewFlag[];
+  /** Document date, type, author and folder (CF3); emails and chats read theirs from the message. */
+  details?: EvidenceDetailsSummary;
+  /** Events in this case's chronology that cite the item. */
+  events?: number;
+  /** Court exhibit number, when a hearing gave the item one (added by the legal module). */
+  exhibit?: string;
+  /** A physical item held with no file. */
+  placeholder?: boolean;
+  /** The date the user gave the item itself (Details shows the effective date in `details`). */
+  document_date?: string | null;
+  /** The upload (import batch) the item's first copy came in with, for the Files view tabs. */
+  upload?: EvidenceUpload | null;
+  /** Non-blocking provenance when this item was copied from another case. */
+  origin?: EvidenceOrigin | null;
+}
+
+export interface EvidenceUpload {
+  id: number;
+  created_at: string;
+  source_type: string;
+}
+
+/** Evidence › Files tab counts for one privilege side (server: review/list_views.py). */
+export interface EvidenceViewCounts {
+  view: "court" | "privileged" | "all";
+  total: number;
+  unreviewed: number;
+  part_read: number;
+  undated: number;
+  /** Newest first. */
+  uploads: (EvidenceUpload & { count: number })[];
+}
+
+export interface EvidenceDetailsSummary {
+  document_date: string | null;
+  date_precision: "day" | "month" | "year";
+  document_type: string;
+  author: string;
+  document_number: string;
+  source_folder: string;
 }
 
 export interface ReviewFlag {
@@ -326,15 +299,28 @@ export interface EvidenceDetail {
   /** "" = evidence; "court_documents" / "correspondence" = not evidence (own numbers). */
   area?: string;
   /** An evidence copy of a court document or letter: where it came from. */
+  attachment_origins?: { parent: string; version: number; child_version: number; occurrence: number | null; locator?: string }[];
   copied_from?: { label: string; version: number | null } | null;
   /** Evidence copies made from this court document or letter. */
   evidence_copies?: string[];
+  /** Other items in this case holding the same bytes, recorded separately (as the import reports it). */
+  duplicate_of?: string[];
   /** Numbers the item had before (EV- before it became CD-). */
+  /** A physical item held with no file: nothing to open or download. */
+  placeholder?: boolean;
   old_labels?: string[];
+  /** Non-blocking provenance when this item was copied from another case. */
+  origin?: EvidenceOrigin | null;
   flags?: ReviewFlag[];
   versions: VersionSummary[];
+  filing_record?: {
+    placement: string | null;
+    reviews?: { id: number; at: string; actor_label: string; relevance: string }[];
+    events: { id: number; action: "evidence.moved" | "evidence.placed"; at: string; actor_label: string }[];
+  };
   acquisitions: {
     id: number;
+    recorded_by?: string | null;
     original_filename: string;
     method: string;
     received_from: string;
@@ -348,6 +334,7 @@ export interface EvidenceDetail {
       status: string;
       basis: string;
       latest_change: GrantChange | null;
+      history?: Omit<GrantChange, "reason">[];
     }[];
   }[];
 }
@@ -376,8 +363,23 @@ export interface GrantRevokeResult {
   kept: KeptUse[];
 }
 
+export interface MaildirReport {
+  imported: { path: string; label: string }[];
+  skipped: { path: string; reason: string }[];
+  failed: { path: string; reason: string }[];
+}
+
 export interface ImportResponse {
+  maildir?: MaildirReport;
+  /** "" when a ZIP archive imported no new file. */
   label: string;
+  /** A ZIP archive: what each file in it became. */
+  archive?: {
+    imported: { path: string; label: string; title: string; folder: string; area: string; replayed: boolean }[];
+    duplicates: { path: string; labels: string[] }[];
+    skipped: { path: string; reason: string }[];
+    folders: string[];
+  };
   title: string;
   version: VersionSummary;
   acquisition_id: number;

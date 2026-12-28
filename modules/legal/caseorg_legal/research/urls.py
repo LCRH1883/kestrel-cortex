@@ -10,6 +10,7 @@ urlpatterns = [
     path("proceedings/<slug:code>/research/search", api.search),
     path("proceedings/<slug:code>/research/document", api.document),
     path("proceedings/<slug:code>/research/save", api.save),
+    path("proceedings/<slug:code>/research/authorities/<int:authority_id>/copy", api.decision_copy_view),
     path("proceedings/<slug:code>/research/proposals", api.proposal_list),
     path("proceedings/<slug:code>/research/proposals/count", api.proposal_count),
     path("proceedings/<slug:code>/research/proposals/<int:proposal_id>/accept", api.proposal_accept),

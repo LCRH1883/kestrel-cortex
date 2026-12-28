@@ -90,12 +90,12 @@ def test_details_can_be_added_later(api):
     code = api.post("/api/proceedings", {"label": "Acme dispute"}, format="json").json()["code"]
     res = api.patch(
         f"/api/proceedings/{code}",
-        {"court": COURT, "registry": "Vancouver", "court_file_number": "S-000001", "notes": "Started from emails"},
+        {"court": COURT, "registry": "Vancouver", "court_file_number": "S-258101", "notes": "Started from emails"},
         format="json",
     )
     assert res.status_code == 200, res.json()
     body = res.json()
-    assert body["court_file_number"] == "S-000001" and body["notes"] == "Started from emails"
+    assert body["court_file_number"] == "S-258101" and body["notes"] == "Started from emails"
 
 
 def test_parties_before_filing_are_proposed_and_title_follows_them(api):

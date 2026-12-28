@@ -10,7 +10,7 @@ export function GrantChangeLine({ change }: { change: GrantChange | null }) {
   if (!change) return null;
   const what = change.to_status === "revoked" ? "Revoked" : change.from_status === "revoked" ? "Approved again" : "Approved";
   return (
-    <div className="muted" style={{ fontSize: 12 }}>
+    <div className="note">
       {what} <span className="num">{shortDate(change.changed_at)}</span>: {change.reason}
     </div>
   );
@@ -38,6 +38,7 @@ export function RevokeGrantButton({ code, label, grantId, onRemoved }: {
       setOpen(false);
       setReason("");
       void resetChatAccess(qc, code);
+      void qc.resetQueries({ queryKey: ["attachment-repair", code] });
       void qc.invalidateQueries({ queryKey: ["evidence-linked-cases"], refetchType: "none" });
       if (res.still_in_case) {
         // The case may retain the item through a different copy or an earlier version.

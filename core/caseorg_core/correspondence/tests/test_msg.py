@@ -51,7 +51,7 @@ def test_msg_native_kept_and_parsed_into_shared_structures(user):
     assert version.blob.path.read_bytes() == data
     assert msg.parse_status == "parsed"
     assert "NoTransportHeaders" in {d["defect"] for d in msg.defects}  # recorded honestly
-    assert msg.parser_version.startswith("msg-v1/extract-msg")
+    assert msg.parser_version.startswith("msg-v3/extract-msg")
     assert msg.message_id == "outlook-1@harbour-envelope.example.invalid"
     corr = msg.correspondence
     assert corr.subject == "Outlook: drainage detail"

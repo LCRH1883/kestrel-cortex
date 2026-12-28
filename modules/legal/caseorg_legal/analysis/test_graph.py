@@ -91,6 +91,8 @@ def g(db):
                                     created_by=user)
     northgate = Party.objects.create(name="Northgate Construction Ltd", kind="organization", short_name="Northgate")
     EventRole.objects.create(event=e5, party=northgate, role="actor")
+    ProceedingParty.objects.create(proceeding=g1, party=northgate, role="defendant", side="opposing")
+    ProceedingParty.objects.create(proceeding=g2, party=northgate, role="plaintiff", side="ours")
     rel = EventRelation.objects.create(from_event=e5, to_event=e6, kind="causes", proponent=northgate,
                                        explanation="Sealed-basis causal note", created_by=user)
     RelationSource.objects.create(relation=rel, anchor=bridge, created_by=user)
@@ -150,6 +152,9 @@ def test_incident_to_incident_shared_source_path_across_cases(g):
     assert p["cases"] == ["G1", "G2"] and p["common_cases"] == []
     nodes = {n["id"]: n for n in out["nodes"]}
     assert nodes[shared]["cases"] == ["G1", "G2"] and nodes[shared]["href"].startswith("/c/G1/read/EV-S1?v=1&page=5")
+    assert nodes[shared]["evidence_type"] == "application/pdf"
+    dated = nodes[f"event:{g['e1'].id}"]
+    assert (dated["date_start"], dated["date_precision"]) == ("2024-03-12", "day")
     assert nodes[f"incident:{g['inc1'].id}"]["root"] is True
     assert {e["id"] for e in out["edges"]} == {h["edge"] for h in p["hops"]}
     # Neither proceeding alone has the path.
@@ -202,7 +207,7 @@ def test_hidden_rows_never_count_toward_truncation(g, django_assert_max_num_quer
     assert out["truncated"] is False and "G1-only" not in json.dumps(out)
     # The same rows visible in G1 (an incident of G1) do hit the node cap: closest first, truncated.
     inc = _incident(user, g1, "INC-9", "Large", hidden)
-    with django_assert_max_num_queries(40):  # bulk loads: does not grow with the number of rows
+    with django_assert_max_num_queries(42):  # bulk loads: does not grow with the number of rows
         out = graph(g["client"], "G1", f"root=incident:{inc.id}&compare=G2")
     assert len(out["nodes"]) == 200 and out["truncated"] is True
     assert out["nodes"][0]["id"] == f"incident:{inc.id}" and out["limits"] == {"nodes": 200, "edges": 500, "depth": 3}
@@ -262,6 +267,14 @@ def test_strict_versus_union_tags(g):
     assert {n["id"]: n for n in both["nodes"]}[f"event:{g['e5'].id}"]["cases"] == ["G1", "G2"]
     # The causal relation is eligible in G1 only, so it is tagged G1.
     assert next(e for e in both["edges"] if e["id"] == f"rel:{g['rel'].id}")["cases"] == ["G1"]
+
+
+def test_graph_party_sides_follow_comparison_scope(g):
+    root = f"party:{g['party'].id}"
+    for query, expected in (("", ["opposing"]), ("&compare=G2", ["opposing", "ours"]),
+                            ("&compare=G2&mode=strict", ["opposing"])):
+        payload = graph(g["client"], "G1", f"root={root}{query}")
+        assert next(n for n in payload["nodes"] if n["id"] == root)["party_sides"] == expected
 
 
 def test_use_interpretation_only_for_its_own_proceeding(g):

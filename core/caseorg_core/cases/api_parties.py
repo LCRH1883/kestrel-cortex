@@ -17,6 +17,7 @@ from .api import (
     _validate_party_payload,
 )
 from .models import Party, Proceeding, ProceedingParty
+from .roles import counted
 
 EDITABLE_STATUSES = {
     ProceedingParty.Status.PROPOSED,
@@ -71,7 +72,7 @@ def proceeding_parties(request: Request, code: str) -> Response:
     the candidates, unless create_new is true."""
     proceeding = get_object_or_404(Proceeding, code=code)
     if request.method == "GET":
-        rows = (proceeding.parties.select_related("party").exclude(role__in=party_services.NOT_A_PARTY_ROLES)
+        rows = (counted(proceeding.parties.select_related("party").exclude(role__in=party_services.NOT_A_PARTY_ROLES))
                 .order_by("role", "order", "party__name"))
         return Response([party_payload(pp) for pp in rows])
 

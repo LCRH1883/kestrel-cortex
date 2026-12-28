@@ -1,0 +1,160 @@
+# doc en marina
+Harbour office — spring berth reconciliation
+Reason for the review
+This record concerns the move from the visitor dock to a permanent berth. The boat number on the booking sheet identifies the berth application. It is independent of the number painted on the hull. All amounts in the accounts section are in the original currency.
+On 13 March 2025 the office received the application. The clerk filed the application on 14 March 2025.|date:13 March 2025|date:14 March 2025
+The signature at the foot of the form is difficult to read. Please refer questions about the mark in the margin to the harbour office.
+When asked about the berth allocation, the supervisor stated that the pontoon was closed.|alleged:the supervisor stated
+The operator denied receiving the notice.|denied:denied receiving the notice
+I did not sign the contract.|denied:did not sign the contract
+Payment and access
+The account has separate entries for electricity and water. The line called winter storage refers to space on shore and is outside the scope of this report. The name on a receipt is not necessarily the name on the application.
+Invoice record. The office charged CAD 248.60 for electricity.|amount:CAD 248.60
+We paid USD 55 for storage.|amount:USD 55
+When questioned about the deposit, Robin said that the balance was unpaid.|alleged:Robin said
+On 20 March 2025 the manager sent the receipt.|date:20 March 2025
+The entry code for the gate is confidential. Please do not include the code in any response. Is a new access form required for a change of berth?
+If the harbour reopens, we might move the boat.|hypothetical:If the harbour reopens
+I undertake to return the gate keys by 8 April 2025.|promise:undertake to return the gate keys|deadline:8 April 2025
+The plans in the appendix are for reference. The red line marks the edge of the pontoon, and the shaded area is a walkway. Direct questions about this account to the membership desk.
+Harbour office — end of record
+
+# doc ko library
+지역 도서관 순회 대출 기록
+자료의 범위
+이 문서는 이동 도서관의 봄철 도서 대출과 반납에 관한 기록입니다. 작은 도서관과 중앙 자료실의 번호 체계는 서로 다릅니다. 책등의 숫자는 회원 번호가 아닙니다.
+담당자는 2025년 3월 7일에 도서를 보냈습니다.|date:2025년 3월 7일
+3월 12일에 자료실로 도서를 돌려줬습니다.|date:3월 12일
+사서는 상자가 열려 있었다고 진술했습니다.|alleged:사서
+저는 포장지를 버리지 않았습니다.|denied:포장지를 버리지 않았습니다
+회원 카드의 원본은 본인 확인용입니다. 이 문서에 카드 번호를 기재할 필요는 없습니다. 이동 도서관의 운행 시간은 정류장마다 다릅니다.
+운송 및 비용 내역
+3월 13일에 본관으로 명단을 보냈어요.|date:3월 13일
+운송비로 6만 원을 냈습니다.|amount:6만 원
+운송업체는 2만원을 반환했습니다.|amount:2만원
+직원은 명단을 받았다고 말했습니다.|alleged:직원
+도서관의 운영 일정표에서 회색 칸은 휴관일입니다. 다음 달 운영 여부는 별도 안내 사항입니다. 이용자의 이름은 공개용 자료에서 제외됩니다.
+허가가 나면, 다음 달에 행사를 진행할 수도 있습니다.|hypothetical:허가가 나면
+현주는 3월 15일에 3월 20일까지 확인서를 제출하겠다고 약속했습니다.|promise:확인서를 제출하겠다고 약속했습니다|deadline:3월 20일
+관련 문의는 이동 도서관 담당자에게 부탁드립니다. 이 기록은 도서의 손상 원인에 대한 판정서가 아닙니다.
+별첨 목록 — 순회 일정표, 도서 분류표
+
+# doc en museum
+Exhibition packing incident — registrar's file
+Loan and movement history
+This memorandum covers two display cases on temporary loan from a regional collection. The cases contain separate groups of catalogues. A green tag identifies a travelling case and a white tag identifies a stand. The numbers on the tags do not indicate the value of the items.
+The first case arrived on 4 June 2025. The second case arrived on 6 June 2025.|date:4 June 2025|date:6 June 2025
+The intake sheet lists the catalogues in shelf order. The number beside each title is the catalogue number. The column at the right is reserved for the registrar.
+When asked about the packing list, the registrar said that the signature was missing.|alleged:the registrar said
+The assistant denied signing the form.|denied:denied signing the form
+The driver stated that the latch was broken.|alleged:The driver stated
+Inspection and return arrangements
+The two photographs in this file show different sides of the same case. The wall in the background is the north wall of the loading room. Please refer to the drawing for the position of the latch.
+The conservator inspected the frame on 7 June 2025.|date:7 June 2025
+The museum paid €128 for packing.|amount:€128
+On 9 June 2025 the carrier collected the stand. The registrar signed the receipt on 10 June 2025.|date:9 June 2025|date:10 June 2025
+The crate numbers are for reference only. The cost of transport is separate from the insurance estimate, and the estimate is not a demand for payment.
+When asked about the insurance, Taylor confirmed that the policy was active.|alleged:Taylor confirmed
+If the frame is stable, we might release the remaining case.|hypothetical:If the frame is stable
+We promise to send the inspection report by Monday.|promise:promise to send the inspection report|deadline:Monday
+Please keep this record with the loan agreement. Future enquiries about the inspection should be directed to the registrar, with the travelling case number on the subject line.
+
+# chat en catering
+Hi, is now a good time to talk about the dinner?
+Yes, go ahead.
+Can we start with the booking?
+Sure.
+When did you reserve the hall?
+I booked the hall on 5 July 2025.|date:5 July 2025
+Was there a deposit?
+I paid CAD 350 to Morgan.|amount:CAD 350
+Did the hall send a receipt?
+I never received the receipt.|denied:never received the receipt
+Could you ask about it this afternoon?
+I promise to forward the receipt by Friday.|promise:promise to forward the receipt|deadline:Friday
+Good morning!
+Morning.
+Any word on the hall?
+When asked about the kitchen, the manager said that the oven was broken.|alleged:the manager said
+Is there a backup?
+A portable oven, possibly.
+What about the cold storage?
+The chef confirmed that the fridge was working.|alleged:The chef confirmed
+Thanks.
+Did you pay for the rental separately?
+We paid £45 for equipment.|amount:£45
+Understood.
+Can we check the delivery details now?
+Yes.
+Which entrance?
+The one facing the car park.
+Do the drivers know?
+The driver denied receiving the instructions.|denied:denied receiving the instructions
+What time is best for a call?
+After lunch, please.
+Did you see the updated order?
+I did not get the documents.|denied:did not get the documents
+If the road closes, we might use the rear entrance.|hypothetical:If the road closes
+Thank you.
+Do you have a final amount for the flowers?
+Invoice entry. The florist charged EUR 93.50 for flowers.|amount:EUR 93.50
+Does that include the vases?
+Just the flowers.
+And the linen?
+We sent €32 to Robin.|amount:€32
+Please send me the list of suppliers.
+I undertake to send the list by Tuesday.|promise:undertake to send the list|deadline:Tuesday
+Do you need anything else?
+No, thanks.
+Great, have a good weekend.
+You too!
+
+# chat ko bicycles
+안녕하세요. 자전거 대여 건으로 문의드려요.
+네, 안녕하세요.
+예약 번호가 필요할까요?
+이름만 알려 주세요.
+언제 자전거를 받으셨나요?
+5월 3일에 자전거를 받았어요.|date:5월 3일
+종류는요?
+산악용이에요.
+헬멧도 포함인가요?
+저는 헬멧을 받지 않았어요.|denied:헬멧을 받지 않았어요
+알겠습니다.
+감사합니다.
+보증금 내역을 확인해도 될까요?
+네.
+얼마를 내셨어요?
+제가 15만원을 보냈어요.|amount:15만원
+결제 수단은요?
+계좌 이체요.
+이용료는 따로죠?
+네, 이용료로 3만 원을 냈습니다.|amount:3만 원
+영수증도 있으세요?
+직원은 영수증을 보냈다고 했어요.|alleged:직원
+수신 주소는요?
+회사 메일이요.
+반납은 언제 하셨나요?
+5월 7일에 매장으로 자전거를 돌려줬어요.|date:5월 7일
+어느 지점인가요?
+역 앞 지점입니다.
+당시 상태를 설명해 주실래요?
+정비사는 체인이 끊어져 있었다고 말했어요.|alleged:정비사
+브레이크는요?
+저는 브레이크를 만지지 않았어요.|denied:브레이크를 만지지 않았어요
+사진은 어디 있나요?
+5월 8일에 본사로 사진을 보냈어요.|date:5월 8일
+고맙습니다.
+네.
+환불 일정이 궁금해요.
+승인이 나면, 이번 주에 보증금을 지급할 수도 있어요.|hypothetical:승인이 나면
+비용 공제도 있나요?
+아직 미정입니다.
+정산 내역을 서면으로 받을 수 있을까요?
+점장은 5월 9일에 5월 16일까지 내역서를 보내겠다고 약속했어요.|promise:내역서를 보내겠다고 약속했어요|deadline:5월 16일
+일부 금액은 이미 들어왔나요?
+업체는 5만 원을 반환했어요.|amount:5만 원
+나중에 다시 연락해도 될까요?
+물론이죠.
+도움 감사합니다.
+좋은 하루 보내세요.

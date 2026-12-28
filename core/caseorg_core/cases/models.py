@@ -8,6 +8,8 @@ Pleading versions are immutable once filed: an amendment is a new version that
 so a link to an earlier filed paragraph keeps opening the exact text.
 """
 
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -30,6 +32,12 @@ class Proceeding(models.Model):
     code = models.SlugField(
         max_length=20, unique=True, help_text="Short URL code, e.g. C1; generated from the label when not given"
     )
+    # Also the Matter primary key. Migration 0013 maintains the database FK while older
+    # apps and sync peers continue reading and writing this UUID as an ordinary field.
+    storage_key = models.UUIDField(
+        default=uuid.uuid4, editable=False, unique=True,
+        help_text="Immutable vault directory key for this case's evidence storage",
+    )
     court_file_number = models.CharField(max_length=60, blank=True)
     court = models.CharField(max_length=120, blank=True)
     registry = models.CharField(max_length=60, blank=True)
@@ -49,6 +57,10 @@ class Proceeding(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     trash_reason = models.TextField(blank=True, default="", db_default="")
+    # Where the case is on the All cases board (empty = no stage). Changes go to the activity log (``cases.stages``).
+    stage = models.ForeignKey(
+        "cases.CaseStage", null=True, blank=True, on_delete=models.SET_NULL, related_name="cases"
+    )
 
     # ``objects`` (the default manager, so get_object_or_404 too) leaves trashed cases out; ``all_objects`` sees them.
     # Following a foreign key to a case uses Django's plain base manager, so it still reaches a trashed case.
@@ -232,7 +244,11 @@ class ClaimIssue(models.Model):
         OPEN = "open", "Open"
         AGREED = "agreed", "Agreed / admitted"
         WITHDRAWN = "withdrawn", "Withdrawn"
+        STRUCK = "struck", "Struck out"  # taken out by an amendment; kept so it can still be referred to
         DECIDED = "decided", "Decided"
+
+    # No longer advanced: left out of automatic suggestions and of what an amendment still has to place.
+    NOT_ADVANCED = frozenset({"withdrawn", "struck"})
 
     proceeding = models.ForeignKey(Proceeding, on_delete=models.PROTECT, related_name="claims")
     local_id = models.CharField(max_length=20, help_text="Stable ID within the proceeding, e.g. A12")
@@ -325,3 +341,6 @@ from .party_models import (  # noqa: E402,F401
 from .link_models import ProceedingLink  # noqa: E402,F401
 from .merge_models import PartyMerge, merged_ids, merged_into  # noqa: E402,F401
 from .name_rejection_models import NameRejection, NameRejectionWithdrawal  # noqa: E402,F401
+from .thing_models import EventThing, ProceedingThing, Thing, ThingMerge, merged_thing_ids  # noqa: E402,F401
+from .stage_models import CaseStage  # noqa: E402,F401
+from .membership_models import Membership  # noqa: E402,F401

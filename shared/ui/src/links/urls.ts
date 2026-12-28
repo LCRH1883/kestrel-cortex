@@ -42,11 +42,15 @@ export const registerEvidenceUrl = (code: string, evidenceLabel: string, fromCor
 
 /** The evidence register with the item's details open. */
 export const evidenceUrl = (code: string, label: string) => `/c/${code}/evidence/${enc(label)}`;
-export const claimUrl = (code: string, localId: string) => `/c/${code}/claims/${enc(localId)}`;
+export const evidenceEmailUrl = (code: string, label?: string) =>
+  `/c/${enc(code)}/evidence-emails${label ? "/" + enc(label) : ""}`;
+/** An allegation; with `position` or `use`, that party's position or that linked passage is pointed out. */
+export const claimUrl = (code: string, localId: string, at: { position?: number | string; use?: number | string } = {}) =>
+  `/c/${code}/claims/${enc(localId)}${qs({ position: at.position, use: at.use })}`;
 export const propositionUrl = (code: string, localId: string) => `/c/${code}/analysis/matrix${qs({ proposition: localId })}`;
 export const draftUrl = (code: string, id: number | string) => `/c/${code}/drafts/${id}`;
 export const taskUrl = (code: string, id: number | string) => `/c/${code}/tasks${qs({ id })}`;
-/** An authority in Arguments & law; with `pin`, one of its pinpoints (paragraph/page) is opened too. */
+/** An authority in Law; with `pin`, one of its pinpoints (paragraph/page) is opened too. */
 export const authorityUrl = (code: string, id: number | string, pin?: number | string | null) =>
   `/c/${code}/authorities${qs({ id, pin })}`;
 export const argumentUrl = (code: string, id: number | string) => `/c/${code}/authorities${qs({ tab: "arguments", arg: id })}`;
@@ -114,8 +118,10 @@ export const binderLocationUrl = (code: string, loc: Parameters<typeof binderLoc
 
 /** The case chronology with one event selected. */
 export const chronologyEventUrl = (code: string, eventId: number | string) => `/c/${code}/chronology${qs({ event: eventId })}`;
-/** The court process timeline lane of Chronology. */
-export const courtTimelineUrl = (code: string) => `/c/${code}/chronology?lane=court`;
+/** Court case → Court timeline: the court process (the old Chronology ?lane=court address redirects here). */
+/** Court case → Court timeline; with `date`, the court calendar opens on that court date. */
+export const courtTimelineUrl = (code: string, at: { date?: number | string } = {}) =>
+  `/c/${code}/court-timeline${qs({ date: at.date })}`;
 /** The relationship map of a proceeding. */
 export const analysisMapUrl = (code: string) => `/c/${code}/analysis/map`;
 /** Federal legislation: the reader at one section (or an instrument's contents, or a search). */

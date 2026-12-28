@@ -1,0 +1,59 @@
+parties
+Vashti Pemberton-Lowe | Pemberton-Lowe | plaintiff
+Coldwater Assurance plc | Coldwater | defendant
+Jarrow Structural LLP | Jarrow | third_party
+page
+IN THE HIGH COURT OF JUSTICE
+BUSINESS AND PROPERTY COURTS OF ENGLAND AND WALES
+TECHNOLOGY AND CONSTRUCTION COURT (KBD)
+
+Claim No. HT-2027-000918
+
+Before Mrs Justice Eversholt
+19 November 2027
+
+VASHTI PEMBERTON-LOWE Claimant
+COLDWATER ASSURANCE PLC Defendant
+JARROW STRUCTURAL LLP Third Party
+
+ORDER FOLLOWING CASE MANAGEMENT CONFERENCE
+
+IT IS ORDERED THAT:
+
+Disclosure
+
+1. The Claimant and the Defendant shall give Extended Disclosure in accordance with the Disclosure Review Document by 4pm on 28 January 2028.
+
+2. The Third Party shall give disclosure of its site diaries by 4pm on 11 February 2028.
+
+Experts
+
+3. Permission to each party to rely on the evidence of one structural engineer.
+
+4. The experts shall meet without prejudice by 28 April 2028 and shall file a joint statement by 19 May 2028.
+
+Amendment
+
+5. The Defendant has permission to amend its Defence in the form of the draft. The Defendant shall file and serve the amended Defence by 4pm on 3 December 2027.
+
+6. The Claimant may file an amended Reply by 4pm on 17 December 2027 if she wishes.
+
+page
+Trial
+
+7. The trial shall take place between 2 October 2028 and 27 October 2028, with a time estimate of eight days.
+
+8. The Third Party's solicitors shall prepare the trial bundle.
+
+9. In paragraph 14 of the order of Master Pinfold dated 9 July 2027 the words "the Claimant shall pay" are corrected to read "the Defendant shall pay".
+page
+10. The parties shall inform the court immediately if the claim settles.
+
+11. Costs in the case.
+expect
+1 | 2028-01-28 | -
+2 | 2028-02-11 | Jarrow Structural LLP
+4 | ? | -
+5 | 2027-12-03 | Coldwater Assurance plc
+8 | - | -
+10 | - | -

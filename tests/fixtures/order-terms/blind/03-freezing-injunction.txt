@@ -1,0 +1,55 @@
+parties
+Harrow Lane Holdings Ltd. | Harrow Lane | plaintiff
+Harrow Lane Homes Ltd. | Homes | defendant
+Silas Penhaligon-Rook | Mr. Rook | defendant
+page
+THE HIGH COURT OF CARRICKMOOR
+COMMERCIAL LIST
+Claim No. HC-2027-000733
+
+HARROW LANE HOLDINGS LTD.                         Claimant
+- and -
+(1) HARROW LANE HOMES LTD.
+(2) SILAS PENHALIGON-ROOK                         Defendants
+
+INJUNCTION PROHIBITING DISPOSAL OF ASSETS
+
+PENAL NOTICE. A person who disobeys this order may be held in contempt of court.
+
+This is an injunction made by Mr Justice Overbury on 6 July 2027 without notice.
+
+1. This order was made at a hearing without notice to the Defendants, who have the
+right to apply to vary or discharge it.
+
+2. The hearing on the return date will take place on 20 July 2027.
+
+3. Until the return date or further order, Harrow Lane Homes Ltd. must not remove from
+Carrickmoor, or in any way dispose of or diminish the value of, any of its assets up
+to the value of 1,400,000 crowns.
+
+4. Mr. Rook must not, until further order, withdraw or transfer any money from the
+account at Tidewell Savings Bank numbered 5520-118.
+
+5. Paragraphs 3 and 4 do not prohibit the Defendants from spending 900 crowns a week
+each on ordinary living or business expenses.
+page
+6. Mr. Rook must, by 13 July 2027:
+(a) inform the Claimant's solicitors in writing of all of his assets exceeding 5,000
+crowns in value; and
+(b) swear and serve an affidavit setting out that information.
+
+7. The Claimant must serve this order and the evidence in support on each Defendant as
+soon as practicable.
+
+8. Tidewell Savings Bank shall upon notice of this order freeze the account described
+in paragraph 4.
+
+9. The costs of this application are reserved to the judge hearing the application on
+the return date.
+expect
+3 | - | Harrow Lane Homes Ltd.
+4 | - | Silas Penhaligon-Rook
+6(a) | 2027-07-13 | Silas Penhaligon-Rook
+6(b) | 2027-07-13 | Silas Penhaligon-Rook
+7 | - | Harrow Lane Holdings Ltd.
+8 | - | -

@@ -20,7 +20,13 @@ export interface PaperPlace {
   passage: boolean;
 }
 
-export type UseWithPaper = EvidenceUse & { paper?: PaperPlace[] };
+export type UseWithPaper = EvidenceUse & {
+  paper?: PaperPlace[];
+  ledger_row?: boolean;
+  /** Other items holding the same file and passage, counted and listed once with this use. */
+  also_received_as?: string[];
+  also_received_note?: string;
+};
 
 export type ArgumentSide = "ours" | "opposing" | "neutral";
 
@@ -57,6 +63,10 @@ export interface RegisterPleaded {
   version_id: number;
   version_number: number;
   is_current: boolean;
+  standing: string;
+  standing_label: string;
+  /** The version in force instead, when the link was made to another one. */
+  in_force: { version_id: number; version_number: number; title: string; filed_on: string | null } | null;
   filed_on: string | null;
   evidence_label: string | null;
   evidence_version: number | null;
@@ -64,6 +74,8 @@ export interface RegisterPleaded {
 
 /** The claim brief with its sections typed. */
 export type LegalBrief = Omit<ClaimBrief, "evidence_uses" | "arguments" | "authorities" | "events"> & {
+  evidence_targets?: { local_id: string; text: string; branch_label?: string }[];
+  evidence_requires_fact?: boolean;
   register_pleaded?: RegisterPleaded[];
   evidence_uses: UseWithPaper[];
   arguments: ArgumentRow[];

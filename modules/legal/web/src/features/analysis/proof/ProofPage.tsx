@@ -1,15 +1,14 @@
-import { ExclamationCircleOutlined, ExpandOutlined, PushpinOutlined, ReloadOutlined, SaveOutlined } from "@ant-design/icons";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Result, Segmented, Skeleton } from "antd";
+import { ExclamationCircleOutlined, PushpinOutlined } from "@caseorg/ui/icons";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, Result, Skeleton } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, type Proceeding } from "@caseorg/api-client/api";
-import { Toolbar } from "@caseorg/ui/shell/parts";
+import { EmptyState } from "@caseorg/ui/shell/parts";
 import { Workspace } from "@caseorg/ui/shell/Workspace";
+import { CanvasButton, CanvasControls } from "@caseorg/ui/shell/CanvasControls";
 import { SourcePane, useSourceParams } from "@caseorg/viewers/SourcePane";
-import { lastKeys, readLast } from "../../lastOpened";
 import "../analysis.css";
-import { ArgdownMenu } from "./argdown/ArgdownMenu";
 import {
   configParams,
   DEPTH_DEFAULT,
@@ -18,19 +17,21 @@ import {
   proofKeys,
   proofSearch,
   readRequest,
-  requestConfig,
-  type LayoutDirection,
   type ProofView,
   type ScopeKind,
 } from "./api";
 import type { LayoutMode } from "./layout";
 import { KIND_WORDS } from "./nodes";
 import { ProofCanvas, type ProofCanvasHandle } from "./ProofCanvas";
+import { ProofHeader, type ProofLook } from "./ProofHeader";
 import { ProofInspector } from "./ProofInspector";
-import { ProofScopePanel, type StepRow } from "./ProofScopePanel";
+import { ProofLegend } from "./ProofReading";
+import { ProofScopeBar, type StepRow } from "./ProofScopeBar";
 import { ProofTable } from "./ProofTable";
 import { useProofMenu } from "./proofMenus";
 import type { ProofNode } from "./types";
+import { useProofStart } from "./useProofStart";
+import { useProofViews } from "./useProofViews";
 import "./proof.css";
 
 type RightTab = "details" | "source";
@@ -38,7 +39,7 @@ type Pos = { x: number; y: number };
 
 /**
  * Proof and argument map.
- * Left: allegation → elements, arguments, reasoning steps; display options; saved proof views.
+ * Header: the claim, map or table, Display (options and saved proof views). Bar: the whole claim or a part of it.
  * Centre: React Flow canvas (ELK layered layout in a web worker) or its table. Right: Details (ProofInspector) | Source.
  * URL: /c/:code/analysis/proof?claim=A12 | argument=<id> | element=<id> | inference=I1 (scope; the most specific wins)
  *      &sel=<node or edge id>&challenges=0&depth=1..6&dir=right&view=<proof view id> (plus ?source=&v=&page=&anchor=).
@@ -50,13 +51,16 @@ export function ProofPage() {
   const [params, setParams] = useSearchParams();
   const source = useSourceParams();
   const qc = useQueryClient();
-  const { message } = AntApp.useApp();
   const req = useMemo(() => readRequest(params), [params]);
   const claim = params.get("claim") ?? undefined;
   const viewId = Number(params.get("view")) || undefined;
   const sel = params.get("sel") ?? null;
+  const form = params.get("form");
+  const actionTarget = form === "rebuttal" ? params.get("inference") : form === "premise" ? sel : null;
+  const action = (form === "rebuttal" || form === "premise") && actionTarget ? { kind: form, target: actionTarget } as const : undefined;
   const [rightTab, setRightTab] = useState<RightTab>(source.label ? "source" : "details");
-  const [display, setDisplay] = useState<"map" | "table">("map");
+  const [display, setDisplay] = useState<ProofLook>("map");
+  const [newStep, setNewStep] = useState(0);
   const [connectRequest, setConnectRequest] = useState<{ source: string; target: string } | null>(null);
   /** Positions pinned on this page (dragged), or null = unpinned here although the view had it pinned. */
   const [pins, setPins] = useState<Record<string, Pos | null>>({});
@@ -84,7 +88,6 @@ export function ProofPage() {
     enabled: ready && !!claim,
     retry: false,
   });
-  const views = useQuery({ queryKey: proofKeys.views(code), queryFn: () => proofApi.views(code), enabled: ready, retry: false });
   // A bare ?view= link: read the view and put its scope in the URL.
   const bareView = useQuery({
     queryKey: proofKeys.view(code, viewId ?? 0),
@@ -129,40 +132,7 @@ export function ProofPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claim, scopeClaim]);
 
-  // Entered with no scope (and no saved view to read): start from the allegation last opened in the claims
-  // workbench, else the first with reasoning steps, else the first. Only once per case, so clearing the scope
-  // later is respected.
-  const settled = useRef<string>(undefined);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    if (req.scope || viewId) settled.current = code;
-    if (settled.current === code || !claims.data?.length) return;
-    settled.current = code;
-    const rows = claims.data;
-    // Applied only if the user has not chosen a scope or view meanwhile (and the page is still open).
-    const pick = (local: string) => {
-      if (!mounted.current) return;
-      setParams((prev) => (readRequest(prev).scope || prev.get("view") ? prev : withClaim(prev, local)), { replace: true });
-    };
-    const last = readLast(lastKeys.claim(code));
-    if (last && rows.some((r) => r.local_id === last)) return pick(last);
-    void (async () => {
-      for (const r of rows.slice(0, 25)) {
-        const found = await qc
-          .fetchQuery({ queryKey: proofKeys.inferences(code, r.local_id), queryFn: () => proofApi.inferences(code, r.local_id) })
-          .catch(() => []);
-        if (found.length) return pick(r.local_id);
-      }
-      pick(rows[0].local_id);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [req.scope, viewId, claims.data, code]);
+  useProofStart({ code, scoped: !!req.scope || !!viewId, claims: claims.data, setParams });
 
   const data = proof.isError ? undefined : proof.data;
   const nodes = useMemo(() => data?.nodes ?? [], [data]);
@@ -187,6 +157,7 @@ export function ProofPage() {
     pinned,
     onSelect: (id) => select(id),
     onUnpin: (id) => setPins((p) => ({ ...p, [id]: null })),
+    onScope: setScope,
     onOpenSource: (s) => openSource(s),
   });
 
@@ -197,13 +168,13 @@ export function ProofPage() {
   }, [sel, nodeMap]);
 
   // Reader keys written in the same URL update as anything else (two setParams in one tick do not compose).
-  const sourceKeys = (s: { label: string; version: number; page: number | null; anchor: number }) => ({
+  const sourceKeys = (s: { label: string; version: number; page: number | null; anchor: number | null }) => ({
     source: s.label,
     v: String(s.version),
     page: String(s.page ?? 1),
-    anchor: String(s.anchor),
+    anchor: s.anchor === null ? undefined : String(s.anchor),
   });
-  function openSource(s: { label: string; version: number; page: number | null; anchor: number }) {
+  function openSource(s: { label: string; version: number; page: number | null; anchor: number | null }) {
     update(sourceKeys(s));
     setRightTab("source");
   }
@@ -232,42 +203,6 @@ export function ProofPage() {
     update(out);
   }
 
-  // ---- saved proof views (presentation only) ----
-  const saveView = useMutation({
-    mutationFn: async (name?: string) => {
-      const config = requestConfig(req);
-      if (!config) throw new Error("Choose an allegation, element, argument or reasoning step first.");
-      const positions = canvas.current?.positions() ?? [];
-      const current = views.data?.find((v) => v.id === viewId);
-      const view =
-        name || !current
-          ? await proofApi.createView(code, name || `${data?.scope.label ?? "Proof map"} · layout`, config)
-          : await proofApi.updateView(code, current.id, { revision: current.revision, config });
-      if (positions.length) await proofApi.savePositions(code, view.id, positions);
-      return view;
-    },
-    onSuccess: (view) => {
-      qc.invalidateQueries({ queryKey: proofKeys.views(code) });
-      qc.invalidateQueries({ queryKey: proofKeys.all(code) });
-      update({ view: String(view.id) });
-      message.success(`Saved the layout in “${view.name}”.`);
-    },
-    onError: (e: Error) =>
-      message.error(e instanceof ApiError && e.status === 409 ? "This view changed elsewhere. Reopen it and try again." : e.message),
-  });
-  const renameView = useMutation({
-    mutationFn: ({ v, name }: { v: ProofView; name: string }) => proofApi.updateView(code, v.id, { revision: v.revision, name }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: proofKeys.views(code) }),
-    onError: (e: Error) => message.error(e.message),
-  });
-  const deleteView = useMutation({
-    mutationFn: (v: ProofView) => proofApi.deleteView(code, v.id),
-    onSuccess: (_r, v) => {
-      qc.invalidateQueries({ queryKey: proofKeys.views(code) });
-      if (v.id === viewId) update({ view: undefined });
-    },
-    onError: (e: Error) => message.error(e.message),
-  });
   /** A view whose allegation or step scope was stored by database id (older rows): use the local id the URL takes. */
   function normalise(c: ProofView["config"]): ProofView["config"] {
     const id = c.scope.id;
@@ -289,11 +224,17 @@ export function ProofPage() {
     update({ ...configParams(c), ...(c.scope.kind === "claim" ? { claim: String(c.scope.id) } : {}), view: String(v.id), sel: undefined });
   }
 
+  const views = useProofViews({
+    code, ready, req, viewId, canvas, label: data?.scope.label,
+    onOpen: openView,
+    onView: (id) => update({ view: id === undefined ? undefined : String(id) }),
+  });
+
   if (proceedings.isSuccess && !proceeding) {
     return <Result status="404" title="Proceeding not found" subTitle={`There is no proceeding with code ${code}.`} />;
   }
 
-  // Reasoning steps in the left panel: the list endpoint, else the steps on the map.
+  // Reasoning steps of the claim: the list endpoint, else the steps on the map.
   const stepRows: StepRow[] | undefined = steps.isSuccess
     ? steps.data.map((s) => ({ local_id: s.local_id, node: `inference:${s.id}`, text: s.reasoning, flags: s.flags.length }))
     : steps.isError
@@ -307,52 +248,16 @@ export function ProofPage() {
   const cycleText = cycles
     .map((c) => c.map((id) => nodeMap.get(id)?.record.local_id ?? nodeLabel(nodeMap.get(id), id)).join(" → "))
     .join("; ");
-  const kinds = new Set(nodes.map((n) => n.kind));
   const summary = `Proof map${data ? ` for ${data.scope.label}` : ""}: ${nodes.length} records and ${edges.length} connections. The Table view lists the same records for keyboard and screen reader use.`;
   const errorText = proof.isError ? proofError(proof.error) : null;
 
   return (
     <Workspace
-      id="analysis-proof"
-      limits={{ left: { def: 300, max: 480 }, right: { def: 440, min: 320, max: 900 } }}
+      id="proof"
+      limits={{ right: { def: 348, min: 300, max: 900 } }}
       reveal={{
-        right: [source.label, source.anchor, sel, connectRequest && `${connectRequest.source}>${connectRequest.target}`]
-          .filter(Boolean)
-          .join("|") || undefined,
-      }}
-      left={{
-        label: "Scope",
-        title: "Scope",
-        content: (
-          <ProofScopePanel
-            req={req}
-            claim={claim}
-            claims={claims.data}
-            elements={elements.data}
-            args={args.data}
-            steps={stepRows}
-            stepsNote={stepsNote}
-            onMap={onMap}
-            selected={sel}
-            onClaim={(c) => {
-              setPins({});
-              update({ claim: c, element: undefined, argument: undefined, inference: undefined, sel: undefined, view: undefined });
-            }}
-            onScope={setScope}
-            onSelectNode={(id) => select(id)}
-            onChallenges={(on) => update({ challenges: on ? undefined : "0" })}
-            onDepth={(d) => update({ depth: d === DEPTH_DEFAULT ? undefined : String(d) })}
-            onDirection={(d: LayoutDirection) => update({ dir: d === "RIGHT" ? "right" : undefined })}
-            views={views.data}
-            viewId={viewId}
-            saving={saveView.isPending}
-            onOpenView={openView}
-            onCloseView={() => update({ view: undefined })}
-            onSaveView={(name) => saveView.mutate(name)}
-            onRenameView={(v, name) => renameView.mutate({ v, name })}
-            onDeleteView={(v) => deleteView.mutate(v)}
-          />
-        ),
+        right: [source.label, source.anchor, sel, actionTarget, newStep || undefined,
+          connectRequest && `${connectRequest.source}>${connectRequest.target}`].filter(Boolean).join("|") || undefined,
       }}
       right={{
         label: "Details and source",
@@ -366,7 +271,10 @@ export function ProofPage() {
                 code={code}
                 proof={data}
                 selected={sel}
+                action={action}
+                newStep={newStep}
                 onSelect={(id) => select(id)}
+                onScope={setScope}
                 connectRequest={connectRequest}
                 onConnectHandled={() => setConnectRequest(null)}
                 onOpenSource={openSource}
@@ -384,82 +292,49 @@ export function ProofPage() {
       }}
     >
       <div className="an-centre">
-        <Toolbar>
-          <span className="an-tb-title">Proof map</span>
-          {data && (
-            <span className="an-tb-claim cl-meta" title={data.scope.label}>
-              {scopeWords(data.scope.kind)} {data.scope.local_id ?? ""} · {data.scope.label}
-            </span>
-          )}
-          <Segmented
-            size="small"
-            aria-label="Show as"
-            value={display}
-            onChange={(v) => setDisplay(v as "map" | "table")}
-            options={[
-              { value: "map", label: "Map" },
-              { value: "table", label: "Table" },
-            ]}
-          />
-          {display === "map" && (
-            <>
-              <Button size="small" icon={<ExpandOutlined />} onClick={() => canvas.current?.fit()}>
-                Fit
-              </Button>
-              <Button size="small" icon={<ReloadOutlined />} onClick={() => canvas.current?.relayout()}>
-                Re-layout
-              </Button>
-              <Segmented
-                size="small"
-                aria-label="Layout direction"
-                value={req.direction}
-                onChange={(v) => update({ dir: v === "RIGHT" ? "right" : undefined })}
-                options={[
-                  { value: "DOWN", label: "Down" },
-                  { value: "RIGHT", label: "Right" },
-                ]}
-              />
-              {pinCount > 0 && (
-                <Button
-                  size="small"
-                  icon={<PushpinOutlined />}
-                  title="Let the layout place every box again"
-                  onClick={() => setPins(Object.fromEntries(Object.keys(pinned).map((id) => [id, null])))}
-                >
-                  Unpin {pinCount}
-                </Button>
-              )}
-              <Button
-                size="small"
-                icon={<SaveOutlined />}
-                disabled={!data || saveView.isPending}
-                loading={saveView.isPending}
-                title={viewId ? "Save positions in the open proof view" : "Save positions in a new proof view"}
-                onClick={() => saveView.mutate(undefined)}
-              >
-                Save layout
-              </Button>
-            </>
-          )}
-          <ArgdownMenu code={code} scope={req.scope} />
-          {data?.truncated && (
-            <span className="mp-truncated" role="status">
-              <ExclamationCircleOutlined aria-hidden /> Showing the closest records only. Narrow the scope or the chain depth to see the rest.
-            </span>
-          )}
-        </Toolbar>
+        <ProofHeader
+          code={code}
+          claim={claim}
+          claims={claims.data}
+          onClaim={(c) => {
+            setPins({});
+            update({ claim: c, element: undefined, argument: undefined, inference: undefined, sel: undefined, view: undefined });
+          }}
+          look={display}
+          onLook={setDisplay}
+          req={req}
+          views={views}
+          canSave={!!data}
+          onChallenges={(on) => update({ challenges: on ? undefined : "0" })}
+          onDepth={(d) => update({ depth: d === DEPTH_DEFAULT ? undefined : String(d) })}
+          onDirection={(d) => update({ dir: d === "RIGHT" ? "right" : undefined })}
+          onNewStep={() => {
+            setNewStep((n) => n + 1);
+            setRightTab("details");
+          }}
+        />
+        <ProofScopeBar
+          req={req}
+          claim={claim}
+          elements={elements.data}
+          args={args.data}
+          steps={stepRows}
+          stepsNote={stepsNote}
+          onScope={setScope}
+          onStep={(s) => (onMap.has(s.node) ? select(s.node) : setScope("inference", s.local_id))}
+        />
+        {data?.truncated && (
+          <p className="mp-truncated pf-line" role="status">
+            <ExclamationCircleOutlined aria-hidden /> Showing the closest records only. Narrow what is shown or the chain depth to see the rest.
+          </p>
+        )}
         <div className="an-body mp-body">
           {!req.scope ? (
-            <div className="mp-empty">
-              <p>Choose an allegation under Scope, then narrow it to an element, an argument or one reasoning step.</p>
-              <p className="an-note">
-                The proof map shows what must be established, the evidence and propositions relied on, the reasoning steps
-                that connect them (with their premise groups), and how each step is challenged. It records reasoning; it
-                does not decide anything.
-              </p>
-            </div>
+            <EmptyState title="Choose a claim">
+              The proof map shows what must be established, what is relied on, and the reasoning steps between them.
+            </EmptyState>
           ) : proof.isPending ? (
-            <Skeleton active style={{ padding: 16 }} />
+            <Skeleton active className="pf-wait" />
           ) : errorText ? (
             <Alert type="error" showIcon banner title={errorText} />
           ) : (
@@ -476,34 +351,46 @@ export function ProofPage() {
               {nodes.length === 0 && <Alert type="info" showIcon banner title="Nothing recorded in this scope yet." />}
               {display === "map" ? (
                 <div className="mp-map">
-                  <ProofCanvas
-                    key={`${viewId ?? "none"}`}
-                    ref={canvas}
-                    nodes={nodes}
-                    edges={edges}
-                    cyclic={cycles.length > 0}
-                    direction={req.direction}
-                    pinned={pinned}
-                    selected={sel}
-                    related={related}
-                    onSelect={select}
-                    menu={proofMenu}
-                    onMove={(id, pos) => setPins((p) => ({ ...p, [id]: pos }))}
-                    onExpand={req.depth < DEPTH_MAX ? expand : undefined}
-                    onConnectRequest={(c) => {
-                      setConnectRequest(c);
-                      setRightTab("details");
-                    }}
-                    onLayoutMode={setLayoutMode}
-                    summary={summary}
-                  />
-                  <p className="mp-legend">
-                    {legend(kinds)} Lines: premise groups are labelled with their letter and kind — jointly required solid,
-                    any one of dashed, context dotted; concludes thick solid; challenges long-dashed with their kind;
-                    sources dash-dot with their direction. Arrows point the recorded way. Drag a box to pin it; drag from a
-                    box's edge handle to another box to propose a step, premise or challenge (a form opens on the right).
-                    {layoutMode === "fallback" && " The simple fallback layout is in use."}
-                  </p>
+                  <div className="cv-wrap">
+                    <ProofCanvas
+                      key={`${viewId ?? "none"}`}
+                      ref={canvas}
+                      nodes={nodes}
+                      edges={edges}
+                      cyclic={cycles.length > 0}
+                      direction={req.direction}
+                      pinned={pinned}
+                      selected={sel}
+                      related={related}
+                      onSelect={select}
+                      menu={proofMenu}
+                      onMove={(id, pos) => setPins((p) => ({ ...p, [id]: pos }))}
+                      onExpand={req.depth < DEPTH_MAX ? expand : undefined}
+                      onConnectRequest={(c) => {
+                        setConnectRequest(c);
+                        setRightTab("details");
+                      }}
+                      onLayoutMode={setLayoutMode}
+                      summary={summary}
+                    />
+                    <ProofLegend fallback={layoutMode === "fallback"} />
+                    <CanvasControls
+                      label="Proof map controls"
+                      onZoomIn={() => canvas.current?.zoomIn()}
+                      onZoomOut={() => canvas.current?.zoomOut()}
+                      onFit={() => canvas.current?.fit()}
+                      onRelayout={() => canvas.current?.relayout()}
+                    >
+                      {pinCount > 0 && (
+                        <CanvasButton
+                          label={`Unpin ${pinCount} ${pinCount === 1 ? "box" : "boxes"}: let the layout place every box again`}
+                          icon={<PushpinOutlined />}
+                          text={<span className="num">{pinCount}</span>}
+                          onClick={() => setPins(Object.fromEntries(Object.keys(pinned).map((id) => [id, null])))}
+                        />
+                      )}
+                    </CanvasControls>
+                  </div>
                 </div>
               ) : (
                 <ProofTable nodes={nodes} edges={edges} byId={nodeMap} selected={sel} onSelect={(id) => select(id)} menu={proofMenu} />
@@ -516,31 +403,8 @@ export function ProofPage() {
   );
 }
 
-function withClaim(prev: URLSearchParams, claim: string) {
-  const next = new URLSearchParams(prev);
-  next.set("claim", claim);
-  return next;
-}
-
-function scopeWords(kind: string) {
-  return ({ claim: "Allegation", element: "Element", argument: "Argument", inference: "Reasoning step" } as Record<string, string>)[kind] ?? kind;
-}
-
 function nodeLabel(n: ProofNode | undefined, fallback: string) {
   return n ? `${KIND_WORDS[n.kind]} ${n.label.slice(0, 40)}` : fallback;
-}
-
-function legend(kinds: Set<string>) {
-  const parts: string[] = [];
-  if (kinds.has("use") || kinds.has("anchor")) parts.push("source passage — box with a folded corner");
-  if (kinds.has("prop")) parts.push("proposition — plain box");
-  if (kinds.has("inference")) parts.push("reasoning step — double outline with cut corners");
-  if (kinds.has("element")) parts.push("element — thick top and bottom rules");
-  if (kinds.has("claim")) parts.push("allegation — heavy outline");
-  if (kinds.has("argument")) parts.push("argument — side bar (opposing: dashed)");
-  if (kinds.has("challenge")) parts.push("challenge — dashed outline");
-  if (kinds.has("pin")) parts.push("authority — box with a side rule");
-  return parts.length ? `Boxes: ${parts.join(" · ")}. Every box also names its kind.` : "";
 }
 
 function proofError(e: unknown): string {

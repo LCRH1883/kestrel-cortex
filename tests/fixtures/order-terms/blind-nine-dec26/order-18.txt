@@ -1,0 +1,14 @@
+parties
+Esme Brookvale | Brookvale | applicant
+Torin Everlark | Everlark | respondent
+page
+1. The order for delivery of the kiln made last winter has been satisfied.
+2. The respondent is now ordered to return the separate set of firing moulds to the applicant within 21 days of service.
+3. Return by insured carrier is permitted.
+4. Pending return, Torin Everlark is prohibited from lending the moulds to any other maker.
+5. If any mould is found to be broken, Esme Brookvale must give the respondent written particulars of the damage within three days of discovery.
+6. The claim for a daily hire charge is adjourned generally.
+expect
+2 | - | Torin Everlark
+4 | - | Torin Everlark
+5 | - | Esme Brookvale

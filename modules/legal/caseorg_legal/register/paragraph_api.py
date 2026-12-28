@@ -55,7 +55,8 @@ def _edit(request, proceeding, family_id, version_id, change):
 @api_view(["PATCH", "DELETE"])
 def paragraph_detail(request: Request, code: str, family_id: int, version_id: int, paragraph_id: int) -> Response:
     """PATCH: kind, part (+ `following`), level / `level_delta`, label ("" = number automatically),
-    page (null = back to the PDF page), corrected_text. DELETE: links move to the paragraph above."""
+    page (null = back to the PDF page), corrected_text, left_out, strike {start, end, struck} (strike
+    out or un-strike text by hand), marks null (back to the PDF's marks). DELETE: links move to the paragraph above."""
     proceeding = get_object_or_404(Proceeding, code=code)
     data = request.data if request.method == "PATCH" else {}
 
@@ -79,6 +80,17 @@ def paragraph_detail(request: Request, code: str, family_id: int, version_id: in
             edit.set_page(p, int(page) if page not in (None, "") else None)
         if "corrected_text" in data:
             p.corrected_text = (data["corrected_text"] or "").strip()
+        if "left_out" in data:
+            edit.set_left_out(p, data["left_out"] is True)
+        if "strike" in data:
+            strike = data["strike"] if isinstance(data["strike"], dict) else {}
+            try:
+                start, end = int(strike["start"]), int(strike["end"])
+            except (KeyError, TypeError, ValueError):
+                raise ValueError("Select the words to strike out.") from None
+            edit.set_struck(p, start, end, strike.get("struck") is not False)
+        if "marks" in data and data["marks"] is None:
+            edit.reset_marks(p)
 
     return respond(request, proceeding, family_id, version_id, _edit(request, proceeding, family_id, version_id, change))
 
@@ -151,9 +163,10 @@ def pleading_versions_for_source(request: Request, code: str) -> Response:
         number = 0
     if not label or number < 1:
         return Response({"detail": "label and version are required."}, status=400)
-    from caseorg_core.documents import numbering
+    from caseorg_core.documents import numbering, scope
 
-    item = numbering.resolve(label)  # an old label (EV- before it became CD-) still works
+    # An old label (EV- before it became CD-) still works, and so does an item still shared with this case.
+    item = numbering.resolve(label, proceeding=proceeding) or scope.find_item(proceeding, label)
     if item is None:
         return Response([])
     rows = (

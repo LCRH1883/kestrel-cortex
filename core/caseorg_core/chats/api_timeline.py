@@ -6,6 +6,7 @@ chat. One chat that is unknown or not visible here makes the whole request 404 w
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 from django.db import transaction
@@ -24,8 +25,9 @@ from caseorg_core.documents import scope
 from .api import _int, _source, _visible_chat_versions, latest_source
 from .models import ChatSource, ChatTimelineView, ClockCorrection, TranslationLayer
 from .parsers import dates
-from .services import dedup, people, transcript_search, visible
+from .services import case_scope, dedup, people, transcript_search, visible
 from .services import timeline as tl
+from .services import private_timeline as pt
 from .services import timeline_transcripts
 from .services import timeline_translations as tt
 
@@ -55,22 +57,47 @@ def _labels(raw: str) -> list[str]:
     return labels
 
 
-def _columns(proceeding: Proceeding, labels: list[str]) -> list[tl.Column]:
+def _columns(proceeding: Proceeding, labels: list[str], user=None, reveal=frozenset(), scope=None,
+             opened=frozenset()) -> list[tl.Column]:
+    """Filed chats by evidence label; private imports (review:<id>) only for their owner. ``reveal``: ids of the
+    private imports' Confidential / Ignored sections shown message by message instead of folded. ``scope``: the case
+    scope; ``opened``: keys of its out-of-scope folds shown message by message."""
     columns = []
     for i, label in enumerate(labels):
         try:
-            columns.append(tl.Column(i, latest_source(proceeding, label)))
+            if pt.is_private(label):
+                columns.append(pt.column(proceeding, user, i, label, reveal, scope, opened))
+            else:
+                columns.append(tl.Column(i, latest_source(proceeding, label), scope, opened))
         except Http404:
             raise Http404(NOT_HERE) from None
     return columns
 
 
+FOLD_KEY_RE = re.compile(r"^\d{0,16}_\d{0,16}$")
+
+
 def _resolve(code: str, request: Request) -> tuple[Proceeding, list[tl.Column]]:
     proceeding = get_object_or_404(Proceeding, code=code)
-    return proceeding, _columns(proceeding, _labels(request.query_params.get("sources", "")))
+    qp = request.query_params
+    raw = qp.get("reveal") or ""
+    reveal = frozenset(int(x) for x in raw.split(",") if x.strip().isdecimal() and len(x.strip()) <= 12)
+    opened = frozenset(k for k in (qp.get("scope_open") or "").split(",") if FOLD_KEY_RE.match(k))
+    scope = case_scope.for_case(proceeding)
+    return proceeding, _columns(proceeding, _labels(qp.get("sources", "")), request.user, reveal, scope or None, opened)
+
+
+def _scope_of(columns: list) -> object:
+    return columns[0].scope if columns else None
+
+
+def _filed(columns: list) -> list[tl.Column]:
+    return [c for c in columns if not getattr(c, "private", False)]
 
 
 def _column_payload(proceeding: Proceeding, c: tl.Column) -> dict:
+    if getattr(c, "private", False):
+        return pt.column_payload(c)
     s = c.source
     version = s.version
     reading = getattr(s.current_run, "chat_settings", None)
@@ -137,25 +164,38 @@ def chat_timeline(request: Request, code: str) -> Response:
     file with that layer's translation of it, never as message text (services/timeline_transcripts)."""
     proceeding, columns = _resolve(code, request)
     qp = request.query_params
+    filed = _filed(columns)
     try:
-        layers = tt.chosen(proceeding, columns, tt.parse(qp.get("layers"), len(columns)))
+        chosen = tt.parse(qp.get("layers"), len(columns))
+        layers = tt.chosen(proceeding, filed, [chosen[c.col] for c in filed])
     except tt.BadLayers as exc:
         raise BadRequest(str(exc)) from exc
-    offered = tt.offered(proceeding, columns)
+    offered = tt.offered(proceeding, filed)
     page = _page(columns, qp, _limit(qp.get("limit"), LIMIT_DEFAULT, LIMIT_MAX))
     rows = page.rows
-    names = people.names_for((c.source.id for c in columns), visible.source_ids(proceeding), proceeding=proceeding)
+    names = people.names_for((c.source.id for c in filed), visible.source_ids(proceeding), proceeding=proceeding)
     copies = dedup.mark(columns, rows)
-    translated = tt.for_rows(columns, layers, rows)
-    voice = timeline_transcripts.for_rows(columns, layers, rows)
+    translated = tt.for_rows(filed, layers, rows)
+    voice = timeline_transcripts.for_rows(filed, layers, rows)
+
+    def shown(c, m):
+        return m.name if c.source is None else people.shown(names[c.source.id], m.sender, m.phone)
+
+    scope = _scope_of(columns)
+
+    def folds_at(at):
+        return scope.fold_at(at) if scope else None
+
     return Response({
         "columns": [{**_column_payload(proceeding, c),
                      "translation": tt.layer_payload(layers[c.col]) if c.col in layers else None,
-                     "translation_layers": [tt.layer_payload(x) for x in offered[c.col]]} for c in columns],
-        "messages": [{**tl.message_payload(k, m, people.shown(names[columns[k[1]].source.id], m.sender, m.phone),
-                                           copies.get((k[1], k[2]))),
-                      "translation": translated.get((k[1], k[2])), "transcripts": voice.get((k[1], k[2]), [])}
+                     "translation_layers": [tt.layer_payload(x) for x in offered.get(c.col, [])]} for c in columns],
+        "messages": [{**tl.message_payload(k, m, shown(columns[k[1]], m), copies.get((k[1], k[2]))),
+                      "translation": translated.get((k[1], k[2])), "transcripts": voice.get((k[1], k[2]), []),
+                      **({"fold": f.key} if (f := folds_at(k[0])) else {})}
                      for k, m in rows],
+        # Out-of-scope stretches of the case that hold messages of these chats (folded unless opened).
+        "folds": tl.fold_counts(columns, scope),
         "before_cursor": tl.encode_cursor(rows[0][0]) if rows else None,
         "after_cursor": tl.encode_cursor(rows[-1][0]) if rows else None,
         "has_before": page.has_before, "has_after": page.has_after, "anchor": page.anchor,
@@ -190,7 +230,8 @@ def chat_timeline_search(request: Request, code: str) -> Response:
     hits, total = tl.search(columns, q, _limit(request.query_params.get("limit"), SEARCH_DEFAULT, SEARCH_MAX),
                             visible.source_ids(proceeding), proceeding=proceeding)
     # Words in the transcripts of those chats' voice notes: their own list, never among the message hits.
-    return Response({"hits": hits, "total": total, "transcript_hits": transcript_search.in_columns(proceeding, columns, q)})
+    return Response({"hits": hits, "total": total,
+                     "transcript_hits": transcript_search.in_columns(proceeding, _filed(columns), q)})
 
 
 # ------------------------------------------------------------------ saved views

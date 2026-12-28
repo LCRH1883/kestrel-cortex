@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, EditOutlined, SoundOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, EditOutlined, SoundOutlined } from "@caseorg/ui/icons";
 import { Button, Input } from "antd";
 import { useId, useRef, useState } from "react";
 import type { ChatRef } from "../api";
@@ -29,7 +29,7 @@ function Segments({ segments, lang, onPlay }: { segments: Segment[]; lang: strin
  * only ever given to the speech model on this computer. Rendered inside the file's block, so it finds the player
  * there.
  */
-export function MediaTranscript({ chat, file }: { chat: ChatRef; file: { id: number; kind: string; name: string } }) {
+export function MediaTranscript({ chat, file, seq }: { chat: ChatRef; file: { id: number; kind: string; name: string }; seq?: number | null }) {
   const fid = useId();
   const root = useRef<HTMLDivElement>(null);
   const all = useChatTranscripts(chat);
@@ -149,7 +149,7 @@ export function MediaTranscript({ chat, file }: { chat: ChatRef; file: { id: num
         )}
       </div>
       {t.status === "checked" && t.decided_by && <span className="muted chat-small">Checked by {t.decided_by}. </span>}
-      {!editing && <TranscriptTranslation chat={chat} transcript={t} name={file.name} />}
+      {!editing && <TranscriptTranslation chat={chat} transcript={t} name={file.name} seq={seq} />}
       {error && (
         <span role="alert" className="chat-media-error chat-small">
           Not done: {error.message}

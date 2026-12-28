@@ -12,7 +12,9 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from caseorg_core.cases.models import Party, PartyIdentifier, ProceedingParty, merged_ids
+from caseorg_core.cases.merge_models import merges, resolve
+from caseorg_core.cases.models import Party, PartyIdentifier, ProceedingParty
+from caseorg_core.cases.roles import kept_roles, standing
 
 from .models import CaseRole
 
@@ -34,14 +36,14 @@ def _party_row(pp: ProceedingParty) -> dict:
     }
 
 
-def _role_row(r: CaseRole) -> dict:
+def _role_row(r: CaseRole, kept: dict) -> dict:
     return {
         "source": "case_role", "id": r.id, "case": _case(r.proceeding),
         "role": r.role, "role_label": r.get_role_display(), "title": r.title,
         "side": r.side, "side_label": r.get_side_display(),
         "status": r.status, "status_label": r.get_status_display(),
         "connection": r.connection, "connection_label": r.get_connection_display(),
-        "acts_for": [pp.party.name for pp in r.acts_for.all()], "firm": r.firm.name if r.firm_id else "",
+        "acts_for": [pp.party.name for pp in standing(r.acts_for.all(), kept)], "firm": r.firm.name if r.firm_id else "",
         "is_current": r.is_current,
     }
 
@@ -57,8 +59,9 @@ def _roles() -> dict[int, list[dict]]:
         if pp.role == ProceedingParty.Role.WITNESS and (pp.proceeding_id, pp.party_id) in copied:
             continue
         out[pp.party_id].append(_party_row(pp))
+    kept = kept_roles(pp for r in roles for pp in r.acts_for.all())
     for r in roles:
-        out[r.party_id].append(_role_row(r))
+        out[r.party_id].append(_role_row(r, kept))
     return out
 
 
@@ -88,7 +91,8 @@ def _options(roles: dict[int, list[dict]]) -> dict:
 
 def listing(*, q: str = "", case: str = "", role: str = "", side: str = "", kind: str = "") -> dict:
     roles = _roles()
-    merged = set(merged_ids().values_list("merged_id", flat=True))
+    into = merges()
+    merged = set(into)
     parties = Party.objects.filter(id__in=[i for i in roles if i not in merged]).order_by("name", "id")
     if kind:
         parties = parties.filter(kind=kind)
@@ -115,4 +119,6 @@ def listing(*, q: str = "", case: str = "", role: str = "", side: str = "", kind
         for i, rows in roles.items()
         if i not in merged
     }
-    return {"people": people, **_options(live)}
+    listed = {p["party_id"] for p in people}
+    return {"people": people, **_options(live),
+            "merged": {pk: kept for pk in into if (kept := resolve(pk, into)) in listed}}

@@ -16,21 +16,19 @@ export function PersonAppearances({ partyId, caseCode }: { partyId: number; case
     queryKey: ["person-chat-appearances", partyId, caseCode ?? "all"],
     queryFn: () => peopleAcrossApi.appearances(partyId, caseCode),
   });
-  if (found.isPending) return <Skeleton active paragraph={{ rows: 3 }} />;
-  if (found.isError) return <Alert type="error" showIcon message="Could not load where this person appears." />;
+  if (found.isPending) return <div className="panel-pad"><Skeleton active paragraph={{ rows: 3 }} /></div>;
+  if (found.isError) return <Alert type="error" showIcon title="Could not load where this person appears." />;
   const cases = caseCode ? found.data.cases.filter((c) => c.code === caseCode) : found.data.cases;
   return (
     <>
-      <h2 className="pw-h">{caseCode ? "Appearances in this case" : "Appearances by case"}</h2>
-      <p className="pw-note">
-        Messages count when the sender is linked to this person: a sender name you linked, or a verified number or
-        account. Only chats {caseCode ? "this case" : "each case"} can see are counted.
+      <p className="panel-hint">
+        {caseCode ? "In the chats of this case" : "In the chats of each case"}. Messages count once their sender is linked to this person.
       </p>
-      {cases.length === 0 && <p className="pw-empty">Not a person of this case, so nothing is counted.</p>}
+      {cases.length === 0 && <p className="panel-hint">Not a person of this case, so nothing is counted.</p>}
       {cases.map((c) => (
         <PanelSection key={c.code} title={c.label} extra={<span className="pw-sum">{caseSummary(c)}</span>}>
           {c.chats.length === 0 ? (
-            <p className="pw-empty">
+            <p className="muted">
               No messages from them and no names found in the chats of this case.{" "}
               <RefLink to={chatsUrl(c.code)}>Open the chats of this case</RefLink>
             </p>

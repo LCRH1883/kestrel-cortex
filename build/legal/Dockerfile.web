@@ -14,7 +14,8 @@ COPY shared ./shared
 COPY core/web ./core/web
 COPY modules/legal/web ./modules/legal/web
 COPY apps/legal/web ./apps/legal/web
-RUN npm run build -w apps/legal/web
+RUN npm run build -w apps/legal/web \
+    && find apps/legal/web/dist/assets -type f \( -name '*.js' -o -name '*.css' \) -exec gzip -k -5 -- {} +
 
 FROM nginx:1.27-alpine
 

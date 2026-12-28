@@ -1,0 +1,27 @@
+.relationship-graph-page { max-width: 1600px; }
+.graph-filters, .graph-counts, .graph-panel-heading { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.graph-filters { align-items: end; margin-bottom: 20px; }
+.graph-filters > label { min-width: 175px; margin: 0; }
+.graph-filters .compact-actions { align-self: center; margin-block: 0; }
+.graph-entity-filter { flex-basis: 100%; }
+.graph-entity-filter .entity-search { max-width: 28rem; }
+.graph-counts, .graph-panel-heading { align-items: baseline; justify-content: space-between; }
+.graph-counts { font-variant-numeric: tabular-nums; color: var(--c-text-2); margin-bottom: 8px; }
+.graph-counts .compact-actions { margin: 0; }
+.graph-workspace { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px 20px; align-items: start; }
+.graph-workspace.has-selection { grid-template-columns: minmax(0,1fr) minmax(260px,30%); }
+.graph-canvas, .graph-evidence { min-width: 0; }
+.graph-evidence { padding: 0 0 12px 18px; border-inline-start: 2px solid var(--c-accent); overflow-wrap: anywhere; }
+.graph-panel-heading { margin-block: 2px 14px; }
+.graph-panel-heading h2:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.graph-evidence .metadata { margin: 8px 0; }
+.graph-evidence .text-section { margin-top: 12px; }
+.graph-evidence .text-section h2 { font-size: 15px; }
+.graph-hint { grid-row: 1; color: var(--c-text-2); }
+.graph-table { margin-top: 12px; }
+.graph-table summary { cursor: pointer; font-weight: 550; }
+.graph-selected-row { background: var(--c-selected); }
+@media (max-width: 1050px) {
+  .graph-workspace.has-selection { grid-template-columns: minmax(0,1fr); }
+  .graph-evidence { border-inline-start: 0; border-top: 2px solid var(--c-accent); padding: 12px 0; }
+}

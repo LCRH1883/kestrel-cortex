@@ -8,7 +8,7 @@ import "./documents.css";
 const fields = {
   date: "Transaction date", posting_date: "Posting date", description: "Description",
   debit: "Debit", credit: "Credit", amount: "Single amount", account: "Account",
-  balance: "Balance", currency: "Currency",
+  balance: "Balance", currency: "Currency", type: "Debit or credit word",
 };
 type Field = keyof typeof fields;
 interface Options {

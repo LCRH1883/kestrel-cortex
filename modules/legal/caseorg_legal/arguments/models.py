@@ -26,6 +26,7 @@ class EvidenceUse(models.Model):
     class ReviewStatus(models.TextChoices):
         DRAFT = "draft", "Draft"
         REVIEWED = "reviewed", "Reviewed"
+        CONFLICT = "conflict", "Superseded offline review"
 
     proceeding = models.ForeignKey(Proceeding, on_delete=models.PROTECT, related_name="evidence_uses")
     claim = models.ForeignKey(

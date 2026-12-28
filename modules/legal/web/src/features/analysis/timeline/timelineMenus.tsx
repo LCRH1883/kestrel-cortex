@@ -1,9 +1,10 @@
-import { ApartmentOutlined, FilePdfOutlined, FileTextOutlined, NodeIndexOutlined } from "@ant-design/icons";
+import { ApartmentOutlined, FilePdfOutlined, FileTextOutlined, NodeIndexOutlined } from "@caseorg/ui/icons";
 import { useNavigate } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { chronologyEventUrl } from "@caseorg/ui/links/urls";
-import type { SourceRef } from "@caseorg/core-web/features/chronology/types";
+import { sourceWhere, type SourceRef } from "@caseorg/core-web/features/chronology/types";
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
 import { copyItem, copyLinkItem, newTabItem, tidy, useMenuKit } from "../../claims/menuKit";
 import { analysisHref, type AnalysisContext } from "../selection";
 import type { TimelineItem } from "./api";
@@ -24,14 +25,19 @@ export function useTimelineMenu(a: {
   const { bind, menu } = useContextMenuAt();
 
   function itemsFor(it: TimelineItem): ContextMenuItem[] {
-    const chron = chronologyEventUrl(a.code, it.event_id);
+    if (it.event_id === null) return tidy([
+      { key: "details", label: "Show details", onSelect: () => a.onSelect(it.id) },
+      !!it.href && { key: "record", label: "Open source record", onSelect: () => navigate(it.href!) },
+    ]);
+    const event = it.event_id;
+    const chron = chronologyEventUrl(a.code, event);
     const incident = it.incidents?.[0]?.local_id;
     const src = it.source;
     return tidy([
       { key: "details", label: "Show details", icon: <FileTextOutlined />, onSelect: () => a.onSelect(it.id) },
       src && {
         key: "source",
-        label: `Open ${src.label} p.${src.page_start ?? 1}`,
+        label: `Open ${src.label} ${sourceWhere(src)}`,
         icon: <FilePdfOutlined />,
         onSelect: () => a.onOpenSource(src, it.cases.includes(a.code) ? a.code : (it.cases[0] ?? a.code)),
       },
@@ -42,16 +48,16 @@ export function useTimelineMenu(a: {
         key: "map",
         label: "Open on map",
         icon: <ApartmentOutlined />,
-        onSelect: () => navigate(analysisHref(a.code, "map", { ...a.ctx, event: it.event_id })),
+        onSelect: () => navigate(analysisHref(a.code, "map", { ...a.ctx, event })),
       },
       !!incident && {
         key: "incident",
         label: `Open in incident ${incident}`,
         icon: <NodeIndexOutlined />,
-        onSelect: () => navigate(analysisHref(a.code, "incidents", { ...a.ctx, event: it.event_id, incident })),
+        onSelect: () => navigate(analysisHref(a.code, "incidents", { ...a.ctx, event, incident })),
       },
       { type: "divider" },
-      copyItem(kit, "copy-text", "Copy date and text", `${it.date_label || "Undated"}: ${it.label}`),
+      copyItem(kit, "copy-text", "Copy date and text", `${dateText(it.date_label) || "Undated"}: ${it.label}`),
       copyLinkItem(kit, chron, "Copy link to the event"),
     ]);
   }

@@ -21,7 +21,7 @@ from caseorg_core import audit
 from caseorg_core.cases.models import Proceeding
 
 from ..models import GraphSnapshot, GraphSnapshotFile
-from . import snapshots
+from . import reports, snapshots
 from .common import AnalysisError
 
 log = logging.getLogger(__name__)
@@ -64,6 +64,8 @@ def clean_request(proceeding: Proceeding, user, raw) -> tuple[dict, object]:
     if not isinstance(raw, dict):
         raise AnalysisError("Send the export request as an object.")
     kind = raw.get("kind")
+    if reports.is_report(kind):  # Reports (Word, Excel): event filters and options instead of a scope
+        return reports.clean_request(proceeding, user, raw), None
     if kind not in snapshots.BUILDERS:
         raise AnalysisError("Choose what to export.")
     audience = raw.get("audience")
@@ -214,9 +216,17 @@ def freeze(snapshot_id: int) -> None:
     snap = GraphSnapshot.objects.select_related("proceeding", "created_by").get(id=snapshot_id)
     frozen_at = timezone.now().replace(microsecond=0)
     try:
-        data, omitted = snapshots.build(snap.proceeding, snap.created_by, snap.request, frozen_at=frozen_at)
-        formats = snap.request.get("formats") or kind_formats(snap.kind)
-        files = _select(_render(data, formats), formats)
+        if reports.is_report(snap.kind):
+            from .report_render import render as render_report
+
+            data, omitted, documents = reports.collect(snap.proceeding, snap.created_by, snap.request,
+                                                       frozen_at=frozen_at)
+            files = render_report(data, snap.request.get("formats") or list(reports.REPORT_KINDS[snap.kind]),
+                                  documents)
+        else:
+            data, omitted = snapshots.build(snap.proceeding, snap.created_by, snap.request, frozen_at=frozen_at)
+            formats = snap.request.get("formats") or kind_formats(snap.kind)
+            files = _select(_render(data, formats), formats)
         names = [f[0] for f in files]
         if len(set(names)) != len(names):
             raise RuntimeError("duplicate file names from the renderer")
@@ -225,6 +235,10 @@ def freeze(snapshot_id: int) -> None:
             locked = GraphSnapshot.objects.select_for_update().get(id=snapshot_id)
             if locked.status != GraphSnapshot.Status.BUILDING:
                 return
+            from .snapshot_clearance import cleared_data
+
+            if not cleared_data(snap.proceeding, snap.created_by, snap.audience, data):
+                raise AnalysisError("A source is no longer cleared for this export. Prepare a new export.")
             for name, media_type, content in files:
                 GraphSnapshotFile.objects.create(
                     snapshot=locked, name=name, media_type=media_type, content=bytes(content),

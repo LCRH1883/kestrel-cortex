@@ -16,15 +16,16 @@ from rest_framework.test import APIClient
 from caseorg_core.audit import actions
 from caseorg_core.audit.models import AuditEvent
 from caseorg_core.cases.models import ClaimIssue, Proceeding
+from caseorg_core.correspondence.models import AttachmentLetterChoice, Correspondence, EmailMessage, MimePart
 from caseorg_core.documents import fixtures, vault
 from caseorg_core.documents.intake import import_file
 from caseorg_core.documents.models import Blob, DocumentVersion, EvidenceItem, EvidenceLink, UseGrant
 from caseorg_core.review.models import PrivilegeAssessment, Restriction
-from caseorg_core.sync import client, rows, serializer
+from caseorg_core.sync import applier, client, compat, hooks, rows, serializer
 from caseorg_core.sync.identity import current_replica, uuid_for
 from caseorg_core.sync.models import Replica, SyncCasePolicy, SyncChange, SyncConflict, SyncDevice, SyncPeer
 from caseorg_core.sync.s3_testing import SPOKE, HubTransport, ReplayTransport, wipe_synced_rows
-from caseorg_core.sync.transport import SyncError, upload_blob
+from caseorg_core.sync.transport import Offline, SyncError, upload_blob
 from caseorg_core.tasks.models import Task
 
 pytestmark = pytest.mark.django_db
@@ -193,21 +194,98 @@ def test_desktop_push_end_to_end(staff, token, tmp_path):
 
 def test_push_needs_a_hub_and_a_valid_body(staff, token):
     assert _push(None, [])[0] == 401
+    for invalid in ({}, {"table": None}, {"table": []}, {"table": " "}):
+        assert _push(token, [invalid])[0] == 400
     status, body = HubTransport().request_json("POST", f"{HUB_URL}{V1}/push", token=token,
                                                body={"last_pulled_cursor": -1, "changes": []})
     assert status == 400
     status, body = HubTransport().request_json("POST", f"{HUB_URL}{V1}/push", token=token,
                                                body={"last_pulled_cursor": 0, "changes": [{}] * 501})
     assert status == 400
-    status, body = _push(token, [{"table": "auth_user", "uuid": str(uuid.uuid4()), "op": "U", "fields": {}},
-                                 {"table": "no_such_table", "uuid": str(uuid.uuid4()), "op": "U"}])
-    assert status == 200 and body["applied"] == 0 and body["skipped"] == 2 and len(body["errors"]) == 2
+    status, body = _push(token, [{"table": "auth_user", "uuid": str(uuid.uuid4()), "op": "U", "fields": {}}])
+    assert status == 200 and body["applied"] == 0 and body["skipped"] == 1
+    assert body["errors"][0]["code"] == compat.RECORD_NOT_SYNCABLE
     Replica.objects.filter(pk=1).update(role=Replica.Role.SPOKE)
     status, body = _push(token, [])
     assert status == 400 and "server" in body["detail"]
 
 
+def test_push_with_unknown_table_refuses_the_page_before_applying_known_rows(staff, token):
+    case = _case("UNKN")
+    task = Task.objects.create(proceeding=case, title="Original title", created_by=staff.user)
+    edit = _change(task, title="Desktop title")
+    unknown = {**edit, "seq": 2, "table": "future_task_annotation"}
+
+    status, body = _push(token, [edit, unknown])
+
+    assert status == 409 and body["code"] == compat.UPDATE_SERVER
+    task.refresh_from_db()
+    assert task.title == "Original title"
+
+
 # --------------------------------------------------------------------------- edits and conflicts
+
+
+@pytest.fixture
+def letter_attachment(staff):
+    case = _case("LETTER")
+    original = _import(staff.user, case, "Synthetic message")
+    child = _import(staff.user, case, "Synthetic attachment").acquisition.evidence_item
+    message = EmailMessage.objects.create(
+        correspondence=Correspondence.objects.create(evidence_item=original.acquisition.evidence_item),
+        native_version=original.version,
+        parser_version="test",
+    )
+    part = MimePart.objects.create(message=message, path="1", role=MimePart.Role.ATTACHMENT, child_item=child)
+    return case, part
+
+
+@pytest.mark.parametrize("desktop_choice", [True, False])
+def test_independent_attachment_letter_choices_keep_the_hub_identity(staff, token, letter_attachment, desktop_choice):
+    case, part = letter_attachment
+    cursor = serializer.latest_cursor()
+    hub = AttachmentLetterChoice.objects.create(proceeding=case, part=part, is_letter=True)
+    hub_uuid = str(uuid_for(hub))
+    device = SyncDevice.objects.get()
+    changes = serializer.export_changes(device, since=cursor, limit=500)["changes"]
+    choice = next(change for change in changes if change["uuid"] == hub_uuid)
+    desktop = {**choice, "uuid": str(uuid.uuid4()), "fields": {**choice["fields"], "is_letter": desktop_choice}}
+
+    status, result = _push(token, [desktop], cursor)
+    assert status == 200 and result["errors"] == [] and result["integrity_alarms"] == [], result
+    if desktop_choice:
+        assert result["applied"] == 1 and result["conflicts"] == [], result
+    else:
+        assert result["applied"] == 0 and len(result["conflicts"]) == 1, result
+        conflict = SyncConflict.objects.get()
+        assert str(conflict.row_uuid) == hub_uuid
+        assert conflict.server_fields["is_letter"] is True and conflict.desktop_fields["is_letter"] is False
+
+    assert AttachmentLetterChoice.objects.count() == 1
+    hub.refresh_from_db()
+    assert hub.is_letter is True and str(uuid_for(hub)) == hub_uuid
+
+
+def test_pulled_attachment_letter_choice_adopts_the_existing_choice(staff, letter_attachment):
+    case, part = letter_attachment
+    local = AttachmentLetterChoice.objects.create(proceeding=case, part=part, is_letter=False)
+    change = next(change for change in serializer.export_local_changes(staff.user, limit=500)["changes"]
+                  if change["uuid"] == str(uuid_for(local)))
+    hub_uuid = uuid.uuid4()
+    incoming = {**change, "uuid": str(hub_uuid), "fields": {**change["fields"], "is_letter": True}}
+
+    summary = applier.apply_batch([incoming], default_user=staff.user)
+
+    assert summary["applied"] == 1 and summary["errors"] == [], summary
+    assert AttachmentLetterChoice.objects.count() == 1
+    local.refresh_from_db()
+    assert local.is_letter is True and uuid_for(local) == hub_uuid
+
+
+def test_an_older_peer_cannot_acknowledge_attachment_letter_choices():
+    change = {"model": AttachmentLetterChoice._meta.label}
+    assert not hooks.supports_batch([change], set())
+    assert hooks.supports_batch([change], {"attachment-letter-choices-v1"})
 
 
 @pytest.mark.parametrize("independent", [False, True])
@@ -361,6 +439,17 @@ def test_safety_rows_merge_stricter_wins(staff, token):
     assert grant.status == UseGrant.Status.REVOKED  # never loosened by a desktop
     assert sealed.active and sealed.category == Restriction.Category.SEALED
 
+    lift = _change(sealed, active=False, lifted_at=timezone.now().isoformat(), lift_reason="Order varied",
+                   lifted_by={"username": staff.user.username})
+    get_user_model().objects.filter(pk=staff.user.pk).update(is_staff=False)
+    _push(token, [lift])
+    sealed.refresh_from_db()
+    assert sealed.active  # the person who paired the desktop is not staff
+    get_user_model().objects.filter(pk=staff.user.pk).update(is_staff=True)
+    _push(token, [lift])
+    sealed.refresh_from_db()
+    assert not sealed.active and sealed.lifted_by == staff.user and sealed.lift_reason == "Order varied"
+
     open_item = _import(staff.user, _case("SF2"), "Open letter").acquisition.evidence_item
     new_seal = Restriction(item=open_item, category=Restriction.Category.SEALED, created_by=staff.user,
                            created_at=timezone.now())  # made on the desktop, not saved here
@@ -473,6 +562,28 @@ def test_push_stops_cleanly_when_the_server_refuses(staff):
     assert revoked["status"] == SyncPeer.Status.REVOKED
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_push_pauses_for_an_unknown_record_without_acknowledging_the_page(staff, legacy):
+    case = _case("LEGACY")
+    peer = _peer(last_pushed_cursor=serializer.latest_cursor())
+    first = Task.objects.create(proceeding=case, title="Accepted by the old hub", created_by=staff.user)
+    second = Task.objects.create(proceeding=case, title="Unknown to the old hub", created_by=staff.user)
+    refused_seq = SyncChange.objects.get(row_uuid=uuid_for(second)).seq
+    reply = (200, {"applied": 1, "skipped": 1, "errors": [
+        {"seq": refused_seq, "detail": compat.LEGACY_RECORD_REFUSAL},
+    ]}) if legacy else (409, {"code": compat.UPDATE_SERVER})
+    transport = CaptureTransport({f"POST {V1}/push": reply})
+
+    result = client.push_once(user=staff.user, transport=transport)
+
+    assert result["status"] == SyncPeer.Status.PAUSED_UPDATE_SERVER
+    assert SyncPeer.objects.get().last_pushed_cursor == peer.last_pushed_cursor
+    retry = CaptureTransport()
+    assert client.push_once(user=staff.user, transport=retry)["status"] == "synced"
+    assert retry.pushed == transport.pushed
+    assert {row["uuid"] for row in retry.pushed[0]["changes"]} == {str(uuid_for(first)), str(uuid_for(second))}
+
+
 def test_upload_blob_resumes_from_the_server_offset(staff, token, tmp_path):
     data = b"resumable synthetic bytes" * 1000
     sha = hashlib.sha256(data).hexdigest()
@@ -521,6 +632,107 @@ def test_refused_rows_are_requeued_for_retry_without_blocking_later_rows(staff):
     assert r2["pushed"] == 1 and r2["push_errors"] == []
     resent = {c["uuid"] for body in second.pushed for c in body["changes"]}
     assert t_uuid in resent
+
+
+@pytest.mark.parametrize("lost_reply", [
+    Offline("Connection interrupted"), (200, {}), (200, {"applied": -1}),
+    (200, {"applied": 0, "errors": [{"seq": -1}]}),
+])
+def test_push_retries_page_without_an_acknowledgement(staff, lost_reply):
+    p = _case("ACK")
+    initial_cursor = serializer.latest_cursor()
+    peer = _peer(last_pushed_cursor=initial_cursor)
+    task = Task.objects.create(proceeding=p, title="Retry after disconnection", created_by=staff.user)
+    first = CaptureTransport({f"POST {V1}/push": lost_reply})
+
+    assert client.push_once(user=staff.user, transport=first)["status"] in {"offline", "error"}
+    peer.refresh_from_db()
+    assert peer.last_pushed_cursor == initial_cursor
+
+    retry = CaptureTransport()
+    result = client.push_once(user=staff.user, transport=retry)
+    assert result["status"] == "synced" and result["push_cursor"] > initial_cursor
+    assert retry.pushed == first.pushed
+    assert retry.pushed[0]["changes"][0]["uuid"] == str(uuid_for(task))
+
+
+def test_failed_retry_write_rolls_back_refused_page_checkpoint(staff, monkeypatch):
+    p = _case("RQC")
+    initial_cursor = serializer.latest_cursor()
+    peer = _peer(last_pushed_cursor=initial_cursor)
+    task = Task.objects.create(proceeding=p, title="Retry after local write failure", created_by=staff.user)
+    task_events = SyncChange.objects.filter(row_uuid=uuid_for(task))
+    seq = task_events.get().seq
+    transport = CaptureTransport({f"POST {V1}/push": (200, {
+        "applied": 0, "skipped": 1, "errors": [{"seq": seq, "detail": "Hold for retry"}],
+    })})
+    requeue = client._requeue_refused
+
+    def fail_after_requeue(errors, through):
+        requeue(errors, through)
+        raise RuntimeError("Interrupted while saving the acknowledgement")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(client, "_requeue_refused", fail_after_requeue)
+        assert client.push_once(user=staff.user, transport=transport)["status"] == "error"
+    peer.refresh_from_db()
+    assert peer.last_pushed_cursor == initial_cursor
+    assert list(task_events.values_list("seq", flat=True)) == [seq]
+
+    client.push_once(user=staff.user, transport=transport)
+    peer.refresh_from_db()
+    assert peer.last_pushed_cursor == seq
+    assert task_events.filter(seq__gt=seq).count() == 1
+
+
+def test_refused_event_uses_later_outbox_entry_for_the_same_row(staff, monkeypatch):
+    p = _case("RQL")
+    peer = _peer(last_pushed_cursor=serializer.latest_cursor())
+    task = Task.objects.create(proceeding=p, title="Initial change", created_by=staff.user)
+    task_events = SyncChange.objects.filter(row_uuid=uuid_for(task))
+    first_seq = task_events.get().seq
+    task.title = "Later change"
+    task.save(update_fields=["title"])
+    latest_seq = task_events.latest("seq").seq
+    monkeypatch.setattr(client, "PUSH_BATCH", 1)
+
+    first = CaptureTransport({f"POST {V1}/push": (200, {
+        "applied": 0, "skipped": 1, "errors": [{"seq": first_seq, "detail": "Hold for retry"}],
+    })})
+    assert client.push_once(user=staff.user, transport=first, max_batches=1)["status"] == "error"
+    peer.refresh_from_db()
+    assert peer.last_pushed_cursor == first_seq
+    assert list(task_events.values_list("seq", flat=True)) == [first_seq, latest_seq]
+
+    retry = CaptureTransport()
+    assert client.push_once(user=staff.user, transport=retry)["status"] == "synced"
+    assert [change["seq"] for request in retry.pushed for change in request["changes"]] == [latest_seq]
+
+
+def test_pull_replays_partial_page_without_duplicating_applied_rows(staff):
+    p = _case("PQR")
+    task = Task.objects.create(proceeding=p, title="Synthetic retry task", created_by=staff.user)
+    changes = [_change(p), {**_change(task), "seq": 2}]
+    broken_task = {**changes[1], "fields": {**changes[1]["fields"], "proceeding": "invalid UUID"}}
+    wipe_synced_rows()
+    peer = _peer()
+    pull_route = f"GET {V1}/changes"
+    page = {"next_cursor": 2, "has_more": False}
+    transport = CaptureTransport({pull_route: (200, {**page, "changes": [changes[0], broken_task]})})
+
+    first = client.pull_once(user=staff.user, transport=transport)
+    assert first["status"] == "error" and first["applied"] == 1 and len(first["errors"]) == 1
+    first_case = Proceeding.objects.get(code="PQR")
+    assert not Task.objects.exists()
+    peer.refresh_from_db()
+    assert peer.last_cursor == 0
+
+    transport.routes[pull_route] = (200, {**page, "changes": changes})
+    retry = client.pull_once(user=staff.user, transport=transport)
+    assert retry["status"] == "synced" and retry["cursor"] == 2
+    assert Proceeding.objects.get().pk == first_case.pk
+    assert Task.objects.get().proceeding_id == first_case.pk
+    assert sum("changes?since=0" in call for call in transport.calls) == 2
 
 
 def test_widening_case_selection_resets_push_cursor(staff):
@@ -589,3 +801,17 @@ def test_controls_for_excluded_items_do_not_retry_forever(staff, token):
     assert not UseGrant.objects.exists()
     # An unexpectedly missing parent must still be surfaced for retry.
     assert _push(token, [{**grant, "target_withheld": False}])[1]["errors"]
+
+
+@pytest.mark.parametrize("page", [
+    {"next_cursor": 11, "has_more": False},
+    {"changes": [], "has_more": False},
+    {"changes": [], "next_cursor": 11},
+    {"changes": [], "next_cursor": 9, "has_more": False},
+])
+def test_incomplete_pull_response_cannot_advance_cursor(staff, page):
+    peer = _peer(last_cursor=10)
+    transport = CaptureTransport({f"GET {V1}/changes": (200, page)})
+    assert client.pull_once(user=staff.user, transport=transport)["status"] == "error"
+    peer.refresh_from_db()
+    assert peer.last_cursor == 10

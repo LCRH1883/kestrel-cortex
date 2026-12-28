@@ -1,124 +1,195 @@
 import {
-  ApartmentOutlined,
-  AuditOutlined,
   BookOutlined,
-  CheckSquareOutlined,
-  ContainerOutlined,
-  EditOutlined,
+  ClaimsIcon,
+  CourtIcon,
   FieldTimeOutlined,
-  FileTextOutlined,
   FolderOpenOutlined,
-  HeartOutlined,
+  HomeOutlined,
   InboxOutlined,
-  ReadOutlined,
   MailOutlined,
-  MessageOutlined,
-  ProfileOutlined,
-  RobotOutlined,
-  SendOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   SettingOutlined,
   TeamOutlined,
-  UnorderedListOutlined,
-} from "@ant-design/icons";
-import { Tooltip } from "antd";
-import type { ReactNode } from "react";
+  WriteIcon,
+} from "../icons";
+import { Popover, Tooltip } from "antd";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { activeNav, NAV_GROUPS, SETTINGS_PLACE, subHref, type NavIcon, type NavPlace } from "./navPlaces";
 
-type NavItem = { label: string; icon: ReactNode; to: string | ((code: string) => string); match: RegExp };
+const ICONS: Record<NavIcon, ReactNode> = {
+  overview: <HomeOutlined />,
+  inbox: <InboxOutlined />,
+  evidence: <FolderOpenOutlined />,
+  correspondence: <MailOutlined />,
+  chronology: <FieldTimeOutlined />,
+  people: <TeamOutlined />,
+  claims: <ClaimsIcon />,
+  court: <CourtIcon />,
+  law: <BookOutlined />,
+  drafts: <WriteIcon />,
+  settings: <SettingOutlined />,
+};
+
+const COLLAPSED = "caseorg:navCollapsed";
+
+/** So narrow that the words would leave no room for the page: icons only, until they are asked for. */
+const NARROW = "(max-width: 760px)";
+const isNarrow = () => typeof window !== "undefined" && window.matchMedia(NARROW).matches;
+
+function initiallyCollapsed(): boolean {
+  if (isNarrow()) return true;
+  try {
+    const saved = localStorage.getItem(COLLAPSED);
+    if (saved !== null) return saved === "1";
+  } catch {
+    /* storage unavailable: fall back to the window width */
+  }
+  return typeof window !== "undefined" && window.innerWidth < 1100;
+}
 
 /**
- * Main navigation: a fixed 44px icon rail outside the panels, so a collapsed panel can always be reached.
- * Grouped by what the work is, with a short rule between groups. Search is not here: the header search
- * box (⌘K) opens it.
+ * The sidebar: the open case, search, Add and Note at the top (`top`), then Overview and Inbox and three groups
+ * (Evidence, Investigation, Court case), and at the foot what is running (`status`), Settings and who is signed in
+ * (`account`). The open place lists its screens beneath it. It collapses to icons, which is remembered; then a place's
+ * screens open from its icon.
+ *
+ * `counts`: how many items wait on a screen, by the screen's `id` (navPlaces). Shown in words beside the screen
+ * ("Mail, 12 waiting" to screen readers), and as a total beside the place while its screens are hidden.
  */
-const GROUPS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Correspondence",
-    items: [
-      {
-        label: "Correspondence inbox",
-        icon: <MailOutlined />,
-        to: "/correspondence/inbox",
-        match: /^\/correspondence\/inbox\/?$/,
-      },
-      {
-        label: "Case correspondence",
-        icon: <SendOutlined />,
-        to: (c) => `/c/${c}/correspondence`,
-        match: /^\/c\/[^/]+\/(correspondence|letters)(\/|$)/,
-      },
-    ],
-  },
-  {
-    label: "Case",
-    items: [
-      { label: "Case page", icon: <ProfileOutlined />, to: (c) => `/c/${c}/case`, match: /^\/c\/[^/]+\/case(\/|$)/ },
-      {
-        label: "Case documents",
-        icon: <FileTextOutlined />,
-        to: (c) => `/c/${c}`,
-        match: /^\/c\/[^/]+(\/documents.*)?$/,
-      },
-      { label: "Claims", icon: <UnorderedListOutlined />, to: (c) => `/c/${c}/claims`, match: /^\/c\/[^/]+\/claims/ },
-      { label: "Applications", icon: <AuditOutlined />, to: (c) => `/c/${c}/applications`, match: /^\/c\/[^/]+\/applications/ },
-      { label: "Chronology", icon: <FieldTimeOutlined />, to: (c) => `/c/${c}/chronology`, match: /^\/c\/[^/]+\/chronology/ },
-      { label: "Analysis", icon: <ApartmentOutlined />, to: (c) => `/c/${c}/analysis/matrix`, match: /^\/c\/[^/]+\/analysis/ },
-      { label: "People", icon: <TeamOutlined />, to: (c) => `/c/${c}/people`, match: /^\/(c\/[^/]+\/)?people/ },
-    ],
-  },
-  {
-    label: "Sources",
-    items: [
-      { label: "Evidence", icon: <FolderOpenOutlined />, to: (c) => `/c/${c}/evidence`, match: /^\/c\/[^/]+\/(evidence|read)/ },
-      { label: "Chats", icon: <MessageOutlined />, to: (c) => `/c/${c}/chats`, match: /^\/c\/[^/]+\/chats/ },
-      { label: "Inbox", icon: <InboxOutlined />, to: (c) => (c ? `/c/${c}/inbox` : "/inbox"), match: /^\/(c\/[^/]+\/)?inbox/ },
-    ],
-  },
-  {
-    label: "Law",
-    items: [
-      { label: "Arguments & law", icon: <BookOutlined />, to: (c) => `/c/${c}/authorities`, match: /^\/c\/[^/]+\/authorities/ },
-      { label: "Legislation", icon: <ReadOutlined />, to: (c) => `/c/${c}/legislation`, match: /^\/c\/[^/]+\/legislation/ },
-    ],
-  },
-  {
-    label: "Output",
-    items: [
-      { label: "Notes", icon: <EditOutlined />, to: (c) => `/c/${c}/drafts`, match: /^\/c\/[^/]+\/drafts/ },
-      { label: "Binders", icon: <ContainerOutlined />, to: (c) => `/c/${c}/binders`, match: /^\/c\/[^/]+\/binders/ },
-    ],
-  },
-  {
-    label: "Follow-up",
-    items: [
-      { label: "Tasks", icon: <CheckSquareOutlined />, to: (c) => `/c/${c}/tasks`, match: /^\/c\/[^/]+\/tasks/ },
-      { label: "AI & Review", icon: <RobotOutlined />, to: (c) => `/c/${c}/ai`, match: /^\/c\/[^/]+\/ai/ },
-    ],
-  },
-];
+type Part = (a: { collapsed: boolean }) => ReactNode;
 
-export function Rail({ code }: { code?: string }) {
+export function Rail({ code, counts = {}, top, status, account }: {
+  code?: string;
+  counts?: Partial<Record<string, number>>;
+  top?: Part;
+  status?: Part;
+  account?: Part;
+}) {
   const location = useLocation();
-  const item = (label: string, icon: ReactNode, to: string, current: boolean) => (
-    <Tooltip key={label} title={label} placement="right" mouseEnterDelay={0.3}>
-      <Link to={to} aria-label={label} aria-current={current ? "page" : undefined}>
-        {icon}
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
+  const here = activeNav(location.pathname);
+
+  useEffect(() => {
+    const narrow = window.matchMedia(NARROW);
+    const fit = () => setCollapsed(initiallyCollapsed());
+    narrow.addEventListener("change", fit);
+    return () => narrow.removeEventListener("change", fit);
+  }, []);
+
+  function toggle() {
+    const next = !collapsed;
+    setCollapsed(next);
+    if (isNarrow()) return; // a choice for this window size only
+    try {
+      localStorage.setItem(COLLAPSED, next ? "1" : "0");
+    } catch {
+      /* not remembered; still applies now */
+    }
+  }
+
+  const waiting = (s: { id?: string }) => (s.id ? counts[s.id] ?? 0 : 0);
+  const place = (p: NavPlace) => {
+    const open = here?.place.key === p.key;
+    const listed = p.subs.length > 1;
+    const total = p.subs.reduce((n, s) => n + waiting(s), 0);
+    const showTotal = total > 0 && (collapsed || !open);
+    const head = (
+      <Link
+        to={subHref(p.subs[0], code)}
+        className={`nav-place${open ? " is-open" : ""}${open && listed && !collapsed ? " has-subs" : ""}`}
+        aria-label={collapsed || showTotal ? `${p.label}${showTotal ? `, ${total} waiting` : ""}` : undefined}
+        aria-current={open && (!listed || collapsed) ? "page" : undefined}
+      >
+        <span className="nav-icon" aria-hidden>
+          {ICONS[p.key]}
+        </span>
+        {!collapsed && <span className="nav-label">{p.label}</span>}
+        {showTotal && (
+          <span className="nav-count" aria-hidden>
+            {total}
+          </span>
+        )}
       </Link>
-    </Tooltip>
-  );
+    );
+    const subs = (
+      <ul className="nav-subs" aria-label={p.label}>
+        {p.subs.map((s) => (
+          <li key={s.label}>
+            <Link
+              to={subHref(s, code)}
+              className="nav-sub"
+              aria-current={here?.sub === s ? "page" : undefined}
+              aria-label={waiting(s) ? `${s.label}, ${waiting(s)} waiting` : undefined}
+            >
+              {s.label}
+              {waiting(s) > 0 && (
+                <span className="nav-count" aria-hidden>
+                  {waiting(s)}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+    return (
+      <li key={p.key}>
+        {collapsed ? (
+          listed ? (
+            <Popover
+              placement="right"
+              mouseEnterDelay={0.15}
+              arrow={false}
+              title={p.label}
+              content={subs}
+              rootClassName="nav-flyout"
+            >
+              {head}
+            </Popover>
+          ) : (
+            <Tooltip title={`${p.label}: ${p.hint}`} placement="right" mouseEnterDelay={0.3}>
+              {head}
+            </Tooltip>
+          )
+        ) : (
+          head
+        )}
+        {!collapsed && open && listed && subs}
+      </li>
+    );
+  };
+
   return (
-    <nav className="rail" aria-label="Main">
-      {GROUPS.map((g, i) => (
-        <div key={g.label} className="rail-group" role="group" aria-label={g.label}>
-          {i > 0 && <span className="rail-rule" aria-hidden />}
-          {g.items.map((n) => item(
-            n.label, n.icon, typeof n.to === "string" ? n.to : code ? n.to(code) : "/", n.match.test(location.pathname),
-          ))}
+    <div className={`rail${collapsed ? " rail--collapsed" : ""}`}>
+      {top?.({ collapsed })}
+      <nav className="rail-nav" aria-label="Main">
+        {NAV_GROUPS.map((g, i) => (
+          <div key={g.label ?? i} className="rail-group" role="group" aria-label={g.label ?? "Whole case"}>
+            {g.label && (collapsed ? <span className="rail-rule" aria-hidden /> : <div className="nav-group">{g.label}</div>)}
+            <ul className="nav-places">{g.places.map(place)}</ul>
+          </div>
+        ))}
+      </nav>
+      <div className="rail-foot">
+        {status?.({ collapsed })}
+        <ul className="nav-places">{place(SETTINGS_PLACE)}</ul>
+        <div className="rail-last">
+          {account?.({ collapsed })}
+          <Tooltip title={collapsed ? "Show labels" : "Hide labels"} placement="right" mouseEnterDelay={0.3}>
+            <button
+              type="button"
+              className="nav-collapse"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              onClick={toggle}
+            >
+              {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            </button>
+          </Tooltip>
         </div>
-      ))}
-      <span className="rail-spacer" />
-      {item("System health", <HeartOutlined />, "/health", location.pathname.startsWith("/health"))}
-      {item("Settings", <SettingOutlined />, "/settings", location.pathname.startsWith("/settings"))}
-    </nav>
+      </div>
+    </div>
   );
 }

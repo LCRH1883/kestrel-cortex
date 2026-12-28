@@ -153,7 +153,51 @@ def assert_neutral(rows):
         assert not any(word in text for word in FORBIDDEN), r["message"]
 
 
+def matrix_claim(w):
+    resp = w["client"].get("/api/proceedings/X1/analysis/issue-matrix?claim=A1")
+    assert resp.status_code == 200, resp.content
+    claim, = resp.json()["claims"]
+    return claim
+
+
 # ------------------------------------------------------------------ derivation
+
+
+def test_matrix_warns_about_visible_direct_draft_links(w):
+    for source in (w["use_open"], w["use_seal"]):
+        EvidenceUse.objects.create(
+            proceeding=w["x1"], claim=w["a1"], evidence_item=source.evidence_item,
+            acquisition=source.acquisition, anchor=source.anchor, direction=EvidenceUse.Direction.CONTEXT,
+            author=w["user"], review_status=EvidenceUse.ReviewStatus.DRAFT,
+        )
+    claim = matrix_claim(w)
+    context_use, = claim["evidence"]["context"]
+    assert context_use["anchor_id"] == w["open_anchor"].id
+    assert [gap["code"] for gap in claim["gaps"]].count("unreviewed_link") == 1
+
+    EvidenceUse.objects.filter(pk=context_use["id"]).update(review_status=EvidenceUse.ReviewStatus.REVIEWED)
+    assert "unreviewed_link" not in {gap["code"] for gap in matrix_claim(w)["gaps"]}
+
+
+@pytest.mark.parametrize("role", [ElementProposition.Role.SUPPORTS, ElementProposition.Role.NECESSARY])
+def test_rejected_proposition_link_is_visible_without_covering_element(w, role):
+    link = ElementProposition.objects.get(element=w["l1"])
+    link.role = role
+    link.review_status = "rejected"
+    link.save(update_fields=["role", "review_status"])
+    gap_key = f"element:{link.element_id}:unsupported_element"
+
+    element = next(row for row in matrix_claim(w)["elements"] if row["id"] == link.element_id)
+    matrix_link, = element["propositions"]
+    assert matrix_link["link_id"] == link.id and matrix_link["review_status"] == "rejected"
+    assert "element_unsupported" in {gap["code"] for gap in element["gaps"]}
+    assert gap_key in keys(get(w, "claim=A1"))
+
+    link.review_status = "reviewed"
+    link.save(update_fields=["review_status"])
+    element = next(row for row in matrix_claim(w)["elements"] if row["id"] == link.element_id)
+    assert "element_unsupported" not in {gap["code"] for gap in element["gaps"]}
+    assert gap_key not in keys(get(w, "claim=A1"))
 
 
 def test_each_gap_type_is_derived_with_neutral_wording(w):

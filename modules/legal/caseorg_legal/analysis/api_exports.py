@@ -3,12 +3,17 @@
 ``POST exports`` (``ExportRequest``) → 202 ``ExportSummary``; the worker freezes it (``services.export_jobs``).
 ``GET exports`` newest first (≤ 100); ``GET exports/<EX id>`` ``ExportDetail`` with the frozen data;
 ``DELETE exports/<EX id>`` → 204; ``GET exports/<EX id>/files/<name>`` → the stored bytes as an attachment.
-Files are frozen and never re-filtered; a shareable export whose source is no longer cleared for sharing
-answers 409 instead of being served. Unknown proceedings, ids and file names: the same generic 404.
+``POST exports/check``, same body as ``POST exports`` → what that export would hold and leave out (``ExportCheck``);
+nothing is stored and nothing waits for it (``services.export_check``).
+Files are frozen. A snapshot whose sources are no longer cleared is hidden from the list,
+and its preview and downloads answer 409. Unknown proceedings, ids and file names: the same generic 404.
 """
+
+from itertools import islice
 
 from django.db import transaction
 from django.http import HttpResponse
+from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
@@ -16,6 +21,7 @@ from caseorg_core.cases.models import Proceeding
 
 from .models import GraphSnapshot
 from .services.common import AnalysisError
+from .services.snapshot_clearance import still_cleared
 
 NOT_FOUND = "No such record in this proceeding."
 NOT_CLEARED = "A source in this export is no longer cleared for this audience; prepare a new export."
@@ -81,14 +87,16 @@ def _qs(proceeding: Proceeding):
     )
 
 
+@never_cache
 @api_view(["GET", "POST"])
 def exports(request, code):
     proceeding = Proceeding.objects.filter(code=code).first()
     if proceeding is None:
         return _not_found()
     if request.method == "GET":
-        rows = _qs(proceeding).order_by("-created_at", "-id")[:LIST_LIMIT]
-        return Response([summary(s) for s in rows])
+        rows = _qs(proceeding).order_by("-created_at", "-id").iterator(chunk_size=20)
+        visible = (summary(s) for s in rows if still_cleared(s, request.user))
+        return Response(list(islice(visible, LIST_LIMIT)))
     from .services import export_jobs
 
     try:
@@ -98,6 +106,20 @@ def exports(request, code):
     return Response(summary(_qs(proceeding).get(id=snap.id)), status=202)
 
 
+@never_cache
+@api_view(["POST"])
+def export_check(request, code):
+    from .services import export_check as checks
+
+    proceeding = Proceeding.objects.filter(code=code).first()
+    if proceeding is None:
+        return _not_found()
+    try:
+        return Response(checks.check(proceeding, request.user, request.data))
+    except AnalysisError as exc:
+        return _error(exc)
+
+
 def _snapshot(code: str, local_id: str) -> GraphSnapshot | None:
     proceeding = Proceeding.objects.filter(code=code).first()
     if proceeding is None:
@@ -105,6 +127,7 @@ def _snapshot(code: str, local_id: str) -> GraphSnapshot | None:
     return _qs(proceeding).filter(local_id=local_id).first()
 
 
+@never_cache
 @api_view(["GET", "DELETE"])
 def export_detail(request, code, local_id):
     snap = _snapshot(code, local_id)
@@ -115,29 +138,16 @@ def export_detail(request, code, local_id):
             snap.files.all().delete()
             snap.delete()
         return Response(status=204)
+    if not still_cleared(snap, request.user):
+        return _not_cleared()
     return Response(detail(snap))
 
 
-def _still_cleared(snap: GraphSnapshot, user) -> bool:
-    """For a shareable export: every source it cites is still cleared for sharing (decided now)."""
-    from caseorg_core.documents.models import DocumentVersion
-    from caseorg_core.review import policy
-
-    if snap.audience != "shareable":
-        return True
-    for src in (snap.data or {}).get("sources", []):
-        version = (
-            DocumentVersion.objects.select_related("evidence_item")
-            .filter(evidence_item__label=src.get("evidence_label"), number=src.get("version"))
-            .first()
-        )
-        if version is None:
-            return False
-        if not policy.decide(user, snap.proceeding, version=version, destination=policy.EXPORT_SHARED).allowed:
-            return False
-    return True
+def _not_cleared():
+    return Response({"detail": NOT_CLEARED, "code": "not_cleared"}, status=409)
 
 
+@never_cache
 @api_view(["GET"])
 def export_file(request, code, local_id, name):
     snap = _snapshot(code, local_id)
@@ -146,8 +156,8 @@ def export_file(request, code, local_id, name):
     f = snap.files.filter(name=name).first()
     if f is None:
         return _not_found()
-    if not _still_cleared(snap, request.user):
-        return Response({"detail": NOT_CLEARED, "code": "not_cleared"}, status=409)
+    if not still_cleared(snap, request.user):
+        return _not_cleared()
     content = bytes(snap.files.values_list("content", flat=True).get(id=f.id))
     resp = HttpResponse(content, content_type=f.media_type)
     safe = "".join(ch for ch in f"{snap.local_id}-{f.name}" if ch.isalnum() or ch in "._-")

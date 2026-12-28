@@ -22,6 +22,7 @@ import sys
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
 from django.utils import timezone
 
 from caseorg_core.documents import volumes
@@ -95,9 +96,14 @@ def verify_volume(volume: StorageVolume, quick: bool = False, full: bool = False
 
 
 def verify(quick: bool = False, full_drives: bool = False) -> dict:
-    blobs = Blob.objects.filter(volume__isnull=True).order_by("id").only(
-        "id", "sha256", "size", "relative_path", "volume"
-    )
+    # The pre-migration check also runs on databases older than documents.0007.
+    # All rows then belonged to the local vault. Avoid even deferred reads of volume_id.
+    with connection.cursor() as cursor:
+        fields = connection.introspection.get_table_description(cursor, Blob._meta.db_table)
+    has_volumes = any(field.name == "volume_id" for field in fields)
+    blobs = Blob.objects.order_by("id").only("id", "sha256", "size", "relative_path")
+    if has_volumes:
+        blobs = blobs.filter(volume__isnull=True).only("id", "sha256", "size", "relative_path", "volume")
     report = {
         "vault_dir": str(settings.VAULT_DIR),
         "mode": "quick" if quick else "full",
@@ -109,6 +115,8 @@ def verify(quick: bool = False, full_drives: bool = False) -> dict:
     }
     for blob in blobs.iterator(chunk_size=500):
         report["checked"] += 1
+        if not has_volumes:
+            blob.volume_id = None
         problems = check_blob(blob, quick=quick)
         if problems:
             for p in problems:
@@ -127,12 +135,12 @@ def verify(quick: bool = False, full_drives: bool = False) -> dict:
         sum(
             1
             for f in blob_root.rglob("*")
-            if f.is_file() and str(f.relative_to(settings.VAULT_DIR)) not in known
+            if f.is_file() and f.relative_to(settings.VAULT_DIR).as_posix() not in known
         )
         if blob_root.is_dir()
         else 0
     )
-    report["drives"] = [verify_volume(v, quick=quick, full=full_drives) for v in StorageVolume.objects.all()]
+    report["drives"] = [verify_volume(v, quick=quick, full=full_drives) for v in StorageVolume.objects.all()] if has_volumes else []
     for drive in report["drives"]:
         for problem in drive["problems"]:
             for p in problem["problems"]:

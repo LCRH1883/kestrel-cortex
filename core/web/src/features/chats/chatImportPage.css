@@ -1,0 +1,45 @@
+/* Import a chat for review: a plain page with one question after another. */
+.chat-import { flex: 1; min-height: 0; overflow: auto; }
+.chat-import-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+.chat-import-page h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.chat-import-page p { margin: 0; }
+.chat-import-page > label { margin-top: 16px; font-weight: 600; }
+.chat-import-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 26px 20px;
+  border: 1px dashed var(--c-line-strong);
+  border-radius: var(--c-radius-panel);
+  text-align: center;
+}
+.chat-import-drop > .anticon { font-size: 22px; color: var(--c-text-2); }
+.chat-import-drop .ant-btn { margin-top: 8px; }
+.chat-import-drop[data-over] { border-color: var(--c-accent); background: var(--c-accent-soft); }
+.chat-import-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.chat-import-file .ant-btn { margin-left: auto; }
+.chat-import-order { width: 220px; }
+.chat-import-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 16px; }
+.chat-import-direct { width: 100%; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.chat-import-direct summary { cursor: pointer; }
+.chat-import-direct p { margin: 8px 0; color: var(--c-text-2); }

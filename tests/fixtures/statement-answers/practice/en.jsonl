@@ -1,0 +1,36 @@
+{"first": ["The boiler was off when I arrived.", "Lena Holt", "2024-01-09"], "second": ["When Lena came in, the boiler was not running.", "Marcus Webb", "2024-02-01"], "expect": "agrees"}
+{"first": ["We signed the lease on 2 May.", "Omar Haddad", "2024-05-20"], "second": ["The lease was signed on May 2nd by both of us.", "Priya Nair", "2024-06-11"], "expect": "agrees"}
+{"first": ["I gave the key back to the front desk.", "Colin Marsh", "2024-03-03"], "second": ["Colin returned his key at reception.", "Front desk clerk", "2024-03-04"], "expect": "agrees"}
+{"first": ["The invoice came to $4,200.", "Greta Olsen", "2024-07-01"], "second": ["They billed us four thousand two hundred dollars.", "Sam Ito", "2024-07-15"], "expect": "agrees"}
+{"first": ["Nobody from the contractor showed up on Monday.", "Tara Quinn", "2024-04-09"], "second": ["None of our crew went to the site that Monday.", "Contractor's foreman", "2024-04-30"], "expect": "agrees"}
+{"first": ["It was raining hard when the ceiling began to leak.", "Joel Prince", "2024-11-02"], "second": ["The leak started during the heavy rain.", "Mina Farrow", "2024-11-05"], "expect": "agrees"}
+{"first": ["I called the manager twice and left a message each time.", "Ana Duarte", "2024-08-08"], "second": ["Ana left me two voicemails.", "Building manager", "2024-08-20"], "expect": "agrees"}
+{"first": ["The meeting ended at half past three.", "Victor Lang", "2024-09-10"], "second": ["We finished at 3:30 pm.", "Beth Crowe", "2024-09-12"], "expect": "agrees"}
+{"first": ["I never agreed to pay for the second coat.", "Hugh Tanner", "2024-02-14"], "second": ["Hugh did not accept the charge for a second coat of paint.", "Painter", "2024-03-01"], "expect": "agrees"}
+{"first": ["My brother drove the truck that day.", "Nell Vance", "2024-06-06"], "second": ["I was the one driving the truck. Nell is my sister.", "Rory Vance", "2024-06-09"], "expect": "agrees"}
+{"first": ["The deposit was refunded in full.", "Isla Grant", "2024-10-01"], "second": ["Isla got all of her deposit back.", "Landlord", "2024-10-03"], "expect": "agrees"}
+{"first": ["The fence was already broken before the storm.", "Pete Rourke", "2024-12-01"], "second": ["That fence had been down for weeks when the storm came.", "Neighbour", "2024-12-04"], "expect": "agrees"}
+{"first": ["The boiler was off when I arrived.", "Lena Holt", "2024-01-09"], "second": ["The boiler was running all morning, and it was on when Lena came in.", "Marcus Webb", "2024-02-01"], "expect": "conflicts"}
+{"first": ["We signed the lease on 2 May.", "Omar Haddad", "2024-05-20"], "second": ["The lease was signed on 9 May.", "Priya Nair", "2024-06-11"], "expect": "conflicts"}
+{"first": ["I gave the key back to the front desk.", "Colin Marsh", "2024-03-03"], "second": ["Colin never returned his key.", "Front desk clerk", "2024-03-04"], "expect": "conflicts"}
+{"first": ["The invoice came to $4,200.", "Greta Olsen", "2024-07-01"], "second": ["The invoice Greta received was for $2,400.", "Sam Ito", "2024-07-15"], "expect": "conflicts"}
+{"first": ["Nobody from the contractor showed up on Monday 8 April.", "Tara Quinn", "2024-04-09"], "second": ["Two of our men worked at the site all day on Monday 8 April.", "Contractor's foreman", "2024-04-30"], "expect": "conflicts"}
+{"first": ["The driver was a woman.", "Joel Prince", "2024-11-02"], "second": ["A man was driving the car.", "Mina Farrow", "2024-11-05"], "expect": "conflicts"}
+{"first": ["I called the manager on 7 August and he promised a repair.", "Ana Duarte", "2024-08-08"], "second": ["Ana did not call me on 7 August or on any other day.", "Building manager", "2024-08-20"], "expect": "conflicts"}
+{"first": ["The meeting ended at half past three.", "Victor Lang", "2024-09-10"], "second": ["That meeting went on until after five.", "Beth Crowe", "2024-09-12"], "expect": "conflicts"}
+{"first": ["I never agreed to pay for the second coat.", "Hugh Tanner", "2024-02-14"], "second": ["Hugh told me to go ahead and said he would pay for the second coat.", "Painter", "2024-03-01"], "expect": "conflicts"}
+{"first": ["My brother drove the truck that day.", "Nell Vance", "2024-06-06"], "second": ["I was not in the truck that day. Nell drove it herself.", "Rory Vance", "2024-06-09"], "expect": "conflicts"}
+{"first": ["The deposit was refunded in full.", "Isla Grant", "2024-10-01"], "second": ["I kept half of Isla's deposit for the cleaning.", "Landlord", "2024-10-03"], "expect": "conflicts"}
+{"first": ["The fence was fine until the storm.", "Pete Rourke", "2024-12-01"], "second": ["That fence had been down for weeks when the storm came.", "Neighbour", "2024-12-04"], "expect": "conflicts"}
+{"first": ["The boiler was off when I arrived.", "Lena Holt", "2024-01-09"], "second": ["The boiler was serviced in September.", "Marcus Webb", "2024-02-01"], "expect": "not_settled"}
+{"first": ["We signed the lease in May.", "Omar Haddad", "2024-05-20"], "second": ["The lease was signed on 9 May.", "Priya Nair", "2024-06-11"], "expect": "not_settled"}
+{"first": ["I gave the key back to the front desk.", "Colin Marsh", "2024-03-03"], "second": ["I was not at the front desk that afternoon.", "Front desk clerk", "2024-03-04"], "expect": "not_settled"}
+{"first": ["The invoice came to $4,200.", "Greta Olsen", "2024-07-01"], "second": ["We paid the plumber $900.", "Sam Ito", "2024-07-15"], "expect": "not_settled"}
+{"first": ["Nobody from the contractor showed up on Monday.", "Tara Quinn", "2024-04-09"], "second": ["Our crew was on site on Tuesday and Wednesday.", "Contractor's foreman", "2024-04-30"], "expect": "not_settled"}
+{"first": ["The driver was a woman.", "Joel Prince", "2024-11-02"], "second": ["I did not see who was driving.", "Mina Farrow", "2024-11-05"], "expect": "not_settled"}
+{"first": ["I called the manager twice.", "Ana Duarte", "2024-08-08"], "second": ["Ana wrote to me about the lift.", "Building manager", "2024-08-20"], "expect": "not_settled"}
+{"first": ["The meeting ended at half past three.", "Victor Lang", "2024-09-10"], "second": ["I left the meeting at three, before it ended.", "Beth Crowe", "2024-09-12"], "expect": "not_settled"}
+{"first": ["I never agreed to pay for the second coat.", "Hugh Tanner", "2024-02-14"], "second": ["I may have mentioned the second coat to Hugh.", "Painter", "2024-03-01"], "expect": "not_settled"}
+{"first": ["My brother drove the truck that day.", "Nell Vance", "2024-06-06"], "second": ["I have driven that truck many times.", "Rory Vance", "2024-06-09"], "expect": "not_settled"}
+{"first": ["The deposit was refunded.", "Isla Grant", "2024-10-01"], "second": ["Could you tell me whether the deposit was ever refunded?", "Landlord", "2024-10-03"], "expect": "not_settled"}
+{"first": ["The fence was fine in June.", "Pete Rourke", "2024-12-01"], "second": ["The fence was broken in November.", "Neighbour", "2024-12-04"], "expect": "not_settled"}

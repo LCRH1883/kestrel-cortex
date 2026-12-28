@@ -11,6 +11,7 @@
 import logging
 import os
 import subprocess
+import sys
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,25 +20,20 @@ import pdfplumber
 from django.conf import settings
 
 from caseorg_core.documents import vault
-from caseorg_core.platform import tools
+from caseorg_core.platform import processes, tools
 
+from . import pdf_marks, pdf_ocr, pdf_sparse
 from .pdf_fonts import PageResources
+from .sections import SectionText, StepFailed
 
 log = logging.getLogger(__name__)
 
-PIPELINE = "pdf-v2"
+PIPELINE = "pdf-v4"
 MIN_NATIVE_CHARS = 25          # fewer than this: treat page as image-only
 SCANNED_IMAGE_COVER = 0.5      # big image with little text: a scan with a header
 SCANNED_MAX_CHARS = 300
 OCR_TIMEOUT_S = 900
 OCR_HELPERS = ("tesseract", "gs")  # programs OCRmyPDF starts itself
-
-
-class StepFailed(Exception):
-    def __init__(self, step: str, message: str, needs_review: bool = False):
-        super().__init__(message)
-        self.step = step
-        self.needs_review = needs_review
 
 
 @dataclass
@@ -50,21 +46,6 @@ class PageText:
     rotation: int
     geometry: dict
     origin: str
-
-
-@dataclass
-class SectionText:
-    """One section block (HTML/Markdown/DOCX): offsets are code points into `text`."""
-
-    key: str
-    type: str
-    text: str
-    heading_path: list[str] = field(default_factory=list)
-    line_start: int | None = None
-    line_end: int | None = None
-    page_hint: int | None = None
-    origin: str = "embedded"
-    geometry: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -159,7 +140,9 @@ def run_ocr(
     extra: list[str] | None = None,
     *,
     deskew: bool = False,
-) -> None:
+    dpi: int = 300,
+    segmentation: int = 6,
+) -> list[str]:
     """OCRmyPDF; `extra` replaces the default `--mode redo` (e.g. `--image-dpi` for images)."""
     try:
         ocrmypdf_cmd = tools.command("ocrmypdf")
@@ -180,7 +163,8 @@ def run_ocr(
     )
     quality_args = ["--oversample", "300", "--tesseract-pagesegmode", "4"]
     if deskew and not is_redo:
-        quality_args.append("--deskew")
+        quality_args = ["--deskew", "--oversample", str(dpi), "--tesseract-pagesegmode", str(segmentation),
+                        "--sidecar", str(dest.with_suffix(".txt"))]
     cmd = [
         # Use Tesseract's sandwich renderer so Hangul/CJK glyphs get a proper ToUnicode CMap
         # (OCRmyPDF's default hocr renderer drops non-Latin text from the invisible layer).
@@ -191,8 +175,12 @@ def run_ocr(
     ]
     env = {**os.environ, "HOME": str(profile), "OMP_THREAD_LIMIT": "1",
            "PATH": tools.search_path("ocrmypdf", *OCR_HELPERS)}
+    if sys.platform == "win32":
+        env |= processes.system_env(dest.parent)
+        env |= {name: os.pathsep.join(map(processes.plain_path, env[name].split(os.pathsep)))
+                for name in ("TESSDATA_PREFIX", "GS_LIB") if name in env}
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=OCR_TIMEOUT_S, env=env)
+        proc = processes.run(cmd, capture_output=True, text=True, timeout=OCR_TIMEOUT_S, env=env)
     except subprocess.TimeoutExpired as exc:
         raise StepFailed("ocr", f"OCR took longer than {OCR_TIMEOUT_S // 60} minutes") from exc
     if proc.returncode == 8:
@@ -202,13 +190,80 @@ def run_ocr(
         tail = (proc.stderr.strip().splitlines() or ["no output"])[-1][:120]
         raise StepFailed("ocr", f"OCRmyPDF exit {proc.returncode}: {tail}")
 
+    return pdf_ocr.transcript(dest.with_suffix(".txt")) if deskew and not is_redo else []
 
-def page_text(page, number: int, origin: str) -> PageText:
+
+def _retry_korean(src: Path, dest: Path, first: list[str]) -> tuple[list[str], bool]:
+    """A second script can be mistaken for Latin characters in bilingual OCR."""
+    try:
+        retry = run_ocr(src, dest, "kor", extra=["--mode", "force"], deskew=True, dpi=350)
+    except StepFailed:
+        log.warning("Optional Korean OCR retry failed; retaining the first reading.")
+        return [], False
+    if not pdf_ocr.improves_korean(first, retry):
+        return [], False
+    if pdf_ocr.numbers(first) == pdf_ocr.numbers(retry):
+        return retry, False
+    # A changed number needs corroboration at the initial resolution. If it
+    # cannot be verified, the reading is held for review before it can be used.
+    try:
+        check = run_ocr(src, dest.with_name("confirm.pdf"), "kor", extra=["--mode", "force"], deskew=True)
+    except StepFailed:
+        return retry, True
+    return retry, pdf_ocr.numbers(check) != pdf_ocr.numbers(retry)
+
+
+def page_text(page, number: int, origin: str, transcript: str = "") -> PageText:
     """Words grouped into lines; offsets are code points into the page text."""
     crop = page.cropbox  # (x0, top, x1, bottom) in displayed, top-left coordinates
     cw = float(crop[2] - crop[0]) or 1.0
     ch = float(crop[3] - crop[1]) or 1.0
-    words = page.extract_words(keep_blank_chars=False, use_text_flow=False)
+    lines = pdf_ocr.aligned_words(page, transcript) if transcript and origin == "ocr" else None
+    if not lines:
+        lines = _geometric_lines(page)
+    text_parts: list[str] = []
+    out_words: list[list[float]] = []
+    placed: list[tuple[int, dict]] = []
+    pos = 0
+    for line in lines:
+        for separator, w in line:
+            text_parts.append(separator)
+            pos += len(separator)
+            t = w["text"]
+            start, end = pos, pos + len(t)
+            text_parts.append(t)
+            placed.append((start, w))
+            pos = end
+            out_words.append([
+                start, end,
+                round((float(w["x0"]) - float(crop[0])) / cw, 5),
+                round((float(w["top"]) - float(crop[1])) / ch, 5),
+                round((float(w["x1"]) - float(crop[0])) / cw, 5),
+                round((float(w["bottom"]) - float(crop[1])) / ch, 5),
+            ])
+
+    text = "".join(text_parts)
+    return PageText(
+        page=number,
+        text=text,
+        words=out_words,
+        width=cw,
+        height=ch,
+        rotation=int(page.rotation),
+        geometry={
+            "mediabox": [float(v) for v in page.mediabox],
+            "cropbox": [float(v) for v in crop],
+            "convention": "word boxes normalized 0..1 to cropbox, top-left origin, after /Rotate",
+            # Struck-out and underlined character ranges of `text` (see pdf_marks).
+            "marks": pdf_marks.page_marks(page, placed, text),
+            "marks_version": pdf_marks.MARKS_VERSION,
+        },
+        origin=origin,
+    )
+
+
+def _geometric_lines(page):
+    words = page.extract_words(keep_blank_chars=False, use_text_flow=False, return_chars=True)
     words.sort(key=lambda w: (round(0.5 * (float(w["top"]) + float(w["bottom"])), 1), float(w["x0"])))
 
     lines: list[list[dict]] = []
@@ -237,44 +292,10 @@ def page_text(page, number: int, origin: str) -> PageText:
             lines.append([w])
             line_stats.append((w_mid, w_top, w_bot, w_h))
 
-    text_parts: list[str] = []
-    out_words: list[list[float]] = []
-    pos = 0
-    for li, line in enumerate(lines):
-        line.sort(key=lambda w: float(w["x0"]))
-        if li:
-            text_parts.append("\n")
-            pos += 1
-        for wi, w in enumerate(line):
-            if wi:
-                text_parts.append(" ")
-                pos += 1
-            t = w["text"]
-            start, end = pos, pos + len(t)
-            text_parts.append(t)
-            pos = end
-            out_words.append([
-                start, end,
-                round((float(w["x0"]) - float(crop[0])) / cw, 5),
-                round((float(w["top"]) - float(crop[1])) / ch, 5),
-                round((float(w["x1"]) - float(crop[0])) / cw, 5),
-                round((float(w["bottom"]) - float(crop[1])) / ch, 5),
-            ])
-
-    return PageText(
-        page=number,
-        text="".join(text_parts),
-        words=out_words,
-        width=cw,
-        height=ch,
-        rotation=int(page.rotation),
-        geometry={
-            "mediabox": [float(v) for v in page.mediabox],
-            "cropbox": [float(v) for v in crop],
-            "convention": "word boxes normalized 0..1 to cropbox, top-left origin, after /Rotate",
-        },
-        origin=origin,
-    )
+    return [
+        [(" " if wi else "\n" if li else "", w) for wi, w in enumerate(sorted(line, key=lambda w: float(w["x0"])))]
+        for li, line in enumerate(lines)
+    ]
 
 
 def tool_versions() -> dict:
@@ -299,6 +320,8 @@ def extract(
         ocr_pages = list(range(1, total_pages + 1))
     else:
         ocr_pages = scanned_pages(src)
+    numeric_disagreement = False
+    transcripts = []
     reading = src
     rendition_path = None
     details = {}
@@ -311,13 +334,13 @@ def extract(
         all_scanned = total_pages > 0 and len(ocr_pages) == total_pages
         use_force = force_ocr or all_scanned
         try:
-            run_ocr(
+            transcripts = run_ocr(
                 src,
                 rendition_path,
                 languages,
                 extra=["--mode", "force"] if use_force else None,
                 deskew=use_force,
-            )
+            ) or []
         except StepFailed as exc:
             if not keep_original or exc.step != "ocr":
                 raise
@@ -325,18 +348,46 @@ def extract(
             rendition_path, ocr_pages = None, []
         else:
             reading = rendition_path
+            if len(transcripts) != total_pages:
+                transcripts = []
+            if languages == "eng+kor" and transcripts and all(map(pdf_ocr.korean_prose, transcripts)):
+                candidate = work_dir / "korean.pdf"
+                retry, numeric_disagreement = _retry_korean(src, candidate, transcripts)
+                if retry:
+                    reading = rendition_path = candidate
+                    transcripts = retry
+                    details["ocr_language_retry"] = "kor"
 
     pages = []
     with _open(reading) as pdf:
         for i, page in enumerate(pdf.pages, start=1):
-            pages.append(page_text(page, i, "ocr" if i in ocr_pages else "embedded"))
+            sidecar = transcripts[i - 1] if transcripts and i <= len(transcripts) else ""
+            pages.append(page_text(page, i, "ocr" if i in ocr_pages else "embedded", sidecar))
             page.flush_cache()
         if pdf.rsrcmgr.incomplete:
             details.setdefault("warning", "Some embedded font characters could not be read. Check the page or run OCR.")
+    if (rendition_path and use_force and not details and pdf_sparse.needs_layout(pages)):
+        candidate = work_dir / "layout.pdf"
+        try:
+            alternate = run_ocr(src, candidate, languages, extra=["--mode", "force"], deskew=True, segmentation=3)
+            if alternate and len(alternate) == total_pages:
+                with _open(candidate) as doc:
+                    retry = [page_text(p, n, "ocr", text)
+                             for n, (p, text) in enumerate(zip(doc.pages, alternate), 1)]
+                    if not doc.rsrcmgr.incomplete and pdf_sparse.improves_layout(pages, retry):
+                        pages, rendition_path = retry, candidate
+                        details["ocr_segmentation"] = "auto"
+        except StepFailed:
+            log.warning("Optional OCR layout pass failed; retaining the initial reading.")
     if keep_original and rendition_path and (details.get("warning") or any(not p.text.strip() for p in pages)):
         pages = pages_of(src, "embedded")
         details["warning"] = "Standard OCR was incomplete. The original is available for alternate OCR review."
         rendition_path, ocr_pages = None, []
+
+    if numeric_disagreement and rendition_path:
+        details.setdefault("warning", "OCR readings disagree on numbers. Verify dates and amounts on the scan.")
+    if rendition_path:
+        details["ocr_mode"] = "force" if use_force else "redo"
 
     # The original must be byte-identical after processing.
     if vault.sha256_of(src) != expected_sha256:

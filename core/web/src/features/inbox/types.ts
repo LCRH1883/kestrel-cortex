@@ -1,17 +1,34 @@
 // Types mirroring server/review/api.py
+import { STATUS_WORDS } from "./inboxQueues";
 
 export type IntakeStatus = "unreviewed" | "in_review" | "classified" | "deferred" | "out_of_scope";
 export type JobStatus = "queued" | "running" | "succeeded" | "partial" | "failed" | "blocked";
 
 type Tone = "ok" | "warn" | "err" | "neutral";
 
+/** Review statuses with the Inbox's words for them (see inboxQueues.ts). */
 export const INTAKE_STATUS: { value: IntakeStatus; label: string; tone: Tone }[] = [
-  { value: "unreviewed", label: "Not reviewed", tone: "warn" },
-  { value: "in_review", label: "In review", tone: "neutral" },
-  { value: "classified", label: "Sorted", tone: "ok" },
-  { value: "deferred", label: "Set aside for later", tone: "neutral" },
-  { value: "out_of_scope", label: "Out of scope (kept)", tone: "neutral" },
+  { value: "unreviewed", label: STATUS_WORDS.unreviewed, tone: "warn" },
+  { value: "in_review", label: STATUS_WORDS.in_review, tone: "neutral" },
+  { value: "classified", label: STATUS_WORDS.classified, tone: "ok" },
+  { value: "deferred", label: STATUS_WORDS.deferred, tone: "neutral" },
+  { value: "out_of_scope", label: STATUS_WORDS.out_of_scope, tone: "neutral" },
 ];
+
+/** The status chip's tone for each review status. */
+export const STATUS_CHIP: Record<IntakeStatus, "info" | "ok" | "neutral"> = {
+  unreviewed: "info", in_review: "info", classified: "ok", deferred: "neutral", out_of_scope: "neutral",
+};
+
+/** What reading a file's text came to, in words; nothing to say when it worked. */
+export const READING_WORDS: Record<JobStatus, string> = {
+  queued: "Waiting to be read",
+  running: "Being read now",
+  succeeded: "",
+  partial: "Only part of the text could be read",
+  failed: "Could not be read",
+  blocked: "Not read",
+};
 
 export const JOB_STATUS: { value: JobStatus; label: string; tone: Tone }[] = [
   { value: "queued", label: "Queued", tone: "neutral" },

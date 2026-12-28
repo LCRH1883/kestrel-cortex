@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import io
-import os
 import uuid
 from pathlib import Path
 
 from django.conf import settings
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+from caseorg_core.platform import files
 
 from ..models import ChatMediaFile
 from . import media_files
@@ -29,13 +30,18 @@ class PreviewError(Exception):
     pass
 
 
-def cache_dir() -> Path:
+def cache_dir(proceeding=None) -> Path:
     configured = getattr(settings, "CHAT_PREVIEW_DIR", None)
-    return Path(configured) if configured else Path(settings.VAULT_DIR) / "_derived" / "chat-previews"
+    if configured:
+        base = Path(configured)
+        return base / str(proceeding.storage_key) if proceeding is not None else base
+    if proceeding is not None:
+        return Path(settings.VAULT_DIR) / "cases" / str(proceeding.storage_key) / "_derived" / "chat-previews"
+    return Path(settings.VAULT_DIR) / "_derived" / "chat-previews"
 
 
-def cache_path(sha256: str) -> Path:
-    return cache_dir() / sha256[:2] / f"{sha256}-{EDGE}.jpg"
+def cache_path(sha256: str, proceeding=None) -> Path:
+    return cache_dir(proceeding) / sha256[:2] / f"{sha256}-{EDGE}.jpg"
 
 
 def heif_ready() -> bool:
@@ -55,7 +61,12 @@ def preview(media: ChatMediaFile) -> Path:
     """The cached preview of a photo, made now if it is not there."""
     if media.kind != ChatMediaFile.Kind.PHOTO:
         raise PreviewError("Only photos have a preview")
-    path = cache_path(media.sha256)
+    proceeding = None
+    try:
+        proceeding = media.reading.source.version.evidence_item.proceeding
+    except Exception:  # noqa: BLE001
+        proceeding = None
+    path = cache_path(media.sha256, proceeding)
     if path.is_file():
         return path
     if media.media_type in ("image/heic", "image/heif", "image/avif") and not heif_ready():
@@ -71,7 +82,7 @@ def preview(media: ChatMediaFile) -> Path:
     temp = path.with_name(f".{uuid.uuid4().hex}.part")
     try:
         temp.write_bytes(jpeg)
-        os.replace(temp, path)
+        files.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
     return path

@@ -1,29 +1,13 @@
-/* Right panel "Authorities": cited cases and legislation, table of authorities actions. */
-
-.toa {
-  padding: 4px 12px 12px;
-}
+/* Right panel "Table of authorities": the cases and legislation cited in the draft. */
 
 .toa-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
-  gap: 4px 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--c-line);
-}
-
-.toa-label {
-  flex-basis: 100%;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--c-text-2);
+  gap: 4px;
 }
 
 .toa-note {
-  flex-basis: 100%;
-  margin: 2px 0 0;
+  margin: 0 0 6px;
   font-size: 12px;
   line-height: 16px;
 }
@@ -36,19 +20,18 @@
   margin: 12px 0 4px;
   font-size: 12px;
   line-height: 16px;
-  font-weight: 600;
-  color: var(--c-text-2);
+  color: var(--c-text-3);
 }
 
 .toa-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
 }
 
 .toa-list > li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-line);
   font-size: 14px;
   line-height: 20px;
 }

@@ -5,6 +5,7 @@ from collections import defaultdict
 from django.db.models import F, Q
 
 from caseorg_core.cases.links import linked_cases
+from caseorg_core.cases.merge_models import merges, resolve, with_merged
 from caseorg_core.cases.models import Position
 from caseorg_core.cases.party_models import ClaimParty, PartyLink
 from caseorg_core.chats.models import ChatReviewPerson
@@ -34,11 +35,13 @@ def related(catalog, kind, obj):
     extras = []
     query = catalog.query
 
+    own = with_merged([obj.pk]) if kind == "person" else {obj.pk}
+
     def join(left, right, rows, a, b):
         if kind == left:
-            ids[right].update(rows.filter(**{a: obj.pk}).order_by().values_list(b, flat=True))
+            ids[right].update(rows.filter(**{a + "__in": own}).order_by().values_list(b, flat=True))
         if kind == right:
-            ids[left].update(rows.filter(**{b: obj.pk}).order_by().values_list(a, flat=True))
+            ids[left].update(rows.filter(**{b + "__in": own}).order_by().values_list(a, flat=True))
 
     def reference(left, right, rows, column, foreign="pk"):
         if kind == left:
@@ -122,10 +125,15 @@ def related(catalog, kind, obj):
     if kind in {"claim", "argument", "proposition"}:
         filters = {kind: obj} if kind != "argument" else {
             "pk__in": ArgumentEvidence.objects.filter(argument=obj).values("evidence_use_id")}
-        for use in visible_uses(case, **filters):
+        uses = visible_uses(case, **filters)
+        for use in uses:
             ids["evidence"].add(use.evidence_item_id)
             ids["claim"].add(use.claim_id)
             ids["proposition"].add(use.proposition_id)
+        if kind == "proposition":
+            ids["argument"].update(ArgumentEvidence.objects.filter(
+                argument__proceeding=case, evidence_use_id__in=[use.pk for use in uses],
+            ).values_list("argument_id", flat=True))
     join("authority", "evidence", query("authority"), "pk", "evidence_item_id")
     if kind in {"document", "application", "mail", "letter", "binder"}:
         versions = visible_family_versions(case)
@@ -160,6 +168,9 @@ def related(catalog, kind, obj):
             blocks = NoteBlockLink.objects.filter(target_kind=name, document__proceeding=case)
             reference("draft", target, blocks, "target_ref", "document_id")
 
+    if ids["person"]:
+        into = merges()
+        ids["person"] = {resolve(pk, into) for pk in ids["person"] if pk}
     ids[kind].discard(obj.pk)
     for other, keys in ids.items():
         keys.discard(None)

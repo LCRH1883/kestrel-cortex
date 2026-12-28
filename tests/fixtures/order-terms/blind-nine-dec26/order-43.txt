@@ -1,0 +1,11 @@
+parties
+Mina Charwick | Charwick | claimant
+Leo Harthill | Harthill | defendant
+page
+1. Judgment is entered for the claimant on the claim concerning the damaged awning.
+2. The defendant shall pay Mina Charwick damages of £1,840 by 31st March 2027.
+3. The claim for the cost of hiring a second canopy is disallowed.
+4. The defendant is also ordered to reimburse the issue fee within 14 days of this order.
+expect
+2 | 2027-03-31 | Leo Harthill
+4 | - | Leo Harthill

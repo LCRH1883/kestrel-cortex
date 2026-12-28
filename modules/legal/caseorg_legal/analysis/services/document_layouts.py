@@ -7,16 +7,24 @@ from rest_framework import serializers
 
 from caseorg_core.extraction.tables import validate_pdf_options
 
+# Headings are compared without case, underscores or a trailing unit such as "(원)" (statement_values.heading_name).
 FIELDS = {
-    "date": ("date", "transaction date", "날짜", "거래일자"),
-    "posting_date": ("posting date", "posted", "posted date", "기장일"),
-    "description": ("description", "details", "memo", "payee", "narrative", "적요"),
-    "account": ("account", "account number", "account reference", "계좌번호"),
-    "amount": ("amount", "value", "금액"),
-    "credit": ("credit", "credits", "deposit", "deposits", "money in", "입금"),
-    "debit": ("debit", "debits", "withdrawal", "withdrawals", "money out", "출금"),
-    "currency": ("currency", "currency code", "통화"),
-    "balance": ("balance", "running balance", "잔액"),
+    "date": ("date", "transaction date", "trans date", "trans. date", "tran date", "날짜", "거래일자", "거래일", "거래일시",
+             "거래 일시"),
+    "posting_date": ("posting date", "posted", "posted date", "post date", "기장일"),
+    "description": ("description", "details", "memo", "payee", "narrative", "transaction description", "description 1",
+                    "description 2", "sub-description", "적요", "내용", "기재내용", "거래내용"),
+    "account": ("account", "account number", "account no", "account reference", "계좌번호"),
+    "amount": ("amount", "value", "transaction amount", "cad$", "usd$", "금액", "거래금액", "거래 금액"),
+    "credit": ("credit", "credits", "credit amount", "deposit", "deposits", "deposit amount", "money in", "paid in",
+               "receipts", "입금", "입금액", "맡기신금액"),
+    "debit": ("debit", "debits", "debit amount", "withdrawal", "withdrawals", "withdrawal amount", "money out",
+              "paid out", "payments", "출금", "출금액", "찾으신금액"),
+    "currency": ("currency", "currency code", "ccy", "통화"),
+    "balance": ("balance", "running balance", "running bal.", "잔액", "거래후잔액", "거래후 잔액", "거래 후 잔액"),
+    # A column that says "debit" or "credit" (입금 / 출금) beside one amount column.
+    "type": ("type", "transaction type", "type of transaction", "debit/credit", "credit/debit", "dr/cr", "cr/dr",
+             "direction", "구분", "거래구분", "거래유형", "거래 유형", "입출금구분"),
 }
 MONEY = ("amount", "debit", "credit")
 

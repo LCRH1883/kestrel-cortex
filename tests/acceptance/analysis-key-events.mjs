@@ -68,7 +68,7 @@ try {
   await page.goto(`${base}/c/C1/analysis/key-events?sort=degree`);
   await waitTable();
   await page.screenshot({ path: `${out}/key-events-1-key-events-degree.png` });
-  check("analysis tab bar shows Key events as current", (await page.locator('.an-tabbar .an-tab[aria-current="page"]', { hasText: /^Key events$/ }).count()) === 1);
+  check("sidebar shows Key events as current", (await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]', { hasText: /^Key events$/ }).count()) === 1);
   check("generic event ranks first by degree", (await firstRowId()) === generic?.event.id, `first ${await firstRowId()}`);
   const matText = (await priorityCell(material.event.id).innerText()).trim();
   check("material event shows High in its own priority column", /High/.test(matText), matText);
@@ -76,9 +76,19 @@ try {
   check("material event shows its few connections", Number(matDegree) === material.metrics.degree, `degree cell ${matDegree}`);
   const headers = await page.locator(".ke-table thead th").allInnerTexts();
   const headerText = headers.join(" | ").replace(/\s+/g, " ");
-  for (const h of ["Your priority", "Issue coverage", "Connected events", "Betweenness", "Joins parts", "Sources", "Dispute", "Cases", "Gaps"]) {
-    check(`indicator column: ${h}`, headerText.includes(h));
+  for (const h of ["Your priority", "Claims it touches", "Connections", "Sources"]) {
+    check(`usual column: ${h}`, headerText.includes(h));
   }
+  // The other indicators are columns to choose under Display.
+  await page.getByRole("button", { name: /^Display/ }).click();
+  const extra = ["In dispute", "Gaps", "Between other events", "Joins separate parts", "Incidents joined", "Cases"];
+  const choose = page.getByRole("group", { name: "Columns" });
+  for (const h of extra) await choose.getByRole("checkbox", { name: h, exact: true }).check();
+  const allHeaders = (await page.locator(".ke-table thead th").allInnerTexts()).join(" | ").replace(/\s+/g, " ");
+  for (const h of extra) check(`column added from Display: ${h}`, allHeaders.includes(h));
+  check("no added column labelled as strength, importance or a score", !FORBIDDEN.test(allHeaders), allHeaders);
+  for (const h of extra) await choose.getByRole("checkbox", { name: h, exact: true }).uncheck();
+  await page.keyboard.press("Escape");
   check("no column labelled as strength, importance or a score", !FORBIDDEN.test(headerText), headerText);
   const bodyText = await page.locator(".ke-table tbody").innerText();
   check("no strength or importance words in the table", !FORBIDDEN.test(bodyText));
@@ -150,8 +160,8 @@ try {
   check("clearing the priority works", true);
   createdReview = null;
 
-  // 6. Overview: sections as plain lists; rows open filtered views.
-  await page.goto(`${base}/c/C1/analysis/overview`);
+  // 6. Overview: one list at a time (?list=); rows open filtered views.
+  await page.goto(`${base}/c/C1/analysis/overview?list=priority`);
   await page.locator(".ov-section").first().waitFor({ timeout: 30000 });
   await page.screenshot({ path: `${out}/key-events-5-overview.png`, fullPage: false });
   const ovText = await page.locator(".ov-list").innerText();
@@ -169,7 +179,7 @@ try {
     }
     await page.screenshot({ path: `${out}/key-events-6-overview-row-opened.png` });
   } else check("overview priority section lists the reviewed event", false);
-  await page.goto(`${base}/c/C1/analysis/overview`);
+  await page.goto(`${base}/c/C1/analysis/overview?list=gaps`);
   await page.locator(".ov-section").first().waitFor({ timeout: 30000 });
   const gapsAll = page.locator('.ov-section[data-section="gaps"] .ov-all');
   if ((await gapsAll.count()) > 0) {

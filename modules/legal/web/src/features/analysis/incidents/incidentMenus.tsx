@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, FileTextOutlined, FieldTimeOutlined, NodeIndexOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, FileTextOutlined, FieldTimeOutlined, NodeIndexOutlined } from "@caseorg/ui/icons";
 import { useNavigate } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { copyItem, copyLinkItem, newTabItem, tidy, useMenuKit, type MenuKit } from "../../claims/menuKit";

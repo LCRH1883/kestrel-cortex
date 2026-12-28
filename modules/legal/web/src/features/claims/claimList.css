@@ -1,0 +1,104 @@
+/* The claims list (claims screen and issue matrix): search, "Show", then a two-line row per claim. */
+.cl-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cl-filter {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 4px 12px 8px;
+  border-bottom: 1px solid var(--c-line);
+}
+.cl-search.ant-input-affix-wrapper:not(:focus-within, :hover) {
+  border-color: transparent;
+  background: var(--c-hover);
+}
+.cl-filter-row,
+.cl-filter-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cl-filter-end {
+  margin-left: auto;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.cl-pinned {
+  font-size: 13px;
+}
+.cl-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.cl-wait {
+  padding: 16px;
+}
+
+.lr.cl-item {
+  padding: 5px 10px 5px 14px;
+}
+.cl-item .lr-title,
+.cl-item .lr-secondary {
+  white-space: normal;
+  overflow: visible;
+}
+.cl-item-title,
+.cl-item-line {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 8px;
+  overflow-wrap: anywhere;
+}
+.cl-item-title {
+  font-weight: 500;
+}
+.cl-item-line {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 2px;
+  min-height: 24px;
+}
+/* A second different answer goes on its own line, under the first. */
+.cl-item-line > .status-chip {
+  grid-column: 3;
+  justify-self: end;
+}
+.cl-item-count {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.cl-grip {
+  color: var(--c-text-3);
+  font-size: 12px;
+  cursor: grab;
+  opacity: 0;
+}
+.cl-item:is(:hover, :focus-visible) .cl-grip {
+  opacity: 1;
+}
+.cl-dragging {
+  opacity: 0.5;
+}
+
+/* One line per claim (issue matrix). */
+.lr.cl-item.is-compact {
+  padding-block: 5px;
+}
+.is-compact .cl-item-title {
+  font-weight: 400;
+}
+.is-compact[aria-current="true"] .cl-item-title {
+  font-weight: 600;
+}
+.is-compact .cl-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

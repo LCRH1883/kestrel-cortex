@@ -7,6 +7,8 @@ import type {
   GapTaskRef,
   GapType,
   ImpactResponse,
+  OriginCheckStatus,
+  OriginComparison,
   OriginGroup,
   OriginsResponse,
   OriginStatus,
@@ -32,6 +34,7 @@ export const gapsKeys = {
   gaps: (code: string, q: string) => ["analysis-gaps", code, "list", q] as const,
   impact: (code: string, t: ImpactTarget) => ["analysis-gaps", code, "impact", t.kind, t.id] as const,
   origins: (code: string) => ["analysis-gaps", code, "origins"] as const,
+  originCheck: (code: string) => ["analysis-gaps", code, "origin-check"] as const,
 };
 
 export function gapsQuery(f: { type?: string; claim?: string; state?: string }) {
@@ -50,6 +53,12 @@ export const gapsApi = {
 
   origins: (code: string, signal: AbortSignal) =>
     api<OriginsResponse>(`${P(code)}/source-origins`, { signal, cache: "no-store" }),
+  originCheck: (code: string) => api<OriginCheckStatus>(`${P(code)}/origin-suggestions/check`),
+  startOriginCheck: (code: string) => api<OriginCheckStatus>(`${P(code)}/origin-suggestions/check`, json("POST", {})),
+  compareOrigin: (code: string, key: string, signal: AbortSignal) =>
+    api<OriginComparison>(`${P(code)}/origin-suggestions/compare?${new URLSearchParams({ key })}`, { signal, cache: "no-store" }),
+  decideOrigin: (code: string, body: { key: string; answer: "same" | "separate"; confirmed?: boolean }) =>
+    api<OriginGroup>(`${P(code)}/origin-suggestions/decide`, json("POST", body)),
   createOrigin: (code: string, body: {
     label: string; basis?: string; review_status?: OriginStatus; item_ids: number[]; candidate?: string;
   }) =>
@@ -69,7 +78,7 @@ export const gapsApi = {
 export const GAP_TYPE_LABELS: Record<GapType, string> = {
   unsupported_premise: "Required premise has no supporting source",
   contested_premise: "Premise is challenged",
-  unsupported_element: "Element has no recorded proposition",
+  unsupported_element: "Element has no supporting proposition",
   missing_authority: "No authority recorded",
   unverified_authority: "Authority pinpoint not checked",
   unknown_date: "Date unknown",
@@ -82,7 +91,7 @@ export const GAP_TYPE_LABELS: Record<GapType, string> = {
 
 export const STATE_OPTIONS: { value: GapState; label: string; hint: string }[] = [
   { value: "open", label: "Open", hint: "No task yet, or its task is still open" },
-  { value: "tasked", label: "With an open task", hint: "An open task exists for the gap" },
+  { value: "tasked", label: "With a task", hint: "An open task exists for the gap" },
   { value: "not_pursued", label: "Not pursued", hint: "Closed with a rationale" },
   { value: "all", label: "All", hint: "Every current gap, including those with done or cancelled tasks" },
 ];

@@ -147,3 +147,36 @@ def test_only_visible_versions_connect_letters_register_and_binder(client, user,
     }
     Restriction.objects.create(acquisition=other, category="sealed", created_by=user)
     assert overview(client).json() == []
+
+
+def test_drafts_that_quote_or_link_to_the_item_are_listed(client, user, source, procs, isolated_vault):
+    from django.utils import timezone
+
+    from caseorg_core.citations.models import Anchor
+    from caseorg_core.drafts import services as draft_services
+    from caseorg_core.drafts.models import DocumentSourceLink, NoteBlockLink, WorkingDocument
+
+    case = procs["C1"]
+    passage = Anchor.objects.get(pk=anchor(client))
+
+    def note(title, proceeding=case):
+        return draft_services.create_document(proceeding=proceeding, user=user, title=title, content="Synthetic text.",
+                                              origin=WorkingDocument.Origin.BLANK)
+
+    quoting = note("Reply to the respondent")
+    DocumentSourceLink.objects.create(revision=quoting.head, position=1, anchor=passage, version=passage.version,
+                                      original_quote="The approval")
+    linking = note("Hearing notes")
+    NoteBlockLink.objects.create(document=linking, block_excerpt="See EV-8001", target_kind="evidence",
+                                 target_ref="EV-8001", target_label="EV-8001", target_url="/c/C1/evidence/EV-8001",
+                                 created_by=user)
+    archived = note("Old outline")
+    DocumentSourceLink.objects.create(revision=archived.head, position=1, anchor=passage, version=passage.version,
+                                      original_quote="The approval")
+    archived.archived_at = timezone.now()
+    archived.save(update_fields=["archived_at"])
+    note("Unrelated note")
+
+    found = destinations(overview(client))
+    assert found["Drafts"] == [f"/c/C1/drafts/{linking.id}", f"/c/C1/drafts/{quoting.id}"]
+    assert "Drafts" not in destinations(overview(client, "C2")), "a draft in C1 is not listed in C2"

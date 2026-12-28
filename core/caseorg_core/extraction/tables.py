@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from bisect import bisect_right
@@ -10,6 +11,8 @@ from math import isfinite
 from pathlib import Path
 
 from openpyxl.utils import get_column_letter
+
+from caseorg_core.platform import processes
 
 from . import pdf, table_grid
 
@@ -122,10 +125,34 @@ def _bounds(line):
     return min(w[3] for w in line), max(w[5] for w in line)
 
 
-def _regions(lines):
+def _statement_header(block, line):
+    words = [block.text[word[0]:word[1]].casefold() for word in line]
+    if len(words) == 4 and words[:2] == ["date", "description"] and {w.rstrip("s") for w in words[2:]} == {
+        "debit", "credit",
+    }:
+        return line
+    return None
+
+
+def _statement_continues(block, line, header):
+    if header is None or len(line) < 3 or abs(line[0][2] - header[0][2]) > 0.015:
+        return False
+    date = block.text[line[0][0]:line[0][1]]
+    if not re.fullmatch(r"[0-9]{1,4}[-/][0-9]{1,2}(?:[-/][0-9]{1,4})?", date):
+        return False
+    last = line[-1]
+    amount = block.text[last[0]:last[1]]
+    return re.fullmatch(r"[+−-]?[$€£₩]?[0-9][0-9.,]*", amount) is not None and any(
+        min(abs(last[2] - column[2]), abs(last[4] - column[4])) <= 0.015 for column in header[2:]
+    )
+
+
+def _regions(block, lines):
     """Split text tables at vertical gaps such as titles, footers and ruled tables."""
     region = []
+    header = None
     for line in lines:
+        new_header = _statement_header(block, line)
         if region:
             top, bottom = _bounds(line)
             prev = region[-1]
@@ -134,9 +161,16 @@ def _regions(lines):
             # a second grid. Bridge those only with corresponding outer columns.
             aligned = (min(len(prev), len(line)) >= 2 and abs(prev[0][2] - line[0][2]) <= 0.015
                        and abs(prev[-1][2] - line[-1][2]) <= 0.015)
-            if top - prev_bottom > (4 if aligned else 2) * max(bottom - top, prev_bottom - prev_top):
+            # A separately labelled debit/credit grid can follow a tighter
+            # check register, and its dated rows may be spaced around memos.
+            # Extend across a larger gap only when the next row aligns to it.
+            gap_ratio = 8 if _statement_continues(block, line, header) else (4 if aligned else 2)
+            if new_header or top - prev_bottom > gap_ratio * max(bottom - top, prev_bottom - prev_top):
                 yield region
                 region = []
+                header = None
+        if new_header:
+            header = new_header
         region.append(line)
     if region:
         yield region
@@ -255,7 +289,7 @@ def _grids(block, options, ruled, unassigned=None):
         remaining -= len(rows) * len(rows[0])
         yield rows
     left, top, right, bottom = block.geometry["cropbox"]
-    for region in _regions(_lines(block, words)):
+    for region in _regions(block, _lines(block, words)):
         columns = _columns(region, (bottom - top) / (right - left))
         if columns:
             rows = _text_rows(block, region, crop, columns, remaining)
@@ -299,7 +333,7 @@ def _timed_grids(blob, pages, crop, manual):
     # No database credentials, case identifiers, source text or file paths in argv.
     request = [str(blob.path), blob.sha256, pages, crop, manual]
     try:
-        proc = subprocess.run(
+        proc = processes.run(
             [sys.executable, "-I", "-B", str(Path(table_grid.__file__).resolve())],
             input=json.dumps(request).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             timeout=PDF_TIMEOUT_S, env={k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ},

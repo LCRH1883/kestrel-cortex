@@ -1,0 +1,151 @@
+/* The Inbox's panel: where an item belongs, the other decisions, and folded-away parts. */
+.inbox-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-bottom: 12px;
+}
+
+.inbox-panel > .item-top {
+  padding-bottom: 0;
+}
+
+.inbox-panel-part {
+  display: grid;
+  gap: 10px;
+  padding: 0 var(--inspector-gutter, 16px);
+}
+
+.inbox-panel-part > h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.inbox-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: auto var(--inspector-gutter, 16px) 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line-soft);
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.inbox-keys > span {
+  margin-right: 8px;
+}
+
+.inbox-decide-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbox-decide-buttons > .ant-btn {
+  flex: 1 1 auto;
+}
+
+/* The case list reads as plain rows; the chosen one is tinted. */
+.case-pick {
+  display: grid;
+  gap: 6px;
+}
+
+.case-pick .note {
+  margin: 0;
+}
+
+.case-pick .case-choice-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.case-pick .case-choice-items {
+  gap: 2px;
+  max-height: 300px;
+  border: 0;
+}
+
+.case-pick .case-choice-item.ant-radio-wrapper,
+.case-pick .case-choice-item.ant-checkbox-wrapper {
+  padding: 7px 10px;
+  border-top: 0;
+  border-radius: 8px;
+}
+
+.case-pick .case-choice-item:has(input:checked) {
+  background: var(--c-selected);
+}
+
+.case-pick-title {
+  font-weight: 500;
+}
+
+.case-pick-why {
+  display: grid;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+.case-pick-why > span:not(.sr-only) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.case-pick-why .anticon {
+  flex: none;
+  color: var(--c-ok);
+}
+
+.inbox-disclosure > .ant-btn {
+  height: 28px;
+  padding: 0;
+  gap: 6px;
+  color: var(--c-text);
+}
+
+.inbox-disclosure > .ant-btn .muted {
+  margin-left: 8px;
+  font-weight: 400;
+}
+
+.inbox-disclosure-body {
+  padding-top: 8px;
+}
+
+.inbox-plan {
+  display: grid;
+  gap: 4px;
+}
+
+.inbox-plan-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inbox-plan-item > .cell-ellipsis {
+  flex: 1;
+}
+
+.inbox-warn {
+  margin: 0;
+  color: var(--c-warn);
+}
+
+.full-width {
+  width: 100%;
+}

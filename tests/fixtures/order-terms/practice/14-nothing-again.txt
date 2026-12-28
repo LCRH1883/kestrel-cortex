@@ -1,0 +1,12 @@
+parties
+Toni Vale | Vale | plaintiff
+Cedar Point Hotel Ltd. | Cedar Point | defendant
+page
+ORDER
+THIS COURT ORDERS that:
+1. The appeal is dismissed.
+2. The order of the master made January 14, 2026 is set aside.
+3. The defendant shall have its costs in any event of the cause.
+4. The parties may appear by telephone at the next hearing.
+5. The action shall be heard together with action no. S-000002.
+expect

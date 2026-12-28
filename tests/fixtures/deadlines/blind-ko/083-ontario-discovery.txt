@@ -1,0 +1,18 @@
+sent 2032-09-13
+message
+Subject: RE: Discovery 일정 / Pyo v. Larkmere Homes Inc.
+
+표 이사님,
+
+상대 측과 합의된 일정입니다.
+- Affidavit of Documents 교환: 2032년 10월 8일까지
+- Examination for discovery (이사님 본인): 2032년 11월 4일 오전 10시, 토론토 리포팅 센터
+- 답변 보류 사항(undertakings) 이행: 2032년 12월 17일까지
+
+통역은 저희가 섭외했습니다. 준비 미팅은 11월 초에 따로 잡겠습니다.
+Best regards,
+Hana Teague
+expect
+2032-10-08 | - | Affidavit of Documents 교환: 2032년 10월 8일까지
+2032-11-04 | 10:00 | 2032년 11월 4일 오전 10시, 토론토
+2032-12-17 | - | 이행: 2032년 12월 17일까지

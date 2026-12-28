@@ -1,4 +1,4 @@
-import { CheckSquareOutlined, DownOutlined, FileAddOutlined, FolderAddOutlined, SendOutlined } from "@ant-design/icons";
+import { CheckSquareOutlined, DownOutlined, FileAddOutlined, FolderAddOutlined, SendOutlined } from "@caseorg/ui/icons";
 import { Button, Dropdown } from "antd";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -120,7 +120,7 @@ export function SendToButton({ items, label = "Send to", ariaLabel }: { items: C
         },
       }}
     >
-      <Button size="small" icon={<SendOutlined />} aria-label={ariaLabel}>
+      <Button icon={<SendOutlined />} aria-label={ariaLabel}>
         {label} <DownOutlined />
       </Button>
     </Dropdown>

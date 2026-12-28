@@ -1,60 +1,67 @@
 /* Incident workspace. Builds on shell.css tokens, claims.css (.dot, .cl-meta, .cl-act) and analysis.css. */
 
 .inc-body {
+  container-type: inline-size;
   padding-bottom: 24px;
 }
-.inc-empty {
-  padding: 24px 16px;
-  max-width: 640px;
-}
-
-/* Toolbar */
-.inc-tb-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.inc-tb-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--c-line);
-  border-radius: 6px;
-  color: var(--c-text);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.inc-tb-link:hover {
-  background: var(--c-hover);
-  color: var(--c-text);
-}
-.inc-tb-link:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
-}
-
 /* Header */
 .inc-head {
-  padding: 12px 16px 4px;
+  padding: 16px 20px 14px;
   border-bottom: 1px solid var(--c-line);
 }
-.inc-title-line {
+.inc-title-line,
+.inc-facts {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+}
+.inc-title-line {
+  justify-content: space-between;
+}
+.inc-facts {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--c-text-2);
 }
 .inc-title {
-  margin: 0;
-  font-size: 18px;
-  line-height: 26px;
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 28px;
   font-weight: 600;
 }
 .inc-prose {
+  margin: 0 0 8px;
   white-space: pre-wrap;
+}
+.inc-why-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.inc-summary > .ps > .ps-head {
+  padding-inline: 12px 20px;
+  background: var(--c-paper);
+  border-bottom: 1px solid var(--c-line-soft);
+}
+.inc-summary > .ps > .ps-body {
+  padding-inline: 0;
+}
+.inc-summary > .ps > .ps-body > .an-pad {
+  padding-inline: 20px;
+}
+/* What a closed section holds, on its line. */
+.inc-digest {
+  display: block;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+.ps:has(> .ps-head > .ps-toggle[aria-expanded="true"]) .inc-digest {
+  display: none;
 }
 .inc-edit {
   padding: 4px 0 8px;
@@ -65,10 +72,15 @@
   border-top: 1px solid var(--c-line);
 }
 .inc-row.lr {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding: 10px 16px 10px 20px;
+}
+.inc-row .lr-line {
+  align-items: flex-start;
 }
 .inc-row .lr-title {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
   white-space: normal;
 }
 .inc-row .lr-trailing,
@@ -78,11 +90,20 @@
   z-index: 1;
 }
 .inc-row .lr-secondary {
+  padding-left: 128px;
   white-space: normal;
+}
+@container (max-width: 460px) {
+  .inc-row .lr-title {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .inc-row .lr-secondary {
+    padding-left: 0;
+  }
 }
 .inc-date {
   font-weight: 600;
-  white-space: nowrap;
 }
 /* Uncertain dates: a dashed underline as well as the words ("month precision", "at some point in this range"). */
 .inc-date.is-uncertain {
@@ -92,22 +113,18 @@
 .inc-row-meta {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
   font-size: 12px;
   color: var(--c-text-2);
-}
-.inc-role {
-  font-weight: 600;
-  color: var(--c-text);
 }
 .inc-uncertain {
   font-style: italic;
 }
 .inc-note {
+  flex-basis: 100%;
   color: var(--c-text-2);
-}
-.inc-actions-btn {
-  white-space: nowrap;
 }
 .inc-row-form,
 .inc-form {
@@ -155,19 +172,38 @@
   border-left: 2px solid var(--c-text-3);
   padding-left: 8px;
 }
-.inc-link {
-  height: auto;
-  padding: 0 2px;
-  color: var(--c-accent);
-}
 
 /* Left list */
-/* Rows run the panel's full width, like other side-panel lists (the section body pads its other content). */
-.inc-list {
-  margin: 0 -14px;
+.inc-list-row.lr {
+  padding: 10px 16px;
+}
+.inc-list-row[data-depth="1"] {
+  padding-left: 32px;
+}
+.inc-list-row[data-depth="2"] {
+  padding-left: 48px;
+}
+.inc-list-row[data-depth="3"] {
+  padding-left: 64px;
 }
 .inc-list-row .lr-title {
+  display: grid;
+  gap: 2px;
   white-space: normal;
+}
+.inc-list-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+.inc-list-name {
+  font-weight: 500;
+}
+.inc-edit .ant-select,
+.inc-form .ant-select {
+  width: 100%;
 }
 
 /* Find panel */

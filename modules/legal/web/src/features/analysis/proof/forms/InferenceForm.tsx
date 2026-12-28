@@ -80,9 +80,9 @@ function GroupEditor({ data, groups, onChange, exclude }: {
         <fieldset key={g.key} className="pfi-group">
           <legend className="pfi-group-head">
             <span>Group</span>
-            <Input size="small" aria-label={`Group ${g.label} label`} value={g.label} style={{ width: 56 }} maxLength={20}
+            <Input size="small" aria-label={`Group ${g.label} label`} value={g.label} className="an-tiny" maxLength={20}
               onChange={(e) => set(i, { label: e.target.value })} />
-            <Select size="small" aria-label={`Group ${g.label} kind`} value={g.kind} style={{ width: 150 }}
+            <Select size="small" aria-label={`Group ${g.label} kind`} value={g.kind} className="an-short"
               onChange={(k: GroupKind) => set(i, { kind: k })} options={GROUP_KIND_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
             {groups.length > 1 && (
               <TextAction aria-label={`Remove group ${g.label}`} onClick={() => onChange(groups.filter((_, j) => j !== i))}>
@@ -186,10 +186,10 @@ export function InferenceForm({ code, data, prefill, onDone, onCancel }: {
       <PropertyList labelWidth={96}>
         <Prop label="Concludes">
           <Select size="small" showSearch optionFilterProp="label" aria-label="Conclusion" placeholder="Element, allegation or proposition"
-            style={{ width: "100%" }} value={conclusion} onChange={setConclusion} options={conclusionOptions(data)} popupMatchSelectWidth={false} />
+            className="an-wide" value={conclusion} onChange={setConclusion} options={conclusionOptions(data)} popupMatchSelectWidth={false} />
         </Prop>
         <Prop label="Argument">
-          <Select size="small" allowClear aria-label="Argument" placeholder="Not part of an argument" style={{ width: "100%" }}
+          <Select size="small" allowClear aria-label="Argument" placeholder="Not part of an argument" className="an-wide"
             value={argument ?? undefined} onChange={(v?: number) => setArgument(v ?? null)}
             options={data.arguments.map((a) => ({ value: a.id, label: `${a.title} (${a.side_label})` }))} />
         </Prop>
@@ -245,12 +245,12 @@ export function EditInferenceForm({ code, data, step, onDone, onCancel, onReload
     <FormShell label={`Edit ${step.local_id}`} onSubmit={() => reasoning.trim() && save.mutate()}>
       <PropertyList labelWidth={96}>
         <Prop label="Concludes">
-          <Select size="small" showSearch optionFilterProp="label" aria-label="Conclusion" style={{ width: "100%" }} value={conclusion}
+          <Select size="small" showSearch optionFilterProp="label" aria-label="Conclusion" className="an-wide" value={conclusion}
             onChange={setConclusion} popupMatchSelectWidth={false}
             options={known ? opts : [{ label: "Current", options: [{ value: conclusion, label: step.conclusion.label }] }, ...opts]} />
         </Prop>
         <Prop label="Argument">
-          <Select size="small" allowClear aria-label="Argument" placeholder="Not part of an argument" style={{ width: "100%" }}
+          <Select size="small" allowClear aria-label="Argument" placeholder="Not part of an argument" className="an-wide"
             value={argument ?? undefined} onChange={(v?: number) => setArgument(v ?? null)}
             options={data.arguments.map((a) => ({ value: a.id, label: `${a.title} (${a.side_label})` }))} />
         </Prop>

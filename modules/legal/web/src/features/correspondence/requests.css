@@ -1,0 +1,81 @@
+/* What a message or letter asks for: marks in the list, the band in an open message, and how it was answered. */
+.request-marks {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+}
+
+.request-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--c-hover);
+  color: var(--c-text-2);
+}
+
+.request-mark--overdue { background: var(--c-error-bg); color: var(--c-error); }
+.request-mark--them { background: var(--c-info-bg); color: var(--c-info); }
+.request-mark--you { background: var(--c-warn-bg); color: var(--c-warn); }
+/* A hint, not a record: outlined, never filled. */
+.request-mark--maybe { background: none; box-shadow: inset 0 0 0 1px var(--c-line-ctl); }
+
+@container (max-width: 900px) {
+  .corr-table .request-mark + .request-mark { display: none; }
+  /* The subject needs the room; the open message says it is a derived copy. */
+  .corr-table .chip--tag:has(~ .request-marks) { display: none; }
+}
+
+.request-band {
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.request-band > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request-band li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.request-band-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.request-band-text > .request-marks { margin-bottom: 4px; }
+
+.request-hint-quote {
+  margin: 6px 0 2px;
+  overflow-wrap: anywhere;
+}
+
+.request-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.request-answers {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.request-answers .ant-radio-wrapper { align-items: flex-start; }

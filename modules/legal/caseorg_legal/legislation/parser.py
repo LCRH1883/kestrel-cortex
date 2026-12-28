@@ -58,6 +58,7 @@ class ParsedSection:
     order: int
     anchor: str
     repealed: bool
+    missing_from_source: bool = False
 
     @property
     def text_sha(self) -> str:
@@ -238,16 +239,21 @@ def _citation(kind: str, ident) -> str:
     return _clean(consolidated.text or "") if consolidated is not None else ""
 
 
-def _dedupe(label: str, used: set[str]) -> str:
+def _dedupe(label: str, used: dict[str, int]) -> str:
+    """Reserve space for the suffix inside Section.label, even for long schedule names."""
+    label = label[:80]
     if label not in used:
-        used.add(label)
+        used[label] = 1
         return label
-    n = 2
-    while f"{label} ({n})" in used:
+    n = used[label]
+    while True:
         n += 1
-    out = f"{label} ({n})"
-    used.add(out)
-    return out
+        suffix = f" ({n})"
+        out = label[:80 - len(suffix)].rstrip() + suffix
+        if out not in used:
+            used[label] = n
+            used[out] = 1
+            return out
 
 
 def _schedule_label(raw: str) -> str:
@@ -266,6 +272,12 @@ def parse_instrument(data: bytes, *, kind: str, code: str) -> ParsedInstrument:
         root = etree.fromstring(data, _parser())
     except etree.XMLSyntaxError as exc:
         raise ParseError(f"{code}: not well-formed XML ({exc})") from exc
+    # A default namespace also qualifies Body, Section and all nested text. Leave
+    # foreign elements and the namespaced LIMS attributes alone.
+    namespace = etree.QName(root).namespace
+    if namespace:
+        for node in root.iter(f"{{{namespace}}}*"):
+            node.tag = etree.QName(node).localname
     if root.tag not in ("Statute", "Regulation"):
         raise ParseError(f"{code}: unexpected root element {root.tag!r}")
     ident = root.find("Identification")
@@ -290,7 +302,7 @@ def parse_instrument(data: bytes, *, kind: str, code: str) -> ParsedInstrument:
     top_repealed = root.find("Repealed")
     out.repealed = top_repealed is not None
 
-    used: set[str] = set()
+    used: dict[str, int] = {}
     order = 0
     headings: dict[int, str] = {}
     body = root.find("Body")
@@ -313,8 +325,8 @@ def parse_instrument(data: bytes, *, kind: str, code: str) -> ParsedInstrument:
                 continue
             raw_label = _clean(el.findtext("Label") or "")
             if not raw_label:
-                continue
-            label = _dedupe(raw_label[:80], used)
+                raise ParseError(f"{code}: section without a label")
+            label = _dedupe(raw_label, used)
             heading = inline_text(el.find("MarginalNote")) if el.find("MarginalNote") is not None else ""
             if not heading:
                 sub_note = el.find("Subsection/MarginalNote")
@@ -328,7 +340,7 @@ def parse_instrument(data: bytes, *, kind: str, code: str) -> ParsedInstrument:
     for sched in root.findall("Schedule"):
         head = sched.find("ScheduleFormHeading")
         raw = head.findtext("Label") if head is not None else ""
-        label = _dedupe(_schedule_label(raw or "")[:80], used)
+        label = _dedupe(_schedule_label(raw or ""), used)
         title = ""
         if head is not None and head.find("TitleText") is not None:
             title = inline_text(head.find("TitleText"))
@@ -346,4 +358,6 @@ def parse_instrument(data: bytes, *, kind: str, code: str) -> ParsedInstrument:
             label=label, heading=title[:1000], path="", text=text, order=order, anchor=_anchor("sch", label),
             repealed=_is_repealed(body_only),
         ))
+    if not out.sections and not out.repealed:
+        raise ParseError(f"{code}: no sections or schedules in an active instrument")
     return out

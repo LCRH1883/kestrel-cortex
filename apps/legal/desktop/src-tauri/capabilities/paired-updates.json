@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "paired-updates",
+  "description": "Bundled paired updates panel.",
+  "windows": ["paired-updates"],
+  "permissions": ["allow-paired-update-panel"]
+}

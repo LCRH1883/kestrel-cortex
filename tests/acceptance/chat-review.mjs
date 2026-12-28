@@ -5,10 +5,20 @@ import { createRequire } from "node:module";
 const { BASE, DEMO_USERNAME, DEMO_PASSWORD, PLAYWRIGHT_PATH } = process.env;
 assert.ok(BASE && DEMO_USERNAME && DEMO_PASSWORD && process.env.DISPOSABLE_DEMO === "1");
 const { chromium } = createRequire("/tmp/caseorg-acc/package.json")(PLAYWRIGHT_PATH || "playwright");
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
+const more = () => page.getByRole("button", { name: "More actions for this import", exact: true });
+/** "Add full eligible log (n)" sits under ⋯. */
+const fullLog = async count => {
+  await more().click();
+  return page.getByRole("menuitem", { name: `Add full eligible log (${count})` });
+};
+const choose = async name => {
+  await page.getByRole("button", { name: /^Message view: / }).click();
+  await page.getByRole("menuitem", { name, exact: false }).click();
+};
 const button = name => page.getByRole("button", { name, exact: true });
 
 try {
@@ -19,22 +29,49 @@ try {
   await page.waitForURL(/\/c\//);
   const cases = await (await page.request.get(BASE + "/api/proceedings")).json();
   assert.ok(cases.some(c => c.code === "C1" && c.is_synthetic));
+  const existing = await (await page.request.get(BASE + "/api/proceedings/C1/chats/reviews")).json();
+  const filed = await (await page.request.get(BASE + "/api/proceedings/C1/chats")).json();
   await page.goto(BASE + "/c/C1/chats");
-  await page.getByText("Original file and folder imports").click();
-  await button("File original chat directly as evidence").click();
+  // A case without a filed chat or an earlier private import opens the form immediately.
+  const form = page.getByRole("heading", { name: "Import a chat for review" });
+  await form.or(button("Import chat")).first().waitFor();
+  if (!filed.sources.some(s => s.status === "ready")) {
+    assert.equal(new URL(page.url()).searchParams.get("review"), String(existing[0]?.id ?? "new"));
+  }
+  if (!await form.isVisible()) await button("Import chat").click();
+  await form.waitFor();
+  await page.getByText("Add the whole original file straight to evidence").click();
+  await button("Add original chat files…").click();
   const dialog = page.getByRole("dialog", { name: "Import chats" });
   await dialog.waitFor();
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
 
+  // An invalid drop must not leave the previously chosen transcript ready to submit.
+  const input = page.getByLabel("Chat file", { exact: true });
+  await input.setInputFiles({ name: "Old.txt", mimeType: "text/plain", buffer: Buffer.from("Old selection") });
+  await page.getByRole("button", { name: "Remove Old.txt" }).waitFor();
+  const dropped = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    for (const name of ["A.txt", "B.txt"]) data.items.add(new File(["Another selection"], name));
+    return data;
+  });
+  await page.locator(".chat-import-drop").dispatchEvent("drop", { dataTransfer: dropped });
+  await dropped.dispose();
+  await page.getByText("Choose one transcript at a time.").waitFor();
+  assert.ok(await button("Import for review").isDisabled());
+  assert.equal(await page.getByRole("button", { name: "Remove Old.txt" }).count(), 0);
+
+  const demoName = `Review ${Date.now()}.txt`;
   const lines = Array.from({ length: 8 }, (_, i) =>
     `2024-10-${13 + i}, 12:06 a.m. - ${i % 2 ? "Sam Lee" : "Alex Doe"}: Test message ${i}`);
   await page.locator('input[type="file"]').setInputFiles({
-    name: "demo.txt", mimeType: "text/plain", buffer: Buffer.from(lines.join("\n")),
+    name: demoName, mimeType: "text/plain", buffer: Buffer.from(lines.join("\n")),
   });
   await button("Import for review").click();
   const bubbles = page.locator(".review-bubble");
   await bubbles.first().waitFor();
+  const firstId = new URL(page.url()).searchParams.get("review");
   assert.equal(await bubbles.first().getAttribute("data-side"), "left");
   await button("People & colours").click();
   const owner = page.getByLabel("Export owner", { exact: true });
@@ -42,7 +79,8 @@ try {
   await page.locator('.review-bubble[data-side="right"]').first().waitFor();
   await button("Done").click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
-  const positions = await bubbles.evaluateAll(items => items.map(el => el.getBoundingClientRect().left));
+  // Rows occupy the whole width so the checkbox stays put. The message body moves with its owner.
+  const positions = await bubbles.locator(".chat-body").evaluateAll(items => items.map(el => el.getBoundingClientRect().left));
   assert.ok(positions[0] > positions[1] && positions[0] === positions[2]);
   await bubbles.nth(1).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Link as a person" }).click();
@@ -53,12 +91,14 @@ try {
   await bubbles.filter({ hasText: "Synthetic sender" }).first().waitFor();
   assert.equal(await bubbles.filter({ hasText: "Synthetic sender" }).count(), 4);
   const search = page.getByPlaceholder("Search this view");
-  const personFilter = page.locator(".review-tools .chat-person-filter");
+  await button("Search this chat").click();
+  const personFilter = page.locator(".chat-findbar .chat-person-filter");
   await personFilter.click();
   await page.locator(".chat-person-choice").filter({ hasText: "Synthetic sender" }).click();
   await button("Apply filter").click();
   assert.equal(await bubbles.count(), 4);
-  assert.equal(await button("Add full eligible log (8)").count(), 0);
+  assert.equal(await (await fullLog(8)).getAttribute("aria-disabled"), "true");
+  await page.keyboard.press("Escape");
   await search.fill("Test message 3");
   assert.equal(await bubbles.count(), 1);
   await search.clear();
@@ -98,7 +138,8 @@ try {
   await page.locator(".record-links-card").waitFor({ state: "hidden" });
   await button("Start here").first().click();
   await button("Finish").nth(1).click();
-  await button("Ignore").click();
+  await button("Ignore…").click();
+  await page.getByRole("dialog", { name: "Ignored: name this section" }).getByRole("button", { name: "Ignore", exact: true }).click();
   await button("Expand").click();
   await page.getByText("Test message 1").first().waitFor();
   await button("Collapse").click();
@@ -106,17 +147,23 @@ try {
   await page.getByLabel("Before", { exact: true }).fill("2024-10-18");
   await button("Select matching dates").click();
   await page.getByText("2 selected").waitFor();
-  await button("Attorney–client privilege").click();
-  await button("Add full eligible log (3)").waitFor();
-  await page.getByPlaceholder("Search this view").fill("Test message 7");
-  await button("Add full eligible log (3)").click();
+  await button("Mark confidential…").click();
+  const confidential = page.getByRole("dialog", { name: "Confidential: name this section" });
+  await confidential.getByLabel("Name (optional)").fill("Attorney–client privilege");
+  await confidential.getByRole("button", { name: "Mark confidential", exact: true }).click();
+  await page.getByText(/3 of 8 eligible/).waitFor();
+  await (await fullLog(3)).waitFor();
+  await page.keyboard.press("Escape");
+  await button("Search this chat").click();
+  await search.fill("Test message 7");
+  await (await fullLog(3)).click();
   await page.getByText(/outside your search/).waitFor();
   const preview = page.locator(".review-preview");
   await preview.waitFor();
   assert.match(await preview.innerText(), /Test message 5/);
   assert.doesNotMatch(await preview.innerText(), /Test message [0-4]/);
   await button("Cancel").click();
-  await page.locator(".review-tools .ant-input-clear-icon").click();
+  await page.locator(".chat-findbar .ant-input-clear-icon").click();
   await page.getByText("Test message 6", { exact: true }).dblclick({ position: { x: 14, y: 8 } });
   await page.getByText("Test message 6", { exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Add to evidence" }).click();
@@ -142,24 +189,24 @@ try {
   await page.getByText("Test message 6", { exact: true }).dblclick({ position: { x: 14, y: 8 } });
   await page.getByText("1 selected").waitFor();
   await button("Clear selection").click();
-  await page.getByPlaceholder("Search this view").fill("Test message 1");
+  await button("Search this chat").click();
+  await search.fill("Test message 1");
   await page.getByText("0 messages", { exact: true }).waitFor();
-  await page.locator(".review-tools .ant-select:not(.chat-person-filter)").click();
-  await page.locator(".ant-select-item-option").filter({ hasText: "Ignored" }).click();
+  await choose("Ignored");
   await page.getByPlaceholder("Search this view").fill("Test message 1");
   await page.getByText("Test message 1", { exact: true }).waitFor();
   await page.locator('.review-scroll input[type="checkbox"]').first().check();
   await button("Restore selection").click();
-  await button("Add full eligible log (4)").waitFor();
-  const view = page.locator(".review-tools .ant-select:not(.chat-person-filter)");
-  await view.click();
-  await page.locator(".ant-select-item-option").filter({ hasText: "Not yet filed" }).click();
+  await page.getByText(/4 of 8 eligible/).waitFor();
+  await (await fullLog(4)).waitFor();
+  await page.keyboard.press("Escape");
+  await choose("Not yet filed");
   assert.equal(await bubbles.count(), 3);
   await button("Select all matches").click();
   await page.getByText("3 selected", { exact: true }).waitFor();
   await button("Clear selection").click();
-  await view.click();
-  await page.locator(".ant-select-item-option").filter({ hasText: "In evidence" }).click();
+  await choose("In evidence");
+  if (!await search.isVisible()) await button("Search this chat").click();
   await search.fill("Review excerpt");
   assert.equal(await bubbles.count(), 1);
   await button("Select all matches").click();
@@ -186,7 +233,7 @@ try {
   await page.locator(".record-option").filter({ hasText: label }).getByRole("button", { name: "Link" }).click();
   await button("Unlink").waitFor();
   await page.locator(".record-manager a").filter({ hasText: label }).click();
-  await page.locator(".item-head .record-links button").first().hover();
+  await page.locator(".item-top .record-links button").first().hover();
   await button("Manage links").click();
   await button("Unlink").click();
   await button("Remove link").click();
@@ -194,7 +241,7 @@ try {
   await button("Done").click();
   await page.getByRole("link", { name: "Open private chat at message #7" }).first().waitFor();
   // Match navigation crosses a page boundary without changing the search.
-  await page.goto(BASE + "/c/C1/chats");
+  await page.goto(BASE + "/c/C1/chats?review=new");
   const longName = `Long conversation ${Date.now()}.txt`;
   const longChat = Array.from({ length: 152 }, (_, i) =>
     `2024-10-13, 12:06 a.m. - ${i === 0 ? "Alex Doe" : i === 151 ? "Sam Lee" : "Morgan Ray"}: ${i === 0 || i === 151 ? "[note]" : "Other"} ${i}`);
@@ -202,6 +249,8 @@ try {
     name: longName, mimeType: "text/plain", buffer: Buffer.from(longChat.join("\n")),
   });
   await button("Import for review").click();
+  await button("Search this chat").click();
+  const longId = new URL(page.url()).searchParams.get("review");
   await personFilter.click();
   const picker = page.getByRole("dialog", { name: "Filter by people" });
   await picker.locator(".chat-person-choice").filter({ hasText: "Alex Doe" }).click();
@@ -238,7 +287,7 @@ try {
   await across.locator(".across-group").waitFor();
   assert.equal(await across.locator("article").count(), 2);
   await across.locator(".chat-person-filter").click();
-  await picker.locator(".chat-person-choice").filter({ hasText: "demo.txt" }).first().click();
+  await picker.locator(".chat-person-choice").filter({ hasText: demoName }).first().click();
   await button("Apply filter").click();
   await across.locator(".across-group").nth(1).waitFor();
   assert.equal(await across.locator(".across-group").count(), 2);
@@ -268,7 +317,15 @@ try {
   await across.getByRole("link", { name: /Two conversations/ }).click();
   const bookmarks = page.getByRole("link", { name: /Open private chat at message/ });
   await bookmarks.nth(1).waitFor();
-  await bookmarks.last().click();
+  // The order of the two links depends on the source keys. Verify the message and import for each.
+  assert.equal(await bookmarks.count(), 2);
+  for (const [id, seq] of [[firstId, 7], [longId, 1]]) {
+    const link = page.getByRole("link", { name: `Open private chat at message #${seq}`, exact: true });
+    const target = new URL(await link.getAttribute("href"), BASE);
+    assert.equal(target.searchParams.get("review"), id);
+    assert.equal(target.searchParams.get("msg"), String(seq));
+  }
+  await page.getByRole("link", { name: "Open private chat at message #1", exact: true }).click();
   await page.locator('[data-review="1"][data-chat-bookmark="true"]').waitFor();
   await page.locator('[data-review="1"] .record-links button').filter({ hasText: "In evidence" }).waitFor();
   await page.goBack();

@@ -1,11 +1,11 @@
+import { shownWords } from "@caseorg/viewers/pdf/cite";
 import { byPassage } from "@caseorg/viewers/pdf/linkTargets";
-import { SearchOutlined } from "@ant-design/icons";
-import { useQueries } from "@tanstack/react-query";
-import { Input, Skeleton } from "antd";
+import { CheckOutlined } from "@caseorg/ui/icons";
+import { Skeleton } from "antd";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { ContextMenu, type ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
-import { pageTextQuery, targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
+import { targetHref, type EvidenceUse } from "@caseorg/viewers/pdf/types";
 import { LIST_ROW_SELECTOR, ListRow } from "@caseorg/ui/shell/parts";
 import type { SectionBlock } from "@caseorg/viewers/source/types";
 import { DirectionDot } from "../evidence/StatusDot";
@@ -22,9 +22,9 @@ export function arrowNav(e: KeyboardEvent<HTMLElement>) {
   next.click();
 }
 
-/** A page reference short enough for the row's meta slot; section locators go on the second line. */
+/** A page reference short enough for the row's meta slot; section locators and transcript lines go on the second line. */
 export const pageOf = (u: EvidenceUse) =>
-  u.page_start && u.anchor_kind !== "region" && !(u.locator_label ?? "").startsWith("image")
+  u.page_start && u.anchor_kind !== "region" && !/^(image|TR-)/.test(u.locator_label ?? "")
     ? u.page_end && u.page_end !== u.page_start
       ? `pp. ${u.page_start}–${u.page_end}`
       : `p. ${u.page_start}`
@@ -32,7 +32,7 @@ export const pageOf = (u: EvidenceUse) =>
 
 /** Second line of a passage row: the locator when it is not a page, then the quote. */
 export const passageLine = (u: EvidenceUse) =>
-  [pageOf(u) ? "" : u.locator_label ?? "", u.quote ? `“${u.quote}”` : u.anchor_kind === "region" ? "Image region" : ""]
+  [pageOf(u) ? "" : u.locator_label ?? "", u.quote ? `“${shownWords(u)}”` : u.anchor_kind === "region" ? "Image region" : ""]
     .filter(Boolean)
     .join(" · ");
 
@@ -70,9 +70,9 @@ export function LinkedTitleRow({
     <div role={role} className={`lr${secondary ? " lr-2" : ""} lr--links`} aria-current={current}>
       <span className="lr-line">
         <span className="lr-title">
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span className="rd-line">
             <button type="button" className="lr-hit" aria-current={current} aria-label={hitLabel} onClick={onClick}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{lead}</span>
+              <span className="rd-line">{lead}</span>
             </button>
             {links}
             {rest}
@@ -91,14 +91,18 @@ export function PagesList({
   page,
   ocrPages,
   uses,
+  seen,
   onPage,
 }: {
   count: number;
   page: number;
   ocrPages: number[];
   uses: EvidenceUse[];
+  /** Pages this person has seen (reading progress); each gets a tick. */
+  seen?: number[];
   onPage: (p: number) => void;
 }) {
+  const seenSet = useMemo(() => new Set(seen ?? []), [seen]);
   const perPage = useMemo(() => {
     const m = new Map<number, number>();
     for (const u of uses) {
@@ -108,14 +112,20 @@ export function PagesList({
     return m;
   }, [uses]);
   return (
-    <div role="list" aria-label="Pages" onKeyDown={arrowNav} style={{ padding: "4px 0" }}>
+    <div role="list" aria-label="Pages" onKeyDown={arrowNav} className="rd-list">
       {Array.from({ length: count }, (_, i) => i + 1).map((p) => (
         <ListRow
           key={p}
           role="listitem"
           selected={p === page}
           title={<span className="num">Page {p}</span>}
-          meta={ocrPages.includes(p) ? "OCR text" : undefined}
+          meta={ocrPages.includes(p) || seenSet.has(p) ? (
+            <>
+              {ocrPages.includes(p) && "OCR text"}
+              {ocrPages.includes(p) && seenSet.has(p) && " · "}
+              {seenSet.has(p) && <span className="page-seen"><CheckOutlined aria-hidden /> Seen</span>}
+            </>
+          ) : undefined}
           trailing={
             perPage.get(p) ? (
               <span className="num muted" title={`${perPage.get(p)} passage link(s)`}>
@@ -151,10 +161,10 @@ export function PassagesList({
 }) {
   const passages = useMemo(() => byPassage(uses).sort((a, b) =>
     (a[0].page_start ?? 0) - (b[0].page_start ?? 0) || a[0].anchor_id - b[0].anchor_id), [uses]);
-  if (loading) return <Skeleton active style={{ padding: 12 }} />;
+  if (loading) return <div className="pad"><Skeleton active /></div>;
   if (!passages.length) return <div className="empty-line">{empty}</div>;
   return (
-    <div role="list" aria-label="Linked passages" onKeyDown={arrowNav} style={{ padding: "4px 0" }}>
+    <div role="list" aria-label="Linked passages" onKeyDown={arrowNav} className="rd-list">
       {passages.map((group) => {
         const u = group[0];
         const row = (
@@ -201,7 +211,7 @@ export function OutlineList({ blocks, onSelect }: { blocks: SectionBlock[]; onSe
   const headings = blocks.filter((b) => b.type === "heading");
   if (!headings.length) return <div className="empty-line">This source has no headings.</div>;
   return (
-    <div role="list" aria-label="Outline" onKeyDown={arrowNav} style={{ padding: "4px 0" }}>
+    <div role="list" aria-label="Outline" onKeyDown={arrowNav} className="rd-list">
       {headings.map((b) => (
         <ListRow
           key={b.id}
@@ -216,107 +226,6 @@ export function OutlineList({ blocks, onSelect }: { blocks: SectionBlock[]; onSe
           }}
         />
       ))}
-    </div>
-  );
-}
-
-const MAX_FIND_PAGES = 400;
-
-/** Find text in a paged source, using its stored page text (what citations quote). */
-export function FindInPages({
-  code,
-  label,
-  version,
-  anchor,
-  reading,
-  count,
-  page,
-  onPage,
-}: {
-  code: string;
-  label: string;
-  version: number;
-  anchor?: number;
-  reading?: number;
-  count: number;
-  page: number;
-  onPage: (p: number) => void;
-}) {
-  const [q, setQ] = useState("");
-  const needle = q.trim().toLowerCase();
-  const pages = Math.min(count, MAX_FIND_PAGES);
-  const texts = useQueries({
-    queries: Array.from({ length: pages }, (_, i) => ({
-      ...pageTextQuery(code, label, version, i + 1, anchor, reading),
-      enabled: needle.length >= 2,
-      staleTime: 5 * 60_000,
-    })),
-  });
-  const loading = needle.length >= 2 && texts.some((t) => t.isPending);
-  const hits = useMemo(() => {
-    if (needle.length < 2) return [];
-    const out: { page: number; at: number; text: string }[] = [];
-    texts.forEach((t, i) => {
-      const text = t.data?.blocks.map((b) => b.text).join("\n") ?? "";
-      const lower = text.toLowerCase();
-      let at = lower.indexOf(needle);
-      while (at >= 0 && out.length < 500) {
-        out.push({ page: i + 1, at, text });
-        at = lower.indexOf(needle, at + needle.length);
-      }
-    });
-    return out;
-  }, [texts, needle]);
-  const pagesHit = new Set(hits.map((h) => h.page)).size;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-      <div className="pad" style={{ display: "grid", gap: 4 }}>
-        <Input.Search
-          size="small"
-          aria-label={`Find in ${label}`}
-          placeholder="Find in this document"
-          allowClear
-          enterButton={<SearchOutlined aria-label="Find" />}
-          onSearch={setQ}
-        />
-        <span className="note" style={{ margin: 0 }} aria-live="polite">
-          {needle.length < 2
-            ? "Searches the stored text of every page (what a citation quotes)."
-            : loading
-              ? "Reading page text…"
-              : `${hits.length} match${hits.length === 1 ? "" : "es"} on ${pagesHit} page${pagesHit === 1 ? "" : "s"}`}
-          {count > MAX_FIND_PAGES ? ` Only the first ${MAX_FIND_PAGES} pages are searched.` : ""}
-        </span>
-      </div>
-      {hits.length > 0 && (
-        <div role="list" aria-label="Matches" onKeyDown={arrowNav} style={{ paddingBottom: 8 }}>
-          {hits.map((h, i) => {
-            const from = Math.max(0, h.at - 40);
-            const to = Math.min(h.text.length, h.at + needle.length + 60);
-            return (
-              <ListRow
-                key={`${h.page}-${h.at}-${i}`}
-                role="listitem"
-                selected={h.page === page && hits.findIndex((x) => x.page === page) === i}
-                title={
-                  <span>
-                    {from > 0 ? "…" : ""}
-                    {h.text.slice(from, h.at).replace(/\s+/g, " ")}
-                    <mark className="find-hit">
-                      {h.text.slice(h.at, h.at + needle.length)}
-                    </mark>
-                    {h.text.slice(h.at + needle.length, to).replace(/\s+/g, " ")}
-                    {to < h.text.length ? "…" : ""}
-                  </span>
-                }
-                meta={<span className="mono">p. {h.page}</span>}
-                onClick={() => onPage(h.page)}
-              />
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

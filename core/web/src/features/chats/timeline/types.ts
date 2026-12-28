@@ -1,3 +1,4 @@
+import type { RowFold } from "./rows";
 // Mirrors the timeline, density, search, views and clock endpoints of core/caseorg_core/chats.
 import type { TranslationWords } from "./layerChoice";
 import type { TimelineTranscript } from "./voiceNotes";
@@ -27,6 +28,8 @@ export interface MessageTranslation extends TranslationWords {
 /** One chat in the side-by-side view. `col` is its position (0-based) in `sources`. */
 export interface TimelineColumn {
   col: number;
+  /** Private imports: the import's id. */
+  review?: number;
   label: string;
   version: number;
   title: string;
@@ -49,9 +52,30 @@ export interface TimelineColumn {
   translation?: ColumnLayer | null;
   /** The layers of this chat that can be chosen (timeline pages only). */
   translation_layers?: ColumnLayer[];
+  /** Private imports: senders and owner, keyed as in the import's People & colours. */
+  senders?: { key: string; party: number | null }[];
+  owner?: string | null;
+}
+
+/** A private import's Confidential / Ignored section: folded into one bar until opened. */
+export interface MessageSection {
+  id: number;
+  status: "confidential" | "ignore";
+  label: string;
+  /** Messages folded into this bar (one stretch of the section). */
+  count: number;
+  /** Messages in the whole section; more than ``count`` when its stretches are apart. */
+  total: number;
+  open: boolean;
 }
 
 export interface TimelineMessage {
+  /** Key of the opened out-of-scope stretch (case scope) this message is in. */
+  fold?: string;
+  /** Private imports: the section this message is in (or, for kind "section", the section it folds). */
+  section?: MessageSection;
+  /** Private imports: the sender, as keyed in the import's People & colours. */
+  sender_key?: string;
   /** "<col>:<seq>" */
   id: string;
   col: number;
@@ -98,6 +122,8 @@ export interface TimelinePage {
   has_before: boolean;
   has_after: boolean;
   anchor: string | null;
+  /** Out-of-scope stretches of the case scope that hold messages of these chats. */
+  folds?: RowFold[];
 }
 
 export interface DensityResponse {

@@ -1,4 +1,4 @@
-import { FileSearchOutlined, FileTextOutlined, PushpinOutlined } from "@ant-design/icons";
+import { AimOutlined, FileSearchOutlined, FileTextOutlined, PushpinOutlined } from "@caseorg/ui/icons";
 import { useNavigate } from "react-router-dom";
 import type { ContextMenuItem } from "@caseorg/ui/menus/ContextMenu";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
@@ -12,6 +12,8 @@ interface ProofActions {
   pinned: Record<string, unknown>;
   onSelect: (id: string) => void;
   onUnpin: (id: string) => void;
+  /** Shows only one element, argument or step and what it touches. */
+  onScope: (kind: "element" | "argument" | "inference", id: string) => void;
   onOpenSource: (s: NonNullable<ProofNode["source"]>) => void;
 }
 
@@ -27,6 +29,9 @@ export function useProofMenu(a: ProofActions) {
   function nodeItems(n: ProofNode): ContextMenuItem[] {
     return tidy([
       { key: "details", label: "Show details", icon: <FileTextOutlined />, onSelect: () => a.onSelect(n.id) },
+      n.kind === "inference" && !!n.record.local_id && {
+        key: "only", label: "Show only this step", icon: <AimOutlined />, onSelect: () => a.onScope("inference", n.record.local_id!),
+      },
       !!n.source && {
         key: "source",
         label: "Open the source",

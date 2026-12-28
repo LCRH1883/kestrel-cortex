@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
@@ -10,8 +11,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from caseorg_core.ai.models import Proposal
+from caseorg_core.ai.services import from_scan
 from caseorg_core.ai.services import proposals as proposal_service
 from caseorg_core.cases.models import Proceeding
+from caseorg_core.transcripts import shown_words
 
 
 class AcceptProposalIn(serializers.Serializer):
@@ -22,6 +25,10 @@ class AcceptProposalIn(serializers.Serializer):
 
 class RejectProposalIn(serializers.Serializer):
     review_notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+def _shown(proceeding: Proceeding, items: list[dict]) -> list[dict]:
+    return from_scan.mark(proceeding, shown_words.cited(proceeding, items))
 
 
 @api_view(["GET"])
@@ -41,8 +48,8 @@ def proposal_list(request: Request, code: str) -> Response:
     )
     return Response(
         {
-            "proposals": items,
-            "pending_count": proposal_service.pending_proposal_count(proceeding),
+            "proposals": _shown(proceeding, items),
+            "pending_count": proposal_service.pending_proposal_count(proceeding, request.user),
         }
     )
 
@@ -56,7 +63,10 @@ def proposal_detail(request: Request, code: str, proposal_id: int) -> Response:
         pk=proposal_id,
         proceeding=proceeding,
     )
-    return Response(proposal_service.serialize_proposal(request.user, proposal))
+    item = proposal_service.serialize_proposal(request.user, proposal, omit_unavailable_review=True)
+    if item is None:
+        raise Http404
+    return Response(_shown(proceeding, [item])[0])
 
 
 @api_view(["POST"])
@@ -85,7 +95,7 @@ def proposal_accept(request: Request, code: str, proposal_id: int) -> Response:
 
     return Response(
         {
-            "proposal": proposal_service.serialize_proposal(request.user, accepted),
+            "proposal": _shown(proceeding, [proposal_service.serialize_proposal(request.user, accepted)])[0],
             "created": created,
         }
     )
@@ -115,6 +125,6 @@ def proposal_reject(request: Request, code: str, proposal_id: int) -> Response:
 
     return Response(
         {
-            "proposal": proposal_service.serialize_proposal(request.user, rejected),
+            "proposal": _shown(proceeding, [proposal_service.serialize_proposal(request.user, rejected)])[0],
         }
     )

@@ -245,3 +245,20 @@ def test_capture_duplicate_is_409_and_validation(world):
     assert client.post(CAPTURE, {"authority": NEW, "pinpoint": {"start": "1", "proposition": "p", "quote": "q" * 1001}},
                        format="json").status_code == 400
     assert _counts() == before
+
+
+@pytest.mark.parametrize("url", [ONCA_URL, ONCA_URL.replace("9123.html", "9124.html")])
+def test_capture_inconsistent_address_does_not_supply_a_different_case(url):
+    out = capture.read_capture(url, "Example v. Other, 2020 ONCA 9124", "[4] Text")
+    assert out["reference"]["kind"] == "unknown"
+    assert not out["style_of_cause"] and not out["reference"]["fields"]["canlii_case_id"]
+    assert out["quote"] == "[4] Text" and out["paragraph"] == {"start": "4", "end": ""}
+
+
+@pytest.mark.parametrize("url", ["https://[oops", "https://example.invalid:bad/path"])
+def test_malformed_authority_url(url):
+    from . import services
+
+    assert not source_url(url)
+    with pytest.raises(services.AuthorityError):
+        services.validate_authority_url(url)

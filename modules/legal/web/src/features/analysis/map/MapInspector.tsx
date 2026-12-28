@@ -1,12 +1,19 @@
+import { dateText } from "@caseorg/core-web/features/chronology/eventDates";
+import { sourceWhere } from "@caseorg/core-web/features/chronology/types";
+import { formatDate } from "@caseorg/ui/time/zoneTime";
 import { RefLink } from "@caseorg/ui/links/RefLink";
 import { analysisMapUrl } from "@caseorg/ui/links/urls";
-import { AimOutlined, NodeExpandOutlined, PushpinOutlined } from "@ant-design/icons";
+import { AimOutlined, NodeExpandOutlined, PushpinOutlined } from "@caseorg/ui/icons";
 import { Link } from "react-router-dom";
+import { Button } from "antd";
+import { ItemHead } from "@caseorg/ui/shell/itemParts";
 import { ListRow, PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { shownWords } from "@caseorg/viewers/pdf/cite";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
 import { Dot, TextAction } from "../../claims/ui";
 import type { GraphEdge, GraphNode, GraphSource, PathResult } from "../api";
-import { DIRECTION_TEXT, disputeLabel, FAMILIES, hrefTarget, KIND_LABEL, meaning, nodeText, reviewLabel } from "./model";
+import { DIRECTION_TEXT, FAMILIES, hrefTarget, KIND_LABEL, meaning, nodeText } from "./model";
+import { ReviewState } from "./ReviewState";
 
 export interface PathState {
   from: string;
@@ -50,14 +57,7 @@ export function MapInspector(props: Props) {
       ) : edge ? (
         <EdgeView {...props} edge={edge} />
       ) : (
-        <PanelSection title="How to read the map">
-          <p className="an-pad an-note">
-            Select a record or a connection to see what it is, which cases it is visible in and the sources behind it.
-            Shapes show the kind of record; a solid line is reviewed or a recorded link, a dashed line is proposed and not
-            yet reviewed, a dotted line was rejected. “Disputed” is written on the connection. Arrows point the way the
-            connection was recorded. A connection on this map is a recorded link, not a finding.
-          </p>
-        </PanelSection>
+        <p className="u5-hint">Select a record or a connection to see what it is, the cases that see it and its sources.</p>
       )}
     </div>
   );
@@ -71,22 +71,25 @@ function SourceRows({ sources }: { sources: GraphSource[] }) {
       {sources.map((s, i) => {
         const d = DIRECTION_TEXT[s.direction] ?? { dot: "context", label: s.direction };
         const open = src.label === s.label && src.anchor === s.anchor_id;
-        const pages = s.page_start ? (s.page_end && s.page_end !== s.page_start ? `pp. ${s.page_start}–${s.page_end}` : `p. ${s.page_start}`) : "";
         return (
           <li key={`${s.anchor_id}-${i}`} className="mp-source">
             <button type="button" className={`cl-act${open ? " is-on" : ""}`} aria-pressed={open}
               onClick={() => src.open({ label: s.label, v: s.version, page: s.page_start ?? 1, anchor: s.anchor_id })}>
               <Dot kind={d.dot} label={d.label} />
               <span>{d.label}</span>
-              <span className="mono">{s.label} {pages}</span>
+              <span className="mono">{s.label} {sourceWhere(s)}</span>
             </button>
-            {s.quote && <div className="quote mp-quote">“{s.quote.length > 280 ? `${s.quote.slice(0, 280)}…` : s.quote}”</div>}
+            {s.quote && <div className="quote mp-quote">“{shownWords(s, 280)}”</div>}
             {s.note && <div className="an-note">{s.note}</div>}
           </li>
         );
       })}
     </ul>
   );
+}
+
+function Cases({ codes }: { codes: string[] }) {
+  return <>{codes.map((c, i) => <span key={c}>{i > 0 && ", "}<RefLink className="id" to={analysisMapUrl(c)}>{c}</RefLink></span>)}</>;
 }
 
 function OpenLink({ href }: { href: string }) {
@@ -112,13 +115,16 @@ function OpenLink({ href }: { href: string }) {
   return <Link to={`${url.pathname}${url.search}`}>{hrefTarget(href)}</Link>;
 }
 
+/** Plain "2024-05-08" values in the chosen date style. */
+const isoDates = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(v) : v);
+
 function detailRows(detail: Record<string, unknown> | null | undefined) {
   if (!detail) return null;
   return Object.entries(detail)
     .filter(([, v]) => v !== null && v !== "" && (typeof v === "string" || typeof v === "number" || typeof v === "boolean"))
     .map(([k, v]) => (
-      <Prop key={k} label={k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " ")}>
-        {typeof v === "boolean" ? (v ? "Yes" : "No") : String(v)}
+      <Prop key={k} label={k === "date_label" ? "Date" : k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " ")}>
+        {typeof v === "boolean" ? (v ? "Yes" : "No") : typeof v === "string" ? dateText(isoDates(v)) : String(v)}
       </Prop>
     ));
 }
@@ -128,45 +134,30 @@ function NodeView({ node, visibleEdges, nodes, roots, pinned, onSelect, onExpand
   const isRoot = roots.includes(node.id);
   return (
     <>
-      <PanelSection title={KIND_LABEL[node.kind] ?? node.kind}>
-        <div className="an-pad">
-          <div className="an-title">{node.label}</div>
-          <PropertyList labelWidth={92}>
-            {node.sublabel && <Prop label="About">{node.sublabel}</Prop>}
-            <Prop label="Cases">
-              <span className="mono">
-                {node.cases.map((c, i) => (
-                <span key={c}>
-                  {i > 0 && " · "}
-                  <RefLink to={analysisMapUrl(c)}>{c}</RefLink>
-                </span>
-              ))}
-              </span>
-            </Prop>
-            {node.review_status && <Prop label="Review">{reviewLabel(node.review_status)}</Prop>}
-            {disputeLabel(node.dispute_state) && <Prop label="Dispute">{disputeLabel(node.dispute_state)}</Prop>}
-            {isRoot && <Prop label="On the map">Starting point</Prop>}
-            {pinned.has(node.id) && <Prop label="Layout">Pinned where you placed it</Prop>}
-            {detailRows(node.detail)}
-          </PropertyList>
-          <div className="an-actions">
-            <TextAction icon={<NodeExpandOutlined />} onClick={() => onExpand(node.id)} disabled={isRoot}>
-              Expand
-            </TextAction>
-            <TextAction icon={<AimOutlined />} onClick={() => onFindFrom(node.id)}>
-              Find path from here
-            </TextAction>
-            {isRoot && roots.length > 1 && (
-              <TextAction onClick={() => onRemoveRoot(node.id)}>Remove starting point</TextAction>
-            )}
-            {pinned.has(node.id) && (
-              <TextAction icon={<PushpinOutlined />} onClick={() => onUnpin(node.id)}>
-                Unpin
-              </TextAction>
-            )}
-            {node.href && <OpenLink href={node.href} />}
-          </div>
+      <ItemHead
+        meta={`${KIND_LABEL[node.kind] ?? node.kind}${isRoot ? " · starting point" : ""}`}
+        title={node.label}
+        status={(node.review_status || node.dispute_state) && <ReviewState review={node.review_status} dispute={node.dispute_state} />}
+        actions={<>
+          <Button icon={<NodeExpandOutlined />} onClick={() => onExpand(node.id)} disabled={isRoot}
+            title={isRoot ? "Already a starting point" : undefined}>Expand</Button>
+          <Button icon={<AimOutlined />} onClick={() => onFindFrom(node.id)}>Find path from here</Button>
+        </>}
+      />
+      {((isRoot && roots.length > 1) || pinned.has(node.id) || node.href) && (
+        <div className="an-actions mp-more">
+          {node.href && <OpenLink href={node.href} />}
+          {isRoot && roots.length > 1 && <TextAction onClick={() => onRemoveRoot(node.id)}>Remove starting point</TextAction>}
+          {pinned.has(node.id) && <TextAction icon={<PushpinOutlined />} onClick={() => onUnpin(node.id)}>Unpin</TextAction>}
         </div>
+      )}
+      <PanelSection title="Record">
+        <PropertyList>
+          {node.sublabel && node.sublabel !== node.detail?.date_label && <Prop label="About">{dateText(node.sublabel)}</Prop>}
+          <Prop label="Cases"><Cases codes={node.cases} /></Prop>
+          {pinned.has(node.id) && <Prop label="Layout">Pinned where you placed it</Prop>}
+          {detailRows(node.detail)}
+        </PropertyList>
       </PanelSection>
       <PanelSection title="Connections on the map" count={connections.length}>
         {connections.length === 0 && <div className="an-pad an-none">None within these filters.</div>}
@@ -192,40 +183,28 @@ function EdgeView({ edge, nodes, onSelect }: Props & { edge: GraphEdge }) {
   const to = nodes.get(edge.target);
   return (
     <>
+      <ItemHead
+        meta="Connection"
+        title={edge.label || meaning(edge.kind)}
+        status={<ReviewState review={edge.review_status} dispute={edge.dispute_state} recorded />}
+      >
+        <p className="an-note">
+          {nodeText(from, edge.source)} {meaning(edge.kind)} {nodeText(to, edge.target).replace(/\.$/, "")}.
+        </p>
+      </ItemHead>
       <PanelSection title="Connection">
-        <div className="an-pad">
-          <div className="an-title">{edge.label || meaning(edge.kind)}</div>
-          <p className="an-note">
-            {nodeText(from, edge.source)} {meaning(edge.kind)} {nodeText(to, edge.target).replace(/\.$/, "")}.
-          </p>
-          <PropertyList labelWidth={92}>
-            <Prop label="From">
-              <button type="button" className="cl-act" onClick={() => onSelect(edge.source)}>
-                {nodeText(from, edge.source)}
-              </button>
-            </Prop>
-            <Prop label="To">
-              <button type="button" className="cl-act" onClick={() => onSelect(edge.target)}>
-                {nodeText(to, edge.target)}
-              </button>
-            </Prop>
-            <Prop label="Family">{familyLabel(edge.family)}</Prop>
-            <Prop label="Cases">
-              <span className="mono">
-                {edge.cases.map((c, i) => (
-                <span key={c}>
-                  {i > 0 && " · "}
-                  <RefLink to={analysisMapUrl(c)}>{c}</RefLink>
-                </span>
-              ))}
-              </span>
-            </Prop>
-            <Prop label="Review">{reviewLabel(edge.review_status)}</Prop>
-            {disputeLabel(edge.dispute_state) && <Prop label="Dispute">{disputeLabel(edge.dispute_state)}</Prop>}
-            {edge.proponent !== undefined && <Prop label="Put forward by">{edge.proponent || null}</Prop>}
-            {edge.explanation && <Prop label="Explanation">{edge.explanation}</Prop>}
-          </PropertyList>
-        </div>
+        <PropertyList>
+          <Prop label="From">
+            <button type="button" className="tl-link" onClick={() => onSelect(edge.source)}>{nodeText(from, edge.source)}</button>
+          </Prop>
+          <Prop label="To">
+            <button type="button" className="tl-link" onClick={() => onSelect(edge.target)}>{nodeText(to, edge.target)}</button>
+          </Prop>
+          <Prop label="Family">{familyLabel(edge.family)}</Prop>
+          <Prop label="Cases"><Cases codes={edge.cases} /></Prop>
+          {edge.proponent !== undefined && <Prop label="Put forward by">{edge.proponent || null}</Prop>}
+          {edge.explanation && <Prop label="Explanation">{edge.explanation}</Prop>}
+        </PropertyList>
       </PanelSection>
       {edge.sources !== undefined && (
         <PanelSection title="Sources" count={edge.sources.length}>

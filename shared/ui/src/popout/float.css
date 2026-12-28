@@ -1,0 +1,188 @@
+/* Floating windows (FloatWindow.tsx) and an item's separate window (PopWindow.tsx). */
+.float-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 900; /* over every screen, under dialogs and menus (1000 and up) */
+  pointer-events: none;
+}
+
+.float {
+  position: absolute;
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: min(340px, calc(100vw - 16px));
+  min-height: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  resize: both;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--c-radius-panel);
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+  outline: none;
+}
+
+.float[hidden] {
+  display: none;
+}
+
+.float-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 4px 8px 4px 6px;
+  border-bottom: 1px solid var(--c-line-soft);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.float-grip {
+  flex: none;
+  margin-right: 6px;
+  color: var(--c-text-3);
+}
+
+.float-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.float-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.float-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.float-dock {
+  position: absolute;
+  right: 20px;
+  bottom: 0;
+  left: 256px; /* clear of the sidebar */
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+:root:has(.rail--collapsed) .float-dock {
+  left: 76px;
+}
+
+.float-tab {
+  flex: 0 1 280px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 0;
+  border: 1px solid var(--c-line-strong);
+  border-bottom: 0;
+  border-radius: var(--c-radius-panel) var(--c-radius-panel) 0 0;
+  background: var(--c-raised);
+  box-shadow: var(--c-shadow-pop);
+  pointer-events: auto;
+}
+
+.float-tab-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 9px 0 0;
+  background: none;
+  color: var(--c-text);
+  font: 500 13px/20px var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+
+.float-tab-open:hover {
+  background: var(--c-hover);
+}
+
+.float-tab-open:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.float-tab-open > :last-child {
+  margin-left: auto;
+  color: var(--c-text-2);
+}
+
+/* An item in a separate window: no sidebar, its title, two buttons, the item. */
+.pop-window {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-centre);
+}
+
+.pop-window-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--c-line-pane);
+}
+
+.pop-window-head h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pop-window-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+@media (max-width: 767px) {
+  .float-dock {
+    left: 8px;
+    right: 8px;
+  }
+}
+
+/* The label in a title bar stays on one line, however long the title. */
+.float-title > a,
+.pop-window-head > a {
+  flex: none;
+  white-space: nowrap;
+}

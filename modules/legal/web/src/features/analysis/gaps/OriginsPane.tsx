@@ -1,25 +1,19 @@
-import { CheckOutlined, DeleteOutlined, ForkOutlined, QuestionCircleOutlined } from "@ant-design/icons";
+import { CheckOutlined, DeleteOutlined, ForkOutlined, QuestionCircleOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntApp, Button, Input, Popconfirm, Select, Skeleton } from "antd";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "@caseorg/api-client/api";
 import { runSearch } from "@caseorg/core-web/features/search/searchApi";
 import { PanelSection } from "@caseorg/ui/shell/parts";
-import type { ItemRef, OriginCandidate, OriginGroup, OriginStatus } from "../insights/types";
+import type { ItemRef, OriginGroup, OriginStatus } from "../insights/types";
 import { errorText, gapsApi, gapsKeys } from "./api";
+import { OriginCheckLine, OriginSuggestion } from "./OriginSuggestion";
 
 const STATUS_OPTIONS: { value: OriginStatus; label: string }[] = [
   { value: "proposed", label: "Proposed (not reviewed; counted separately)" },
   { value: "reviewed", label: "Reviewed: one origin (counted once)" },
   { value: "independent", label: "Reviewed: independent (counted separately)" },
 ];
-
-const REASON_WORDS: Record<OriginCandidate["reason"], string> = {
-  identical_bytes: "Identical bytes",
-  repeated_attachment: "Repeated attachment",
-  quoted_message: "Quoted or forwarded message",
-  same_family: "Same family",
-};
 
 function StatusText({ g }: { g: OriginGroup }) {
   const icon =
@@ -68,9 +62,16 @@ export function OriginsPane({ code, focusKey, focusGroup = null }: { code: strin
     return [...m.values()].sort((a, b) => a.label.localeCompare(b.label));
   }, [origins.data]);
 
-  if (origins.isPending || origins.isFetching) return <Skeleton active style={{ padding: 12 }} />;
+  if (origins.isPending || origins.isFetching) return <Skeleton active className="gp-wait" />;
   if (origins.isError) return <Alert type="error" showIcon banner title={errorText(origins.error, "source origins")} />;
-  const { groups, candidates } = origins.data;
+  const { candidates } = origins.data;
+  const separate = origins.data.groups.filter((g) => g.review_status === "independent");
+  const groups = origins.data.groups.filter((g) => g.review_status !== "independent");
+  const settled = candidates.filter((c) => c.counted_once || (c.group && c.group_status !== "proposed"));
+  const open = candidates.filter((c) => !settled.includes(c));
+  const block = (g: OriginGroup) => (
+    <GroupBlock key={g.id} code={code} g={g} focused={focusGroup === g.local_id} knownItems={knownItems} onChanged={refresh} onError={onError} />
+  );
   return (
     <div className="gp-pane gp-origins">
       {focusKey && !candidates.some((candidate) => candidate.key === focusKey) &&
@@ -80,17 +81,28 @@ export function OriginsPane({ code, focusKey, focusGroup = null }: { code: strin
         Grouping never merges, hides or removes an item or a use. A source count is a review aid, not evidentiary
         weight.
       </p>
-      <PanelSection title="Origin groups" count={groups.length}>
-        {groups.length === 0 && <div className="an-pad an-none">No origin groups yet.</div>}
-        {groups.map((g) => (
-          <GroupBlock key={g.id} code={code} g={g} focused={focusGroup === g.local_id} knownItems={knownItems} onChanged={refresh} onError={onError} />
+      <PanelSection title="Suggested common origins" count={open.length}>
+        <OriginCheckLine code={code} onFinished={refresh} />
+        {open.length === 0 && <div className="an-pad an-none">Nothing to review.</div>}
+        {origins.data.truncated && <p className="an-pad an-note">Only the first 500 suggestions are shown.</p>}
+        {open.map((c) => (
+          <OriginSuggestion key={c.key} code={code} c={c} focused={focusKey === c.key} onChanged={refresh} onError={onError} />
         ))}
       </PanelSection>
-      <PanelSection title="Possible common origins" count={candidates.length}>
-        {candidates.length === 0 && <div className="an-pad an-none">None found in the reviewed material.</div>}
-        {origins.data.truncated && <p className="an-pad an-note">Only the first 500 candidate leads are shown.</p>}
-        {candidates.map((c) => (
-          <CandidateBlock key={c.key} code={code} c={c} focused={focusKey === c.key} onChanged={refresh} onError={onError} />
+      <PanelSection title="Origin groups" count={groups.length}>
+        {groups.length === 0 && <div className="an-pad an-none">No origin groups yet.</div>}
+        {groups.map(block)}
+      </PanelSection>
+      <PanelSection title="Reviewed as separate sources" count={separate.length}>
+        {separate.length === 0
+          ? <div className="an-pad an-none">None.</div>
+          : <p className="an-pad an-note">These are not suggested again. Delete one to have it suggested again.</p>}
+        {separate.map(block)}
+      </PanelSection>
+      <PanelSection title="Already settled" count={settled.length}>
+        {settled.length === 0 && <div className="an-pad an-none">None.</div>}
+        {settled.map((c) => (
+          <OriginSuggestion key={c.key} code={code} c={c} focused={focusKey === c.key} onChanged={refresh} onError={onError} />
         ))}
       </PanelSection>
     </div>
@@ -237,7 +249,7 @@ function GroupBlock({
           size="small"
           aria-label="Note"
           placeholder="Note (optional)"
-          style={{ flex: 1, minWidth: 100 }}
+          className="gp-grow"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -312,7 +324,7 @@ function ItemSearchSelect({
       aria-label={`Add an item to ${groupId}`}
       placeholder="Search evidence…"
       popupMatchSelectWidth={360}
-      style={{ flex: 1, minWidth: 160 }}
+      className="gp-grow"
       value={value}
       onChange={(v) => {
         onChange(v ? { value: Number(v.value), label: String(v.label) } : null);
@@ -325,121 +337,9 @@ function ItemSearchSelect({
       popupRender={(menu) => (
         <>
           {menu}
-          {more && options.length > 0 && <div className="cl-meta" style={{ padding: "4px 12px" }}>More items match; type more of the label or title.</div>}
+          {more && options.length > 0 && <div className="cl-meta gp-more">More items match; type more of the label or title.</div>}
         </>
       )}
     />
-  );
-}
-
-function CandidateBlock({
-  code,
-  c,
-  focused,
-  onChanged,
-  onError,
-}: {
-  code: string;
-  c: OriginCandidate;
-  focused: boolean;
-  onChanged: () => void;
-  onError: (e: Error) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [label, setLabel] = useState(`Common origin: ${c.items.map((i) => i.label).join(", ")}`);
-  const [status, setStatus] = useState<OriginStatus>("proposed");
-  const [basis, setBasis] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
-  const ids = { label: useId(), basis: useId() };
-
-  useEffect(() => {
-    if (focused) ref.current?.scrollIntoView({ block: "nearest" });
-  }, [focused]);
-
-  const create = useMutation({
-    mutationFn: () =>
-      gapsApi.createOrigin(code, {
-        label: label.trim(), basis: basis.trim() || undefined, review_status: status,
-        item_ids: c.items.map((i) => i.id), candidate: c.key,
-      }),
-    onSuccess: () => {
-      setOpen(false);
-      onChanged();
-    },
-    onError,
-  });
-
-  // `group_status` is sent by the server next to `group` (not in types.ts yet): a proposed group merges nothing.
-  const groupStatus = (c as OriginCandidate & { group_status?: OriginStatus | null }).group_status;
-  const state = c.group
-    ? groupStatus === "proposed"
-      ? `In ${c.group}, proposed: not yet reviewed, counted separately`
-      : groupStatus === "independent"
-        ? `Reviewed in ${c.group} as independent`
-        : `Covered by ${c.group}`
-    : c.counted_once
-      ? "Already counted once (identical bytes)"
-      : "Not yet reviewed: counted separately until reviewed";
-
-  return (
-    <div ref={ref} className={`gp-block${focused ? " gp-focus" : ""}`} data-candidate={c.key} aria-current={focused ? "true" : undefined}>
-      <div className="gp-block-head">
-        <span className="gp-block-title">{REASON_WORDS[c.reason] ?? c.reason}</span>
-        {focused && <span className="cl-meta"> · selected lead</span>}
-      </div>
-      <p className="gp-basis">{c.message}</p>
-      <ul className="gp-members" aria-label="Items">
-        {c.items.map((i) => (
-          <li key={i.id}>
-            <div className="gp-member-text">
-              <span className="id">{i.label}</span> {i.title}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="gp-block-meta">
-        <span className="gp-origin-state">
-          {(c.group && groupStatus !== "proposed") || c.counted_once ? <CheckOutlined aria-hidden /> : <QuestionCircleOutlined aria-hidden />}{" "}
-          {state}
-        </span>
-      </div>
-      {!c.group &&
-        (open ? (
-          <div className="gp-form">
-            <label className="gp-field">
-              <span id={ids.label}>Label</span>
-              <Input size="small" aria-labelledby={ids.label} value={label} onChange={(e) => setLabel(e.target.value)} />
-            </label>
-            <label className="gp-field">
-              <span>Review</span>
-              <Select size="small" aria-label="Review status" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
-            </label>
-            <label className="gp-field">
-              <span id={ids.basis}>Basis</span>
-              <Input.TextArea
-                rows={2}
-                aria-labelledby={ids.basis}
-                value={basis}
-                placeholder="Why these sources share an origin"
-                onChange={(e) => setBasis(e.target.value)}
-              />
-            </label>
-            <div className="an-actions">
-              <Button size="small" type="primary" disabled={!label.trim()} loading={create.isPending} onClick={() => create.mutate()}>
-                Create group
-              </Button>
-              <Button size="small" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="an-actions">
-            <Button size="small" onClick={() => setOpen(true)}>
-              Record a review…
-            </Button>
-          </div>
-        ))}
-    </div>
   );
 }

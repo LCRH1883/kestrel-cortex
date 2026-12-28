@@ -16,6 +16,10 @@ def members(proceeding: Proceeding) -> dict[int, str]:
     return out
 
 
+def firms(proceeding: Proceeding) -> set[int]:
+    return set(CaseRole.objects.filter(proceeding=proceeding, firm__isnull=False).values_list("firm_id", flat=True))
+
+
 def add_mentioned(*, proceeding: Proceeding, party: Party, user=None, note: str = "") -> str:
     role, created = CaseRole.objects.get_or_create(
         proceeding=proceeding, party=party, role=CaseRole.Role.MENTIONED,

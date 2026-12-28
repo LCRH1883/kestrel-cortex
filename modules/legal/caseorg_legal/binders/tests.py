@@ -2,12 +2,14 @@
 
 import pytest
 from django.core.management import call_command
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from caseorg_legal.binders import seed as binders_seed
 from caseorg_legal.binders import services
 from caseorg_legal.binders.models import BinderEdition, BinderLeaf, BinderPlacement
+from caseorg_core.cases import extensions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import seed as documents_seed
 from caseorg_core.documents.models import EvidenceItem, UseGrant
@@ -28,7 +30,8 @@ def world(db, monkeypatch):
     client = APIClient()
     assert client.login(username="tester", password=PASSWORD)
     procs = {p.code: p for p in Proceeding.objects.filter(code__in=["C1", "C2", "C3"])}
-    return {"user": user, "client": client, **procs, "ev42": EvidenceItem.objects.get(label="EV-0042")}
+    return {"user": user, "client": client, **procs, "ev42": EvidenceItem.objects.get(proceeding=procs["C1"], label="EV-0042"),
+            "c2_ev42": EvidenceItem.objects.get(proceeding=procs["C2"], label="EV-0042")}
 
 
 def coords(result):
@@ -276,7 +279,7 @@ def test_revoked_grant_removes_placements(world):
     assert services.resolve(c1, "vol 2 tab 7 leaf 143")["kind"] == "none"
     assert services.resolve(c1, "C1-D017")["kind"] == "none"
     # Other proceedings keep their own placements.
-    assert len(services.placements_for(world["C2"], version, 5)) == 1
+    assert len(services.placements_for(world["C2"], world["c2_ev42"].versions.get(number=1), 5)) == 1
     client = world["client"]
     assert client.get("/api/proceedings/C1/binder-locations", {"label": "EV-0042", "v": 1, "page": 5}).status_code == 404
     rows = client.get(f"/api/proceedings/C1/binder-editions/{c1_edition(1).id}/index").json()["rows"]
@@ -285,6 +288,26 @@ def test_revoked_grant_removes_placements(world):
 
 
 # ------------------------------------------------------------------ API
+
+
+def test_search_locations_match_separate_lookups_with_one_batch_and_revocation(world):
+    p, item = world["C1"], world["ev42"]
+    v = item.versions.get(number=1)
+    other = world["c2_ev42"].versions.get(number=1)
+    keys = {(v.pk, n) for n in [None, *range(1, 21)]}
+    with CaptureQueriesContext(connection) as queries:
+        found = extensions.search_locations(p, keys | {(other.pk, 5)})
+    assert len(queries) <= 5
+    assert set(found) == keys  # the other proceeding has the same printed evidence number
+    labels = [row["label"] for row in services.aliases_for(p, item)]
+    for page in (None, 1, 5, 9, 20):
+        assert found[v.pk, page] == (labels, services.placements_for(p, v, page))
+    assert [(r["edition"], r["leaf"], r["passage"]) for r in found[v.pk, 5][1]] == [
+        (1, 143, True), (2, 157, True),
+    ]
+    assert found[v.pk, 20] == (labels, [])
+    UseGrant.objects.filter(proceeding=p, acquisition__evidence_item=item).update(status=UseGrant.Status.REVOKED)
+    assert not extensions.search_locations(p, keys)
 
 
 def test_binder_locations_for_reader_header(world):
@@ -387,7 +410,7 @@ def test_privileged_item_stays_out_of_court_binders_and_exhibits(world):
 
     # Mapped before it was tagged; tagging afterwards blocks the freeze.
     assert client.post(f"{court}/leaves", leaf, format="json").status_code == 201
-    review_services.record_assessment(item=world["ev42"], user=user, state="asserted", grounds=["litigation"])
+    review_services.record_assessment(item=world["c2_ev42"], user=user, state="asserted", grounds=["litigation"])
     resp = client.post(f"{court}/freeze")
     assert resp.status_code == 400 and "privileged" in resp.json()["detail"]
 
@@ -400,7 +423,7 @@ def test_privileged_item_stays_out_of_court_binders_and_exhibits(world):
     assert resp.status_code == 400 and "privileged" in resp.json()["detail"]
 
     # Clearing the tag removes the privilege objection (sharing clearance is a separate check).
-    review_services.record_assessment(item=world["ev42"], user=user, state="reviewed_no_privilege")
+    review_services.record_assessment(item=world["c2_ev42"], user=user, state="reviewed_no_privilege")
     resp = client.post(f"{court}/freeze")
     assert resp.status_code == 200 or "privileged" not in resp.json()["detail"]
     assert client.post(f"{court}/leaves", {**leaf, "leaf_start": 2}, format="json").status_code == 201
@@ -410,7 +433,7 @@ def test_uncleared_copy_is_flagged_when_added_and_blocks_only_the_freeze(world):
     """A copy not cleared for sharing may be mapped into a court binder; the leaf map flags it
     straight away and the freeze is refused until it is cleared or removed."""
     client = world["client"]
-    UseGrant.objects.filter(proceeding=world["C2"], acquisition__evidence_item=world["ev42"]).update(
+    UseGrant.objects.filter(proceeding=world["C2"], acquisition__evidence_item=world["c2_ev42"]).update(
         audience=UseGrant.Audience.PRIVATE
     )
     shareable = client.post("/api/proceedings/C2/binders", {"title": "Court book", "audience": "shareable"},
@@ -425,7 +448,7 @@ def test_uncleared_copy_is_flagged_when_added_and_blocks_only_the_freeze(world):
     resp = client.post(f"{court}/freeze")
     assert resp.status_code == 400 and "not cleared for sharing" in resp.json()["detail"]
 
-    UseGrant.objects.filter(proceeding=world["C2"], acquisition__evidence_item=world["ev42"]).update(
+    UseGrant.objects.filter(proceeding=world["C2"], acquisition__evidence_item=world["c2_ev42"]).update(
         audience=UseGrant.Audience.SHAREABLE
     )
     assert client.get(court).json()["leaves"][0]["sharing_problem"] is None

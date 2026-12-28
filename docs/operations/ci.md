@@ -5,11 +5,29 @@
 push to the same branch or pull request cancels the run still going. Every third-party action is pinned to a full
 commit SHA, with its version in a comment.
 
-Forgejo also runs [release checks](../../.forgejo/workflows/cortex.yml) on pushes to `main`
-and manual dispatch. These include updater tests, the web build, an offline CSV, XLSX and PDF
-parser check, and selected migration, evidence, embedding, statement review, backup and sync
-tests. See [release automation](updates.md#release-automation)
-for the paired installation.
+On Forgejo, pushes to `main` run [source checks](../../.forgejo/workflows/checks.yml).
+These include updater tests, TypeScript checks without output, web tests, offline CSV, XLSX
+and PDF parser checks, and selected migration, evidence, embedding, statement review, backup
+and sync tests. They also check a populated Legal upgrade for preserved vault and sync identifiers.
+Push checks do not build the application or authorize the Mac build agent.
+
+The manual [release workflow](../../.forgejo/workflows/cortex.yml) runs the same
+[checks](../../scripts/ci/cortex-checks.sh) and then builds the web application.
+Successful release checks on `main` can trigger the paired build agent for a newer version.
+See [release automation](updates.md#release-automation).
+
+The drafts screen loads the Markdown editor only when opening a Markdown note.
+The Word editor loads its runtime after the draft file is available.
+
+The production web build loads screens on demand and checks the final JavaScript
+in `apps/legal/web/bundleBudget.ts`. A normal chunk may use up to 500 kB and the
+entry point with all its static imports may use up to 3 MB before compression.
+Only deferred SuperDoc, its document engine and PDF worker, and the standalone
+timeline library have larger chunk limits. The build also checks emitted JavaScript
+assets against 500 kB, with individual limits of 1,500 kB for the proof layout
+worker, 1,300 kB for the PDF.js worker and 600 kB for the SuperDoc ZIP worker.
+If the build exceeds a limit, inspect the importing route and dependency graph
+before changing a budget. Run `npm run build` to reproduce the check.
 
 ## GitHub Actions jobs
 
@@ -17,6 +35,7 @@ for the paired installation.
 |---|---|
 | **guards** | `scripts/check-no-agent-files.sh`, `python3 scripts/check-boundaries.py`, `python3 scripts/ci/test_boundaries.py`, `python3 scripts/ci/test_parser_runtime.py`, `python3 scripts/ci/test_release_manifest.py`, and a check that the test shards cover every test file exactly once |
 | **web** | `npm ci`, `npm run typecheck`, `npm run test:web` (Node 22, npm cache) |
+| **osint** | Builds the standalone OSINT image, starts it on fresh database and vault volumes, checks package isolation and migrations, and tests the vault, workspace, browser captures, CSV editions and citation-to-PDF workflow |
 | **image** | Builds the dev image from `build/legal/Dockerfile` (as `apps/legal/server/compose.yaml` does) and fills the Docker layer cache |
 | **backend** (4 shards) | The whole pytest suite, split by package, inside that image against compose's PostgreSQL (`pgvector/pgvector:0.8.1-pg17`) |
 | **upgrade** | `manage.py makemigrations --check --dry-run`, then the upgrade test (below) |

@@ -1,0 +1,29 @@
+parties
+Fitzwilliam Crane Hire Ltd. | Fitzwilliam | plaintiff
+Torvald Ekstrom-Bligh | Mr. Ekstrom-Bligh | defendant
+page
+SUPERIOR COURT OF MARROWFIELD.
+Court File No. CV-25-07120
+
+ORDER (REMOVAL OF LAWYER OF RECORD)
+
+1. THIS COURT ORDERS that Bertrand Muldoon is removed as lawyer of record for the
+defendant.
+
+2. THIS COURT ORDERS that the defendant shall appoint a new jawyer or serve a
+notice. of intention to act in’ person by May 15, 2026.
+
+3. THIS COURT ORDERS that Mr. Muldoon shall serve this order on the defendant by
+courier and by email.
+
+4. THIS COURT ORDERS that Mr. Muldoon shall defiver the client file to the
+defendant or his new lawyer by June 1,
+
+5. THIS COURT ORDERS that the examination of the defendant fixed for April 28,
+2026 is adjourned without a new date.
+
+The defendant's last known address is 5 Pump Lane, Little Garrick.
+expect
+2 | 2026-05-15 | Torvald Ekstrom-Bligh
+3 | - | -
+4 | ? | -

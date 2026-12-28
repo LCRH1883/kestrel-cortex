@@ -1,12 +1,15 @@
 import { App as AntApp, Alert, Input, Modal, Radio, Select } from "antd";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@caseorg/api-client/api";
-import { useEffect, useState } from "react";
+import { api, type ClaimRow } from "@caseorg/api-client/api";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { LinkToClaimModal } from "@caseorg/viewers/pdf/LinkToClaimModal";
+import { usePassageTools } from "@caseorg/viewers/source/passageTools";
+import { useReadOnly } from "@caseorg/viewers/source/readOnly";
 import { NewEventModal } from "../../chronology/EventForms";
 import type { Precision } from "../types";
 import { COMMENT_CATEGORIES, type CommentCategory } from "@caseorg/viewers/pdf/PdfReader";
 import { anchorRange, useAddNote, useAddTags, type ChatAnchor, type NoteChat, type SeqRange } from "./api";
+import { eventStart } from "./selectionActions";
 
 /** What a note or an evidence link is about: one message or a run of messages in one chat. */
 export interface NoteTarget {
@@ -20,23 +23,47 @@ export interface NoteTarget {
   first?: { sent_local: string | null; sent_raw: string; precision: Precision };
 }
 
-export type NoteKind = "note" | "evidence" | "event" | "tag";
+export type NoteKind = "note" | "evidence" | "event" | "tag" | "flag" | "proposition";
 export type NoteDialog = { kind: NoteKind; target: NoteTarget } | null;
 
 export function rangeLabel(r: SeqRange) {
   return r.from === r.to ? `message ${r.from}` : `messages ${r.from}–${r.to}`;
 }
 
-/** The "Add note…", "Add tag…", "Link to claim or proposition…" and "Make an event…" dialogs for chat messages. */
 export function NoteDialogs({ dialog, onClose }: { dialog: NoteDialog; onClose: () => void }) {
+  const readOnly = useReadOnly();
+  if (readOnly || !dialog) return null;
+  const { kind, target } = dialog;
+  const { chat, range } = target;
+  const key = JSON.stringify([kind, chat.code, chat.label, chat.version, chat.generation, range.from, range.to]);
   return (
-    <>
-      {dialog?.kind === "note" && <AddNoteModal target={dialog.target} onClose={onClose} />}
-      {dialog?.kind === "evidence" && <AddEvidenceModal target={dialog.target} onClose={onClose} />}
-      {dialog?.kind === "event" && <MakeEventModal target={dialog.target} onClose={onClose} />}
-      {dialog?.kind === "tag" && <AddTagModal target={dialog.target} onClose={onClose} />}
-    </>
+    <Fragment key={key}>
+      {kind === "note" && <AddNoteModal target={target} onClose={onClose} />}
+      {kind === "evidence" && <AddEvidenceModal target={target} onClose={onClose} />}
+      {kind === "event" && <MakeEventModal target={target} onClose={onClose} />}
+      {kind === "tag" && <AddTagModal target={target} onClose={onClose} />}
+      {(kind === "flag" || kind === "proposition") && <ChatPassageDialog tool={kind} target={target} onClose={onClose} />}
+    </Fragment>
   );
+}
+
+function ChatPassageDialog({ tool, target, onClose }: { tool: "flag" | "proposition"; target: NoteTarget; onClose: () => void }) {
+  const tools = usePassageTools();
+  const resolve = useRangeAnchor(target);
+  const code = target.chat.code;
+  const request = useMemo(() => ({ code, tool, resolve }), [code, tool, resolve]);
+  return tools?.items.some(({ key }) => key === tool) ? <tools.Dialog request={request} onClose={onClose} /> : null;
+}
+
+/** Share resolution within one dialog, including repeated effects and retries after a save failure. */
+function useRangeAnchor({ chat, range }: NoteTarget) {
+  return useMemo(() => {
+    let pending: Promise<ChatAnchor> | undefined;
+    return () => pending ??= anchorRange(chat, range).catch((error: unknown) => {
+      pending = undefined;
+      throw error;
+    });
+  }, [chat, range]);
 }
 
 function Preview({ target }: { target: NoteTarget }) {
@@ -107,41 +134,39 @@ function AddNoteModal({ target, onClose }: { target: NoteTarget; onClose: () => 
 function AddEvidenceModal({ target, onClose }: { target: NoteTarget; onClose: () => void }) {
   const [anchor, setAnchor] = useState<ChatAnchor | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { chat, range } = target;
+  const resolve = useRangeAnchor(target);
   useEffect(() => {
     let live = true;
-    anchorRange(chat, range).then(
+    resolve().then(
       (a) => live && setAnchor(a),
       (e: Error) => live && setError(e.message),
     );
     return () => {
       live = false;
     };
-  }, [chat, range]);
-  return <LinkToClaimModal open code={chat.code} anchor={anchor} anchorError={error} onClose={onClose} />;
-}
-
-/** The event's date and time from the first message, on the chat's own clock (as the export records it). */
-export function eventStart(t: NoteTarget) {
-  const m = t.first?.sent_local?.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?/);
-  if (!m) return { date_text: t.first?.sent_raw ?? "" };
-  const time = t.first!.precision === "second" && m[3] ? `${m[2]}${m[3]}` : m[2];
-  return { date: m[1], time, timezone: t.timezone ?? "", date_text: t.first!.sent_raw };
+  }, [resolve]);
+  return <LinkToClaimModal open code={target.chat.code} anchor={anchor} anchorError={error} onClose={onClose} />;
 }
 
 /** A chronology event taken from the messages: dated from the first message, cited as its original record. */
 function MakeEventModal({ target, onClose }: { target: NoteTarget; onClose: () => void }) {
   const qc = useQueryClient();
+  const resolve = useRangeAnchor(target);
   const { chat, range } = target;
-  const start = eventStart(target);
+  const claims = useQuery({
+    queryKey: ["claims", chat.code],
+    queryFn: () => api<ClaimRow[]>(`proceedings/${chat.code}/claims`),
+  });
+  const start = eventStart(target.first, target.timezone);
   return (
     <NewEventModal
       open
       code={chat.code}
       title={`Make an event from ${rangeLabel(range)}`}
+      claims={claims.data}
       initial={{ date: start.date, detail: { time: start.time ?? "", timezone: start.timezone ?? "", date_text: start.date_text } }}
       source={{
-        anchor: async () => (await anchorRange(chat, range)).id,
+        anchor: async () => (await resolve()).id,
         sourceText: `${target.title || chat.label}, ${rangeLabel(range)}`.slice(0, 300),
         wording: target.preview,
       }}

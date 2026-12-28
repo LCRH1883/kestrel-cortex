@@ -316,6 +316,7 @@ def move_version(proceeding, family_id: int, version_id: int, to_family_id: int,
         DocumentDraft.objects.filter(family=family).update(family=target)
         ProceduralEvent.objects.filter(family=family).update(family=target)
         DocumentFamily.objects.filter(related_family=family).update(related_family=target)
+        family.reply_dates.update(reply_to=target)
         pleading_drafts = _pleading_drafts()
         if pleading_drafts is not None:
             pleading_drafts.objects.filter(answers=family).update(answers=target)

@@ -1,110 +1,151 @@
-import type { ThemeConfig } from "antd";
+import { theme as antd, type ThemeConfig } from "antd";
+import { PALETTE, type Mode } from "../tokens/palette";
 
 /**
- * One theme for the whole workbench.
+ * One theme for the whole workbench, light or dark.
  *
- * Dense but readable: Inter 14/20 base text, 28px rows, 30px controls, 4/8px spacing.
- * Base tokens are set by hand: antd's compactAlgorithm shrinks text to 12px, too small for long reading.
- * Greys are warm and low-chroma; every text grey passes 4.5:1 on every surface it sits on.
+ * Inter 14/20 base text, 32px controls with 8px corners, 40px rows, 4/8px spacing. Base tokens are set by hand: antd's
+ * compactAlgorithm shrinks text to 12px, too small for long reading. Colours come from tokens/palette.ts, the same
+ * values as the --c-* variables in tokens/tokens.css.
  */
 export const FONT_SANS = "'Inter Variable', 'Pretendard Variable', system-ui, -apple-system, 'Segoe UI', sans-serif";
 export const FONT_MONO = "'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace";
 
-export const ACCENT = "#2f5d8a";
-const TEXT = "#1c1e21";
-const TEXT_2 = "#4b5058";
-const TEXT_3 = "#5f656d";
-const LINE = "#e7e6e2";
-const LINE_STRONG = "#d8d6d0";
-const GROUND = "#f4f4f2";
-const HOVER = "#ebeae6";
-const SELECTED = "#e7eef7";
+export function themeFor(mode: Mode, { reducedMotion = false }: { reducedMotion?: boolean } = {}): ThemeConfig {
+  const c = PALETTE[mode];
+  return {
+    algorithm: mode === "dark" ? antd.darkAlgorithm : antd.defaultAlgorithm,
+    token: {
+      motion: !reducedMotion,
+      colorPrimary: c.accent,
+      colorPrimaryHover: c["accent-hover"],
+      colorPrimaryActive: c["accent-hover"],
+      colorPrimaryBg: c["accent-soft"],
+      colorPrimaryBgHover: c["accent-line"],
+      colorPrimaryBorder: c["accent-line"],
+      colorLink: c.link,
+      colorLinkHover: c.accent,
+      colorInfo: c.accent,
+      colorText: c.text,
+      colorTextSecondary: c["text-2"],
+      colorTextTertiary: c["text-3"],
+      colorTextDescription: c["text-2"],
+      colorTextPlaceholder: c["text-3"],
+      colorTextLightSolid: c["on-accent"],
+      colorIcon: c["text-3"],
+      colorBorder: c["line-ctl"],
+      colorBorderSecondary: c.line,
+      colorSplit: c.line,
+      colorBgLayout: c.centre,
+      colorBgContainer: c.centre,
+      colorBgElevated: c.raised,
+      colorBgSpotlight: c.inverse,
+      colorBgMask: mode === "dark" ? "rgba(0, 0, 0, 0.55)" : "rgba(16, 20, 28, 0.32)",
+      colorFillAlter: c.paper,
+      colorFillSecondary: c.hover,
+      colorFillTertiary: c.hover,
+      controlItemBgHover: c.hover,
+      controlItemBgActive: c.selected,
+      controlItemBgActiveHover: c["accent-soft"],
+      controlOutline: c.focus,
+      colorSuccess: c.ok,
+      colorSuccessBg: c["ok-bg"],
+      colorWarning: c.warn,
+      colorWarningBg: c["warn-bg"],
+      colorError: c.error,
+      colorErrorBg: c["error-bg"],
+      ...(mode === "dark" ? { colorErrorActive: c.error } : {}),
+      colorInfoBg: c["info-bg"],
+      fontFamily: FONT_SANS,
+      fontFamilyCode: FONT_MONO,
+      fontSize: 14,
+      lineHeight: 20 / 14,
+      fontSizeSM: 13,
+      fontSizeLG: 15,
+      fontSizeHeading4: 18,
+      fontSizeHeading5: 15,
+      controlHeight: 32,
+      controlHeightSM: 28,
+      controlHeightLG: 36,
+      borderRadius: 8,
+      borderRadiusSM: 7,
+      borderRadiusLG: 10,
+      borderRadiusXS: 5,
+      lineWidthFocus: 2,
+      motionDurationFast: "0.14s",
+      motionDurationMid: "0.14s",
+      motionDurationSlow: "0.2s",
+      motionEaseInOut: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      motionEaseOut: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      boxShadow: "var(--c-shadow-pop)",
+      boxShadowSecondary: "var(--c-shadow-pop)",
+      padding: 12,
+      paddingSM: 8,
+      paddingXS: 4,
+      paddingLG: 16,
+      margin: 12,
+      marginSM: 8,
+      marginXS: 4,
+      marginLG: 16,
+    },
+    components: {
+      // Panels meet at one straight line; the grab area is wider than the line.
+      Splitter: { splitBarSize: 1, splitTriggerSize: 8, splitBarDraggableSize: 0 },
+      Menu: { itemHeight: 32, itemMarginInline: 5, itemBorderRadius: 6, collapsedWidth: 44 },
+      Dropdown: { paddingBlock: 6 },
+      Tree: { titleHeight: 28, nodeSelectedBg: c.selected, nodeHoverBg: c.hover },
+      Table: {
+        cellPaddingBlockSM: 9,
+        cellPaddingInlineSM: 12,
+        cellPaddingBlock: 12,
+        headerBorderRadius: 0,
+        cellPaddingInline: 12,
+        headerBg: c.centre,
+        headerColor: c["text-3"],
+        headerSplitColor: "transparent",
+        borderColor: c["line-soft"],
+        rowHoverBg: c["row-hover"],
+        rowSelectedBg: c.selected,
+        rowSelectedHoverBg: c.selected,
+      },
+      Tabs: {
+        horizontalItemPaddingSM: "10px 0",
+        horizontalMargin: "0",
+        titleFontSizeSM: 14,
+        titleFontSize: 14,
+        horizontalItemGutter: 20,
+        itemColor: c["text-2"],
+        itemSelectedColor: c.text,
+        itemHoverColor: c.text,
+        inkBarColor: c.accent,
+      },
+      Checkbox: { borderRadiusSM: 4 },
+      Select: { optionSelectedBg: c.selected, optionActiveBg: c.hover, optionPadding: "6px 10px" },
+      Descriptions: { itemPaddingBottom: 4, titleMarginBottom: 8 },
+      Drawer: { paddingLG: 16 },
+      Modal: { paddingContentHorizontalLG: 20, borderRadiusLG: 14, titleFontSize: 16 },
+      Tag: { defaultBg: c.hover, defaultColor: c["text-2"] },
+      Tooltip: { colorBgSpotlight: c.inverse },
+      Popover: { borderRadiusLG: 10 },
+      Button: {
+        fontWeight: 500,
+        defaultBorderColor: c["line-strong"],
+        defaultHoverBg: c.hover,
+        defaultHoverColor: c.text,
+        defaultHoverBorderColor: c["line-strong"],
+        defaultActiveBg: c.active,
+        defaultActiveColor: c.text,
+        defaultActiveBorderColor: c["line-strong"],
+        textHoverBg: c.hover,
+        primaryShadow: "none",
+        defaultShadow: "none",
+        dangerShadow: "none",
+        dangerColor: mode === "dark" ? c.centre : c["on-accent"], // red is pale in dark: white on it is too faint
+      },
+    },
+  };
+}
 
-export const theme: ThemeConfig = {
-  token: {
-    colorPrimary: ACCENT,
-    colorLink: ACCENT,
-    colorText: TEXT,
-    colorTextSecondary: TEXT_2,
-    colorTextTertiary: TEXT_3,
-    colorTextDescription: TEXT_2,
-    colorTextPlaceholder: "#6f747b",
-    colorBorder: LINE_STRONG,
-    colorBorderSecondary: LINE,
-    colorSplit: LINE,
-    colorBgLayout: GROUND,
-    colorBgContainer: "#ffffff",
-    colorFillAlter: "#fafaf8",
-    controlItemBgHover: HOVER,
-    controlItemBgActive: SELECTED,
-    controlItemBgActiveHover: "#dfe8f3",
-    colorSuccess: "#1a7f37",
-    colorWarning: "#9a6700",
-    colorError: "#b42318",
-    fontFamily: FONT_SANS,
-    fontFamilyCode: FONT_MONO,
-    fontSize: 14,
-    lineHeight: 20 / 14,
-    fontSizeSM: 13,
-    fontSizeLG: 15,
-    fontSizeHeading4: 18,
-    fontSizeHeading5: 15,
-    controlHeight: 30,
-    controlHeightSM: 26,
-    controlHeightLG: 34,
-    borderRadius: 6,
-    borderRadiusSM: 4,
-    borderRadiusLG: 8,
-    borderRadiusXS: 3,
-    lineWidthFocus: 2,
-    motionDurationFast: "0.1s",
-    motionDurationMid: "0.15s",
-    motionDurationSlow: "0.2s",
-    boxShadow: "0 6px 16px rgba(28, 30, 33, 0.08), 0 1px 3px rgba(28, 30, 33, 0.06)",
-    boxShadowSecondary: "0 6px 16px rgba(28, 30, 33, 0.08), 0 1px 3px rgba(28, 30, 33, 0.06)",
-    padding: 12,
-    paddingSM: 8,
-    paddingXS: 4,
-    paddingLG: 16,
-    margin: 12,
-    marginSM: 8,
-    marginXS: 4,
-    marginLG: 16,
-  },
-  components: {
-    // The gap between panels is the divider: a 6px strip of ground, accent line on hover and focus.
-    Splitter: { splitBarSize: 2, splitTriggerSize: 8, splitBarDraggableSize: 0 },
-    Menu: { itemHeight: 28, itemMarginInline: 6, itemBorderRadius: 6, collapsedWidth: 44 },
-    Tree: { titleHeight: 26, nodeSelectedBg: SELECTED, nodeHoverBg: HOVER },
-    Table: {
-      cellPaddingBlockSM: 5,
-      cellPaddingInlineSM: 12,
-      cellPaddingBlock: 6,
-      cellPaddingInline: 12,
-      headerBg: "#ffffff",
-      headerColor: TEXT_2,
-      headerSplitColor: "transparent",
-      borderColor: "#efeee9",
-      rowHoverBg: "#fafaf8",
-      rowSelectedBg: SELECTED,
-      rowSelectedHoverBg: "#dfe8f3",
-    },
-    Tabs: {
-      horizontalItemPaddingSM: "6px 0",
-      horizontalMargin: "0",
-      titleFontSizeSM: 14,
-      titleFontSize: 14,
-      horizontalItemGutter: 18,
-      itemColor: TEXT_2,
-      itemSelectedColor: TEXT,
-      itemHoverColor: TEXT,
-      inkBarColor: ACCENT,
-    },
-    Segmented: { itemSelectedBg: "#ffffff", trackBg: "#eae9e5", trackPadding: 2 },
-    Descriptions: { itemPaddingBottom: 4, titleMarginBottom: 8 },
-    Drawer: { paddingLG: 16 },
-    Modal: { paddingContentHorizontalLG: 16 },
-    Tag: { defaultBg: "#f4f4f2", defaultColor: TEXT_2 },
-    Button: { fontWeight: 500, primaryShadow: "none", defaultShadow: "none", dangerShadow: "none" },
-  },
-};
+/** Accent of the light theme, for the few canvases that cannot read a CSS variable. */
+export const ACCENT = PALETTE.light.accent;
+export const theme: ThemeConfig = themeFor("light");

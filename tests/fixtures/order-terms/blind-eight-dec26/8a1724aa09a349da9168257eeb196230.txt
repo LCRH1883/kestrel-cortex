@@ -1,0 +1,23 @@
+parties
+Maxine Ash | Ash | plaintiff
+Fieldring Cabins Ltd. | Fieldring | defendant
+page
+No. S-222681
+Nelson Registry
+IN THE SUPREME COURT OF BRITISH COLUMBIA
+BETWEEN: MAXINE ASH, PLAINTIFF
+AND: FIELDRING CABINS LTD., DEFENDANT
+ORDER
+On the defendant's application heard on 11 February 2025,
+THIS COURT ORDERS THAT:
+1. The plaintiff is to produce the booking confirmation dated 4 August 2023.
+2. The plaintiff's objection to production of personal photographs is upheld.
+page
+3. Fieldring shall send a copy of the inspection notes for cabin six by 25 February 2025.
+4. By 4 March 2025 the defendant must identify in writing the person who conducted the inspection.
+BY THE COURT
+Registrar
+expect
+1 | - | Maxine Ash
+3 | 2025-02-25 | Fieldring Cabins Ltd.
+4 | 2025-03-04 | Fieldring Cabins Ltd.

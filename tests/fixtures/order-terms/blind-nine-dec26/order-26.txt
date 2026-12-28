@@ -1,0 +1,18 @@
+parties
+Soren Marshfell | Marshfell | plaintiff
+Alya Peverton | Peverton | plaintiff
+Willem Ankerby | Ankerby | defendant
+page
+1. The issue of the boundary along the towpath will be tried separately.
+2. Soren Marshfell is directed to identify the line he contends for on a plan by 21 June 2027.
+3. Alya Peverton shall lodge her own marked plan by the same deadline of 21 June 2027.
+4. The plaintiffs may use a common base map.
+5. The defendant is ordered to permit the appointed surveyor access to the towpath
+   at 10.30 am on 2 July 2027.
+6. Until the survey is complete, no party shall move any of the boundary stones.
+7. The question of expert fees is reserved to the trial judge.
+expect
+2 | 2027-06-21 | Soren Marshfell
+3 | 2027-06-21 | Alya Peverton
+5 | 2027-07-02 | Willem Ankerby
+6 | - | -

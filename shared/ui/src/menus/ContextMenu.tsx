@@ -1,3 +1,4 @@
+import { EllipsisOutlined } from "@caseorg/ui/icons";
 import { Dropdown, Tooltip, type MenuProps } from "antd";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import "./menus.css";
@@ -169,7 +170,7 @@ export function ContextMenu({
             tabIndex={focused ? 0 : -1}
             onClick={(e) => e.stopPropagation()}
           >
-            <span aria-hidden>⋯</span>
+            <EllipsisOutlined aria-hidden />
           </button>
         </Dropdown>
       </div>

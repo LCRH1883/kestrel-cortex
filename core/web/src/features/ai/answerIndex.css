@@ -1,0 +1,22 @@
+/* Settings → Meaning search: passages for AI answers (AiAnswerIndex.tsx). */
+.ansx {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+.ansx p {
+  margin: 0;
+}
+.ansx-note {
+  color: var(--c-text-2);
+}
+.ansx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ansx-how {
+  min-width: 260px;
+}

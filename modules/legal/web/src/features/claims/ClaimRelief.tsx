@@ -1,4 +1,4 @@
-import { LinkOutlined, PlusOutlined } from "@ant-design/icons";
+import { LinkOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntApp, Form, Modal, Select } from "antd";
 import { useState } from "react";
@@ -32,7 +32,7 @@ export function ClaimRelief({ code, localId, items }: { code: string; localId: s
     <div>
       <div className="cl-tabbar">
         <span className="cl-hint">Remedies this claim supports. One item can rest on several claims.</span>
-        <Link to={caseUrl()} style={{ whiteSpace: "nowrap" }}>
+        <Link to={caseUrl()} className="nowrap">
           All relief
         </Link>
         <TextAction icon={<LinkOutlined />} onClick={() => setLinking(true)}>

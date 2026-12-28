@@ -4,12 +4,6 @@ import type { KeyEventMetrics, SourceCounts } from "../insights/types";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Allegation-level links (a proposition linked to an allegation with no element), in words; "" when none. */
-export function claimLevelText(m: KeyEventMetrics) {
-  const level = m.issue_coverage.claim_level ?? [];
-  return level.length ? `allegation-level, no element: ${level.map((x) => x.claim).join(", ")}` : "";
-}
-
 export function sourcesText(s: SourceCounts) {
   return {
     main: `${plural(s.occurrences, "occurrence")} · ${plural(s.origins, "origin")}`,

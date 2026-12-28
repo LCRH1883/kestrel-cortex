@@ -1,12 +1,19 @@
-import { LinkOutlined } from "@ant-design/icons";
+import { CheckSquareOutlined, WarningOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Input, Segmented, Select } from "antd";
+import { App as AntApp, Button, Input, Radio, Select } from "antd";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "@caseorg/api-client/api";
+import { RefLink } from "@caseorg/ui/links/RefLink";
+import { claimUrl } from "@caseorg/ui/links/urls";
+import { ItemHead } from "@caseorg/ui/shell/itemParts";
 import { PanelSection, Prop, PropertyList } from "@caseorg/ui/shell/parts";
+import { TextAction } from "../../claims/ui";
 import type { GapRow, GapTaskRef } from "../insights/types";
 import { errorText, gapsApi, gapsKeys, type GapTaskIn } from "./api";
+import { appPath } from "../keyEvents/ui";
+import { GapTypeChip } from "./GapTypeChip";
+import { shortGap } from "./gapWords";
 import { TargetText } from "./TargetText";
 
 type Action = "todo" | "waiting" | "not_pursued";
@@ -27,7 +34,14 @@ const PRIORITIES = [
 const tasksHref = (code: string, id: number) => `/c/${encodeURIComponent(code)}/tasks?analysis=1&id=${id}`;
 
 /** Right panel "Gap" tab: what the gap is about and its task (create, defer or record as not pursued). */
-export function GapPane({ code, gap, onChanged }: { code: string; gap: GapRow | null; onChanged: () => void }) {
+export function GapPane({ code, gap, claimTitle, onChanged, onImpact }: {
+  code: string;
+  gap: GapRow | null;
+  claimTitle?: string;
+  onChanged: () => void;
+  /** Shows what relies on the gap's record; left out where nothing can. */
+  onImpact?: () => void;
+}) {
   if (!gap) {
     return (
       <div className="an-pad gp-pane">
@@ -35,37 +49,33 @@ export function GapPane({ code, gap, onChanged }: { code: string; gap: GapRow | 
       </div>
     );
   }
+  const short = shortGap(gap.message);
   return (
     <div className="gp-pane">
-      <PanelSection title="Gap">
-        <div className="an-pad">
-          <div className="an-title">{gap.type_label}</div>
-          <p className="gp-message">{gap.message}</p>
-          <PropertyList labelWidth={92}>
-            <Prop label="About">
-              {gap.target.href ? (
-                <Link to={gap.target.href}>
-                  <LinkOutlined aria-hidden /> <TargetText t={gap.target} />
-                </Link>
-              ) : (
-                <TargetText t={gap.target} />
-              )}
-            </Prop>
-            <Prop label="Allegation">{gap.claim ?? null}</Prop>
-            <Prop label="Gap key">
-              <code className="gp-key">{gap.key}</code>
-            </Prop>
-          </PropertyList>
-          <p className="an-note">A workflow prompt, not a conclusion: it says what is not yet recorded or reviewed.</p>
-        </div>
-      </PanelSection>
-      <PanelSection title="Task">
+      <ItemHead meta={<GapTypeChip type={gap.type} label={gap.type_label} />} title={short}>
+        <PropertyList labelWidth={72}>
+          <Prop label="About">
+            {gap.target.href ? <RefLink to={appPath(gap.target.href)}><TargetText t={gap.target} /></RefLink> : <TargetText t={gap.target} />}
+          </Prop>
+          <Prop label="Claim">
+            {gap.claim ? <RefLink to={claimUrl(code, gap.claim)}><span className="id">{gap.claim}</span> {claimTitle}</RefLink> : null}
+          </Prop>
+        </PropertyList>
+        {short !== gap.message && <p className="gp-message">{gap.message}</p>}
+      </ItemHead>
+      <PanelSection title={gap.task ? "Task" : "What do you want to do?"}>
         {gap.task ? (
           <ExistingTask code={code} task={gap.task} />
         ) : (
           <TaskForm key={gap.key} code={code} gap={gap} onChanged={onChanged} />
         )}
       </PanelSection>
+      {onImpact && (
+        <PanelSection title="If this stays open">
+          <TextAction className="cl-link" onClick={onImpact}>Show what relies on it</TextAction>
+        </PanelSection>
+      )}
+      <p className="an-pad gp-key" title="The gap's own key, kept with its task">Gap key {gap.key}</p>
     </div>
   );
 }
@@ -151,11 +161,10 @@ function TaskForm({ code, gap, onChanged }: { code: string; gap: GapRow; onChang
   const current = ACTIONS.find((a) => a.value === action)!;
   return (
     <div className="an-form gp-form">
-      <Segmented
-        size="small"
+      <Radio.Group
         aria-label="What to do with this gap"
         value={action}
-        onChange={(v) => setAction(v as Action)}
+        onChange={(e) => setAction(e.target.value as Action)}
         options={ACTIONS.map((a) => ({ value: a.value, label: a.label }))}
       />
       <p className="an-note">
@@ -164,20 +173,18 @@ function TaskForm({ code, gap, onChanged }: { code: string; gap: GapRow; onChang
         {action === "not_pursued" && "Closes the gap as not pursued. The rationale is kept with the task."}
       </p>
       <label className="gp-field">
-        <span id={ids.title}>Title (optional — a neutral default names the record)</span>
-        <Input size="small" aria-labelledby={ids.title} value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
+        <span id={ids.title}>Task title (optional)</span>
+        <Input placeholder="Named after the record" aria-labelledby={ids.title} value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
       </label>
       {action !== "not_pursued" && (
         <div className="gp-row">
           <label className="gp-field">
             <span>Priority</span>
             <Select
-              size="small"
               aria-label="Task priority"
               value={priority}
               onChange={setPriority}
               options={PRIORITIES}
-              style={{ width: 120 }}
             />
           </label>
           <label className="gp-field">
@@ -203,11 +210,11 @@ function TaskForm({ code, gap, onChanged }: { code: string; gap: GapRow; onChang
       )}
       {error && (
         <p className="gp-error" id={ids.err} role="alert">
-          {error}
+          <WarningOutlined aria-hidden /> {error}
         </p>
       )}
       <div className="an-actions">
-        <Button size="small" type="primary" loading={create.isPending} onClick={submit}>
+        <Button type="primary" icon={<CheckSquareOutlined />} loading={create.isPending} onClick={submit}>
           {current.button}
         </Button>
       </div>

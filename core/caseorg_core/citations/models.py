@@ -21,6 +21,7 @@ class Anchor(models.Model):
         TEXT = "text", "Text selection"
         REGION = "region", "Page region (no text)"
         PAGES = "pages", "Whole page(s)"
+        MEDIA = "media", "Time range (audio or video)"
 
     class Origin(models.TextChoices):
         EMBEDDED = "embedded", "Embedded text"
@@ -40,6 +41,7 @@ class Anchor(models.Model):
     kind = models.CharField(max_length=10, choices=Kind.choices)
     # Ordered segments, one per block/page touched:
     # [{"block_id": int, "page": int, "start": int, "end": int, "rects": [[x0, top, x1, bottom], ...]}]
+    # Media anchors: [{"start_s": float, "end_s": float}] seconds into the recording (citations.media)
     segments = models.JSONField(default=list)
     page_start = models.PositiveIntegerField(null=True, blank=True)
     page_end = models.PositiveIntegerField(null=True, blank=True)
@@ -106,13 +108,15 @@ class AnchorCarry(models.Model):
     """What happened to a passage when its item's file was replaced (``citations.carry``).
 
     MOVED: the same text was found in the new version; ``new_anchor`` pins it there and the passage's notes, tags
-    and links were moved onto it. NOT_FOUND / REGION: it stays on the earlier version and is flagged for a person to
+    and links were moved onto it. Any other status: it stays on the earlier version and is listed for a person to
     check. Written once per passage and new version; never changed."""
 
     class Status(models.TextChoices):
         MOVED = "moved", "Moved to the new version"
         NOT_FOUND = "not_found", "Text not found in the new version"
         REGION = "region", "Picture area: check by hand"
+        SEVERAL = "several", "The words fit more than one place"
+        FOUND = "found", "Same words found, nothing moved"
 
     old_anchor = models.ForeignKey(Anchor, on_delete=models.PROTECT, related_name="carries")
     version = models.ForeignKey(DocumentVersion, on_delete=models.PROTECT, related_name="anchor_carries",

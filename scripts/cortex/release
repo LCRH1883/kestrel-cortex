@@ -6,6 +6,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 keys=${CORTEX_KEYS:-"$HOME/.config/cortex-release"}
 out=${CORTEX_OUTPUT:-"$root/dist/cortex"}
+retain() {
+    python3 "$here/retention.py" --keys "$keys" --after-build "$out" --apply ||
+      echo 'Release built. Cleanup did not finish. Check scripts/cortex/release cleanup.' >&2
+}
 kit() {
     local folder="$out/Server Updater"
     mkdir -p "$folder"
@@ -18,6 +22,10 @@ kit() {
     echo "Double-click Open Server Updater.command in $out and choose your .cortex file."
 }
 case "${1:-}" in
+  cleanup)
+    shift
+    exec python3 "$here/retention.py" --keys "$keys" "$@"
+    ;;
   kit) kit ;;
   docker-kit)
     version=$(cat "$root/apps/legal/VERSION")
@@ -35,6 +43,7 @@ case "${1:-}" in
     fi
     python3 "$here/package.py" build "$out" --keys "$keys" --engine "${CORTEX_ENGINE:-docker}"
     kit
+    retain
     ;;
   web)
     shift
@@ -62,7 +71,12 @@ case "${1:-}" in
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/apps/legal/desktop/src-tauri/target}"
     scripts/stage-desktop-resources.sh
     npm --prefix apps/legal/desktop run tauri -- build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
-    exec "$here/desktop-package.sh" "$CARGO_TARGET_DIR/release/bundle/macos/Cortex Case.app" "$out" "$keys"
+    "$here/desktop-package.sh" "$CARGO_TARGET_DIR/release/bundle/macos/Cortex Case.app" "$out" "$keys"
+    retain
     ;;
-  *) echo 'Usage: scripts/cortex/release {server | kit | web | images FILE | verify FILE | desktop-install}'; exit 2 ;;
+  desktop-update)
+    # A Windows installer, .deb or AppImage that was built with this publisher's public key.
+    exec python3 "$here/desktop_update.py" "${2:?choose a built .deb, .AppImage or -setup.exe}" "$out" --keys "$keys"
+    ;;
+  *) echo 'Usage: scripts/cortex/release {server | kit | web | images FILE | verify FILE | desktop-install | desktop-update PACKAGE | cleanup [--apply]}'; exit 2 ;;
 esac

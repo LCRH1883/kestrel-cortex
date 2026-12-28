@@ -26,23 +26,29 @@ from caseorg_core.audit import actions
 from caseorg_core.cases.models import Proceeding
 from caseorg_core.documents import scope
 from caseorg_core.documents.models import DocumentVersion
+from caseorg_core.documents.reading import SECTION_READERS, is_spreadsheet, reader_kind
 from caseorg_core.documents.vault import sha256_of
 from caseorg_core.review import policy
 
 from . import markdown, sheets, workbook_review
 from .html import PREVIEW_CSP
 from .models import ExtractionRun, Rendition, SourceBlock
-from .reading_pin import pinned_reading
+from .reading_pin import cited_reading, pinned_reading
 
 Kind = DocumentVersion.Kind
 READABLE = {ExtractionRun.Status.READY, ExtractionRun.Status.NEEDS_REVIEW}
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 KIND_HELP = {
+    "ods": "OpenDocument spreadsheet",
+    "odt": "OpenDocument text",
+    "rtf": "Rich Text",
     Kind.PDF: "PDF",
     Kind.DOCX: "Fixed PDF rendering of the Word file",
     Kind.HTML: "Sanitized preview of the HTML file",
     Kind.MARKDOWN: "Markdown source and rendered preview",
     Kind.IMAGE: "Captured image with OCR text",
+    Kind.AUDIO: "Audio recording with a player and transcript",
+    Kind.VIDEO: "Video recording with a player and transcript",
 }
 
 
@@ -117,7 +123,7 @@ def _reader_sample(shown, latest, kind):
     truncated = False
     if shown:
         blocks = shown.blocks.filter(page__isnull=True).order_by("order")
-        if kind in (Kind.CSV, Kind.XLSX):
+        if kind in (Kind.CSV, Kind.XLSX, "ods"):
             # Extraction records Unicode code point offsets, even for quoted tabs and newlines.
             for block in blocks.only("geometry", "text", "heading_path")[:limit + 1]:
                 cells = block.geometry.get("cells", [])
@@ -141,13 +147,13 @@ def _reader_sample(shown, latest, kind):
 
 def _readable_run(version):
     shown = (
-        version.extraction_runs.filter(status__in=READABLE)
+        ExtractionRun.readings().filter(version=version, status__in=READABLE)
         .select_related("rendition__blob")
         .order_by("-generation")
         .first()
     )
     # Use the same grid for the reader, citation target and workbook settings after a failed re-read.
-    if version.kind in (Kind.CSV, Kind.XLSX) and shown and shown.status != ExtractionRun.Status.READY:
+    if is_spreadsheet(version) and shown and shown.status != ExtractionRun.Status.READY:
         return version.extraction_runs.filter(status=ExtractionRun.Status.READY).order_by("-generation").first() or shown
     return shown
 
@@ -164,32 +170,28 @@ def reader(request: Request, code: str, label: str, number: int) -> Response:
     if "reading" in request.query_params:
         shown = pinned_reading(request, proceeding, version)
         pinned = True
-    if version.kind in (Kind.CSV, Kind.XLSX):
+    display = reader_kind(version)
+    fixed_or_text = version.kind in (Kind.DOCX, Kind.EMAIL, Kind.HTML, Kind.MARKDOWN)
+    if "anchor" in request.query_params and (fixed_or_text or is_spreadsheet(version) or display in SECTION_READERS):
+        cited = cited_reading(request, proceeding, version)
+        pinned = shown != cited
+        shown = cited
+    elif "row" in request.query_params and is_spreadsheet(version):
         identifier = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
-        if "anchor" in request.query_params:
-            from caseorg_core.citations.api import anchor_in_scope
-
-            anchor = anchor_in_scope(proceeding, identifier.run_validation(request.query_params["anchor"]))
-            if anchor.version_id != version.pk or anchor.run_id is None:
-                raise Http404
-            run_id = anchor.run_id
-        elif "row" in request.query_params:
-            row = get_object_or_404(SourceBlock, pk=identifier.run_validation(request.query_params["row"]),
-                                    run__version=version, block_type="sheet_row")
-            run_id = row.run_id
-        else:
-            run_id = None
-        if run_id is not None and (not shown or run_id != shown.pk):
-            shown = get_object_or_404(version.extraction_runs, pk=run_id, status__in=READABLE)
+        row = get_object_or_404(SourceBlock, pk=identifier.run_validation(request.query_params["row"]),
+                                run__version=version, block_type="sheet_row")
+        if not shown or row.run_id != shown.pk:
+            shown = get_object_or_404(version.extraction_runs, pk=row.run_id, status__in=READABLE)
             pinned = True
     if request.query_params.get("sample") == "1":
-        return _reader_sample(shown, latest, version.kind)
+        return _reader_sample(shown, latest, display)
     body: dict = {
         "historical": pinned,
         "label": version.evidence_item.label,
         "version": version.number,
         "kind": version.kind,
-        "kind_help": KIND_HELP.get(version.kind, version.get_kind_display()),
+        "reader_kind": display,
+        "kind_help": KIND_HELP.get(display, version.get_kind_display()),
         "original_name": version.original_name,
         "media_type": version.blob.media_type,
         "sha256": version.blob.sha256,
@@ -213,16 +215,22 @@ def reader(request: Request, code: str, label: str, number: int) -> Response:
             body["run"]["workbook_counts"] = workbook_review.counts(shown)
         body["rendition"] = _rendition(shown.rendition)
         body["blocks"] = [block_payload(b) for b in shown.blocks.filter(page__isnull=True).order_by("order")]
+        if version.kind == Kind.EMAIL and not shown.rendition_id:
+            body["citable"] = False  # Mail sections have no stable citation key. Cite only a fixed page.
 
     if version.kind == Kind.MARKDOWN:
         raw = version.blob.path.read_bytes()[: MAX_SOURCE_BYTES + 1]
         text, facts = markdown.source_text(raw[:MAX_SOURCE_BYTES])
         body["source"] = {"text": text, "truncated": len(raw) > MAX_SOURCE_BYTES, **facts}
     if version.kind == Kind.HTML:
-        preview = _preview_rendition(version)
+        preview = _preview_rendition(version, shown)
+        suffix = ""
+        if "anchor" in request.query_params:
+            ident = serializers.IntegerField().run_validation(request.query_params["anchor"])
+            suffix = f"?anchor={ident}"
         body["preview"] = {
             "available": preview is not None,
-            "url": f"/api/proceedings/{code}/evidence/{label}/versions/{number}/preview" if preview else None,
+            "url": f"/api/proceedings/{code}/evidence/{label}/versions/{number}/preview{suffix}" if preview else None,
             "omitted": (preview.options or {}).get("omitted", {}) if preview else {},
             "csp": PREVIEW_CSP,
         }
@@ -231,9 +239,11 @@ def reader(request: Request, code: str, label: str, number: int) -> Response:
     return Response(body)
 
 
-def _preview_rendition(version: DocumentVersion) -> Rendition | None:
+def _preview_rendition(version: DocumentVersion, shown: ExtractionRun | None) -> Rendition | None:
+    if shown is None:
+        return None
     return (
-        Rendition.objects.filter(source_version=version, kind=Rendition.Kind.SAFE_HTML, produced_by__status__in=READABLE)
+        Rendition.objects.filter(source_version=version, kind=Rendition.Kind.SAFE_HTML, produced_by=shown)
         .select_related("blob")
         .order_by("-produced_by__generation")
         .first()
@@ -248,7 +258,8 @@ def preview(request: Request, code: str, label: str, number: int) -> HttpRespons
     _allowed(request.user, proceeding, version)
     if version.kind != Kind.HTML:
         raise Http404("No preview for this version")
-    rendition = _preview_rendition(version)
+    shown = cited_reading(request, proceeding, version) if "anchor" in request.query_params else _readable_run(version)
+    rendition = _preview_rendition(version, shown)
     if rendition is None:
         raise Http404("The preview is not ready")
     resp = HttpResponse(rendition.blob.path.read_bytes(), content_type="text/html; charset=utf-8")

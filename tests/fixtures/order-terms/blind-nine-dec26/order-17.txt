@@ -1,0 +1,13 @@
+parties
+Norin Hazelby | Hazelby | claimant
+Vera Flintridge | Flintridge | defendant
+page
+1. Directions following allocation to the small claims track are set out below.
+2. The claimant is required to furnish the court with a readable copy of the repair estimate by Friday 15 January 2027.
+3. The defendant must notify the claimant of any challenge to the estimate no later than 29 January 2027.
+4. The parties have permission to exchange material by email.
+5. Unless the claim has been settled, both parties shall attend the final hearing on 22 February 2027.
+expect
+2 | 2027-01-15 | Norin Hazelby
+3 | 2027-01-29 | Vera Flintridge
+5 | 2027-02-22 | -

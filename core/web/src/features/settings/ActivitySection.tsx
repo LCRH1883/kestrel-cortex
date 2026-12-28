@@ -1,9 +1,10 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Input, Select, Space, Table } from "antd";
-import { useId, useState } from "react";
-import { ApiError, api } from "@caseorg/api-client/api";
-import { PanelSection } from "@caseorg/ui/shell/parts";
 import { formatDateTime } from "@caseorg/ui/time/zoneTime";
+import { useListSetting } from "@caseorg/ui/lists/useListSetting";
+import { RecordTable } from "@caseorg/ui/lists/RecordTable";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Alert, Button, Input, Select } from "antd";
+import { useId, useState, type ReactNode } from "react";
+import { ApiError, api } from "@caseorg/api-client/api";
 import {
   activityPath,
   detailWords,
@@ -21,9 +22,9 @@ const PAGE_SIZE = 50;
  * Centre of Settings › Activity log: who did what, newest first, with filters (case, action, person, dates) and
  * pages. Read only: nothing here changes or removes a record; the log is kept forever. Staff only (the server says).
  */
-export function ActivityCentre() {
+export function ActivityCentre({ head }: { head: ReactNode }) {
   const fid = useId();
-  const [filters, setFilters] = useState<ActivityFilters>({});
+  const [filters, setFilters] = useListSetting<ActivityFilters>("ActivitySection:filters", {});
   const [page, setPage] = useState(1);
   const choices = useQuery({
     queryKey: ["settings", "activity", "filters"],
@@ -43,9 +44,10 @@ export function ActivityCentre() {
 
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
-      <div className="settings-block">
+      <>
+        {head}
         <Alert type="info" showIcon title="Only staff can see the activity log." />
-      </div>
+      </>
     );
   }
   const c = choices.data;
@@ -58,34 +60,37 @@ export function ActivityCentre() {
   const filtered = Object.values(filters).some(Boolean);
 
   return (
-    <div className="settings-block">
-      <h2>Activity log</h2>
-      <p className="settings-lead">
-        Every sign-in, import, export, privilege or restriction change, AI request, backup, update and settings change,
-        with who did it and when. Records are only ever added: none can be changed or removed, here or anywhere else.
-      </p>
-      <Space wrap style={{ marginBottom: 12 }} aria-label="Filters">
-        <label htmlFor={`${fid}-case`} className="settings-field-label">Case</label>
-        <Select id={`${fid}-case`} allowClear placeholder="Any case" style={{ width: 140 }} value={filters.case}
-          onChange={(v) => set("case", v)} options={(c?.cases ?? []).map((x) => ({ value: x, label: x }))} />
-        <label htmlFor={`${fid}-action`} className="settings-field-label">Action</label>
-        <Select id={`${fid}-action`} allowClear showSearch optionFilterProp="label" placeholder="Any action"
-          style={{ width: 280 }} value={filters.action} onChange={(v) => set("action", v)} options={actionOptions} />
-        <label htmlFor={`${fid}-person`} className="settings-field-label">Person</label>
-        <Select id={`${fid}-person`} allowClear placeholder="Anyone" style={{ width: 160 }} value={filters.person}
-          onChange={(v) => set("person", v)} options={(c?.people ?? []).map((x) => ({ value: x, label: x }))} />
-        <label htmlFor={`${fid}-from`} className="settings-field-label">From</label>
-        <Input id={`${fid}-from`} type="date" style={{ width: 150 }} value={filters.from ?? ""}
-          onChange={(e) => set("from", e.target.value)} />
-        <label htmlFor={`${fid}-to`} className="settings-field-label">To</label>
-        <Input id={`${fid}-to`} type="date" style={{ width: 150 }} value={filters.to ?? ""}
-          onChange={(e) => set("to", e.target.value)} />
-        {filtered && (
-          <Button onClick={() => { setFilters({}); setPage(1); }}>Clear filters</Button>
-        )}
-      </Space>
+    <>
+      {head}
+      <div className="set-filters" role="group" aria-label="Filters">
+        <div>
+          <label htmlFor={`${fid}-case`} className="settings-field-label">Case</label>
+          <Select id={`${fid}-case`} allowClear placeholder="Any case" value={filters.case}
+            onChange={(v) => set("case", v)} options={(c?.cases ?? []).map((x) => ({ value: x, label: x }))} />
+        </div>
+        <div className="set-filters-wide">
+          <label htmlFor={`${fid}-action`} className="settings-field-label">Action</label>
+          <Select id={`${fid}-action`} allowClear showSearch optionFilterProp="label" placeholder="Any action"
+            value={filters.action} onChange={(v) => set("action", v)} options={actionOptions} />
+        </div>
+        <div>
+          <label htmlFor={`${fid}-person`} className="settings-field-label">Person</label>
+          <Select id={`${fid}-person`} allowClear placeholder="Anyone" value={filters.person}
+            onChange={(v) => set("person", v)} options={(c?.people ?? []).map((x) => ({ value: x, label: x }))} />
+        </div>
+        <div>
+          <label htmlFor={`${fid}-from`} className="settings-field-label">From</label>
+          <Input id={`${fid}-from`} type="date" value={filters.from ?? ""} onChange={(e) => set("from", e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor={`${fid}-to`} className="settings-field-label">To</label>
+          <Input id={`${fid}-to`} type="date" value={filters.to ?? ""} onChange={(e) => set("to", e.target.value)} />
+        </div>
+        {filtered && <Button type="text" onClick={() => { setFilters({}); setPage(1); }}>Clear filters</Button>}
+      </div>
       {list.error && <Alert type="error" showIcon title={list.error.message} />}
-      <Table<ActivityRow>
+      <RecordTable<ActivityRow>
+        listName="activity on this page"
         rowKey="id"
         size="small"
         loading={list.isFetching}
@@ -103,37 +108,38 @@ export function ActivityCentre() {
           onChange: setPage,
         }}
         columns={[
-          { title: "When", dataIndex: "at", width: 170, render: (v: string) => formatDateTime(v) },
-          { title: "Who", width: 140, render: (_, r) => personWords(r) },
-          { title: "What happened", dataIndex: "action_label", width: 260 },
-          { title: "Case", dataIndex: "case", width: 80, render: (v: string | null) => v ?? "" },
-          { title: "On", width: 180, render: (_, r) => <span className="mono">{targetWords(r)}</span> },
+          { title: "When", dataIndex: "at", width: 150, render: (v: string) => formatDateTime(v) },
+          { title: "Who", width: 100, render: (_, r) => personWords(r) },
+          { title: "What happened", dataIndex: "action_label", width: 210 },
+          { title: "Case", dataIndex: "case", width: 70, render: (v: string | null) => v ?? "" },
+          { title: "On", width: 150, render: (_, r) => <span className="mono">{targetWords(r)}</span> },
           {
-            title: "Details",
+            // A real width and one line per record: long details are cut short, with the full text on hover.
+            title: "Details", width: 220, ellipsis: { showTitle: false },
             render: (_, r) => (
-              <span title={[r.ip, r.user_agent].filter(Boolean).join(" · ") || undefined}>{detailWords(r.detail)}</span>
+              <span title={[detailWords(r.detail), r.ip, r.user_agent].filter(Boolean).join(" · ") || undefined}>
+                {detailWords(r.detail)}
+              </span>
             ),
           },
         ]}
       />
-    </div>
+    </>
   );
 }
 
-export function ActivityRight() {
+export function ActivityHow() {
   return (
-    <PanelSection title="About the activity log">
-      <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: "19px", color: "var(--ink-muted)" }}>
-        <p style={{ margin: "0 0 10px" }}>
+    <>
+        <p>
           The log keeps names, labels and numbers, never the text of your evidence, your reasons or any password or key.
         </p>
-        <p style={{ margin: "0 0 10px" }}>
+        <p>
           It is kept forever and cannot be edited or cleared, also not from the database. Backups include it.
         </p>
-        <p style={{ margin: 0 }}>
-          Hover over a row&rsquo;s details to see the computer address and browser it came from, when there was one.
+        <p>
+          Hover over a row&rsquo;s details to see them in full, with the computer address and browser it came from, when there was one.
         </p>
-      </div>
-    </PanelSection>
+      </>
   );
 }

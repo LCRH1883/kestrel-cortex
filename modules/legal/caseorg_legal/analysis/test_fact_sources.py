@@ -104,3 +104,33 @@ def test_windows_cannot_read_other_versions_keyless_blocks_or_workbooks(user):
     block.save(update_fields=["page"])
     with pytest.raises(AnalysisError, match="not permitted"):
         fact_sources.read_window(user, proceeding, version_id=version.pk, block_id=block.pk)
+
+
+def test_ocr_paragraph_windows_preserve_citation_offsets_and_scope(user):
+    case = Proceeding.objects.get(code="C1")
+    intro = "📄 Notes\n\nIf approved,\n\nwe might leave."
+    body = "We paid €70."
+    text = intro + "\n\n" + body
+    _, version, _ = make_source(user, case, "EV-9404", [(text, "ocr"), (text, "embedded")])
+    scan, native = version.extraction_runs.get().blocks.order_by("page")
+    first = fact_sources.read_window(user, case, version_id=version.pk, block_id=scan.pk)
+    assert first.window.text == intro
+    assert first.next_start == text.index(body)
+    second = fact_sources.read_window(user, case, version_id=version.pk, block_id=scan.pk,
+                                      start=first.next_start, expected_run_id=first.run_id)
+    assert second.window.text == body and second.next_start is None
+    span = {"text": body, "start": 0, "end": len(body)}
+    claim, = fact_sources.validate_reply(user, case, second, {"schema": grounding.SCHEMA, "claims": [
+        {"kind": "reported_event", "stance": "reported", "evidence": span, "fields": {"action": span}},
+    ]})
+    assert text[claim.evidence.start:claim.evidence.end] == body
+    assert fact_sources.read_window(user, case, version_id=version.pk, block_id=native.pk).window.text == text
+
+
+@pytest.mark.parametrize("heading", ["Budget overview", "장비 반납 내역"])
+def test_ocr_heading_must_precede_a_complete_declaration(heading):
+    gap = heading + "\n\n"
+    assert fact_sources._paragraph_end(gap + "We paid €70.") == len(heading)
+    assert fact_sources._paragraph_end(gap + "to be approved later.") is None
+    for prefix in ("If approved", "Subject to approval", "Sam said", "승인이 나면", "미납인 경우"):
+        assert fact_sources._paragraph_end(prefix + "\n\nWe paid €70.") is None

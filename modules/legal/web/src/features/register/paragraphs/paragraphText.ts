@@ -1,4 +1,4 @@
-import type { RegisterParagraphRow } from "../types";
+import type { ParagraphMarks, RegisterParagraphRow } from "../types";
 
 /** Code-point length of text[0:utf16Offset]: the server counts characters, the browser counts UTF-16 units. */
 export function codePoints(text: string, utf16Offset: number): number {
@@ -180,4 +180,154 @@ export function placeSelection(paragraphs: RegisterParagraphRow[], text: string,
     return { kind: "split", paragraph: p, offsets, piece: offsets[0] === start ? 1 : 0 };
   }
   return { kind: "new" };
+}
+
+export interface MarkedPiece {
+  text: string;
+  struck: boolean;
+  underlined: boolean;
+}
+
+/** The text cut into runs that are struck out, underlined, both or neither, in order. */
+export function markedPieces(text: string, marks: ParagraphMarks | null | undefined): MarkedPiece[] {
+  if (!marks || (!marks.struck.length && !marks.underlined.length)) return [{ text, struck: false, underlined: false }];
+  const chars = Array.from(text); // the ranges count characters, not UTF-16 units
+  const inside = (ranges: [number, number][], i: number) => ranges.some(([a, b]) => a <= i && i < b);
+  const pieces: MarkedPiece[] = [];
+  chars.forEach((ch, i) => {
+    const struck = inside(marks.struck, i);
+    const underlined = inside(marks.underlined, i);
+    const last = pieces[pieces.length - 1];
+    if (last && last.struck === struck && last.underlined === underlined) last.text += ch;
+    else pieces.push({ text: ch, struck, underlined });
+  });
+  return pieces;
+}
+
+/** How an amended paragraph is read: with its strike-outs and underlines, as it now stands, or as it stood before. */
+export type MarksView = "shown" | "now" | "before";
+
+/** A paragraph the amendment struck out whole. The PDF prints it after the paragraph it was read into. */
+export interface RemovedParagraph {
+  label: string;
+  text: string;
+  /** Where it sits in that paragraph's text, in characters. */
+  range: [number, number];
+}
+
+const NUMBERED_LINE = /^\s*(\d{1,3})\s?\.(?:\s+|$)/;
+
+/**
+ * Paragraphs struck out whole at the end of a paragraph's text: every character of those lines is struck
+ * and the first one starts with a paragraph number ("4. The Defendant gave …"). `end` is where the
+ * paragraph's own wording stops.
+ */
+export function struckTail(text: string, marks: ParagraphMarks | null | undefined): { end: number; removed: RemovedParagraph[] } {
+  const chars = Array.from(text);
+  const none = { end: chars.length, removed: [] };
+  if (!marks?.struck.length) return none;
+  const struck = (i: number) => marks.struck.some(([a, b]) => a <= i && i < b);
+  const lines: { start: number; end: number }[] = [];
+  let start = 0;
+  chars.forEach((ch, i) => {
+    if (ch === "\n") {
+      lines.push({ start, end: i });
+      start = i + 1;
+    }
+  });
+  lines.push({ start, end: chars.length });
+  const gone = (l: { start: number; end: number }) => {
+    let any = false;
+    for (let i = l.start; i < l.end; i++) {
+      if (/\s/u.test(chars[i])) continue;
+      if (!struck(i)) return false;
+      any = true;
+    }
+    return any;
+  };
+  let first = lines.length;
+  while (first > 1 && gone(lines[first - 1])) first--;
+  const lineText = (l: { start: number; end: number }) => chars.slice(l.start, l.end).join("");
+  while (first < lines.length && !NUMBERED_LINE.test(lineText(lines[first]))) first++;
+  if (first >= lines.length) return none;
+  const removed: RemovedParagraph[] = [];
+  for (let i = first; i < lines.length; i++) {
+    const line = lineText(lines[i]);
+    const m = NUMBERED_LINE.exec(line);
+    if (m) removed.push({ label: m[1], text: line.slice(m[0].length).trim(), range: [lines[i].start, lines[i].end] });
+    else {
+      const last = removed[removed.length - 1];
+      last.text = `${last.text} ${line.trim()}`.trim();
+      last.range = [last.range[0], lines[i].end];
+    }
+  }
+  return { end: lines[first].start > 0 ? lines[first].start - 1 : 0, removed };
+}
+
+export interface ParagraphView {
+  /** What to draw, in order. */
+  pieces: MarkedPiece[];
+  /** at[i]: where the i-th drawn character sits in the paragraph's text; one more entry for the end. */
+  at: number[];
+  removed: RemovedParagraph[];
+  /** Nothing of the paragraph's own wording is drawn in this view. */
+  empty: boolean;
+}
+
+/**
+ * A paragraph's own wording in a view. "shown" keeps every word with its marks; "now" leaves out what was
+ * struck; "before" leaves out what was added. Paragraphs struck out whole after it are returned apart.
+ */
+export function paragraphView(text: string, marks: ParagraphMarks | null | undefined, view: MarksView = "shown"): ParagraphView {
+  const { end, removed } = struckTail(text, marks);
+  const chars = Array.from(text).slice(0, end);
+  const inside = (ranges: [number, number][] | undefined, i: number) => !!ranges?.some(([a, b]) => a <= i && i < b);
+  const pieces: MarkedPiece[] = [];
+  const at: number[] = [];
+  let lastChar = "";
+  chars.forEach((ch, i) => {
+    const struck = inside(marks?.struck, i);
+    const underlined = inside(marks?.underlined, i);
+    if (ch !== "\n" && view === "now" && struck) return;
+    if (ch !== "\n" && view === "before" && underlined && !struck) return;
+    // Taking a word out leaves the spaces on both sides of it: keep one.
+    if (view !== "shown" && /[ \t]/.test(ch) && (lastChar === "" || /\s/.test(lastChar))) return;
+    const piece = view === "shown" ? { struck, underlined } : { struck: false, underlined: false };
+    const last = pieces[pieces.length - 1];
+    if (last && last.struck === piece.struck && last.underlined === piece.underlined) last.text += ch;
+    else pieces.push({ text: ch, ...piece });
+    at.push(i);
+    lastChar = ch;
+  });
+  const empty = !pieces.some((p) => p.text.trim());
+  at.push(at.length ? at[at.length - 1] + 1 : 0);
+  return { pieces: pieces.length ? pieces : [{ text: "", struck: false, underlined: false }], at, removed, empty };
+}
+
+/** A selection is located in the printed text, but Copy and Use as read the displayed characters. */
+export function visibleWords(p: RegisterParagraphRow, view: MarksView, selection?: [number, number]): string {
+  if (!selection && view !== "before" && p.corrected_text) return p.corrected_text;
+  const { pieces, at } = paragraphView(p.text, p.marks, view);
+  const text = pieces.map((piece) => piece.text).join("");
+  if (!selection) return text;
+  const [a, b] = selection;
+  return Array.from(text).filter((_, i) => at[i] >= a && at[i] < b).join("");
+}
+
+/** Text to use when creating a new allegation, independent of the reader's display setting. */
+export function allegationWords(p: RegisterParagraphRow): string {
+  if (p.left_out || p.kind !== "paragraph") return "";
+  if (!p.marks?.struck.length) return (p.corrected_text || p.text).trim();
+  return visibleWords(p, "now").trim();
+}
+
+/** "New", "Reworded" or "Renumbered" for a paragraph the amendment touched; "" otherwise. */
+export function amendedWord(p: Pick<RegisterParagraphRow, "text" | "marks">): string {
+  const marks = p.marks;
+  if (!marks) return "";
+  const { pieces } = paragraphView(p.text, marks);
+  const worded = pieces.filter((x) => x.text.trim());
+  if (worded.length && worded.every((x) => x.underlined && !x.struck)) return "New";
+  if (worded.some((x) => x.struck || x.underlined)) return "Reworded";
+  return marks.old_label || marks.label_added ? "Renumbered" : "";
 }

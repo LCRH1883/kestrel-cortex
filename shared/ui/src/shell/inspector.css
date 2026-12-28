@@ -39,6 +39,23 @@
   color: var(--c-accent);
 }
 
+/* The one blue button belongs to the page; a main button inside the details panel is pale blue. */
+.ws-inspector .ant-btn-primary:not(.ant-btn-dangerous, :disabled, .ai-box *) {
+  border-color: transparent;
+  background: var(--c-accent-soft);
+  color: var(--c-link);
+  font-weight: 600;
+}
+
+.ws-inspector .ant-btn-primary:not(.ant-btn-dangerous, :disabled, .ai-box *):hover {
+  background: var(--c-accent-line);
+}
+
+/* Sections are told apart by space and their heading, not by lines. */
+.ws-inspector .ps + .ps {
+  border-top: 0;
+}
+
 /* Keep the section title on the same left edge as its contents. */
 .ws-inspector .ps-toggle > .anticon {
   order: 1;
@@ -92,6 +109,13 @@
   min-height: 0;
   min-width: 0;
   padding: 0;
+}
+
+/* Short of room, the AI button keeps its mark only; its name stays for hover and screen readers. */
+@container inspector (width < 380px) {
+  .ws-extra-word {
+    display: none;
+  }
 }
 
 @container inspector (width < 336px) {

@@ -1,0 +1,9 @@
+parties
+Vian Clayburne | Clayburne | applicant
+Ria Quencham | Quencham | respondent
+page
+1. The application concerns an earlier direction that the respondent must lodge two copies of the school register.
+2. The direction was complied with on 11 March 2026 and has spent its force.
+3. There is no basis for the further order sought. The application is refused.
+4. The copies are available for inspection by appointment.
+expect

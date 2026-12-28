@@ -23,12 +23,12 @@ Single-user deployment: any signed-in user may open any proceeding. The
 per-proceeding check below is what keeps material from leaking between cases.
 """
 
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Case, Exists, OuterRef, QuerySet, Value, When
 from django.http import Http404
 
 from caseorg_core.cases.models import Proceeding
 
-from .models import Acquisition, DocumentVersion, EvidenceItem, UseGrant
+from .models import Acquisition, CaseEvidence, DocumentVersion, EvidenceItem, UseGrant
 
 
 def _policy():
@@ -52,11 +52,50 @@ def visible_items(proceeding: Proceeding, *, review_mode: bool = False) -> Query
     )
 
 
+def find_item(proceeding: Proceeding, label: str) -> EvidenceItem | None:
+    """The item ``label`` names in this case, before any access check: its own item, else one shared with it.
+
+    For callers that make (and report) their own policy decision. Labels repeat between cases, so an item that only
+    another case has is never returned.
+    """
+    named = EvidenceItem.objects.filter(label=label)
+    own = named.filter(proceeding=proceeding).first()
+    if own is not None:
+        return own
+    return named.filter(
+        Exists(UseGrant.objects.filter(proceeding=proceeding, acquisition__evidence_item=OuterRef("pk")))
+        | Exists(CaseEvidence.objects.filter(proceeding=proceeding, evidence_item=OuterRef("pk")))
+    ).order_by("id").first()
+
+
+def own_first(items: QuerySet[EvidenceItem], proceeding: Proceeding) -> QuerySet[EvidenceItem]:
+    """The case's own items before any another case shares with it, which may have the same number."""
+    return items.order_by(Case(When(proceeding=proceeding, then=Value(0)), default=Value(1)), "pk")
+
+
+def named_item(proceeding: Proceeding, label: str, *, review_mode: bool = False) -> EvidenceItem | None:
+    """The visible item ``label`` names here, by its current number or an earlier one."""
+    items = own_first(visible_items(proceeding, review_mode=review_mode), proceeding)
+    # An old label (before the item became a court document, say) still finds it.
+    return items.filter(label=label).first() or items.filter(label_aliases__label=label).first()
+
+
+def require_item(proceeding: Proceeding, item: EvidenceItem, *, review_mode: bool = False) -> EvidenceItem:
+    """This exact item, or 404 when it isn't visible here. Never check by label: another case's item may share it."""
+    if not visible_items(proceeding, review_mode=review_mode).filter(pk=item.pk).exists():
+        raise Http404("No such evidence in this proceeding")
+    return item
+
+
+def require_version(proceeding: Proceeding, version: DocumentVersion) -> DocumentVersion:
+    """This exact version, or 404 when it isn't visible here."""
+    if not all_visible_versions(proceeding).filter(pk=version.pk).exists():
+        raise Http404("No such version")
+    return version
+
+
 def item_or_404(proceeding: Proceeding, label: str, *, review_mode: bool = False) -> EvidenceItem:
-    item = visible_items(proceeding, review_mode=review_mode).filter(label=label).first()
-    if item is None:
-        # An old label (before the item became a court document, say) still finds it.
-        item = visible_items(proceeding, review_mode=review_mode).filter(label_aliases__label=label).first()
+    item = named_item(proceeding, label, review_mode=review_mode)
     if item is None:
         # Same response whether the item does not exist or is not permitted here.
         raise Http404("No such evidence in this proceeding")
@@ -105,6 +144,8 @@ def versions_or_404(proceeding: Proceeding, references: list[tuple[str, int]]) -
     """Resolve an ordered UI selection, preferring current labels just like item_or_404."""
     labels = {label for label, _ in references}
     items = visible_items(proceeding)
+    # Own items last, so they win over a shared item with the same number.
+    items = own_first(items, proceeding).reverse()
     ids = dict(items.filter(label__in=labels).values_list("label", "pk"))
     missing = labels - ids.keys()
     if missing:

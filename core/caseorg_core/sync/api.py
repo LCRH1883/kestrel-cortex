@@ -9,6 +9,7 @@ Blob transfer (S2) lives in ``api_blobs.py``; staff management in ``api_settings
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 
 from django.db import transaction
@@ -16,9 +17,10 @@ from django.http import JsonResponse
 
 from caseorg_core import audit
 from caseorg_core.audit import actions
-from caseorg_core.platform import version
+from caseorg_core.audit.models import AuditEvent
+from caseorg_core.platform import sign_in_wait, version
 
-from . import compat, hooks, labels, push, serializer
+from . import compat, hooks, labels, push, registry, restored, serializer
 from .auth import BadRequest, error, json_body, sync_endpoint
 from .identity import current_replica
 from .models import Replica, SyncDevice, SyncPairingCode
@@ -54,6 +56,10 @@ def hello(request):
     data = json_body(request)
     if "replica_uuid" in data and _uuid(data["replica_uuid"], "replica_uuid") != device.replica_uuid:
         return error("This token belongs to another desktop.", 403)
+    app_version = compat.plain_version(str(data.get("app_version") or ""))
+    if app_version != device.app_version:
+        device.app_version = app_version
+        SyncDevice.objects.filter(pk=device.pk).update(app_version=app_version)
     facts = _server_facts()
     status = compat.compare(
         client_protocol=data.get("sync_protocol"),
@@ -72,6 +78,7 @@ def hello(request):
         "replica_uuid": str(replica.uuid),
         "replica_name": replica.name,
         "latest_cursor": latest_cursor(),
+        "restores": restored.restores(),  # restored.py; older desktops ignore it
     })
 
 
@@ -82,6 +89,19 @@ def pair(request):
     replica_uuid = _uuid(data.get("replica_uuid"), "replica_uuid")
     name = str(data.get("device_name") or "").strip()
     expected = _uuid(data["expected_hub_uuid"], "expected_hub_uuid") if "expected_hub_uuid" in data else None
+    attempt = sign_in_wait.begin_pairing(request)
+    if attempt.wait_s:
+        refused = sign_in_wait.refusal(attempt)
+        response = error(refused.pop("detail"), 429, **refused)
+        response["Retry-After"] = str(attempt.wait_s)
+        return response
+    response = _pair(request, data, replica_uuid, name, expected)
+    if response.status_code != 403:  # 403: the code was wrong; any other refusal is not a guess
+        attempt.succeeded()
+    return response
+
+
+def _pair(request, data: dict, replica_uuid, name: str, expected) -> JsonResponse:
     with transaction.atomic():
         code = SyncPairingCode.consume(str(data.get("pairing_code") or ""))
         if code is None:
@@ -159,7 +179,8 @@ def changes(request):
     limit = _int_param(request, "limit", serializer.DEFAULT_LIMIT, 1, serializer.MAX_LIMIT)
     raw = (request.GET.get("proceedings") or "").strip()
     subset = {_uuid(part.strip(), "proceedings") for part in raw.split(",") if part.strip()} or None
-    batch = serializer.export_changes(device, since=since, limit=limit, proceeding_uuids=subset)
+    batch = serializer.export_changes(device, since=since, limit=limit, proceeding_uuids=subset,
+                                      include_own=request.GET.get("own") == "1")
     supported = set(request.GET.get("capabilities", "").split(","))
     if not hooks.supports_batch(batch["changes"], supported):
         return error("Update the desktop app to receive the next group of records, then sync again.",
@@ -168,6 +189,19 @@ def changes(request):
         device.last_cursor = since
         SyncDevice.objects.filter(pk=device.pk).update(last_cursor=since)
     return JsonResponse(batch)
+
+
+def _refused_digest(errors: list[dict]) -> str:
+    """A short digest of the refused row identities. The desktop retries them every round."""
+    rows = sorted({f"{e.get('table')}:{e.get('uuid')}" for e in errors})
+    return hashlib.sha256("\n".join(rows).encode()).hexdigest()[:16] if rows else ""
+
+
+def _last_refused(device: SyncDevice) -> str:
+    detail = AuditEvent.objects.filter(
+        action=actions.SYNC_PUSH_RECEIVED, target_type="sync_device", target_id=str(device.pk),
+    ).order_by("-pk").values_list("detail", flat=True).first()
+    return (detail or {}).get("refused") or ""
 
 
 @sync_endpoint("POST")
@@ -184,15 +218,23 @@ def push_changes(request):
         raise BadRequest(f"changes must be a list of at most {push.MAX_CHANGES} changes")
     if not all(isinstance(c, dict) for c in changes):
         raise BadRequest("Every change must be a JSON object")
+    if any(not isinstance(c.get("table"), str) or not c["table"].strip() for c in changes):
+        raise BadRequest("Every change must identify its table.")
+    tables = {model._meta.db_table for model in registry.all_models()}
+    if any(c["table"] not in tables for c in changes):
+        return error(compat.UPDATE_SERVER_FOR_RECORDS, 409, code=compat.UPDATE_SERVER)
     try:
         result = push.receive(device, changes, cursor)
     except push.Refused as exc:
         raise BadRequest(str(exc)) from None
     # The desktop's own sync entries arrive every round; they alone are not worth a new entry (no ping-pong).
-    if result["applied"] - result.get("bookkeeping", 0) or result["conflicts"] or result["integrity_alarms"]:
+    refused = _refused_digest(result["errors"])
+    if (result["applied"] - result.get("bookkeeping", 0) or result["conflicts"] or result["integrity_alarms"]
+            or (refused and refused != _last_refused(device))):
         audit.record(device.user, actions.SYNC_PUSH_RECEIVED, request=request,
                      target=("sync_device", device.pk, device.name),
                      detail={"replica_uuid": str(device.replica_uuid), "applied": result["applied"],
                              "skipped": result["skipped"], "conflicts": len(result["conflicts"]),
-                             "alarms": len(result["integrity_alarms"]), "errors": len(result["errors"])})
+                             "alarms": len(result["integrity_alarms"]), "errors": len(result["errors"]),
+                             "refused": refused})
     return JsonResponse(result)

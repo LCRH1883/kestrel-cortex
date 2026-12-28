@@ -42,6 +42,7 @@ def status_payload() -> dict:
     return {
         "status": row.status if row else "empty",
         "progress": row.progress if row else 0,
+        "incomplete": bool(ready and ready.counts.get("incomplete")),
         "message": row.message if row else "",
         "commit_sha": (ready.commit_sha if ready else "") or "",
         "imported_at": ready.imported_at.isoformat() if ready and ready.imported_at else None,
@@ -71,6 +72,8 @@ def status_counts() -> dict:
 def check_update(*, user=None) -> dict:
     latest = fetch.latest_sha(user=user)
     ready = LegislationSource.objects.filter(status=LegislationSource.Status.READY).order_by("-id").first()
+    if ready and ready.counts.get("incomplete"):
+        return {"latest_sha": latest, "current_sha": None, "update_available": True, "incomplete": True}
     current = ready.commit_sha if ready else ""
     return {"latest_sha": latest, "current_sha": current or None, "update_available": latest != current}
 
@@ -136,7 +139,12 @@ def list_instruments(*, q: str = "", kind: str = "", page=1, jurisdiction: str =
 
 
 def instrument_detail(inst: Instrument) -> dict:
-    toc = list(inst.sections.order_by("order", "id").values("id", "label", "heading", "path", "repealed"))
+    toc = list(inst.sections.order_by("order", "id").values(
+        "id", "label", "heading", "path", "repealed", "missing_from_source",
+    ))
+    for entry in toc:
+        if entry["missing_from_source"]:
+            entry["repealed"] = False
     out = instrument_row(inst, len(toc))
     out.update({
         "long_title": inst.long_title,
@@ -160,7 +168,9 @@ def licence_note(inst: Instrument) -> str:
 def instrument_ref(inst: Instrument) -> dict:
     return {"id": inst.id, "jurisdiction": inst.jurisdiction, "code": inst.code, "kind": inst.kind,
             "short_title": inst.title, "citation": inst.citation, "official_url": inst.official_url,
-            "source": inst.source, "structured": inst.structured, "licence_note": licence_note(inst)}
+            "source": inst.source, "structured": inst.structured, "licence_note": licence_note(inst),
+            "source_sha": inst.source_sha, "currency_date": inst.currency_date.isoformat() if inst.currency_date else None,
+            "fetched_at": inst.fetched_at.isoformat() if inst.fetched_at else None}
 
 
 def section_detail(section: Section) -> dict:
@@ -176,7 +186,8 @@ def section_detail(section: Section) -> dict:
         "heading": section.heading,
         "path": section.path,
         "text": section.text,
-        "repealed": section.repealed,
+        "repealed": section.explicitly_repealed,
+        "missing_from_source": section.missing_from_source,
         "anchor": section.anchor,
         "prev_id": prev_id,
         "next_id": next_id,
@@ -286,7 +297,8 @@ def search_sections(q: str, *, kind: str = "", instrument=None, page=1, size: in
             "instrument_title": r.instrument.title,
             "label": r.label,
             "heading": r.heading,
-            "repealed": r.repealed,
+            "repealed": r.explicitly_repealed,
+            "missing_from_source": r.missing_from_source,
             "snippet": snippet_segments(headlines.get(r.id) or r.text[:240]),
         })
     return {"results": results, "page": page, "pages": pages, "total": total}

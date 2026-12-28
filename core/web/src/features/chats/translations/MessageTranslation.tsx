@@ -1,7 +1,9 @@
-import { CheckOutlined, CloseOutlined, EditOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, EditOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Input, Space } from "antd";
 import { useEffect, useId, useState } from "react";
 import { PanelSection } from "@caseorg/ui/shell/parts";
+import { chatUrl } from "@caseorg/ui/links/urls";
+import { MarkedText } from "../../ai/MarkedText";
 import type { ChatRef } from "../api";
 import type { ChatMessage } from "../types";
 import {
@@ -18,7 +20,10 @@ import "./translations.css";
 export function TranslationText({
   layer,
   row,
+  original,
 }: {
+  /** Where the message itself is, for a part that was not translated. */
+  original: string;
   layer: Pick<TranslationLayer, "method_label" | "target_language">;
   row: Pick<TranslationRow, "status" | "status_label" | "provider" | "text">;
 }) {
@@ -29,7 +34,7 @@ export function TranslationText({
         <span className="muted chat-small"> (not shown)</span>
       ) : (
         <div className="chat-translation-text" lang={layer.target_language}>
-          {row.text}
+          <MarkedText text={row.text} to={original} />
         </div>
       )}
     </div>
@@ -71,7 +76,7 @@ export function MessageTranslation({ chat, layer, m }: { chat: ChatRef; layer: T
           )}
           {!editing && (
             <div className={`chat-translation-text${row.status === "rejected" ? " is-rejected" : ""}`} lang={layer.target_language}>
-              {row.text}
+              <MarkedText text={row.text} to={chatUrl(chat.code, chat.label, { v: chat.v, msg: m.seq })} />
             </div>
           )}
         </>

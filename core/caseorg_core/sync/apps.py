@@ -9,6 +9,13 @@ class SyncConfig(AppConfig):
 
     def ready(self):
         post_migrate.connect(_install_after_migrate, sender=self)
+        from caseorg_core.review import upload_backfill
+        from caseorg_core.review.models import ImportBatch
+
+        from . import hooks
+
+        # Older files grouped by import date on two copies are the same upload, not competing edits.
+        hooks.register_reconciler(ImportBatch, upload_backfill.reconcile)
 
 
 def _install_after_migrate(sender, using="default", **kwargs):

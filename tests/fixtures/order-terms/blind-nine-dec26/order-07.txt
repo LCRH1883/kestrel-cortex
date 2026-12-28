@@ -1,0 +1,9 @@
+parties
+Una Brellford | Brellford | applicant
+Lowen Redwick | Redwick | respondent
+page
+1. This was an application for leave to inspect a collection of privately held letters.
+2. The respondent consented to inspection last week and the applicant has since seen the letters.
+3. The application is marked withdrawn. The draft direction for copies to be made by 3 January 2027 is of no effect.
+4. The parties are at liberty to agree the future location of the letters.
+expect

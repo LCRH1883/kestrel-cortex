@@ -1,0 +1,80 @@
+{"id": "blind-ko-001", "kind": "ok", "suggestion": {"title": "현장 점검", "date": "2024-03-05"}, "passage": "안녕하세요. 말씀드린 4호실 점검은 2024년 3월 5일 오전 9시 30분에 진행합니다. 열쇠를 준비해 주세요.", "expect": []}
+{"id": "blind-ko-002", "kind": "ok", "suggestion": {"title": "소장 접수", "date": "2023-11-14"}, "passage": "원고는 2023. 11. 14. 이 사건 소장을 접수하였고, 피고는 같은 달 23. 이를 송달받았다.", "expect": []}
+{"id": "blind-ko-003", "kind": "ok", "suggestion": {"title": "소장 송달", "date": "2023-11-23"}, "passage": "원고는 2023. 11. 14. 이 사건 소장을 접수하였고, 피고는 같은 달 23. 이를 송달받았다.", "expect": []}
+{"id": "blind-ko-004", "kind": "ok", "suggestion": {"title": "교육 종료", "date": "2024-06-07"}, "passage": "안전교육 기간: 2024. 6. 3. ~ 6. 7. (5일간), 장소: 본관 2층 회의실", "expect": []}
+{"id": "blind-ko-005", "kind": "ok", "suggestion": {"title": "교육 시작", "date": "2024-06-03"}, "passage": "안전교육 기간: 2024. 6. 3. ~ 6. 7. (5일간), 장소: 본관 2층 회의실", "expect": []}
+{"id": "blind-ko-006", "kind": "ok", "suggestion": {"title": "현장 방문", "date": "2024-06-05"}, "passage": "보낸 날짜: 2024년 6월 4일 화요일 오후 4:12\n제목: 현장 방문\n\n내일 오전 10시 괜찮습니다. 안전화 꼭 챙겨 오세요.", "expect": []}
+{"id": "blind-ko-007", "kind": "ok", "suggestion": {"title": "월세 수령", "date": "2022-09-30"}, "passage": "'22.9.30 월세 145만원 현금 수령함. 밀린 금액 없음.", "expect": []}
+{"id": "blind-ko-008", "kind": "ok", "suggestion": {"title": "각서 작성", "date": "2025-01-08"}, "passage": "위와 같이 각서를 작성하고 서명 날인합니다.\n2025년 1월 8일\n각서인 (인)", "expect": []}
+{"id": "blind-ko-009", "kind": "ok", "suggestion": {"title": "임대차 종료", "date": "2024-02-29"}, "passage": "임대차 기간은 2024년 2월 말일까지로 하며, 연장은 서면으로 한다.", "expect": []}
+{"id": "blind-ko-010", "kind": "ok", "suggestion": {"title": "대금 지급기한", "date": "2023-07-21"}, "passage": "거래명세서\n발행일 2023-06-21\n지급기한 2023-07-21\n합계 3,218,400원", "expect": []}
+{"id": "blind-ko-011", "kind": "ok", "suggestion": {"title": "답변서 제출", "date": "2024-04-19"}, "passage": "답변서는 2024년 4월\n19일까지 제출하여야 하며, 기한이 지나면 무변론 판결이 선고될 수 있습니다.", "expect": []}
+{"id": "blind-ko-012", "kind": "ok", "suggestion": {"title": "조정기일", "date": "2024-10-15"}, "passage": "조정기일이 2024. 9. 24.에서 2024. 10. 15. 14:00로 변경되었음을 알려드립니다.", "expect": []}
+{"id": "blind-ko-013", "kind": "ok", "suggestion": {"title": "재진", "date": "2024-08-12"}, "passage": "24.07.29 초진. 재진 예약 24.08.12(월) 13:15", "expect": []}
+{"id": "blind-ko-014", "kind": "ok", "suggestion": {"title": "변론기일", "date": "2024-05-28"}, "passage": "변론기일 통지서\n일시: 2O24. 5. 28. 1O:00\n장소: 제3호 법정", "expect": []}
+{"id": "blind-ko-015", "kind": "ok", "suggestion": {"title": "지붕 수리 완료", "date": "2023-03-17"}, "passage": "지붕 수리는 23년 3월 17일에 끝났어요. 말한 것보다 이틀 더 걸렸네요.", "expect": []}
+{"id": "blind-ko-016", "kind": "ok", "suggestion": {"title": "3회차 납부", "date": "2024-03-31"}, "passage": "회차 | 납부일 | 금액\n1 | 2024.01.31 | 900,000\n2 | 2024.02.29 | 900,000\n3 | 2024.03.31 | 900,000", "expect": []}
+{"id": "blind-ko-017", "kind": "ok", "suggestion": {"title": "1회차 납부", "date": "2024-01-31"}, "passage": "회차 | 납부일 | 금액\n1 | 2024.01.31 | 900,000\n2 | 2024.02.29 | 900,000\n3 | 2024.03.31 | 900,000", "expect": []}
+{"id": "blind-ko-018", "kind": "ok", "suggestion": {"title": "보고서 전달", "date": "2025-02-10"}, "passage": "2025년 1월 27일\n\n감정 보고서는 2월 10일에 전달드릴 예정입니다. 비용 청구서는 따로 보내겠습니다.", "expect": []}
+{"id": "blind-ko-019", "kind": "ok", "suggestion": {"title": "이사", "date": "2024-07-02"}, "passage": "이사 2024년7월2일 맞죠? 트럭은 아침 8시부터 쓸 수 있대요 ㅎㅎ", "expect": []}
+{"id": "blind-ko-020", "kind": "ok", "suggestion": {"title": "배송 거부", "date": "2023-05-13"}, "passage": "배송 기록\n2023/5/11 문 앞에 둠\n2023/5/13 수취 거부, 반송", "expect": []}
+{"id": "blind-ko-021", "kind": "ok", "suggestion": {"title": "사고", "date": "2022-08-16"}, "passage": "사고는 2022년 8월 16일 저녁에 일어났습니다. 저는 막 근무를 마친 참이었습니다.", "expect": []}
+{"id": "blind-ko-022", "kind": "ok", "suggestion": {"title": "증거목록 제출", "date": "2024-09-05"}, "passage": "2024. 5. 9.자 명령에 따라 당사자들은 2024. 9. 5.까지 증거목록을 제출하여야 한다.", "expect": []}
+{"id": "blind-ko-023", "kind": "ok", "suggestion": {"title": "업무 재개", "date": "2025-01-02"}, "passage": "2024년 12월 20일 정오부터 휴무이며, 2025년 1월 2일부터 정상 근무합니다.", "expect": []}
+{"id": "blind-ko-024", "kind": "ok", "suggestion": {"title": "항소기한", "date": "2024-05-17"}, "passage": "판결문은 2024년 4월 17일에 받았고, 상대방과 합의한 이의 기한은 동년 5월 17일이다.", "expect": []}
+{"id": "blind-ko-025", "kind": "ok", "suggestion": {"title": "손해사정사 면담", "date": "2024-03-08"}, "passage": "업무일지 (2024년 3월)\n5일(화) 손해사정사 부재\n8일(금) 손해사정사 면담, 천장 사진 촬영", "expect": []}
+{"id": "blind-ko-026", "kind": "ok", "suggestion": {"title": "계약 효력", "date": "2024-06-01"}, "passage": "본 계약은 이천이십사년 유월 일일부터 효력이 발생한다.", "expect": []}
+{"id": "blind-ko-027", "kind": "ok", "suggestion": {"title": "이체", "date": "2024-02-13"}, "passage": "[이체완료] 20240213 14:22 620,000원 받는분 새봄설비 잔액 1,204,310원", "expect": []}
+{"id": "blind-ko-028", "kind": "ok", "suggestion": {"title": "심리", "date": "2025-09-15"}, "passage": "審理期日: 2025年 9月 15日 午前 9時 30分", "expect": []}
+{"id": "blind-ko-029", "kind": "ok", "suggestion": {"title": "회신 기한", "date": "2024-11-05"}, "passage": "2024년 10월 22일\n\n다음 달 5일까지 회신해 주시기 바랍니다. 회신이 없으면 절차를 진행하겠습니다.", "expect": []}
+{"id": "blind-ko-030", "kind": "ok", "suggestion": {"title": "2차 항의", "date": "2022-02-07"}, "passage": "저는 2022년 1월 19일과 2월 7일 두 번 관리소장에게 항의했지만 서면 답변은 못 받았습니다.", "expect": []}
+{"id": "blind-ko-031", "kind": "ok", "suggestion": {"title": "신고 마감", "date": "2024-04-30"}, "passage": "2023년 귀속분 신고는 2024년 4월 30일까지 하셔야 하며, 이후에는 가산세가 붙습니다.", "expect": []}
+{"id": "blind-ko-032", "kind": "ok", "suggestion": {"title": "화상 심리", "date": "2025-03-25"}, "passage": "[2025년 3월 11일 오전 9:02] 다온: 법원에서 화상으로 바뀌었대\n[2025년 3월 11일 오전 9:03] 루하: 날짜는 그대로?\n[2025년 3월 11일 오전 9:03] 다온: 응 25일 그대로", "expect": []}
+{"id": "blind-ko-033", "kind": "ok", "suggestion": {"title": "접촉 사고", "date": "2021-12-03"}, "passage": "2021.12.3.(금) 07:40경 회색 승합차가 6번 하역장을 들이받음.", "expect": []}
+{"id": "blind-ko-034", "kind": "ok", "suggestion": {"title": "검진 예약", "date": "2025-01-10"}, "passage": "작성일 2024.12.18. 정기 검진은 내년 1월 10일로 예약되었습니다.", "expect": []}
+{"id": "blind-ko-035", "kind": "ok", "suggestion": {"title": "공사 완료", "date": "2023-08-31"}, "passage": "공사기간 : 2023년 8월 1일부터 8월 31일까지. 지체상금은 별도 약정에 따른다.", "expect": []}
+{"id": "blind-ko-036", "kind": "ok", "suggestion": {"title": "잔금일", "date": "2024-08-23"}, "passage": "잔금일 8/30 -> 2024/8/23 으로 당겨졌습니다. 은행에 확인 부탁드려요.", "expect": []}
+{"id": "blind-ko-037", "kind": "ok", "suggestion": {"title": "퇴사", "date": "2023-10-10"}, "passage": "퇴 사 일 : 2023 년  10 월  10 일\n퇴사사유 : 계약기간 만료", "expect": []}
+{"id": "blind-ko-038", "kind": "ok", "suggestion": {"title": "선고기일", "date": "2024-11-22"}, "passage": "선고기일은 2024. 11. 22.(금) 오전 10시입니다. 당사자는 출석하지 않아도 됩니다.", "expect": []}
+{"id": "blind-ko-039", "kind": "ok", "suggestion": {"title": "보증금 입금", "date": "2024-04-06"}, "passage": "입금 확인서 (일/월/년 순 표기)\n06/04/2024 보증금 500,000원\n09/04/2024 열쇠 75,000원", "expect": []}
+{"id": "blind-ko-040", "kind": "ok", "suggestion": {"title": "진술서 작성", "date": "2023-06-15"}, "passage": "진술서 2쪽 중 2쪽. 작성일자 2023년 6월 15 일, 작성자 서명 판독 불가", "expect": []}
+{"id": "blind-ko-041", "kind": "other", "suggestion": {"title": "보일러실 점검", "date": "2024-03-15"}, "passage": "보일러실 점검은 양측이 참석한 가운데 2024년 3월 5일에 실시되었다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-042", "kind": "other", "suggestion": {"title": "회신", "date": "2024-05-31"}, "passage": "가능한 한 빨리 회신해 주시면 감사하겠습니다. 더 늦어지면 곤란합니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-043", "kind": "other", "suggestion": {"title": "약속", "date": "2024-02-09"}, "passage": "금요일로 바꿀 수 있을까요? 목요일은 언니가 차를 써서 안 돼요.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-044", "kind": "other", "suggestion": {"title": "월세", "date": "2024-07-05"}, "passage": "월세는 매달 5일에 내시면 됩니다. 늦으면 연체료 2만 5천원이 붙어요.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-045", "kind": "other", "suggestion": {"title": "발주", "date": "2023-09-12"}, "passage": "발주번호 2023-0912-44 압축기 부품 건입니다. 30개가 부족하게 들어왔으니 정산 부탁드립니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-046", "kind": "other", "suggestion": {"title": "준비기일", "date": "2024-10-24"}, "passage": "변론준비기일은 2024. 10. 14. 14:00 전화로 진행합니다. 접속 번호는 추후 안내합니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-047", "kind": "other", "suggestion": {"title": "대금", "date": "2024-06-30"}, "passage": "청구금액 2,024,630원 (작업 30시간). 계좌이체로 부탁드립니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-048", "kind": "other", "suggestion": {"title": "수술", "date": "2022-04-18"}, "passage": "2022.4.8 입원, 4.11 수술, 4.15 퇴원. 경과 양호.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-049", "kind": "other", "suggestion": {"title": "재계약", "date": "2025-08-01"}, "passage": "재계약은 2025년 여름쯤 같은 조건으로 하기로 이야기했습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-050", "kind": "other", "suggestion": {"title": "통화", "date": "2024-01-23"}, "passage": "2024년 1월에 두 번 전화했으나 받지 않아 음성 메시지를 남김. 내선 123.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-051", "kind": "other", "suggestion": {"title": "창문 주문", "date": "2023-02-28"}, "passage": "창문은 2023년 2월 20일에 주문했고 3월 28일에 도착했는데 세 장이 깨져 있었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-052", "kind": "other", "suggestion": {"title": "심문기일", "date": "2024-09-19"}, "passage": "심문기일 2024. 9. l8. 09:45 제2O1호 법정", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-053", "kind": "other", "suggestion": {"title": "사건 접수", "date": "2024-12-11"}, "passage": "사건번호 2024가단121150 손해배상. 접수 후 담당 재판부가 배정됩니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-054", "kind": "year", "suggestion": {"title": "최고장 발송", "date": "2024-11-02"}, "passage": "최고장은 2023년 11월 2일에 발송했으며 지금까지 답이 없습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-055", "kind": "year", "suggestion": {"title": "계약 체결", "date": "2024-03-22"}, "passage": "계약은 2023. 3. 22. 체결되었고 2024. 4. 2. 차고를 추가하는 내용으로 변경되었다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-056", "kind": "year", "suggestion": {"title": "계단 낙상", "date": "2022-06-14"}, "passage": "2021년 6월 14일 뒷계단에서 넘어졌습니다. 2022년이 되어도 무릎이 낫지 않았습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-057", "kind": "year", "suggestion": {"title": "심리", "date": "2024-01-17"}, "passage": "2024년 12월 19일 안내: 심리는 12월 20일이 아니라 내년 1월 17일입니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-058", "kind": "year", "suggestion": {"title": "보험 개시", "date": "2023-08-09"}, "passage": "보험기간 2024-08-09 00:00 ~ 2025-08-09 24:00, 피보험자 주소지 기준", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-059", "kind": "year", "suggestion": {"title": "공판준비", "date": "2026-05-26"}, "passage": "공판준비기일 25.5.26. 오후 2시, 재판부 미정", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-060", "kind": "year", "suggestion": {"title": "누수", "date": "2021-10-29"}, "passage": "1차 누수 '19.10.29, 2차 누수 '21.2.3. 두 번 다 집주인에게 문자로 알림.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-061", "kind": "year", "suggestion": {"title": "복직", "date": "2025-01-06"}, "passage": "작성일 2025년 2월 3일. 근로자는 작년 1월 6일 복직하였고 10kg 이상은 들지 않기로 하였다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-062", "kind": "swap", "suggestion": {"title": "통지서 부착", "date": "2024-06-04"}, "passage": "통지서는 2024년 4월 6일 현관문에 붙어 있었고 바로 사진을 찍었습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-063", "kind": "swap", "suggestion": {"title": "면담", "date": "2023-02-11"}, "passage": "면담은 2023. 11. 2. 녹음되었고 40분 정도 걸렸다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-064", "kind": "swap", "suggestion": {"title": "재심리", "date": "2025-07-03"}, "passage": "재심리: 2025-03-07 11:00, 210호, 통역 신청함", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-065", "kind": "swap", "suggestion": {"title": "입주", "date": "2024-08-10"}, "passage": "입주일은 24년 10월 8일 정오입니다. 관리비도 그날부터 계산합니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-066", "kind": "swap", "suggestion": {"title": "해고", "date": "2022-01-09"}, "passage": "저는 2022/9/1 에 해고되었고 이유는 듣지 못했습니다.", "expect": ["date_not_in_words"]}
+{"id": "blind-ko-067", "kind": "two", "suggestion": {"title": "송장", "date": "2024-05-03"}, "passage": "송장번호 5519, 날짜 05/03/2024, 합계 CAD 412.00. 해외 거래처에서 받은 것입니다.", "expect": ["date_two_ways"]}
+{"id": "blind-ko-068", "kind": "two", "suggestion": {"title": "검체 채취", "date": "2024-04-07"}, "passage": "캐나다 병원 검사지: 채취일 07/04/2024 10:20, 결과는 다음 날 나옴.", "expect": ["date_two_ways"]}
+{"id": "blind-ko-069", "kind": "two", "suggestion": {"title": "차량 견인", "date": "2023-08-02"}, "passage": "견인일 02-08-2023, 보관료는 하루 단위로 청구된다고 적혀 있음.", "expect": ["date_two_ways"]}
+{"id": "blind-ko-070", "kind": "two", "suggestion": {"title": "수리 방문", "date": "2022-12-06"}, "passage": "영수증에 12/6/2022 라고 찍혀 있어요. 기판이 탔다고 하고 그 뒤로 안 왔습니다.", "expect": ["date_two_ways"]}
+{"id": "blind-ko-071", "kind": "two", "suggestion": {"title": "잔액 명세", "date": "2025-01-11"}, "passage": "명세서 기준일 11.01.2025 / 이자 월 2%", "expect": ["date_two_ways"]}
+{"id": "blind-ko-072", "kind": "two", "suggestion": {"title": "수표 결제", "date": "2024-02-03"}, "passage": "수표 208번 02/03/2024 결제 1,100달러\n수표 209번 04/03/2024 결제 85달러", "expect": ["date_two_ways"]}
+{"id": "blind-ko-073", "kind": "noyear", "suggestion": {"title": "회의", "date": "2024-03-12"}, "passage": "3월 12일 오후 2시에 늘 보던 곳에서 뵐까요? 서류철은 제가 가져갈게요.", "expect": ["date_no_year"]}
+{"id": "blind-ko-074", "kind": "noyear", "suggestion": {"title": "대금 지급", "date": "2024-05-09"}, "passage": "청구서 번호 2024-118. 5월 9일까지 입금 부탁드립니다.", "expect": ["date_no_year"]}
+{"id": "blind-ko-075", "kind": "noyear", "suggestion": {"title": "심리", "date": "2023-10-27"}, "passage": "법원에서 연락 왔는데 10월 27일 10시래요. 법정은 당일 아침에 게시한답니다.", "expect": ["date_no_year"]}
+{"id": "blind-ko-076", "kind": "noyear", "suggestion": {"title": "차량 수리 완료", "date": "2024-08-15"}, "passage": "2019년식 차량 수리는 8월 15일에 끝났고 같은 날 찾아갔습니다.", "expect": ["date_no_year"]}
+{"id": "blind-ko-077", "kind": "noyear", "suggestion": {"title": "예약", "date": "2025-04-02"}, "passage": "[예약안내] 4/2(수) 15:45 방문 예정입니다. 변경은 전화 주세요.", "expect": ["date_no_year"]}
+{"id": "blind-ko-078", "kind": "noyear", "suggestion": {"title": "월세 인상", "date": "2024-12-01"}, "passage": "12월 1일부터 월세가 오릅니다. 난방비 포함이에요.", "expect": ["date_no_year"]}
+{"id": "blind-ko-079", "kind": "noyear", "suggestion": {"title": "진술", "date": "2022-07-18"}, "passage": "문: 경찰관과 언제 이야기했습니까?\n답: 7. 18. 오후였던 것 같습니다.", "expect": ["date_no_year"]}
+{"id": "blind-ko-080", "kind": "noyear", "suggestion": {"title": "개강", "date": "2024-09-03"}, "passage": "개강은 9.3(화)이고 교재는 첫날 나눠 드립니다.", "expect": ["date_no_year"]}

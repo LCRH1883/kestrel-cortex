@@ -1,0 +1,13 @@
+parties
+Emrys Crowmere | Crowmere | applicant
+Bess Willowfen | Willowfen | respondent
+page
+1. The question of the value of the piano remains open.
+2. Bess Willowfen is ordered to surrender the piano stool to the applicant by 12 January 2027.
+3. The applicant shall collect the sheet music within one week of the respondent offering a collection time.
+4. Collection by a friend is permitted.
+5. Pending the valuation, the applicant must not commission any restoration work on the instrument.
+expect
+2 | 2027-01-12 | Bess Willowfen
+3 | - | Emrys Crowmere
+5 | - | Emrys Crowmere

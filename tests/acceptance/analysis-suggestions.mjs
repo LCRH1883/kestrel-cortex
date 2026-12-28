@@ -5,7 +5,7 @@
 // Steps: the queue lists the seeded candidates with citation state in words; Ask AI explains why it is off when no AI
 // profile is enabled; the event_relation shows its server-resolved quote, opens the passage in the Source tab and is
 // accepted → a relation appears on the map as "proposed"; the event with a citation problem shows the problem and
-// Accept is refused; reject needs a note (refused without, recorded with) and Reopen returns it; rules run twice and
+// Accept is off (the server refuses it too); reject records its reason and Reopen returns it; rules run twice and
 // the second run creates nothing new; a search term is added and removed in the Search terms tab; ordinary search
 // finds the seeded event by "site meeting"; the analysis tab switch fits at 1440px.
 //
@@ -22,7 +22,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const require = createRequire("/tmp/caseorg-acc/package.json");
-const { chromium } = require("playwright");
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 
 const base = process.env.BASE ?? "http://127.0.0.1:5173";
 const out = process.argv[2] ?? ".";
@@ -156,10 +156,11 @@ try {
   await page.locator(`tr[data-key="${sg1.local_id}"]`).waitFor({ timeout: 30000 });
   check("no cards", (await page.locator(".ant-card").count()) === 0);
   check("proposed rows listed", (await page.locator(`tr[data-key="${sg2.local_id}"]`).count()) === 1);
-  check("SG1 row says all citations resolved", (await page.locator(`tr[data-key="${sg1.local_id}"]`).innerText()).includes("All citations resolved"));
+  check("SG1 row says all citations found", (await page.locator(`tr[data-key="${sg1.local_id}"]`).innerText()).includes("All citations found"));
   const sg2Row = await page.locator(`tr[data-key="${sg2.local_id}"]`).innerText();
   check("SG2 row names its citation problem in words", /citation problem/.test(sg2Row), sg2Row.replace(/\s+/g, " "));
-  check("status filter shows counts", (await page.getByRole("button", { name: /Proposed\s*\d+/ }).count()) === 1);
+  check("status filter shows counts", (await page.getByRole("tab", { name: /Proposed\s*\d+/ }).count()) === 1);
+  await page.getByRole("tab", { name: "Find", exact: true }).click();
   if (aiOff) {
     check("Ask AI explains it is off", (await page.getByText("Ask AI is off: no AI profile is enabled.").count()) === 1);
     check("Ask AI button disabled", await page.getByRole("button", { name: "Ask AI" }).isDisabled());
@@ -205,6 +206,7 @@ try {
   const edge = (graph.edges ?? []).find((e) => e.id === `rel:${relationId}`);
   check("relation on the map as proposed", edge?.review_status === "proposed", edge ? `${edge.label} ${edge.review_status}` : `no rel:${relationId} from event:${fromId}`);
   await page.goto(`${base}/c/C1/analysis/map?root=event:${fromId}`);
+  await page.getByRole("button", { name: /^View/ }).first().click();
   await page.getByText("Table", { exact: true }).click();
   await page.locator(".mp-table").first().waitFor({ timeout: 20000 });
   await page.screenshot({ path: `${out}/suggestions-5-map.png` });
@@ -217,27 +219,17 @@ try {
   check("SG2 lists its problems", (await pane2.locator(".sg-problems li").count()) > 0);
   check("SG2 shows an unresolved citation", (await pane2.locator(".sg-cite-bad").count()) > 0);
   check("SG2 says it cannot be accepted", (await pane2.getByText(/cannot be accepted while it has problems/).count()) === 1);
-  const [ref] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith(`/api/${A}/suggestions/${sg2.local_id}/review`) && r.request().method() === "POST"),
-    pane2.getByRole("button", { name: "Accept", exact: true }).click(),
-  ]);
-  check("SG2 accept refused by the server", ref.status() === 400 || ref.status() === 409, String(ref.status()));
-  await pane2.locator(".sg-error[role=alert]").waitFor({ timeout: 10000 });
-  check("refusal shown in words", (await pane2.locator(".sg-error[role=alert]").innerText()).length > 10, await pane2.locator(".sg-error[role=alert]").innerText());
+  check("SG2 Accept is off while it has problems", await pane2.getByRole("button", { name: "Accept", exact: true }).isDisabled());
+  const refused = await ctx.request.post(`${base}/api/${A}/suggestions/${sg2.local_id}/review`, {
+    headers: { "X-CSRFToken": await csrf(), Referer: base },
+    data: { action: "accept", note: "", revision: sg2.revision },
+  });
+  check("SG2 accept refused by the server too", refused.status() === 400 || refused.status() === 409, String(refused.status()));
   check("SG2 still waiting for review", (await getJson(`${A}/suggestions/${sg2.local_id}`)).status === "proposed");
   await page.screenshot({ path: `${out}/suggestions-6-sg2-refused.png` });
 
-  // 4. Reject: refused without a note (no request), recorded with one; Reopen returns it.
-  let posts = 0;
-  const count = (r) => {
-    if (r.url().includes(`/suggestions/${sg2.local_id}/review`) && r.method() === "POST") posts++;
-  };
-  page.on("request", count);
-  await pane2.getByRole("button", { name: "Reject", exact: true }).click();
-  await pane2.getByText("Add a note: say why").waitFor({ timeout: 5000 });
-  check("reject without a note refused in the form", posts === 0);
-  page.off("request", count);
-  await pane2.getByLabel("Note (required)").fill("Acceptance check: the second citation does not resolve.");
+  // 4. Reject with a reason; Reopen returns it.
+  await pane2.getByLabel("Note or reason").fill("Acceptance check: the second citation does not resolve.");
   const [rej] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith(`/api/${A}/suggestions/${sg2.local_id}/review`) && r.request().method() === "POST"),
     pane2.getByRole("button", { name: "Reject", exact: true }).click(),
@@ -254,7 +246,7 @@ try {
   check("reopen → proposed", reo.status() === 200 && (await reo.json()).status === "proposed");
 
   // 4b. Fix SG2's bad citation in the edit form (save without accepting): the server re-checks and the problem goes.
-  await pane2.getByRole("button", { name: "Edit then accept" }).click();
+  await pane2.getByRole("button", { name: "Edit", exact: true }).click();
   const edit = page.getByRole("form", { name: `Edit ${sg2.local_id}` });
   await edit.waitFor({ timeout: 10000 });
   const refs = edit.locator('input[aria-label$="reference"]');
@@ -272,8 +264,8 @@ try {
   check("PATCH citations → re-checked, no problems", pat.status() === 200 && patBody.citations_ok && patBody.problems.length === 0, `${pat.status()} ${JSON.stringify(patBody.problems ?? patBody)}`);
   check("still proposed after the edit", patBody.status === "proposed" && patBody.edited === true);
   await pane2.getByText("This cannot be accepted while it has problems").waitFor({ state: "detached", timeout: 10000 });
-  const rowOk = await page.locator(`tr[data-key="${sg2.local_id}"]`, { hasText: "All citations resolved" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
-  check("row now says all citations resolved", rowOk);
+  const rowOk = await page.locator(`tr[data-key="${sg2.local_id}"]`, { hasText: "All citations found" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  check("row now says all citations found", rowOk);
 
   // 5. Rules twice: the second run creates nothing new.
   const runRules = async () => {
@@ -283,6 +275,7 @@ try {
     ]);
     return { status: r.status(), body: await r.json() };
   };
+  await page.getByRole("tab", { name: "Find", exact: true }).click();
   const r1 = await runRules();
   check("first rules run → 200", r1.status === 200, JSON.stringify(r1.body.rules?.map((r) => [r.name, r.created, r.existing])));
   await page.getByRole("list", { name: "Rule results" }).waitFor({ timeout: 10000 });
@@ -323,31 +316,19 @@ try {
 
   // 7. Ordinary search finds the event by the accepted term.
   await page.goto(`${base}/c/C1/search?q=${encodeURIComponent("site meeting")}`);
-  const group = page.getByRole("region", { name: "Search terms" });
+  const group = page.getByRole("region", { name: "Claims & proof" });
   await group.waitFor({ timeout: 20000 }).catch(() => {});
   const groupText = (await group.count()) ? await group.innerText() : "";
   const label = siteMeeting?.target?.label ?? "";
-  check("search for “site meeting” finds the event via Search terms", !!label && groupText.includes(label.slice(0, 40)), groupText.replace(/\s+/g, " ").slice(0, 160));
+  check("search for “site meeting” finds the event via the claims group", !!label && groupText.includes(label.slice(0, 40)), groupText.replace(/\s+/g, " ").slice(0, 160));
   await page.screenshot({ path: `${out}/suggestions-10-search.png` });
 
-  // 8. The analysis tab bar fits at 1440px: every tab is visible, none scrolled or cut off.
+  // 8. Analysis suggestions sit under Inbox → AI suggestions in the sidebar (there is no Analysis tab bar).
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(Q);
-  await page.locator(".an-tabbar").first().waitFor({ timeout: 20000 });
-  const fit = await page.evaluate(() => {
-    const tabs = document.querySelector(".an-tabbar-tabs");
-    const present = document.querySelector(".an-tabbar-present");
-    if (!tabs || !present) return null;
-    const last = [...tabs.querySelectorAll(".an-tab")].pop();
-    return {
-      tabs: tabs.querySelectorAll(".an-tab").length,
-      lastRight: Math.round(last?.getBoundingClientRect().right ?? 0),
-      presentLeft: Math.round(present.getBoundingClientRect().left),
-      overflow: tabs.scrollWidth > tabs.clientWidth + 1,
-      current: document.querySelector('.an-tab[aria-current="page"]')?.textContent,
-    };
-  });
-  check("tab bar fits at 1440px", !!fit && fit.tabs === 9 && !fit.overflow && fit.lastRight <= fit.presentLeft && fit.current === "Suggestions", JSON.stringify(fit));
+  await page.locator('nav[aria-label="Main"]').first().waitFor({ timeout: 20000 });
+  const current = await page.locator('nav[aria-label="Main"] .nav-sub[aria-current="page"]').allTextContents();
+  check("sidebar shows Inbox → AI suggestions as current, no tab bar", current.join("|") === "AI suggestions" && (await page.locator(".an-tabbar").count()) === 0, current.join("|"));
   await page.screenshot({ path: `${out}/suggestions-11-1440.png` });
 } catch (e) {
   check("run completed", false, e.message);
@@ -364,9 +345,7 @@ try {
   check("suggestions back to their starting state", same);
   const termsAfter = rows(await getJson(`${A}/search-terms`)).map((t) => t.id).sort();
   check("search terms unchanged", JSON.stringify(termsAfter) === JSON.stringify(terms.map((t) => t.id).sort()));
-  // The refused accept of SG2 is an expected 400; the browser logs it as a failed resource.
-  const refused = sg2 ? new RegExp(`status of 400.*/suggestions/${sg2.local_id}/review`) : /^$/;
-  const relevant = errors.filter((e) => !/favicon|ResizeObserver/.test(e) && !refused.test(e));
+  const relevant = errors.filter((e) => !/favicon|ResizeObserver/.test(e));
   check("no console errors", relevant.length === 0, relevant.slice(0, 5).join(" || "));
   await browser.close();
   log(failures ? `${failures} check(s) failed` : "all checks passed");

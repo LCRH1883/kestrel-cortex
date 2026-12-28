@@ -13,6 +13,14 @@ later, the desktop shell before it starts the server. Steps:
    recorded size.
 7. Record an ``AppUpgrade`` row and ``result.json`` next to the restore point.
 
+The restore point's dump is read back in full and its SHA-256 recorded, and every vault file must be
+present, before anything is migrated. A ``PENDING`` marker sits in the restore point from just before
+``migrate`` until the upgrade succeeds or is restored. If the process is killed or migration fails, the
+next run finds the marker, keeps that pre-upgrade restore point (never a dump of the half-migrated
+database, never pruned) and resumes: Django skips recorded migrations and PostgreSQL rolled back any
+atomic migration that was cut off. ``upgrade --restore-pending`` puts the database back to that restore
+point without manual SQL.
+
 A migration or verification failure exits 6 and leaves the database stopped for review.
 Only an isolated restore test explicitly opts in to replacing its synthetic database.
 Vault files are never touched: they are content-addressed and write-once, so the manifest lists
@@ -21,10 +29,11 @@ them instead of copying them.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import shutil
-import subprocess
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone as dt_timezone
@@ -38,7 +47,7 @@ from django.db import connection
 from django.utils import timezone
 from psycopg import sql
 
-from caseorg_core.platform import tools, version
+from caseorg_core.platform import processes, tools, version
 
 # Exit codes (also used by the desktop shell and compose to decide what to show).
 OK = 0
@@ -50,7 +59,8 @@ RESTORE_FAILED = 5  # the isolated restore test failed
 UPGRADE_FAILED = 6  # preserve the database and backups for review
 
 LOCK_KEY = 7_026_120_601  # arbitrary, fixed: "only one upgrade at a time"
-KEEP_RESTORE_POINTS = 3
+KEEP_RESTORE_POINTS = 2
+PENDING = "PENDING"  # marker file inside a restore point while its upgrade is unfinished
 
 # Tables whose row counts may legitimately drop between runs (caches, queues, sessions).
 VOLATILE_PREFIXES = ("django_q_", "django_session", "django_cache", "core_appupgrade")
@@ -202,7 +212,7 @@ def check_disk_space(root: Path) -> None:
 def make_restore_point(from_version: str, state: dict) -> Path:
     try:
         pg_dump = tools.require("pg_dump")
-        pg_restore = tools.require("pg_restore")
+        tools.require("pg_restore")  # needed to verify the dump; fail before writing anything
     except tools.ToolMissing as exc:
         raise UpgradeError(f"Could not create the restore point: {exc} Nothing was changed.") from exc
     root = restore_point_root()
@@ -211,7 +221,7 @@ def make_restore_point(from_version: str, state: dict) -> Path:
     folder = root / f"{stamp}_{from_version or 'unknown'}_to_{version.APP_VERSION}"
     folder.mkdir(parents=True)
     dump = folder / "db.dump"
-    proc = subprocess.run(
+    proc = processes.run(
         [pg_dump, "-Fc", "--no-password", *_pg_args(), "-d", db_params()["dbname"], "-f", str(dump)],
         capture_output=True,
         text=True,
@@ -222,8 +232,12 @@ def make_restore_point(from_version: str, state: dict) -> Path:
         tail = (proc.stderr.strip().splitlines() or ["no output"])[-1]
         raise UpgradeError(f"Could not create the restore point (pg_dump: {tail}). Nothing was changed.")
 
-    if subprocess.run([pg_restore, "--list", str(dump)], capture_output=True).returncode:
-        raise UpgradeError("The database backup could not be verified. Nothing was changed.")
+    try:
+        verify_dump(dump)
+        check_restore_tool(connection.pg_version)
+    except UpgradeError:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
 
     blobs = []
     if _has_table("documents_blob"):
@@ -240,15 +254,95 @@ def make_restore_point(from_version: str, state: dict) -> Path:
         "public_schema": _schema_acl(),
         "blobs": blobs,
         "db_dump_bytes": dump.stat().st_size,
+        "db_dump_sha256": _sha256(dump),
     }
-    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    try:
+        check_vault_present()
+    except UpgradeError:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     prune_restore_points(root)
     return folder
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_restore_tool(server_version: int) -> None:
+    """pg_restore 17 emits SET transaction_timeout even when reading a PostgreSQL 16 archive.
+
+    A successful read to /dev/null cannot establish server compatibility. Check before
+    migrating and again before a pending restore can replace the public schema.
+    """
+    version_line = tools.run_version("pg_restore") or ""
+    match = re.search(r"\bpg_restore\s+\(PostgreSQL\)\s+(\d+)", version_line)
+    major = server_version // 10000
+    if not match or int(match[1]) != major:
+        raise UpgradeError(f"Use PostgreSQL {major} pg_restore with this server. No schema change was started.")
+
+
+def verify_dump(dump: Path, expected_sha256: str | None = None) -> None:
+    """Read the whole dump back. ``pg_restore --list`` only reads the table of contents, so it accepts a
+    truncated dump; writing the full restore script to /dev/null reads every data block."""
+    if not dump.is_file() or dump.stat().st_size == 0:
+        raise UpgradeError("The database backup is missing or empty. Nothing was changed.")
+    if expected_sha256 and _sha256(dump) != expected_sha256:
+        raise UpgradeError("The database backup does not match its recorded checksum.")
+    proc = processes.run(
+        [tools.require("pg_restore"), "--exit-on-error", "-f", os.devnull, str(dump)],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        tail = (proc.stderr.strip().splitlines() or ["no output"])[-1]
+        raise UpgradeError(f"The database backup could not be verified (pg_restore: {tail}). Nothing was changed.")
+
+
+def check_vault_present() -> None:
+    """Every vault file exists with its recorded size, before migrating; otherwise the post-migration check
+    would fail only after the database had changed."""
+    from caseorg_core.platform.management.commands.verify_vault import verify as verify_vault
+
+    if not Path(settings.VAULT_DIR).is_dir() or not _has_table("documents_blob"):
+        return
+    report = verify_vault(quick=True)
+    if not report["passed"]:
+        raise UpgradeError(
+            f"Vault check failed before the upgrade ({report['counts']}). Restore the missing evidence files "
+            "from a backup first. Nothing was changed."
+        )
+
+
+def pending_restore_point(root: Path | None = None) -> Path | None:
+    """The restore point of an upgrade that was interrupted or failed, if any (newest first)."""
+    root = root or restore_point_root()
+    if not root.is_dir():
+        return None
+    pending = sorted(p for p in root.iterdir() if (p / PENDING).is_file() and (p / "manifest.json").is_file())
+    return pending[-1] if pending else None
+
+
+def _mark_pending(folder: Path, result: "Result") -> None:
+    (folder / PENDING).write_text(json.dumps({"from_schema": result.from_schema, "to_version": result.to_version}),
+                                  encoding="utf-8")
+
+
+def _clear_pending(folder: Path | None) -> None:
+    if folder:
+        (folder / PENDING).unlink(missing_ok=True)
 
 
 def prune_restore_points(root: Path, keep: int = KEEP_RESTORE_POINTS) -> None:
     points = sorted(p for p in root.iterdir() if p.is_dir() and (p / "manifest.json").exists())
     for old in points[:-keep]:
+        if (old / PENDING).exists():
+            continue  # the only copy of the data from before an unfinished upgrade
         shutil.rmtree(old, ignore_errors=True)
 
 
@@ -317,8 +411,13 @@ def restore(folder: Path) -> None:
     name = db_params()["dbname"]
     if os.environ.get("PYTEST_CURRENT_TEST") and not name.startswith("test_"):
         raise RuntimeError(f"Refusing to restore over non-test database {name!r} during tests")
-    manifest = json.loads((folder / "manifest.json").read_text())
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     schema = manifest["public_schema"]
+    try:  # never drop the schema for a dump that cannot be restored
+        verify_dump(folder / "db.dump", manifest.get("db_dump_sha256"))
+        check_restore_tool(connection.pg_version)
+    except UpgradeError as exc:
+        raise RuntimeError(f"The restore point is not usable, the database was left as it is: {exc}") from exc
     connection.close()
     with _raw_connect() as conn:
         conn.execute("DROP SCHEMA public CASCADE")
@@ -329,7 +428,7 @@ def restore(folder: Path) -> None:
             for grantee, priv in schema["grants"]:
                 target = sql.SQL("PUBLIC") if grantee == "PUBLIC" else sql.Identifier(grantee)
                 conn.execute(sql.SQL("GRANT {} ON SCHEMA public TO {}").format(sql.SQL(priv), target))
-    proc = subprocess.run(
+    proc = processes.run(
         [tools.require("pg_restore"), "--exit-on-error", "--single-transaction", "--no-password", *_pg_args(),
          "-d", name,
          str(folder / "db.dump")],
@@ -397,6 +496,8 @@ def check_only() -> Result:
         code, message = NEWER_DATABASE, _newer_message(state)
     elif state["status"] == version.NEEDS_UPGRADE:
         code, message = NEEDS_UPGRADE, f"Database needs an upgrade: {len(state['unapplied'])} change(s) to apply."
+    elif pending_restore_point() is not None:
+        code, message = NEEDS_UPGRADE, "An earlier upgrade did not finish; run the upgrade again to complete it."
     else:
         code, message = OK, f"Database is up to date ({state['fingerprint']})."
     return Result(code=code, status=state["status"], message=message, from_schema=state["fingerprint"])
@@ -430,7 +531,13 @@ def _run_locked(started, *, restore_point: bool, allow_row_decrease: bool) -> Re
         result.code, result.status, result.message = NEWER_DATABASE, "failed", _newer_message(state)
         return result
 
-    if state["status"] == version.UP_TO_DATE:
+    pending = pending_restore_point()
+    if pending is not None and _manifest(pending).get("schema_fingerprint") == state["fingerprint"]:
+        # No migration was recorded since that restore point (e.g. killed inside the first, atomic one, which
+        # PostgreSQL rolled back). The older version may have been used since, so take a fresh restore point.
+        _clear_pending(pending)
+        pending = None
+    if state["status"] == version.UP_TO_DATE and pending is None:
         run_createcachetable()
         result.to_schema = state["fingerprint"]
         result.status = "skipped"
@@ -439,20 +546,44 @@ def _run_locked(started, *, restore_point: bool, allow_row_decrease: bool) -> Re
             _record(result, started)
         return result
 
-    with connection.cursor() as cur:
-        empty = not table_names(cur)
     folder = None
-    if restore_point and not empty:
+    if pending is not None:
+        # An earlier run was killed or failed after the restore point. Keep that restore point: a new one
+        # would capture the half-migrated database. Migrate resumes where it stopped.
         try:
-            folder = _step(result, "restore_point", make_restore_point, prev, state)
+            folder = _step(result, "resume", _check_pending, pending)
         except Exception as exc:  # noqa: BLE001
-            result.code, result.status = NOT_CHANGED, "failed"
-            result.message = str(exc) if isinstance(exc, UpgradeError) else f"Could not create the restore point: {exc}"
+            result.code, result.status = UPGRADE_FAILED, "failed"
+            result.restore_point = str(pending)
+            result.message = (
+                f"An earlier upgrade did not finish and its restore point cannot be used ({exc}). Keep the app "
+                "stopped and preserve the database, logs and restore points for review."
+            )
+            _write_result(pending, result)
             return result
-        result.restore_point = str(folder)
-        result.steps[-1]["detail"] = str(folder)
+        result.restore_point = result.steps[-1]["detail"] = str(folder)
+        result.from_version = _manifest(folder).get("from_version", prev)
+    else:
+        with connection.cursor() as cur:
+            empty = not table_names(cur)
+        if restore_point and not empty:
+            try:
+                folder = _step(result, "restore_point", make_restore_point, prev, state)
+                result.restore_point = str(folder)
+                result.steps[-1]["detail"] = str(folder)
+                _step(result, "disk_space", check_disk_space, restore_point_root())
+            except Exception as exc:  # noqa: BLE001
+                result.code, result.status = NOT_CHANGED, "failed"
+                result.message = (
+                    str(exc) if isinstance(exc, UpgradeError) else f"Could not create the restore point: {exc}"
+                )
+                if folder:
+                    _write_result(folder, result)
+                return result
     try:
-        manifest = json.loads((folder / "manifest.json").read_text()) if folder else None
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8")) if folder else None
+        if folder:
+            _mark_pending(folder, result)
         _step(result, "migrate", run_migrate)
         _step(result, "createcachetable", run_createcachetable)
         _step(result, "hardening", run_hardening)
@@ -468,26 +599,9 @@ def _run_locked(started, *, restore_point: bool, allow_row_decrease: bool) -> Re
             if folder:
                 _write_result(folder, result)
             return result
-        try:
-            _step(result, "restore", restore, folder)
-        except Exception as rexc:  # noqa: BLE001
-            result.code, result.status = RESTORE_FAILED, "failed"
-            result.message = (
-                f"The upgrade failed ({reason}) and the automatic restore also failed ({rexc}). "
-                f"Your data is safe in the restore point at {folder}; restore it before using the app."
-            )
-            _write_result(folder, result)
-            return result
-        result.code, result.status = RESTORED, "restored"
-        result.message = (
-            f"The update couldn't upgrade your data ({reason}). Nothing was lost: the database was restored "
-            f"to how it was before. Keep using version {prev or 'the previous version'} and report this problem."
-        )
-        result.to_schema = result.from_schema
-        _write_result(folder, result)
-        _record(result, started)
-        return result
+        return _restore_after_failure(result, folder, started, reason)
 
+    _clear_pending(folder)
     result.message = f"Upgraded the database to {version.APP_VERSION} ({result.to_schema})."
     if folder:
         _write_result(folder, result)
@@ -495,8 +609,70 @@ def _run_locked(started, *, restore_point: bool, allow_row_decrease: bool) -> Re
     return result
 
 
+def _manifest(folder: Path) -> dict:
+    return json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+
+
+def _check_pending(folder: Path) -> Path:
+    verify_dump(folder / "db.dump", _manifest(folder).get("db_dump_sha256"))
+    check_disk_space(restore_point_root())
+    return folder
+
+
+def _restore_after_failure(result: Result, folder: Path, started, reason: str) -> Result:
+    prev = result.from_version
+    try:
+        _step(result, "restore", restore, folder)
+    except Exception as rexc:  # noqa: BLE001
+        result.code, result.status = RESTORE_FAILED, "failed"
+        result.message = (
+            f"The upgrade failed ({reason}) and the automatic restore also failed ({rexc}). "
+            f"Your data is safe in the restore point at {folder}; restore it before using the app."
+        )
+        _write_result(folder, result)
+        return result
+    _clear_pending(folder)
+    result.code, result.status = RESTORED, "restored"
+    result.message = (
+        f"The update couldn't upgrade your data ({reason}). Nothing was lost: the database was restored "
+        f"to how it was before. Keep using version {prev or 'the previous version'} and report this problem."
+    )
+    result.to_schema = _manifest(folder)["schema_fingerprint"]
+    _write_result(folder, result)
+    _record(result, started)
+    return result
+
+
+def restore_pending() -> Result:
+    """Operator recovery: put the database back to the restore point of an unfinished upgrade."""
+    started = timezone.now()
+    with _raw_connect() as lock_conn:
+        lock_conn.execute("SET lock_timeout = '10min'")
+        lock_conn.execute("SELECT pg_advisory_lock(%s)", [LOCK_KEY])
+        try:
+            folder = pending_restore_point()
+            state = version.schema_state()
+            result = Result(code=OK, status="ok", message="", from_version=last_version(),
+                            from_schema=state["fingerprint"])
+            if folder is None:
+                result.code, result.status = NOT_CHANGED, "failed"
+                result.message = "No unfinished upgrade to restore. Nothing was changed."
+                return result
+            result.restore_point = str(folder)
+            result.from_version = _manifest(folder).get("from_version", "")
+            result = _restore_after_failure(result, folder, started, "restore requested")
+            if result.code == RESTORED:
+                result.message = (
+                    "Restored the database to how it was before the unfinished upgrade. Nothing was lost. "
+                    f"Keep using version {result.from_version or 'the previous version'} and report this problem."
+                )
+            return result
+        finally:
+            lock_conn.execute("SELECT pg_advisory_unlock(%s)", [LOCK_KEY])
+
+
 def _write_result(folder: Path, result: Result) -> None:
     try:
-        (folder / "result.json").write_text(json.dumps(result.as_dict(), indent=2))
+        (folder / "result.json").write_text(json.dumps(result.as_dict(), indent=2), encoding="utf-8")
     except OSError:
         pass

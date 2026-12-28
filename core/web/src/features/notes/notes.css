@@ -1,0 +1,66 @@
+/* ---------------------------------------------------------------- The note window (popout/FloatWindow.tsx) */
+.note-bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+/* Shown in the bar by the note itself; let the bar be dragged through them. */
+.note-bar-title, .note-bar-status { pointer-events: none; }
+.note-bar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-bar-status { font-size: 12px; }
+.note-bar-status .ant-typography { font-size: 12px; }
+.note-window-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.note-window-msg { margin: 24px auto; }
+
+.note-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.note-title.ant-input { flex: none; padding: 2px 16px; font-size: 18px; line-height: 26px; font-weight: 600; }
+.note-date { flex: none; font-size: 12px; line-height: 24px; color: var(--c-text-2); }
+button.note-date { border: 0; padding: 0 4px; margin-left: -4px; border-radius: 4px; background: none; font-family: inherit; cursor: pointer; }
+button.note-date:hover { background: var(--c-hover); color: var(--c-text); }
+.note-date-edit { display: flex; align-items: center; gap: 2px; }
+.note-date-field.ant-input { flex: none; width: auto; }
+/* On a phone the date field needs the bar to itself; closing the note stays in reach. */
+@media (max-width: 480px) { .note-bar:has(.note-date-edit) ~ :not(:last-child), .note-date-edit + .note-bar-status { display: none; } }
+.note-pad-body { flex: 1; min-height: 0; }
+/* The formatting buttons open just above the foot, next to the button that shows them. */
+.note-pad .rn-toolbar { order: 1; flex-wrap: nowrap; padding: 4px 12px; border-top: 1px solid var(--c-line); border-bottom: 0; background: none; }
+.note-pad .rn-editor-host { max-width: none; padding: 4px 16px 16px; }
+.note-pad .rn-prosemirror { min-height: 100px; font-size: 14px; line-height: 1.55; }
+
+/* ---------------------------------------------------------------- The foot: what the note is linked to */
+.note-foot { flex: none; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px; border-top: 1px solid var(--c-line); }
+.float .note-foot { padding-right: 20px; } /* room for the corner that sizes the window */
+.note-format { flex: none; margin-left: auto; color: var(--c-text-2); }
+.note-format[aria-expanded="true"] { background: var(--c-selected); color: var(--c-text); }
+.note-links { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.note-links ul { flex: 0 1 auto; min-width: 0; display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.note-links li { flex: 0 1 auto; min-width: 0; max-width: 280px; display: flex; }
+.note-links a.note-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: var(--c-side); font-size: 13px; line-height: 20px; }
+.note-links-more { flex: none; display: inline-flex; }
+.note-links-more .ant-btn { padding-inline: 6px; color: var(--c-text-2); }
+.note-picker { width: min(380px, 80vw); }
+.note-picker section + section { margin-top: 12px; }
+.note-picker h4 { margin: 0 0 2px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--c-text-2); }
+.note-picker-search { display: grid; grid-template-columns: minmax(120px, 36%) 1fr; gap: 8px; }
+.note-picker-list { margin-top: 4px; max-height: min(220px, 34vh); overflow: auto; }
+.note-picker-list p { margin: 8px 4px; color: var(--c-text-2); }
+.note-picker-row { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 28px; padding: 4px; border: 0; border-radius: 4px; background: none; font: inherit; color: var(--c-text); text-align: left; cursor: pointer; }
+.note-picker-row:hover:not(:disabled) { background: var(--c-row-hover); }
+.note-picker-row:disabled { cursor: default; }
+.note-picker-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-picker-act { flex: none; font-size: 12px; color: var(--c-link); }
+.note-picker-row:disabled .note-picker-act { color: var(--c-text-2); }
+.note-window button:focus-visible, .note-picker-row:focus-visible, button.note-date:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+
+/* ---------------------------------------------------------------- The full list, the full page and Home */
+.note-cell-links { display: flex; gap: 8px; min-width: 0; }
+.note-cell-links > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-cell-links > .muted { flex: none; }
+/* One note as a page: the title over a column of text, the links at the foot. The header's own title is for screen readers. */
+.note-back { display: inline-flex; align-items: center; gap: 6px; color: var(--c-text); font-weight: 500; }
+.page-title h1:has(.note-page-name) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.page-sub .note-date { font-size: 13px; }
+.note-page-title.ant-input { flex: none; box-sizing: border-box; width: 100%; max-width: 720px; margin: 24px auto 0; padding: 0 20px; font-size: 26px; line-height: 36px; font-weight: 600; letter-spacing: -0.01em; }
+.note-page-title ~ .draft-body .rn-editor-host { max-width: 720px; box-sizing: border-box; padding: 12px 20px 48px; }
+.note-page-title ~ .draft-body .rn-toolbar { order: 1; align-self: center; box-sizing: border-box; width: 100%; max-width: 720px; border-top: 1px solid var(--c-line); border-bottom: 0; }
+.note-page-foot { box-sizing: border-box; width: 100%; max-width: 720px; min-height: 48px; margin: 0 auto; padding: 4px 20px; }
+.notes-recent { list-style: none; margin: 0; padding: 0; }
+.notes-recent li { display: flex; flex-direction: column; padding: 4px 0; }
+.notes-recent .num { font-size: 12px; color: var(--c-text-2); }
+.notes-recent-actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; }

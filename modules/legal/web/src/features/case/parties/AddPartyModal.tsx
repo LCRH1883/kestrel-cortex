@@ -132,7 +132,7 @@ export function AddPartyModal({
         ),
       ]}
     >
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+      {error && <Alert type="error" showIcon title={error} className="case-alert" />}
       <Form<Values>
         form={form}
         name="add-party"

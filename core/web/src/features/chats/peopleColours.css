@@ -1,3 +1,5 @@
+/* One quiet background per person, the same in every chat. Text on it is --c-text, --c-text-2, --c-text-3 or --c-link:
+   each is at least 4.5:1 on every shade, in both themes. */
 [data-colour="sky"] { --chat-tint: #e3effc; }
 [data-colour="mint"] { --chat-tint: #def4e7; }
 [data-colour="peach"] { --chat-tint: #ffeadb; }
@@ -7,10 +9,15 @@
 [data-colour="aqua"] { --chat-tint: #d9f4f5; }
 [data-colour="sand"] { --chat-tint: #f2e9df; }
 
-.chat-bubble[data-colour]:not([aria-current="true"]) {
-  background: var(--chat-tint);
-  border-color: color-mix(in srgb, var(--chat-tint) 88%, var(--c-text-2));
-}
+:root[data-theme="dark"] [data-colour="sky"] { --chat-tint: #182d47; }
+:root[data-theme="dark"] [data-colour="mint"] { --chat-tint: #143124; }
+:root[data-theme="dark"] [data-colour="peach"] { --chat-tint: #3e271a; }
+:root[data-theme="dark"] [data-colour="lilac"] { --chat-tint: #2f264b; }
+:root[data-theme="dark"] [data-colour="rose"] { --chat-tint: #432136; }
+:root[data-theme="dark"] [data-colour="lemon"] { --chat-tint: #322c12; }
+:root[data-theme="dark"] [data-colour="aqua"] { --chat-tint: #0f3134; }
+:root[data-theme="dark"] [data-colour="sand"] { --chat-tint: #322b25; }
+
 
 .chat-owner-select {
   display: block;
@@ -19,8 +26,8 @@
   padding: 6px;
   color: var(--c-text);
   background: var(--c-centre);
-  border: 1px solid var(--c-line-strong);
-  border-radius: 6px;
+  border: 1px solid var(--c-line-ctl, var(--c-line-strong));
+  border-radius: var(--c-radius-ctl);
 }
 
 .chat-colour-person {

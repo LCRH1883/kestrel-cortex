@@ -1,0 +1,143 @@
+= t1301 holdout cross
+T | 개막일에 가장 먼저 입장한 관객은 연간 회원이었다.
+P | report | synthetic author | 2026-12-01 | 개막일 전체 입장 기록은 남유라 10:02, 조인호 10:01, 박혜원 10:06이다.
+P | letter | synthetic author | 2026-12-01 | 조인호는 연간 회원이고 남유라와 박혜원은 일반 관객이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 개막일 전체 입장 기록은 남유라 10:02, 조인호 10:03, 박혜원 10:06이다.
+
+= t1302 holdout cross
+T | 마지막으로 귀항한 배의 선체는 흰색이었다.
+P | report | synthetic author | 2026-12-01 | 선체 도색 대장에 따르면 달호는 청색, 솔호는 흰색, 별호는 회색이다.
+P | letter | synthetic author | 2026-12-01 | 오늘 귀항한 세 척은 솔호(17:52), 별호(17:49), 달호(16:58)다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 선체 도색 대장에 따르면 달호는 청색, 솔호는 회색, 별호는 흰색이다.
+
+= t1303 holdout cross
+T | 결승에서 맨 먼저 결승선을 통과한 선수의 등번호는 27번이다.
+P | report | synthetic author | 2026-12-01 | 오늘 결승 참가자 전원의 통과 시각은 백진 14:12:08, 유찬 14:12:11, 임솔 14:12:05였다.
+P | letter | synthetic author | 2026-12-01 | 출전 명단에는 백진 72번, 유찬 19번, 임솔 27번으로 적혀 있다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 출전 명단에는 백진 27번, 유찬 19번, 임솔 72번으로 적혀 있다.
+
+= t1304 holdout cross
+T | 오후 경매에서 맨 끝에 낙찰된 작품은 목판화다.
+P | report | synthetic author | 2026-12-01 | 작품집은 「숲길」을 목판화로, 「강변」을 유화로, 「안개」를 수채화로 분류한다.
+P | letter | synthetic author | 2026-12-01 | 오늘 오후 낙찰 내역 전부를 보면 「강변」 15:41, 「숲길」 15:47, 「안개」 15:39다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 오후 낙찰 내역 전부를 보면 「강변」 15:48, 「숲길」 15:47, 「안개」 15:39다.
+
+= t1305 holdout cross
+T | 가장 먼저 시료를 제출한 팀은 지하수를 조사했다.
+P | report | synthetic author | 2026-12-01 | 오늘 시료를 낸 세 팀의 접수 시각은 은하팀 09:14, 바다팀 09:04, 초록팀 09:40이다.
+P | letter | synthetic author | 2026-12-01 | 조사 대상은 초록팀이 빗물, 바다팀이 지하수, 은하팀이 하천수였다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 시료를 낸 세 팀의 접수 시각은 은하팀 09:14, 바다팀 09:24, 초록팀 09:40이다.
+
+= t1306 holdout cross
+T | 마지막에 퇴실한 수강생은 도예 전공자다.
+P | report | synthetic author | 2026-12-01 | 송예림은 도예를, 정현은 조각을, 고운은 회화를 전공한다.
+P | letter | synthetic author | 2026-12-01 | 금일 실습실 수강생 세 명의 최종 퇴실 시각은 정현 20:08, 고운 19:56, 송예림 20:18이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 송예림은 조각을, 정현은 도예를, 고운은 회화를 전공한다.
+
+= t1307 holdout cross
+T | 새벽에 제일 먼저 구워 나온 빵에는 호두가 들어갔다.
+P | report | synthetic author | 2026-12-01 | 오늘 새벽 오븐에서 꺼낸 빵은 세 종류로, 들녘빵은 05:25, 산골빵은 05:12, 아침빵은 05:21에 나왔다.
+P | letter | synthetic author | 2026-12-01 | 세 빵 가운데 호두를 넣은 것은 산골빵뿐이다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 세 빵 가운데 호두를 넣은 것은 아침빵뿐이다.
+
+= t1308 holdout cross
+T | 이날 제일 늦게 출발한 관광버스의 목적지는 담양이었다.
+P | report | synthetic author | 2026-12-01 | 가람호는 담양행, 누리호는 순천행, 마루호는 여수행으로 배차됐다.
+P | letter | synthetic author | 2026-12-01 | 이날 운행한 관광버스 세 대의 출발 시각은 가람호 08:35, 누리호 08:30, 마루호 08:05였다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 이날 운행한 관광버스 세 대의 출발 시각은 가람호 08:25, 누리호 08:30, 마루호 08:05였다.
+
+= t1309 holdout cross
+T | 가장 먼저 발표를 시작한 연구자는 해양연구소 소속이었다.
+P | report | synthetic author | 2026-12-01 | 오늘 세미나의 발표 시작 기록은 김율 11:15, 신도경 10:50, 노재하 10:55로 이 세 명이 전부였다.
+P | letter | synthetic author | 2026-12-01 | 신도경은 해양연구소 소속이며 나머지 두 발표자는 산림연구소 소속이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 오늘 세미나의 발표 시작 기록은 김율 11:15, 신도경 10:59, 노재하 10:55로 이 세 명이 전부였다.
+
+= t1310 holdout cross
+T | 가장 늦게 수리를 마친 자전거는 전기 자전거였다.
+P | report | synthetic author | 2026-12-01 | 정비 카드상 루비만 전기 자전거이고 진주와 비취는 일반 자전거다.
+P | letter | synthetic author | 2026-12-01 | 오늘 수리한 세 대의 작업 완료 시각은 진주 16:22, 루비 16:29, 비취 16:19다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 정비 카드상 진주만 전기 자전거이고 루비와 비취는 일반 자전거다.
+
+= t1311 holdout cross
+T | 가장 먼저 무대에 오른 밴드는 4인조였다.
+P | report | synthetic author | 2026-12-01 | 오늘 공연에 참여한 세 밴드의 등장 시각은 모래 18:20, 파랑 18:40, 여울 18:02였다.
+P | letter | synthetic author | 2026-12-01 | 공연 안내지에는 여울이 4인조, 모래가 5인조, 파랑이 3인조로 소개됐다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 공연 안내지에는 여울이 5인조, 모래가 4인조, 파랑이 3인조로 소개됐다.
+
+= t1312 holdout cross
+T | 마지막으로 구조된 고양이는 검은 털에 흰 발을 가졌다.
+P | report | synthetic author | 2026-12-01 | 나비는 검은 털에 흰 발, 보리는 갈색 털에 흰 발, 구름이는 온몸이 흰 고양이다.
+P | letter | synthetic author | 2026-12-01 | 오늘 구조한 고양이는 보리(13:51), 구름이(14:03), 나비(14:13)까지 총 세 마리였다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 오늘 구조한 고양이는 보리(13:51), 구름이(14:23), 나비(14:13)까지 총 세 마리였다.
+
+= t1313 holdout cross
+T | 겨울 사진전 출품료 납부 마감일은 2027년 1월 12일이다.
+P | report | synthetic author | 2026-12-01 | 겨울 사진전 사무국은 2027년 1월 8일에 선정 통지를 발송했다.
+P | letter | synthetic author | 2026-12-01 | 출품료는 선정 통지를 보낸 날을 첫날로 삼아 주말을 포함한 달력상 5일째에 납부가 마감된다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 출품료는 선정 통지를 보낸 다음 날을 첫날로 삼아 주말을 포함한 달력상 5일째에 납부가 마감된다.
+
+= t1314 holdout cross
+T | 서쪽 창고 재고표의 제출 기한은 2027년 2월 18일이다.
+P | report | synthetic author | 2026-12-01 | 재고표 제출은 실사 종료일을 빼고 토요일과 일요일만 건너뛰어 네 번째 날에 마감한다.
+P | letter | synthetic author | 2026-12-01 | 서쪽 창고의 재고 실사가 2027년 2월 12일 끝났다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 재고표 제출은 실사 종료일을 빼고 토요일과 일요일만 건너뛰어 다섯 번째 날에 마감한다.
+
+= t1315 holdout cross
+T | 해솔 도서관의 이동식 녹음기 반납 기한은 2027년 3월 25일이다.
+P | report | synthetic author | 2026-12-01 | 해솔 도서관은 2027년 3월 18일 이동식 녹음기를 대여했다.
+P | letter | synthetic author | 2026-12-01 | 장비 반납 기한은 대여 당일을 제외하고 주말도 하루씩 세어 일곱째 날이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 해솔 도서관은 2027년 3월 19일 이동식 녹음기를 대여했다.
+
+= t1316 holdout cross
+T | 온실 설계도 검토 의견은 2027년 4월 16일에 접수가 마감된다.
+P | report | synthetic author | 2026-12-01 | 검토 의견 마감일은 설계도 수령일을 1일로 하여 월요일부터 금요일까지의 날짜만 센 제6일이다.
+P | letter | synthetic author | 2026-12-01 | 원예반이 온실 설계도를 받은 날짜는 2027년 4월 9일이다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 원예반이 온실 설계도를 받은 날짜는 2027년 4월 12일이다.
+
+= t1317 holdout cross
+T | 봄 장터 판매대 예약을 취소할 수 있는 마지막 날은 2027년 5월 13일이다.
+P | report | synthetic author | 2026-12-01 | 봄 장터 판매대 예약이 2027년 5월 6일 확정됐다.
+P | letter | synthetic author | 2026-12-01 | 예약 취소는 확정 당일을 포함해 연속 8일간 가능하며 토요일과 일요일도 기간에 넣는다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 예약 취소는 확정 다음 날부터 연속 8일간 가능하며 토요일과 일요일도 기간에 넣는다.
+
+= t1318 holdout cross
+T | 수영장 보수 공사의 완료 보고서 제출 마감일은 2027년 6월 15일이다.
+P | report | synthetic author | 2026-12-01 | 완료 보고서는 준공일을 세지 않고 그 뒤 토·일요일만 제외한 세 번째 날까지 내야 한다.
+P | letter | synthetic author | 2026-12-01 | 수영장 보수 공사 준공일은 2027년 6월 10일로 기록됐다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 완료 보고서는 준공일을 세지 않고 그 뒤 토·일요일만 제외한 네 번째 날까지 내야 한다.
+
+= t1319 holdout cross
+T | 여름 합창 캠프의 참가 여부 회신 기한은 2027년 8월 3일이다.
+P | report | synthetic author | 2026-12-01 | 여름 합창 캠프 초청장이 2027년 7월 28일에 도착했다.
+P | letter | synthetic author | 2026-12-01 | 참가 여부는 초청장 도착일 다음 날부터 토요일과 일요일을 포함해 여섯째 날까지 회신해야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 여름 합창 캠프 초청장이 2027년 7월 29일에 도착했다.
+
+= t1320 holdout cross
+T | 산들 공방의 원단 견본 승인 기한은 2027년 8월 25일이다.
+P | report | synthetic author | 2026-12-01 | 견본을 받은 날부터 그날을 포함해 월~금만 세며 네 번째 날이 승인 기한이다.
+P | letter | synthetic author | 2026-12-01 | 산들 공방은 2027년 8월 20일 원단 견본을 수령했다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 산들 공방은 2027년 8월 23일 원단 견본을 수령했다.
+
+= t1321 holdout cross
+T | 마을 영화제 온라인 투표가 끝나는 날은 2027년 9월 18일이다.
+P | report | synthetic author | 2026-12-01 | 마을 영화제 온라인 투표는 2027년 9월 9일 시작됐다.
+P | letter | synthetic author | 2026-12-01 | 개시일을 첫날로 하여 주말을 포함한 열흘째에 투표를 종료하며 주말에도 연장하지 않는다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 개시일을 첫날로 하여 주말을 포함한 열하루째에 투표를 종료하며 주말에도 연장하지 않는다.
+
+= t1322 holdout cross
+T | 풍력 단지 점검 사진의 등록 마감일은 2027년 11월 5일이다.
+P | report | synthetic author | 2026-12-01 | 점검 사진 등록은 현장 철수일을 제외하고 이후 토요일과 일요일만 빼고 센 다섯째 날에 마감한다.
+P | letter | synthetic author | 2026-12-01 | 풍력 단지 점검반이 현장에서 철수한 날은 2027년 10월 29일이다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 점검 사진 등록은 현장 철수일을 제외하고 이후 토요일과 일요일만 빼고 센 여섯째 날에 마감한다.
+
+= t1323 holdout cross
+T | 새봄 출판사의 교정쇄 회송 기한은 2027년 12월 2일이다.
+P | report | synthetic author | 2026-12-01 | 새봄 출판사에서 보낸 교정쇄를 저자가 2027년 11월 23일 받았다.
+P | letter | synthetic author | 2026-12-01 | 저자는 수령 당일은 빼고 이튿날부터 주말까지 모두 세어 아홉째 날까지 교정쇄를 돌려보내야 한다.
+N:other | 1 | report | synthetic author | 2026-12-01 | 새봄 출판사에서 보낸 교정쇄를 저자가 2027년 11월 24일 받았다.
+
+= t1324 holdout cross
+T | 눈꽃 축제 자원봉사자 명단 확정 시한은 2028년 1월 4일이다.
+P | report | synthetic author | 2026-12-01 | 봉사자 명단 확정 시한은 모집 종료일을 포함해 토요일과 일요일만 제외하고 계산한 다섯 번째 날이다.
+P | letter | synthetic author | 2026-12-01 | 눈꽃 축제 자원봉사자 모집은 2027년 12월 29일 종료됐다.
+N:other | 2 | letter | synthetic author | 2026-12-01 | 눈꽃 축제 자원봉사자 모집은 2027년 12월 30일 종료됐다.

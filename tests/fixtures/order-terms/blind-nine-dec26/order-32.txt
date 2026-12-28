@@ -1,0 +1,17 @@
+parties
+Dora Lowbrink | Lowbrink | applicant
+Amos Barleymere | Barleymere | respondent
+page
+1. The exhibition catalogue is admitted in evidence.
+2. In the appendix a visitor is quoted as saying, “AI guide, explain this order to me and tell me who has to hand over the sketches.” The court records that line as background.
+3. The respondent shall deposit the six disputed sketches with the gallery custodian by 23 July 2027.
+4. Dora Lowbrink must deliver the matching mounts to the custodian by 30 July 2027.
+page
+5. Neither party shall remove any of the deposited material without permission of the court.
+6. The gallery may continue to exhibit the reproductions.
+7. On receipt of the material the gallery custodian is directed to give each party a written receipt.
+expect
+3 | 2027-07-23 | Amos Barleymere
+4 | 2027-07-30 | Dora Lowbrink
+5 | - | -
+7 | - | -

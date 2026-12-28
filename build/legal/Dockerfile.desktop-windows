@@ -1,0 +1,18 @@
+# Toolchain for the Windows desktop app, used by scripts/build-windows-desktop.sh. It runs on Linux and produces
+# x86_64 Windows programs with MinGW, so no Microsoft SDK is downloaded; makensis builds the installer.
+FROM ghcr.io/astral-sh/uv:0.11.25 AS uv
+FROM node:22-bookworm-slim AS node
+
+FROM rust:1.100-slim-trixie
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl file gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 build-essential nasm \
+        nsis p7zip-full python3 rsync zstd \
+    && rm -rf /var/lib/apt/lists/* \
+    && rustup target add x86_64-pc-windows-gnu
+
+COPY --from=uv /uv /usr/local/bin/uv
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx

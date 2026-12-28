@@ -1,4 +1,4 @@
-import { TeamOutlined } from "@ant-design/icons";
+import { TeamOutlined } from "@caseorg/ui/icons";
 import { Alert, Button, Input, Select, Spin } from "antd";
 import { useState } from "react";
 import { PanelSection } from "@caseorg/ui/shell/parts";

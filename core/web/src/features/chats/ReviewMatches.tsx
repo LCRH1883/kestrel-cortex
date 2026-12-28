@@ -1,4 +1,4 @@
-import { DownOutlined, UpOutlined } from "@ant-design/icons";
+import { DownOutlined, UpOutlined } from "@caseorg/ui/icons";
 import { Button } from "antd";
 
 type Props = {
@@ -10,7 +10,7 @@ type Props = {
 };
 
 export function ReviewMatches({ count, position, move, back, clearsSelection }: Props) {
-  return <div className="review-match review-context">
+  return <div className="chat-filterbar">
     <Button size="small" type="link" onClick={back}>
       {clearsSelection ? "Clear selection and return to results" : "Back to results"}
     </Button>

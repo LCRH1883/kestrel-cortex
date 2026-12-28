@@ -88,9 +88,30 @@ def test_ambiguous_dates_keep_wording_and_every_reading():
 
 @pytest.mark.parametrize("text", [
     "you may 4 go", "version v1.2.30", "2025-02-30", "31/02/2025", "account 1203/04/2025/77", "4 march",
+    "2023년 2월 29일", "2024/02/30", "0000-01-01", "December 0000", "31 April 2026",
+    "INV-2025/04/17", "2024 - 06 / 19", "2025 / 04 / 17/77", "date 2025/04/17B", "2025\n/04/17",
 ])
 def test_bounded_date_patterns_do_not_guess(text):
     assert mentions(text, index={}, kind="date") == []
+
+
+def test_year_first_and_formal_dates_preserve_wording_and_offsets_in_both_languages():
+    text = ("📄 접수일 2024 / 06 / 19. 물품 인도일을 2027/8/8로 정했습니다.\n"
+            "Dated this 12th day of May, 2024. Signed 16-Apr-2025 and filed Apr-21-2025. Due 2026 - 08 - 31.")
+    found = mc.find_dates(text)
+    assert [(m.written, m.readings) for m in found] == [
+        ("2024 / 06 / 19", ("2024-06-19",)), ("2027/8/8", ("2027-08-08",)),
+        ("12th day of May, 2024", ("2024-05-12",)), ("16-Apr-2025", ("2025-04-16",)),
+        ("Apr-21-2025", ("2025-04-21",)), ("2026 - 08 - 31", ("2026-08-31",)),
+    ]
+    assert all(m.written == text[m.start:m.end] for m in found)
+
+
+def test_many_dates_in_one_log_keep_their_own_source_order():
+    line = "received 4 March 2025, sent 2025/03/05, delivered 2025년 3월 6일\n"
+    found = mc.find_dates(line * 1000)
+    assert len(found) == 3000
+    assert all(a.end <= b.start for a, b in zip(found, found[1:]))
 
 
 def test_text_that_is_not_nfc_or_too_long_is_refused():
@@ -138,3 +159,28 @@ def test_approved_names_come_from_this_case_and_matching_writes_nothing():
     assert [(m.written, m.candidates) for m in found] == [
         ("Kim", (seoyeon.id, minjun.id)), ("Kim", (seoyeon.id, minjun.id)), ("Kim Min-jun", (minjun.id,))]
     assert [Party.objects.count(), PartyIdentifier.objects.count(), ProceedingParty.objects.count()] == counts
+
+
+def test_labelled_compact_dates_and_full_korean_words_keep_the_source_offsets():
+    text = ("🗒 Reference 20240118. Sent (YYYYMMDD): 20240229. "
+            "접수일자(연월일 8자리) 20251003. 일천구백구십구년 시월 십이일, 이천이십사년 유월 일일에 방문.")
+    dates = mc.find_dates(text)
+    assert [(text[d.start:d.end], d.readings) for d in dates] == [
+        ("20240229", ("2024-02-29",)), ("20251003", ("2025-10-03",)),
+        ("일천구백구십구년 시월 십이일", ("1999-10-12",)), ("이천이십사년 유월 일일", ("2024-06-01",)),
+    ]
+    assert all(d.written == text[d.start:d.end] for d in dates)
+
+
+@pytest.mark.parametrize("text", [
+    "order 20250101", "reference: 20250101-15", "dated (YYYYMMDD) 20230229",
+    "일자(연월일 8자리) 20251003.34", "이천이십삼년 이월 이십구일", "이천이십이년 구월 삼십일일",
+    "이천이십사년 일월 십오일간", "이천천이십사년 유월 칠일", "YYYYMMDD: 20240503X",
+])
+def test_no_compact_ids_bad_spelling_duration_or_impossible_ko_dates(text):
+    assert mc.find_dates(text) == []
+
+
+def test_adjacent_numeric_range_gives_two_independent_source_offsets():
+    text = "📓 2026-02-03-2026-02-12 and 2026/04/04–2026/04/10."
+    assert [d.written for d in mc.find_dates(text)] == ["2026-02-03", "2026-02-12", "2026/04/04", "2026/04/10"]

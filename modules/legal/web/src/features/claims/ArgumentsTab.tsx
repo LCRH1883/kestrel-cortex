@@ -1,28 +1,24 @@
-import { DeleteOutlined, FilePdfOutlined, PlusOutlined } from "@ant-design/icons";
+import { passageText } from "@caseorg/viewers/pdf/cite";
+import { DeleteOutlined, FilePdfOutlined, PlusOutlined } from "@caseorg/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { App as AntApp, Button, Form, Input, Popconfirm, Segmented, Select } from "antd";
+import { App as AntApp, Popconfirm } from "antd";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { PickMenu } from "@caseorg/ui/menus/PickMenu";
 import { useContextMenuAt } from "@caseorg/ui/menus/useContextMenuAt";
 import { api } from "@caseorg/api-client/api";
 import { RefLink } from "@caseorg/ui/links/RefLink";
-import { PartySelect } from "@caseorg/ui/parties/PartySelect";
 import { argumentUrl, readerUrl } from "@caseorg/ui/links/urls";
 import { useSourceParams } from "@caseorg/viewers/SourcePane";
 import { DIRECTIONS } from "@caseorg/viewers/pdf/types";
 import { CiteAuthorityModal } from "../authorities/CiteAuthorityModal";
+import { LinkEvidenceForm, NewArgumentForm, SIDES } from "./ArgumentForms";
 import { AuthorityUseRow } from "./AuthorityUseRow";
 import { argumentEvidenceItems, argumentItems } from "./claimMenus";
 import { useMenuKit, withMenu } from "./menuKit";
 import { locatorOf } from "./EvidenceUses";
 import { apiDelete, type ArgumentRow, type ArgumentSide, type LegalBrief, type UseWithPaper } from "./legalApi";
-import { Dot, PaperLine, StanceDot, TextAction, usePanelForm } from "./ui";
-
-const SIDES: { value: ArgumentSide; label: string }[] = [
-  { value: "ours", label: "Our side" },
-  { value: "opposing", label: "Opposing" },
-  { value: "neutral", label: "Neutral" },
-];
+import { Dot, PaperLine, StanceChip, TextAction, usePanelForm } from "./ui";
 
 interface Props {
   code: string;
@@ -53,7 +49,7 @@ export function ArgumentsTab({ code, brief }: Props) {
     ));
   const linkEvidence = (a: ArgumentRow) =>
     openForm(`argument-link-${a.id}`, "Link evidence", (close) => (
-      <LinkEvidenceForm key={a.id} code={code} brief={brief} argument={a} onClose={close} />
+      <LinkEvidenceForm key={a.id} code={code} argument={a} onClose={close} />
     ));
 
   return (
@@ -67,22 +63,23 @@ export function ArgumentsTab({ code, brief }: Props) {
             <section key={s.value} aria-label={`${s.label} arguments (${group.length})`}>
               <div className="cl-group-h">
                 {s.label} <span className="num">{group.length}</span>
-                <span style={{ marginLeft: "auto", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
+                <span className="cl-acts">
                   <TextAction icon={<PlusOutlined />} onClick={() => addArgument(s.value)}>
                     Argument
                   </TextAction>
                 </span>
               </div>
               {positions.map((p) => (
-                <div key={p.id} className="cl-row" style={{ paddingTop: 6, paddingBottom: 6 }}>
+                <div key={p.id} className="cl-row">
                   <div className="cl-line">
-                    <StanceDot stance={p.stance} party={p.party.short_name} />
+                    <b>{p.party.short_name || p.party.name}</b>
+                    <StanceChip stance={p.stance} />
                     <span className="cl-meta">
                       pleaded response
                       {p.paragraph && (
                         <>
                           {" "}
-                          · {p.paragraph.version_title} <span className="mono">¶ {p.paragraph.label}</span>
+                          · {p.paragraph.version_title} ¶{p.paragraph.label}
                         </>
                       )}
                     </span>
@@ -145,7 +142,11 @@ function ArgumentItem({
   });
   const remove = useMutation({
     mutationFn: (path: string) => apiDelete(path),
-    onSuccess: refresh,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["argument-evidence-options", code, a.id] });
+      void qc.invalidateQueries({ queryKey: ["record-links", code] });
+      return refresh();
+    },
     onError: (e: Error) => message.error(e.message),
   });
   const navigate = useNavigate();
@@ -186,11 +187,11 @@ function ArgumentItem({
             Advanced by {a.party.name} ({a.party.role_label})
           </span>
         )}
-        <Segmented
-          size="small"
-          aria-label="Argument status"
+        <PickMenu
+          label="Argument status"
+          hideLabel
           value={a.status}
-          onChange={(v) => setStatus.mutate(v as string)}
+          onChange={(v) => setStatus.mutate(v)}
           options={[
             { value: "draft", label: "Draft" },
             { value: "final", label: "Final" },
@@ -202,7 +203,7 @@ function ArgumentItem({
         <div className="cl-gap">
           <Dot kind="warn" />
           <span>
-            <span className="cl-strong" style={{ fontWeight: 600 }}>
+            <span className="cl-strong">
               Open questions:
             </span>{" "}
             {a.open_questions}
@@ -214,12 +215,12 @@ function ArgumentItem({
       {a.evidence.length === 0 ? (
         <div className="cl-meta">None linked.</div>
       ) : (
-        <div className="cl-sub" style={{ paddingLeft: 0 }}>
+        <div className="cl-sub cl-sub--flush">
           {a.evidence.map((e) => {
             const d = DIRECTIONS.find((x) => x.value === e.role);
             const u = e.use;
             return (
-              <div key={e.link_id} style={{ display: "grid", gap: 2 }} {...passageMenu(u, e.link_id)}>
+              <div key={e.link_id} className="cl-stack" {...passageMenu(u, e.link_id)}>
                 <div className="cl-line">
                   <Dot kind={e.role} />
                   <span className="cl-meta">{d?.label}</span>
@@ -249,8 +250,8 @@ function ArgumentItem({
                     </Popconfirm>
                   </span>
                 </div>
-                <div className="quote cl-q" style={{ fontSize: 14, lineHeight: "22px" }}>
-                  {u.quote}
+                <div className="quote cl-q">
+                  {passageText(u)}
                 </div>
                 {e.note && <div className="cl-note">{e.note}</div>}
                 {u.paper && <PaperLine code={code} paper={u.paper} />}
@@ -276,7 +277,7 @@ function ArgumentItem({
         ))
       )}
 
-      <div className="cl-line" style={{ marginLeft: -4 }}>
+      <div className="cl-line cl-line--acts">
         <TextAction onClick={onLink}>Link evidence</TextAction>
         <TextAction onClick={onCite}>Cite authority</TextAction>
         <Popconfirm
@@ -290,147 +291,5 @@ function ArgumentItem({
       </div>
       {menu}
     </article>
-  );
-}
-
-function NewArgumentForm({
-  code,
-  brief,
-  side,
-  onClose,
-}: {
-  code: string;
-  brief: LegalBrief;
-  side: ArgumentSide;
-  onClose: () => void;
-}) {
-  const qc = useQueryClient();
-  const { message } = AntApp.useApp();
-  const [form] = Form.useForm();
-  const parties = brief.positions.map((p) => p.party);
-  const save = useMutation({
-    mutationFn: (values: Record<string, unknown>) =>
-      api(`proceedings/${code}/claims/${brief.local_id}/arguments`, {
-        method: "POST",
-        body: JSON.stringify({ ...values, side }),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["brief", code, brief.local_id] });
-      message.success("Argument added");
-      form.resetFields();
-      onClose();
-    },
-    onError: (e: Error) => message.error(e.message),
-  });
-  const defaultParty = parties.find((p) => p.side === side)?.id;
-
-  return (
-    <div className="cl-form" role="form" aria-label="New argument">
-      <div className="cl-meta">
-        <span className="mono">{brief.local_id}</span> · {brief.title} ·{" "}
-        {SIDES.find((s) => s.value === side)?.label}
-      </div>
-      <Form
-        form={form}
-        layout="vertical"
-        requiredMark={false}
-        initialValues={{ party_id: defaultParty, status: "draft" }}
-        onFinish={(v) => save.mutate(v)}
-      >
-        <Form.Item name="title" label="Proposition" rules={[{ required: true, message: "State the proposition" }]}>
-          <Input autoFocus />
-        </Form.Item>
-        <Form.Item name="party_id" label="Advanced by">
-          <PartySelect label="Advanced by" placeholder="No party" parties={parties} />
-        </Form.Item>
-        <Form.Item name="text" label="Reasoning" extra="Say which parts are allegations, which are inferences, and whose.">
-          <Input.TextArea autoSize={{ minRows: 4, maxRows: 12 }} />
-        </Form.Item>
-        <Form.Item name="open_questions" label="Open questions and gaps">
-          <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} />
-        </Form.Item>
-        <Form.Item name="status" label="Status">
-          <Segmented aria-label="Status" options={[{ value: "draft", label: "Draft" }, { value: "final", label: "Final" }]} />
-        </Form.Item>
-        <div className="cl-form-actions">
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
-            Add argument
-          </Button>
-          <Button onClick={onClose}>Cancel</Button>
-        </div>
-      </Form>
-    </div>
-  );
-}
-
-function LinkEvidenceForm({
-  code,
-  brief,
-  argument,
-  onClose,
-}: {
-  code: string;
-  brief: LegalBrief;
-  argument: ArgumentRow;
-  onClose: () => void;
-}) {
-  const qc = useQueryClient();
-  const { message } = AntApp.useApp();
-  const [useId, setUseId] = useState<number | undefined>();
-  const [role, setRole] = useState("supports");
-  const [note, setNote] = useState("");
-  const linked = new Set(argument.evidence.map((e) => e.use.id));
-  const save = useMutation({
-    mutationFn: () =>
-      api(`proceedings/${code}/arguments/${argument.id}/evidence`, {
-        method: "POST",
-        body: JSON.stringify({ use_id: useId, role, note }),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["brief", code, brief.local_id] });
-      onClose();
-    },
-    onError: (e: Error) => message.error(e.message),
-  });
-  return (
-    <div className="cl-form" role="form" aria-label={`Link evidence to ${argument.title}`}>
-      <div className="cl-meta">Argument: {argument.title}</div>
-      {brief.evidence_uses.length === 0 ? (
-        <div className="muted">Link a passage to this allegation from a source first.</div>
-      ) : (
-        <Form layout="vertical" requiredMark={false} onFinish={() => save.mutate()}>
-          <Form.Item label="Passage linked to this allegation">
-            <Select
-              autoFocus
-              value={useId}
-              onChange={setUseId}
-              options={brief.evidence_uses
-                .filter((u) => !linked.has(u.id))
-                .map((u) => ({
-                  value: u.id,
-                  label: `${u.label} p. ${u.page_start} (${u.direction_label}): ${u.quote.slice(0, 70)}`,
-                }))}
-            />
-          </Form.Item>
-          <Form.Item label="For this argument it">
-            <Select value={role} onChange={setRole} options={DIRECTIONS} style={{ width: 180 }} />
-          </Form.Item>
-          <Form.Item label="Note (optional)">
-            <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Form.Item>
-          <div className="cl-form-actions">
-            <Button type="primary" htmlType="submit" disabled={!useId} loading={save.isPending}>
-              Link
-            </Button>
-            <Button onClick={onClose}>Cancel</Button>
-          </div>
-        </Form>
-      )}
-      {brief.evidence_uses.length === 0 && (
-        <div className="cl-form-actions">
-          <Button onClick={onClose}>Close</Button>
-        </div>
-      )}
-    </div>
   );
 }

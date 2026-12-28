@@ -2,7 +2,7 @@ import { memo } from "react";
 import { ProofNodeBox, type ProofNodeProps } from "./ProofNodeBox";
 
 // One component per ProofNodeKind (source, proposition, inference step, legal issue, argument, counterargument,
-// authority and relief). Each draws a distinct outline (proof.css) and says what it is in words; nothing relies on
+// authority). Relief and court rulings are in ./court.tsx. Each draws a distinct outline (proof.css) and says what it is in words; nothing relies on
 // colour.
 
 /** Evidence use or bare source passage: a passage box with the label and page. */
@@ -68,12 +68,17 @@ export const InferenceNode = memo(function InferenceNode({ data, selected }: Pro
   );
 });
 
-/** Legal element or issue. */
+/** Legal element or issue. A proposed one (e.g. from a claim template) has a dashed outline and says "Proposed". */
 export const ElementNode = memo(function ElementNode({ data, selected }: ProofNodeProps) {
-  return <ProofNodeBox data={data} selected={selected} shape="element" />;
+  const { node } = data;
+  if (node.review_status !== "proposed") return <ProofNodeBox data={data} selected={selected} shape="element" />;
+  return (
+    <ProofNodeBox data={data} selected={selected} shape="element pf-proposed"
+      meta={<div className="pf-meta">{[node.sublabel, "Proposed, not yet reviewed"].filter(Boolean).join(" · ")}</div>} />
+  );
 });
 
-/** Allegation / cause of action (stands in for the relief claimed). */
+/** Allegation / cause of action. */
 export const ClaimNode = memo(function ClaimNode({ data, selected }: ProofNodeProps) {
   return <ProofNodeBox data={data} selected={selected} shape="claim" />;
 });

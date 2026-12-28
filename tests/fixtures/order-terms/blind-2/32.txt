@@ -1,0 +1,39 @@
+parties
+Everild Jankowski | Jankowski | plaintiff
+Harrow & Lisle Insurance Company | Harrow & Lisle | defendant
+page
+Court of King's Bench of New Brunswick
+Trial Division
+Judicial District of Miramichi
+
+File No. MM-C-0219-2026
+
+EVERILD JANKOWSKI, Plaintiff
+- and -
+HARROW & LISLE INSURANCE COMPANY, Defendant
+
+ORDER ON MOTION
+August 5, 2027
+Justice Noémie Thibodeau-Lark
+
+The plaintiff's lawyer, Mr. Sprague, sent a letter to the court on August 3, 2027 saying "your client must send me the adjuster's file by Friday or I will move for contempt." That is not a matter on which I need to rule.
+
+On the motion before me, IT IS ORDERED:
+
+1. Harrow & Lisle must give the plaintiff the complete adjuster's file, including photographs, not later than August 27, 2027.
+
+2. If Harrow & Lisle says that any page of the file is privileged, it must deliver that page to the court in a sealed envelope by September 3, 2027.
+
+3. The plaintiff must attend a medical examination by Dr. Isaura Pendleton at a time chosen by the doctor's office, and must bring a list of her current medications.
+
+4. Mr. Sprague must not write to the court again without copying the lawyer for the defendant.
+
+5. The Registrar must seal the exhibit marked C-3.
+
+6. The rest of the motion is dismissed. Costs in the cause.
+expect
+1 | 2027-08-27 | Harrow & Lisle Insurance Company
+2 | 2027-09-03 | Harrow & Lisle Insurance Company
+3 | - | Everild Jankowski
+4 | - | -
+5 | - | -

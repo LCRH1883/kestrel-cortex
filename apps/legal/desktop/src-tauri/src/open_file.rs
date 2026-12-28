@@ -1,8 +1,9 @@
-use crate::updater::AppState;
+use crate::updater::{require_main_origin, AppState};
 use serde::Serialize;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(not(windows))]
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -251,19 +252,83 @@ pub fn write_cached_file(
     })
 }
 
-fn launch_default_app(path: &Path) -> Result<(), String> {
+/// Endings that Windows runs instead of opening. Evidence may come from anyone, so these never start from here.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_windows_program(path: &Path) -> bool {
+    const RUNS: [&str; 24] = [
+        "appref-ms", "application", "bat", "chm", "cmd", "com", "cpl", "exe", "hta", "jar", "js", "jse", "lnk", "msc",
+        "msi", "pif", "ps1", "reg", "scr", "url", "vbe", "vbs", "wsf", "wsh",
+    ];
+    // Windows ignores dots and spaces at the end of a name.
+    let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default().trim_end_matches(['.', ' ']);
+    name.rsplit_once('.').is_some_and(|(_, ending)| RUNS.iter().any(|run| ending.eq_ignore_ascii_case(run)))
+}
+
+#[cfg(windows)]
+fn open_with_windows(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    if is_windows_program(path) {
+        return Err("This file is a program, not a document. Cortex Case does not open programs.".into());
+    }
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the path ends with a zero and outlives the call; every other pointer may be null.
+    let answer = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            wide.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    match answer as usize {
+        33.. => Ok(()),
+        31 => Err("No program on this computer opens this kind of file.".into()),
+        code => Err(format!("Windows could not open the file (error {code}).")),
+    }
+}
+
+fn launch_default_app(path: &Path, _prefer_word: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    let status = Command::new("open").arg(path).spawn();
+    {
+        // Launch Services finds Word even when it is installed outside /Applications.
+        if _prefer_word
+            && path
+                .extension()
+                .and_then(|v| v.to_str())
+                .is_some_and(|v| v.eq_ignore_ascii_case("docx"))
+            && Command::new("open")
+                .args(["-b", "com.microsoft.Word"])
+                .arg(path)
+                .status()
+                .is_ok_and(|status| status.success())
+        {
+            return Ok(());
+        }
+        return Command::new("open")
+            .arg(path)
+            .status()
+            .map_err(|e| format!("Could not launch default application: {e}"))?
+            .success()
+            .then_some(())
+            .ok_or_else(|| "The default application could not open the file.".to_string());
+    }
 
     #[cfg(target_os = "windows")]
-    let status = Command::new("cmd")
-        .args(["/C", "start", ""])
-        .arg(path)
-        .spawn();
+    return open_with_windows(path);
 
     #[cfg(all(unix, not(target_os = "macos")))]
-    let status = Command::new("xdg-open").arg(path).spawn();
+    let status = {
+        let mut cmd = Command::new("xdg-open");
+        #[cfg(target_os = "linux")]
+        crate::appimage_env::outside(&mut cmd);
+        // Not the app's own folder: an AppImage could not close while another program is still in it.
+        cmd.current_dir("/").arg(path).spawn()
+    };
 
+    #[cfg(all(unix, not(target_os = "macos")))]
     status
         .map(|_| ())
         .map_err(|e| format!("Could not launch default application: {e}"))
@@ -313,13 +378,35 @@ pub fn check_cached_edit(
 
 #[tauri::command]
 pub fn open_file_in_default_app(
+    window: tauri::WebviewWindow,
     state: tauri::State<'_, AppState>,
     filename: String,
     content_base64: String,
     editable: bool,
     edit_key: Option<String>,
+    prefer_word: Option<bool>,
 ) -> Result<OpenedFileResult, String> {
+    require_main_origin(&window, &state, false)?;
+    let prefer_word = prefer_word.unwrap_or(false);
+    let extension = Path::new(&filename)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default();
+    let word = extension.eq_ignore_ascii_case("docx");
+    if (prefer_word && !word) || (editable && !word && !extension.eq_ignore_ascii_case("md")) {
+        return Err("Editable files must be Word documents or Markdown notes.".into());
+    }
+    if !editable && !matches!(extension.to_ascii_lowercase().as_str(),
+        "pdf" | "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp" | "txt" | "md" | "csv"
+        | "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "tif" | "tiff" | "heic"
+        | "mp3" | "m4a" | "aac" | "wav" | "flac" | "ogg" | "mp4" | "mov" | "m4v" | "webm")
+    {
+        return Err("This file type can only be downloaded.".into());
+    }
     let bytes = decode_base64(&content_base64)?;
+    if editable && word && !bytes.starts_with(b"PK\x03\x04") {
+        return Err("The file is not a Word document.".into());
+    }
     let opened = write_cached_file(
         &state.data_dir,
         &filename,
@@ -327,16 +414,18 @@ pub fn open_file_in_default_app(
         editable,
         edit_key.as_deref(),
     )?;
-    launch_default_app(&opened.path)?;
+    launch_default_app(&opened.path, prefer_word)?;
     Ok(opened)
 }
 
 #[tauri::command]
 pub fn check_edited_file(
+    window: tauri::WebviewWindow,
     state: tauri::State<'_, AppState>,
     path: String,
     last_mtime_ms: u64,
 ) -> Result<EditedFileCheck, String> {
+    require_main_origin(&window, &state, false)?;
     check_cached_edit(&state.data_dir, &path, last_mtime_ms)
 }
 
@@ -344,6 +433,16 @@ pub fn check_edited_file(
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn windows_programs_are_recognised_by_their_ending() {
+        for name in ["invoice.exe", "Invoice.PDF.Bat", "note.js", "scan.pdf.lnk", "setup.exe. "] {
+            assert!(is_windows_program(Path::new(name)), "{name}");
+        }
+        for name in ["contract.docx", "scan.pdf", "exe", "photo.jpeg", "mail.msg"] {
+            assert!(!is_windows_program(Path::new(name)), "{name}");
+        }
+    }
 
     #[test]
     fn base64_roundtrip() {

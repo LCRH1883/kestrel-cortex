@@ -1,0 +1,314 @@
+/* A letter written here: its stages, what it asks for and its text (centre); details, versions and activity (right).
+   Also the templates window and the letter forms. */
+
+.letter-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+}
+
+/* ------------------------------------------------------------ stages */
+
+.letter-stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.letter-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.letter-stage > svg { color: var(--c-ok); }
+
+.letter-stage.is-current {
+  border-color: var(--c-accent);
+  background: var(--c-selected);
+}
+
+.letter-stage.is-current > svg { color: var(--c-accent); }
+
+.letter-stage-arrow { color: var(--c-text-3); }
+
+.letter-fill { flex: 1; }
+
+.letter-strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.letter-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+
+/* ------------------------------------------------------------ requests and text */
+
+.letter-section { padding: 12px 20px 16px; }
+
+.letter-section + .letter-section { border-top: 1px solid var(--c-line); }
+
+.letter-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+
+.letter-section-head h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.letter-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.letter-table col.lc-date { width: 130px; }
+.letter-table col.lc-state { width: 150px; }
+.letter-table col.lc-reply { width: 26%; }
+.letter-table col.lc-more { width: 44px; }
+
+.letter-table th {
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-text-2);
+  text-align: start;
+}
+
+.letter-table td {
+  padding: 9px 8px 9px 0;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 620px) {
+  .letter-table .lc-reply { display: none; }
+}
+
+.letter-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.letter-text {
+  display: grid;
+  gap: 10px;
+  max-width: 760px;
+}
+
+.letter-text textarea.ant-input {
+  padding: 24px 28px;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* ------------------------------------------------------------ right panel and lists */
+
+.letter-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.letter-list > li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.letter-list > li:last-child { border-bottom: 0; }
+
+.letter-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.letter-pane { padding: 4px 16px 16px; }
+
+.letter-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.letter-people .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.letter-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------ forms */
+
+.letter-form {
+  display: grid;
+  gap: 14px;
+}
+
+.letter-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.letter-form .ant-form-item { margin-bottom: 0; }
+
+.letter-form-row--end { align-items: end; }
+
+.letter-choice { width: 100%; }
+
+.letter-field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.letter-field > span:first-child {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.letter-group {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+  border: solid var(--c-line);
+  border-width: 1px 0;
+}
+
+.letter-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.letter-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.letter-picker-row > .ant-select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.letter-picker .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-inline-end: 4px;
+}
+
+.letter-chip-x {
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------ templates */
+
+.templates {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  height: min(480px, 60vh);
+  border: solid var(--c-line);
+  border-width: 1px 0;
+}
+
+.templates-list {
+  overflow: auto;
+  padding: 10px 8px 10px 0;
+  border-right: 1px solid var(--c-line);
+}
+
+.templates-list > .ant-input-affix-wrapper { margin-bottom: 8px; }
+
+.templates-body {
+  overflow: auto;
+  padding: 16px 0 16px 20px;
+}
+
+.templates-body h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.templates-subject {
+  margin: 10px 0 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.templates-text {
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.templates-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 700px) {
+  .templates {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .templates-list {
+    max-height: 200px;
+    border-right: 0;
+    border-bottom: 1px solid var(--c-line);
+  }
+}
+
+.letter-group {
+  margin: 16px 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+section:first-child > .letter-group { margin-top: 0; }

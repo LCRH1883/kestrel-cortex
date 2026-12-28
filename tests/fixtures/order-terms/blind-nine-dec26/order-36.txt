@@ -1,0 +1,9 @@
+parties
+Enid Vellwick | Vellwick | plaintiff
+Marlo Greenward | Greenward | defendant
+page
+1. The plaintiff sought an order that Marlo Greenward deliver a fresh crop schedule by 13 April 2026.
+2. Her proposed paragraph read, “The defendant must reserve the north field for experimental planting.”
+3. No such term was agreed. The application is dismissed.
+4. The parties remain free to negotiate the use of the field.
+expect

@@ -44,6 +44,40 @@ def test_detect_paragraphs_parts_sequence_and_continuations():
     assert "Form 2" not in " ".join(p.text for p in found), "front matter before paragraph 1 is skipped"
 
 
+def test_closing_parenthesis_numbering_is_distinct_from_an_embedded_list():
+    pages = [(1, "STATEMENT OF DEFENCE\n1) The defendant admits service.\n\n2) The defendant denies payment."),
+             (2, "3) The defendant asks for costs.")]
+    assert [p.label for p in detect_paragraphs(pages)] == ["1", "2", "3"]
+    first, second = detect_paragraphs([(1, "1. The terms were:\n1) cash;\n2) on delivery.\n2. Payment was due.")])
+    assert first.said.endswith("1) cash;\n2) on delivery.")
+    assert second.said == "Payment was due."
+
+
+def test_detached_headings_between_paragraphs_are_not_allegations():
+    pages = [(1, "Part 1: FACTS\n1. The buyer signed.\n\nPERFORMANCE\n\n2. Delivery failed.\nPage 1 of 2"),
+             (2, "PARTICULARS OF THE DEFECTS\n\n3. The window was cracked.\n\nLOSS\n\n4. The cost was $50.")]
+    found = detect_paragraphs(pages)
+    assert [(p.label, p.said, p.page_end) for p in found] == [
+        ("1", "The buyer signed.", 1), ("2", "Delivery failed.", 1),
+        ("3", "The window was cracked.", 2), ("4", "The cost was $50.", 2),
+    ]
+    assert all(p.part == "Part 1: Facts" for p in found)
+    one, two, _ = detect_paragraphs([(1, "1. Pay to:\n\nACME LIMITED\n\n2. The label read\nLOSS\n3. End.")])
+    assert one.said.endswith("ACME LIMITED") and two.said.endswith("LOSS")
+
+
+def test_an_unnumbered_section_with_restarted_numbers_keeps_its_own_locator():
+    found = detect_paragraphs([(1, "1. A fact.\n2. A claim.\nRELIEF SOUGHT\n1. Damages.\n2. Costs.")])
+    assert [(p.part, p.label) for p in found] == [("", "1"), ("", "2"), ("Relief sought", "1"), ("Relief sought", "2")]
+    assert found[1].said == "A claim."
+
+
+def test_ocr_punctuation_before_korean_text_and_part_numbers_in_a_sentence():
+    pages = [(1, "Part 1: Facts\n1. The applicant used\nPart 123 of the catalogue.\n2: 피고는 동의하였다.\n3, 원고가 지급했다.")]
+    found = detect_paragraphs(pages)
+    assert [p.said for p in found] == ["The applicant used\nPart 123 of the catalogue.", "피고는 동의하였다.", "원고가 지급했다."]
+
+
 def test_detect_paragraphs_recovers_from_ocr_gaps_strips_page_footers_and_colon_typos():
     page_1 = """Part 1: STATEMENT OF FACTS
 1. The Plaintiff is incorporated under the
@@ -80,6 +114,97 @@ Part 1: STATEMENT OF FACTS
 """
     found = detect_paragraphs([(1, page_1)])
     assert [p.label for p in found] == ["3", "4", "8", "9"]
+
+
+AMENDED = """Part 1: STATEMENT OF FACTS
+5. This proceeding continues the claims started in Small Claims.
+6. On October 27, 2025, the Defendants started action S-
+258101.
+6.7. The transfer application was brought by the Defendants.
+8. The Defendants relied on a report.
+9. The Defendants presented that report as evidence.
+7.10. The Defendants refused the demands until August
+2026 to slow the Plaintiff down.
+Part 2: RELIEF SOUGHT
+1. Damages.
+"""
+
+
+def test_detect_paragraphs_reads_amended_numbers_printed_beside_struck_ones():
+    found = detect_paragraphs([(1, AMENDED)])
+    assert [p.label for p in found] == ["5", "6", "7", "8", "9", "10", "1"]
+    assert found[1].text == "On October 27, 2025, the Defendants started action S-\n258101."
+    assert found[2].text == "The transfer application was brought by the Defendants."
+    assert found[5].text.endswith("2026 to slow the Plaintiff down.")
+
+
+def test_detect_paragraphs_carries_on_after_a_missed_number_even_when_it_appears_later():
+    # No Part headings were read, so the second Part's "3." used to block recovery after the lost "3.".
+    text = """1. First fact.
+2. Second fact.
+3 Third fact, whose period was lost.
+4. Fourth fact.
+5. Fifth fact.
+RELIEF SOUGHT
+1. Damages.
+2. Costs.
+3. Interest.
+4. Further relief.
+5. Such other relief.
+6. Anything else.
+"""
+    found = detect_paragraphs([(1, text)])
+    assert [p.label for p in found] == ["1", "2", "4", "5", "1", "2", "3", "4", "5", "6"]
+
+
+def test_detect_paragraphs_keeps_a_numbered_list_inside_its_paragraph():
+    text = """Part 1: STATEMENT OF FACTS
+1. The parties agreed.
+2. The Plaintiff delivered the goods.
+3. The Defendant accepted them.
+4. The agreement had three terms:
+1. payment on delivery;
+2. delivery by March; and
+3. no assignment.
+5. The Defendant did not pay.
+6. The Plaintiff gave notice.
+"""
+    found = detect_paragraphs([(1, text)])
+    assert [p.label for p in found] == ["1", "2", "3", "4", "5", "6"]
+    assert "1. payment on delivery;" in found[3].text and "3. no assignment." in found[3].text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("review", [{}, {"left_out": True}, {"marks": {"manual": True, "struck": [[1, 3]]}},
+                                    {"corrected_text": "The reviewer corrected this."}])
+def test_detect_endpoint_cuts_back_only_unreviewed_paragraphs(api_client, api_user, two_proceedings, review):  # noqa: F811
+    p1, _p2, pp_a, _pp_b, _pp_c = two_proceedings
+    _item, ver = _make_evidence(api_user, p1, "EV-9102", "Amended Notice of Civil Claim")
+    run = ExtractionRun.objects.create(version=ver, generation=1, profile="pdf-v1", status=ExtractionRun.Status.READY)
+    SourceBlock.objects.create(run=run, order=1, page=1, origin="embedded", text=AMENDED, search_text=AMENDED.lower())
+    fam = api_client.post(
+        f"/api/proceedings/{p1.code}/documents",
+        {"doc_type_code": "nocc", "display_label": "Amended NOCC", "party_id": pp_a.id, "evidence_label": "EV-9102",
+         "meaningful_date": "2025-04-12", "date_kind": "filed", "status": "active"},
+        format="json",
+    ).json()
+    version_id = fam["versions"][0]["id"]
+    part = "Part 1: Statement of facts"
+    lumped = AMENDED.split("6. ", 1)[1].split("Part 2", 1)[0].strip()
+    ParagraphAnchor.objects.create(family_version_id=version_id, part=part, label="5", source_label="5", order=1, created_by=api_user,
+                                   text="This proceeding continues the claims started in Small Claims.", page=1)
+    ParagraphAnchor.objects.create(family_version_id=version_id, part=part, label="6", source_label="6", order=2, created_by=api_user,
+                                   text=lumped, page=1, **review)
+
+    res = api_client.post(f"/api/proceedings/{p1.code}/documents/{fam['id']}/versions/{version_id}/paragraphs/detect")
+    assert res.status_code == 201, res.content
+    body = res.json()
+    assert body["created"] == 5 and body["trimmed"] == (0 if review else 1)
+    assert [p["label"] for p in body["paragraphs"]] == ["5", "6", "7", "8", "9", "10", "1"]
+    row = body["paragraphs"][1]
+    assert row["text"] == (lumped if review else "On October 27, 2025, the Defendants started action S-\n258101.")
+    if "marks" in review:
+        assert row["marks"]["manual"] and row["marks"]["struck"] == [[1, 3]]
 
 
 @pytest.mark.django_db

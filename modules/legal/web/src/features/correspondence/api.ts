@@ -112,6 +112,8 @@ export type CaseCorrespondenceEntry = {
   template_id: number | null;
   template_name: string | null;
   body_text?: string;
+  /** The first sentence of a letter written here; "" for a scan. */
+  first_line: string;
   notes: string;
   source_email: { label: string; title: string } | null;
   promoted_evidence: { label: string; title: string } | null;
@@ -233,14 +235,17 @@ export const listCaseCorrespondence = (
     view?: string;
     classification?: string;
     q?: string;
+    writtenQuery?: string;
   } = {},
+  signal?: AbortSignal,
 ) => {
-  const qs = new URLSearchParams();
+  const qs = new URLSearchParams(params.writtenQuery);
+  if (params.writtenQuery !== undefined) qs.set("written", "1");
   if (params.view) qs.set("view", params.view);
   if (params.classification) qs.set("classification", params.classification);
   if (params.q?.trim()) qs.set("q", params.q.trim());
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  return api<CaseCorrespondenceListResponse>(`proceedings/${encodeURIComponent(code)}/case-correspondence${suffix}`);
+  return api<CaseCorrespondenceListResponse>(`proceedings/${encodeURIComponent(code)}/case-correspondence${suffix}`, { signal });
 };
 
 export const getCaseCorrespondence = (code: string, entryId: number) =>

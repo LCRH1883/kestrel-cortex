@@ -1,7 +1,10 @@
 import { Alert, Button, Input, InputNumber, Select } from "antd";
 import { useEffect, useId, useState } from "react";
+import { CheckOutlined, CloseOutlined, SwapOutlined } from "@caseorg/ui/icons";
+import { PanelSection } from "@caseorg/ui/shell/parts";
 import { utc } from "../format";
-import { REVIEW_MARK, useReviewRow, type SavedRow } from "./savedApi";
+import { ReviewMark } from "./marks";
+import { useReviewRow, type SavedRow } from "./savedApi";
 
 /**
  * Your review of one row of a saved comparison: confirm what was found, reject it, or match the message by hand to
@@ -28,18 +31,16 @@ export function RowReview({ code, comparison, row }: { code: string; comparison:
     );
   const now = row.review;
   return (
-    <section className="cmp-side cmp-review" aria-label="Review">
-      <h4 className="chat-prof-h">Review</h4>
+    <PanelSection title="Your review">
+    <div className="chat-form">
       <p role="status">
         {now ? (
           <>
-            <b>
-              <span aria-hidden>{REVIEW_MARK[now.decision]}</span> {now.label}
-            </b>
+            <b><ReviewMark decision={now.decision} label={now.label} /></b>
             {now.target && ` to ${now.target.side.toUpperCase()} message ${now.target.seq}`}
           </>
         ) : (
-          <span className="muted">○ Not reviewed</span>
+          <span className="muted"><ReviewMark label="Not reviewed" /></span>
         )}
       </p>
       <label htmlFor={`${fid}-note`}>Note</label>
@@ -51,11 +52,11 @@ export function RowReview({ code, comparison, row }: { code: string; comparison:
         onChange={(e) => setNote(e.target.value)}
       />
       <div className="cmp-buttons">
-        <Button size="small" loading={send.isPending} onClick={() => add("confirmed")}>
-          ✓ Confirm
+        <Button size="small" icon={<CheckOutlined />} loading={send.isPending} onClick={() => add("confirmed")}>
+          Confirm
         </Button>
-        <Button size="small" loading={send.isPending} onClick={() => add("rejected")}>
-          ✗ Reject
+        <Button size="small" icon={<CloseOutlined />} loading={send.isPending} onClick={() => add("rejected")}>
+          Reject
         </Button>
       </div>
       <label htmlFor={`${fid}-seq`}>Match by hand to message number</label>
@@ -71,19 +72,19 @@ export function RowReview({ code, comparison, row }: { code: string; comparison:
         )}
         <InputNumber id={`${fid}-seq`} size="small" min={1} precision={0} value={seq} onChange={setSeq} />
         {sides.length === 1 && <span className="muted chat-small">in {sides[0].toUpperCase()}</span>}
-        <Button size="small" disabled={seq == null} loading={send.isPending} onClick={() => add("rematched")}>
-          ↔ Match by hand
+        <Button size="small" icon={<SwapOutlined />} disabled={seq == null} loading={send.isPending} onClick={() => add("rematched")}>
+          Match by hand
         </Button>
       </div>
       {send.isError && <Alert type="error" showIcon title={send.error.message} />}
-      <h4 className="chat-prof-h">History</h4>
+      <b className="chat-small">History</b>
       {row.reviews.length === 0 ? (
         <p className="muted chat-small">No reviews yet.</p>
       ) : (
         <ol className="cmp-history">
           {[...row.reviews].reverse().map((r) => (
             <li key={r.id}>
-              <span aria-hidden>{REVIEW_MARK[r.decision]}</span> {r.label}
+              <ReviewMark decision={r.decision} label={r.label} />
               {r.target && ` to ${r.target.side.toUpperCase()} message ${r.target.seq}`}
               <span className="muted chat-small">
                 {" "}
@@ -95,6 +96,7 @@ export function RowReview({ code, comparison, row }: { code: string; comparison:
           ))}
         </ol>
       )}
-    </section>
+    </div>
+    </PanelSection>
   );
 }
